@@ -173,6 +173,12 @@ Art.raidCity = (() => {
     for (const row of rows) slots[row.id] = row;
     const materials = new Map();
     function stamp(mesh, ids, instanced = false) {
+      // These lots already own a sightline shutter. A second generic
+      // cut around the portrait centre would carve the facade behind
+      // a guard, even if the whole wall faces away from the lens.
+      // Keep the shared lamp glass in the same close-camera cut as
+      // its street posts when software applies the reduced depth pass.
+      mesh.userData.ownShutter = !mesh.material.isMeshBasicMaterial;
       const geom = mesh.geometry;
       geom.setAttribute(
         "dockLot",
@@ -262,6 +268,11 @@ Art.raidCity = (() => {
         stamp(mesh, ids);
       }
     }
+
+    const sealed = Art.raidHarbor.seal(raid.net.cells[raid.at]);
+    for (const o of sealed.children)
+      if (o.isMesh) stamp(o, new Uint8Array(o.geometry.attributes.position.count).fill(raid.at + 1));
+    docks.add(sealed);
     batteries(docks, stamp);
     for (const list of [docks.userData.mills, docks.userData.trebuchets]) {
       for (const [at, obj] of list)
@@ -294,6 +305,17 @@ Art.raidCity = (() => {
         return false;
       return crosses(row, p, margin, door);
     }
+    if (cam.isPerspectiveCamera && row.target && door) {
+      // A subject and lens both on the street side of the threshold
+      // never look through the warehouse. Its lintel lies *at* the
+      // silhouette boundary, where a generous body margin alone would
+      // erase the whole building in the very portraits facing its door.
+      const nx = sin(door.angle),
+        nz = cos(door.angle);
+      const street = (p.x - door.x) * nx + (p.z - door.z) * nz;
+      const eye = (m[12] - door.x) * nx + (m[14] - door.z) * nz;
+      if ((p === door || street >= 0.21) && eye >= 0.313) return false;
+    }
     let a = 0,
       b = 1;
     if (abs(dx) < 0.00001) {
@@ -315,7 +337,7 @@ Art.raidCity = (() => {
     return b > a && b * b * (dx * dx + dz * dz) > 0.012 && 0.21 + a * dy < row.top + 0.06;
   }
 
-  function cover(v, table, gate) {
+  function cover(v, table, gate, boat) {
     const { rows, mask: flags, mode } = table,
       units = [],
       frustum = new T.Frustum(),
@@ -338,6 +360,7 @@ Art.raidCity = (() => {
       previous = t;
       const hard = v.software || dt <= 0 || dt > 0.215 || v.feedback === 0 || cam.isPerspectiveCamera;
       gate.focus(units);
+      if (boat) boat(cam.isPerspectiveCamera ? units : []);
       let code = "";
       for (const row of rows) {
         let hiding = false;
@@ -493,7 +516,7 @@ Art.raidCity = (() => {
     terrain.name = "South Embankment · under arms";
     terrain.userData.seaTime = time;
     terrain.add(docks);
-    const harbor = Art.raidHarbor.harbor(terrain, time);
+    const harbor = Art.raidHarbor.harbor(terrain, time, raid.flank);
 
     state.set(terrain, { harbor, table: occluders(docks, raid) });
     const lightMaps = new Map();
@@ -514,7 +537,7 @@ Art.raidCity = (() => {
   // The threshold itself can eclipse an attacker rushing a north-facing
   // store. Only lift iron between the lens and a fighter. Keep the posts,
   // coat of arms and the door's damage state everywhere else.
-  function aperture(gate, door) {
+  function aperture(gate, site, door = site) {
     const bodies = { value: new Float32Array(48) },
       materials = new Map();
     gate.traverse((o) => {
@@ -547,16 +570,22 @@ Art.raidCity = (() => {
               `
             #include <clipping_planes_fragment>
             if(guardSpot.y>.192 && gateBodies[0].w>0.){
-              vec3 up=viewMatrix[1].xyz;
+              // At arm's length in F2/F3, find the distance to the
+              // ray through this fragment instead of using the camera
+              // axis. The two are identical only in the high view.
+              vec3 ray=isOrthographic?-vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z):normalize(guardSpot-cameraPosition);
+              float vertical=max(.0001,dot(ray.xz,ray.xz));
               float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
               for(int i=0;i<12;i++){
                 vec4 body=gateBodies[i];
                 if(body.w<=0.)break;
-                vec3 v=mat3(viewMatrix)*(guardSpot-vec3(body.x,0.,body.y));
-                float y=clamp(dot(v.xy,up.xy)/max(.043,dot(up.xy,up.xy)),.24,body.z);
-                if(v.z>y*up.z){
-                  float d=length(v.xy-up.xy*y);
-                  if(d<body.w*(.65+.59*grain))discard;
+                vec3 v=vec3(body.x,0.,body.y)-guardSpot;
+                v.y+=clamp(dot(v.xz,ray.xz)*ray.y/vertical-v.y,.24,body.z);
+                float depth=dot(v,ray);
+                if(depth>0.){
+                  vec3 offset=v-ray*depth;
+                  float r=body.w*(.65+.59*grain);
+                  if(dot(offset,offset)<r*r)discard;
                 }
               }
             }
@@ -571,7 +600,7 @@ Art.raidCity = (() => {
       const a = bodies.value;
       let i = 0;
       for (const unit of units) {
-        if (unit === door || abs(unit.x - door.x) > 5 || abs(unit.z - door.z) > 6) continue;
+        if (unit === door || abs(unit.x - site.x) > 5 || abs(unit.z - site.z) > 6) continue;
         a[i++] = unit.x;
         a[i++] = unit.z;
         a[i++] = unit.kind === 2 ? 2.237 : 1.843;
@@ -582,9 +611,82 @@ Art.raidCity = (() => {
     };
   }
 
+  // A repair leaves fresh timber on the very door that took the hit.
+  // The first bar ties the leaves together below the escutcheon; the
+  // diagonal splint then braces the hanging edge. Counters and drill
+  // progress are read from combat time, including a frozen F3 frame.
+  function brace(n) {
+    const wood = new Form(),
+      pins = new Form(),
+      timber = tile(0, 0xf1b976),
+      split = tile(0, 0xffd896),
+      head = alloy(0xf2cf91);
+    const at = (k, d, h = 0, z = 0) => [
+      n ? -0.401 - 0.675 * k : -1.139 + 2.278 * k,
+      (n ? 0.786 + 0.573 * k : 0.598) + h,
+      -0.123 + d * (0.229 + z),
+    ];
+    for (const d of sides) {
+      wood.beam(timber, at(0, d), at(1, d), 0.187, 0.112);
+      wood.beam(split, at(0.022, d, 0.072, 0.044), at(0.982, d, 0.072, 0.044), 0.031, 0.023);
+      for (const u of [0.086, 0.912])
+        wood.beam(iron, at(u, d, -0.093, 0.033), at(u, d, 0.093, 0.033), 0.081, 0.083);
+    }
+    for (const u of [0.086, 0.912, 0.499])
+      for (const d of sides) {
+        pins.rock(iron, ...at(u, d, 0, 0.087), 0.112, 0.096, 0.063);
+        pins.rock(head, ...at(u, d, 0, 0.12), 0.071, 0.071, 0.032);
+      }
+    const obj = wood.bake(),
+      studs = pins.bake();
+    obj.add(studs);
+    obj.name = n ? "Carpenter · splint" : "Carpenter · crossbar";
+    const heads = studs.children[0].geometry;
+    const strike = heads.index.count / 3;
+    function step(raid, calm, whole) {
+      const built = raid.repairs || 0;
+      obj.visible = whole && built > n;
+      if (!obj.visible) return;
+      const age = calm || built > n + 1 ? 1 : max(0, 4.2 - (raid.joinery || 0));
+      const slip = max(0, 1 - age / 0.321) ** 2;
+      obj.position.y = -0.327 * slip;
+      obj.rotation.z = (n ? -0.178 : 0.081) * slip;
+      heads.setDrawRange(0, strike * min(3, max(0, floor((age - 0.153) / 0.172))));
+    }
+    return { obj, step };
+  }
+
+  function split(f, s, d, k) {
+    const points = k
+      ? [
+          [0.864, 1.104],
+          [0.679, 1.036],
+          [0.774, 1.013],
+          [0.407, 0.773],
+          [0.542, 0.801],
+          [0.332, 0.688],
+        ]
+      : [
+          [0.224, 1.219],
+          [0.464, 1.137],
+          [0.397, 1.045],
+          [0.811, 0.792],
+          [0.708, 0.836],
+          [1.065, 0.554],
+        ];
+    const fresh = tile(0, 0xebac67);
+    for (let i = 1; i < points.length; i++) {
+      const at = (n, r) => [s * points[n][0], points[n][1] + r, -0.123 + d * (0.212 + 0.004 * n)];
+      const w = 0.014 + 0.022 * sin((pi * i) / points.length);
+      f.face(char, [at(i - 1, -w), at(i, -w), at(i, w), at(i - 1, w)]);
+      f.beam(fresh, at(i - 1, w), at(i, w), 0.022, 0.029);
+    }
+  }
+
   // Both faces carry real hinge straps. The road may reach this
   // warehouse from the opposite side of its public counters.
-  function barricade(door) {
+  function barricade(raid) {
+    const door = raid.door;
     const root = new T.Group(),
       frame = new Form(),
       panel = new Form(),
@@ -645,6 +747,7 @@ Art.raidCity = (() => {
         panel.hoop(bronze, x, 0.858, z + d * 0.144, 0.105, 0.021);
         for (let k = 0; k < 2; k++) {
           const cuts = scars[k];
+          split(cuts, s, d, k);
           for (let j = 0; j < 6; j++) {
             const a = 0.317 + 0.417 * rng(),
               y = 0.724 + 0.414 * rng();
@@ -682,7 +785,8 @@ Art.raidCity = (() => {
     const leaf = panel.bake(),
       hang = frame.bake(),
       damage = scars.map((f) => f.bake());
-    leaf.add(...damage);
+    const props = [brace(0), brace(1)];
+    leaf.add(...damage, ...props.map((q) => q.obj));
     root.add(hang, leaf);
     const flash = Art.halo(0xff8b22, 3.78, 0.86);
     flash.position.set(0, 1.155, 0.21);
@@ -694,14 +798,17 @@ Art.raidCity = (() => {
       const health = min(1, max(0, door.hp / max(1, door.max)));
       const k = min(1, max(0, (door.flash || 0) / 0.27));
       const wobble = calm ? 0 : k * k * sin(k * 10.4);
+      for (const q of props) q.step(raid, calm, health > 0);
       damage[0].visible = health < 0.69;
       damage[1].visible = health < 0.35;
       leaf.rotation.x = -0.186 * wobble - 0.049 * (1 - health);
       leaf.rotation.z = 0.039 * wobble + 0.022 * (1 - health);
       leaf.position.z = -0.057 * wobble;
       if (!health) leaf.rotation.x = -1.367;
-      for (let i = 0; i < 2; i++)
+      for (let i = 0; i < 2; i++) {
+        sideLight[i].material.color.setHex(health <= 0.35 ? 0xff4826 : 0xff9f35);
         sideLight[i].material.opacity = 0.613 + (calm ? 0 : 0.069 * sin(t * 14.6 + i) + 0.048 * cos(t * 8.644));
+      }
       flash.visible = k > 0;
       flash.material.opacity = (calm ? 0.29 : 1) * k;
     }
@@ -776,7 +883,10 @@ Art.raidCity = (() => {
     const { table, harbor } = state.get(terrain),
       raid = v.game.raid,
       air = new T.Group();
-    const gate = barricade(raid.door),
+    // A photograph can be aimed at the sail itself. Cut only the cloth
+    // actually hiding a fighter, not the entire focus of the portrait.
+    const boat = harbor.boat && aperture(harbor.boat, raid.flank, raid.door);
+    const gate = barricade(raid),
       dust = atmosphere();
     v.scene.add(air);
     air.add(gate.root, dust.dust);
@@ -792,7 +902,7 @@ Art.raidCity = (() => {
     }
     update(v.t || 0);
     return {
-      ...cover(v, table, gate),
+      ...cover(v, table, gate, boat),
       light,
       update,
       sector: { x: 0, z: 15, dx: 32, dz: 33 },

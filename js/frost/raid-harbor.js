@@ -21,7 +21,7 @@ Art.raidHarbor = (() => {
   // Two seized coastal cogs, broadside to the bridge. The stays and
   // clinker seams follow each actual station of the curved hull. Nothing
   // projects into the playable lanes, including the tips of the oars.
-  function cutter(f, side, lights) {
+  function cutter(f, side, lights, flank) {
     const rng = random(8317 + side),
       ox = side * 6.733,
       oz = side < 0 ? -8.36 : -10.562;
@@ -68,7 +68,10 @@ Art.raidHarbor = (() => {
         f.rod(iron, ...point(x + 0.054 * d, y + 0.033, z), 0.596, 0.087, 0.596, rot, 0, rot);
         f.rod(j % 4 ? burgundy : lapis, ...point(x + 0.102 * d, y + 0.033, z), 0.512, 0.083, 0.512, rot, 0, rot);
         f.rock(bronze, ...point(x + 0.156 * d, y + 0.033, z), 0.201, 0.214, 0.177, 0, yaw);
-        const reach = d === side ? 1.787 : 1.121;
+        // Ship outboard oars beside the first berth. The raider's
+        // skiff can lie here even at full beam without crossing a blade.
+        const moored = flank && abs(flank.x - ox) < B.cell * 1.5;
+        const reach = d === side && !moored ? 1.787 : 1.121;
         beam(oak, [x * 0.591, y + 0.17, z + 0.159], [x + reach * d, -0.577, z - 0.614], 0.066, 0.066, true);
         beam(
           black,
@@ -166,7 +169,7 @@ Art.raidHarbor = (() => {
   // swell. The sharp little cross-waves use the harbour's own noise
   // source so the tide on this side has the old town's grain.
   let phase;
-  function tide(time) {
+  function tide(time, flank) {
     const sea = (phase ??= Art.waveNoise()).clone();
     sea.repeat.set(1, 1);
     sea.wrapS = sea.wrapT = T.RepeatWrapping;
@@ -174,8 +177,13 @@ Art.raidHarbor = (() => {
     m.defines = { CACHED: Art.software ? 1 : 0 };
     m.onBeforeCompile = (s) => {
       s.uniforms.ebb = time;
+      s.uniforms.raft = {
+        value: flank
+          ? new T.Vector4(flank.x, flank.z, cos(flank.angle), sin(flank.angle))
+          : new T.Vector4(0, 0, 0, 0),
+      };
       s.fragmentShader =
-        "uniform float ebb;\n" +
+        "uniform vec4 raft;uniform float ebb;\n" +
         s.fragmentShader.replace(
           "#include <map_fragment>",
           `
@@ -206,6 +214,13 @@ Art.raidHarbor = (() => {
         wave*=.516+.484*smoothstep(.769,1.384,wetted);
         wave+=vec3(.28,.358,.351)*(1.-smoothstep(.014,.122,abs(wetted-1.067)))*smoothstep(.015,.65,c.x+b.y);
         wave+=vec3(.824,.301,.084)*exp(-abs(x-6.968)*.768-abs(stern-2.8)*.57)*(.176+spec*1.68);
+        if(raft.z!=0.||raft.w!=0.){
+          vec2 r=(p-raft.xy)*mat2(raft.z,-raft.w,raft.w,raft.z)+vec2(0.,5.452);
+          float line=length(r/vec2(.794,2.52))+.088*n.y;
+          wave*=.395+.605*smoothstep(.862,1.285,line);
+          wave+=vec3(.4,.47,.5)*(1.-smoothstep(.037,.154,abs(line-1.038)))*smoothstep(-.17,.557,b.y-c.z);
+          wave+=vec3(.871,.36,.091)*max(0.,1.-length((r-vec2(0.,2.44))*vec2(.754,1.12)))*(.225+spec*1.471);
+        }
         diffuseColor.rgb=wave;
 
       `,
@@ -417,6 +432,57 @@ Art.raidHarbor = (() => {
         f.beam(copper, pt(i, 0.13), pt(i + 1, 0.13), 0.021);
       }
     }
+  }
+
+  // The counting clerk has dropped both weather shutters. Clamps are
+  // fixed to the public shelf fronts, so their axes follow the shop, not
+  // the potentially different bearing of its emergency gate. No stock
+  // count is implied by a closed hatch while provisions are being spent.
+  function seal(t) {
+    const f = new Form(),
+      framework = tile(0, 0x633b27),
+      silver = alloy(0xa3a99b),
+      dye = Art.patina.canvas(B.colors[t.c]);
+    for (const side of sides) {
+      const x = side * 2.345;
+      for (let j = -3; j <= 3; j++) {
+        const m = [post, pine, oak][(j + 4) % 3];
+        f.box(m, x + j * 0.232, 1.137, 1.503, 0.227, 1.432, 0.098);
+      }
+      for (const y of [0.536, 1.747]) {
+        f.box(framework, x, y, 1.55, 1.683, 0.146, 0.123);
+        f.box(bronze, x, y + 0.043, 1.611, 1.672, 0.037, 0.024);
+        for (const k of [-3, 0, 3]) f.rock(silver, x + k * 0.232, y - 0.017, 1.622, 0.067, 0.069, 0.051);
+      }
+      for (const dir of sides) {
+        const u = x + 0.675 * dir;
+        f.beam(oak, [u, 0.628, 1.587], [x - 0.675 * dir, 1.642, 1.587], 0.13, 0.092);
+        f.rock(iron, u, 0.633, 1.647, 0.112, 0.097, 0.064);
+        f.rock(brass, u, 1.637, 1.647, 0.092, 0.077, 0.057);
+      }
+      f.box(iron, x, 1.141, 1.646, 0.421, 0.421, 0.061, 0, 0, pi / 4);
+      f.box(copper, x, 1.141, 1.683, 0.352, 0.352, 0.033, 0, 0, pi / 4);
+      f.face(dye, [
+        [x - 0.131, 0.676, 1.678],
+        [x, 0.77, 1.698],
+        [x, 1.163, 1.688],
+        [x - 0.134, 1.163, 1.69],
+      ]);
+      f.face(dye, [
+        [x, 0.77, 1.698],
+        [x + 0.131, 0.676, 1.68],
+        [x + 0.134, 1.163, 1.691],
+        [x, 1.163, 1.688],
+      ]);
+      f.rod(iron, x, 1.141, 1.715, 0.266, 0.067, 0.266, pi / 2);
+      f.rock(brass, x, 1.151, 1.761, 0.158, 0.16, 0.066);
+    }
+    const p = P.center(t),
+      closed = Art.patina.bake(f, true);
+    closed.position.set(p.x, P.worldY, p.z);
+    closed.rotation.y = pi * 0.5 * t.r;
+    closed.name = "Warehouse · sealed counters";
+    return closed;
   }
 
   // Pitch baskets bracket the bridge, each one outside the rail.
@@ -656,11 +722,138 @@ Art.raidHarbor = (() => {
     for (const o of bank.children) o.castShadow = false;
     terrain.add(bank);
   }
-  function harbor(terrain, time) {
+
+  // The same two grapnels mark the step up onto *this* unsealed street.
+  // Edge coordinates run from the coping (0) out to sea (-Z). Oars are
+  // shipped inboard: even on the first free berth the nearest cog has
+  // room to row. Only rope and two claws project over the stone.
+  function skiff(terrain, flank) {
+    const f = new Form(),
+      tar = tile(0, 0x382d2b),
+      mahogany = tile(0, 0x9a4935),
+      flax = tile(0, 0xbc9563),
+      rope = tile(0, 0x564137);
+    const beam = (u) => 0.934 * (1 - 0.948 * abs(u) ** 2.388);
+    const frame = (s, u, v) => [
+      beam(u) * s * (0.53 + 0.47 * v),
+      -1.038 + 0.973 * v + 0.269 * abs(u) ** 3,
+      -3.592 + 2.526 * u,
+    ];
+    const colors = [tar, post, oak, pine, mahogany];
+    for (let j = -9; j < 9; j++) {
+      const u = j / 9,
+        v = (j + 1) / 9;
+      for (const d of sides) {
+        for (let k = 0; k < 5; k++) {
+          const a = k / 5,
+            b = (k + 1) / 5;
+          f.face(colors[k], [frame(d, u, a), frame(d, v, a), frame(d, v, b), frame(d, u, b)]);
+          if (k >= 2) f.beam(k === 4 ? bronze : tar, frame(d, u, b), frame(d, v, b), k === 4 ? 0.074 : 0.032);
+        }
+        for (let k = 0; k < 3; k++) {
+          const floor = (i, r) => frame((d * i) / 3, r, 0.491);
+          f.face(k === 1 ? oak : post, [floor(k, u), floor(k + 1, u), floor(k + 1, v), floor(k, v)]);
+        }
+        if (!(j % 2)) {
+          f.beam(oak, frame(0.953 * d, u, 0.477), frame(0.957 * d, u, 0.978), 0.065, 0.077);
+          f.rock(brass, ...frame(d, u, 1.034), 0.045, 0.042, 0.045);
+        }
+      }
+    }
+    for (const j of [-5, -1, 3, 6]) {
+      const u = j / 9;
+      f.box(pine, 0, -0.214, -3.592 + 2.526 * u, 1.725 * beam(u), 0.085, 0.243);
+      f.box(oak, 0, -0.293, -3.592 + 2.526 * u, 1.64 * beam(u), 0.087, 0.109);
+      for (const d of sides) f.rod(iron, d * beam(u) * 0.793, -0.164, -3.592 + 2.526 * u, 0.053, 0.032, 0.053);
+    }
+    for (const d of sides) {
+      const p = frame(0, d, 1);
+      f.beam(tar, frame(0, 0.918 * d, 0.32), [0, 0.312, p[2] + d * 0.09], 0.146, 0.138);
+      f.box(copper, 0, 0.321, p[2] + d * 0.09, 0.163, 0.092, 0.161);
+      // Stowed sculls with leather collars at the thole.
+      f.beam(pine, [d * 0.514, -0.146, -4.487], [d * 0.41, -0.147, -1.95], 0.047, 0.047, true);
+      f.beam(iron, [d * 0.504, -0.146, -4.247], [d * 0.5, -0.146, -4.094], 0.069, 0.069, true);
+      f.beam(oak, [d * 0.452, -0.146, -5.186], [d * 0.514, -0.146, -4.465], 0.167, 0.049);
+      // Keep the gangway clear. Where a cargo cask or iron lamp
+      // already occupies this bollard, bite into the seaward stone.
+      const busy = flank.i % 4 === (d === 1 ? 1 : 3);
+      const inset = busy ? -0.574 : 0;
+      const end = [d * 0.815, 0.232, 0.178 + inset],
+        eye = frame(d, 2 / 3, 1.061);
+      f.rod(post, eye[0], eye[1] - 0.072, eye[2], 0.096, 0.296, 0.096);
+      f.rod(copper, eye[0], eye[1] + 0.067, eye[2], 0.139, 0.045, 0.139);
+      f.beam(flax, eye, [d * 0.69, 0.09, -0.812], 0.041, 0.041, true);
+      f.beam(flax, [d * 0.69, 0.09, -0.812], end, 0.041, 0.041, true);
+      f.hoop(iron, ...end, 0.078, 0.019, 0, d * 0.261, 0, 12);
+      f.beam(iron, end, [d * 0.88, 0.243, 0.321 + inset], 0.051);
+      for (const offset of [-0.077, 0.077]) {
+        const claw = [d * 0.88 + offset, 0.205, 0.329 + inset];
+        f.beam(iron, [d * 0.88, 0.243, 0.321 + inset], claw, 0.052);
+        f.beam(iron, claw, [claw[0], 0.111, 0.267 + inset], 0.046);
+      }
+      for (let i = 0; i < 3; i++)
+        f.hoop(flax, eye[0], eye[1] - 0.036 + i * 0.031, eye[2], 0.059, 0.016, pi / 2, 0, 0, 10);
+    }
+    // A short, reefed storm sail. Pleated panels retain the forked beak
+    // livery of the two bigger raiders; reef points tie into the yard.
+    const cloth = [0x1e202c, 0x292a35, 0x37323a].map((c) => Art.patina.canvas(c)),
+      ruddy = Art.patina.canvas(0xb53d28),
+      thread = Art.patina.canvas(0xe5b569);
+    const pt = (u, v, eps = 0) => [
+      u * (0.917 - 0.166 * v),
+      2.179 + 0.119 * u - (1.493 - 0.255 * u * u) * v + 0.056 * sin(u * 12.6) * v,
+      -4.319 - 0.33 * u + 0.044 * cos(19.1 * u + 2.07 * v) + 0.285 * sin(pi * v) * (1 - u * u * 0.69) + eps,
+    ];
+    f.rod(post, 0, 1.046, -4.477, 0.117, 3.21, 0.117);
+    f.rod(brass, 0, 2.568, -4.477, 0.146, 0.117, 0.146);
+    f.beam(oak, [-1, 2.107, -3.963], [1, 2.367, -4.683], 0.101, 0.101, true);
+    for (let i = -10; i < 10; i++)
+      for (let j = 0; j < 8; j++) {
+        const a = i / 10,
+          b = (i + 1) / 10,
+          c = j / 8,
+          e = (j + 1) / 8;
+        f.face(!j || i === -10 || i === 9 ? ruddy : cloth[(i + 10) % 3], [pt(a, c), pt(a, e), pt(b, e), pt(b, c)]);
+        if (!j && !(i % 3)) f.beam(flax, pt(a, 0.023, 0.034), pt(a, -0.068, -0.016), 0.024);
+      }
+    for (const d of sides) {
+      f.beam(rope, [0, 2.531, -4.477], pt(d, 0), 0.032);
+      f.beam(flax, pt(d, 1), frame(d, 0.274, 1), 0.034);
+      f.beam(rope, frame(d, 0.796, 1), [0, 2.508, -4.477], 0.019);
+      for (let j = 0; j < 3; j++) {
+        const u = (0.166 + j * 0.176) * d;
+        f.face(thread, [
+          pt(u, 0.294 + j * 0.052, 0.032),
+          pt(u + 0.162 * d, 0.216 + j * 0.067, 0.034),
+          pt(d * 0.03, 0.713 - j * 0.048, 0.076),
+        ]);
+      }
+      f.face(ruddy, [pt(0.476 * d, 0.656, 0.044), pt(0, 0.757, 0.049), pt(0, 0.9, 0.036)]);
+    }
+    // A hooded lamp on the forepost marks the two grapnels.
+    f.box(iron, 0, 0.325, -1.064, 0.111, 0.074, 0.249);
+    f.rod(iron, 0, 0.417, -1.147, 0.109, 0.343, 0.109);
+    f.rod(copper, 0, 0.543, -1.147, 0.239, 0.065, 0.239);
+    f.rod(gold, 0, 0.679, -1.147, 0.148, 0.255, 0.148);
+    for (const d of sides)
+      for (const s of sides) f.rod(iron, d * 0.073, 0.688, -1.147 + s * 0.066, 0.021, 0.273, 0.021);
+    f.tip(iron, 0, 0.866, -1.147, 0.327, 0.172, 0.327);
+    f.glow(0, 0.68, -1.118, 0xff8e37, 1.387, 0.91);
+    const group = Art.patina.bake(f, true);
+    group.name = "Black fleet · landing skiff";
+    group.position.set(flank.x - half * sin(flank.angle), 0, flank.z - half * cos(flank.angle));
+    group.rotation.y = flank.angle;
+    for (const part of group.children) if (part.isMesh) part.userData.ownShutter = true;
+    terrain.add(group);
+    return group;
+  }
+
+  function harbor(terrain, time, flank) {
+    const boat = flank ? skiff(terrain, flank) : null;
     const f = new Form(),
       lamps = [];
     ferry(f);
-    for (const s of sides) cutter(f, s, lamps);
+    for (const s of sides) cutter(f, s, lamps, flank);
 
     const points = [
       beacon(f, -2.731, -7.74),
@@ -675,14 +868,14 @@ Art.raidHarbor = (() => {
       halo.position.fromArray(p);
       coast.add(halo);
     }
-    terrain.add(coast, tide(time));
+    terrain.add(coast, tide(time, flank));
     for (const p of points) {
       const halo = Art.halo(0xff681f, 4.18, 0.936);
       halo.position.fromArray(p);
       coast.add(halo);
     }
     northBank(terrain, points);
-    return { points };
+    return { points, boat };
   }
-  return { harbor, kindle, shutters };
+  return { harbor, kindle, shutters, seal };
 })();

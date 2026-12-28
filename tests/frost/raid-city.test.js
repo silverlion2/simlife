@@ -92,6 +92,7 @@ test("The actual lots are sampled without mutating the home ledger", () => {
   const { terrain, view, city, camera } = setup(g);
   const docks = terrain.children.find((node) => node.userData.blocks);
   assert(docks && docks.userData.network === g.raid.net);
+  assert(!terrain.getObjectByName("Black fleet · landing skiff"));
   assert.equal(docks.position.z, -B.point(B.gate).z);
   let count = 0,
     owners = new Set();
@@ -138,6 +139,20 @@ test("The real orthographic boom lifts only the occupied silhouette in front", (
   assert.equal(gate.position.x, g.raid.door.x);
   assert.equal(gate.position.z, g.raid.door.z);
   assert.equal(gate.rotation.y, g.raid.door.angle);
+  const portrait = new T.PerspectiveCamera(47.2, 1.586, 0.08, 85);
+  const { door } = g.raid,
+    front = { x: door.x - 0.476, z: door.z };
+  const sign = (offset) => {
+    portrait.position.set(door.x + offset, 2.3, door.z + 0.087);
+    portrait.lookAt(front.x, 1.24, front.z);
+    portrait.updateMatrixWorld();
+    return new Set(city.mask(portrait, front, [], door).split(".").map(Number));
+  };
+  // From the open square the lintel belongs in the picture. From
+  // behind it the warehouse must give way to the player.
+  assert(!sign(-5).has(at + 1));
+  assert(sign(5).has(at + 1));
+  assert(terrain.getObjectByName("Warehouse · sealed counters").children.every((o) => o.userData.ownShutter));
   view.feedback = 0;
   city.update(0.17, 0.1, camera);
   assert.equal(terrain.userData.seaTime.value, 0);
@@ -170,6 +185,140 @@ test("Panorama keeps water tags, real entrance, and the owner of each instance",
     [127, 128],
   );
   assert.deepEqual([data[3], data[7], data[11], data[15]], [127, 255, 128, 255]);
+  city.dispose();
+  A.release(terrain);
+});
+
+test("Swept streets expose each blocker between a real fighter and either camera", () => {
+  const g = playerTown(),
+    { terrain, city, camera } = setup(g);
+  const objects = [];
+  terrain.traverse((o) => {
+    if (o.isMesh && o.geometry.attributes.dockLot && !o.material.transparent) objects.push(o);
+  });
+  const cast = new T.Raycaster(),
+    point = new T.Vector3(),
+    dir = new T.Vector3();
+  const lens = new T.PerspectiveCamera(47.2, 1.586, 0.08, 85);
+  const rows = [
+    [7, 2],
+    [9, 2],
+    [8, 3],
+    [8, 4],
+    [8, 5],
+    [9, 6],
+    [10, 2],
+    [11, 4],
+  ];
+  let blocked = 0;
+  for (const [x, z] of rows) {
+    const p = { x: (x - 8) * B.cell, z: z * B.cell };
+    for (const a of [null, 0, Math.PI * 0.5, Math.PI * 1.5]) {
+      if (a === null) {
+        dir.set(0, 18.23, 23).normalize();
+        cast.far = 21;
+      } else {
+        lens.position.set(p.x + Math.sin(a) * 6.974, 4.26, p.z + Math.cos(a) * 6.974);
+        lens.lookAt(p.x, 1.041, p.z);
+        lens.updateMatrixWorld();
+        cast.far = 8;
+      }
+      const signature = city.mask(a === null ? camera : lens, p, [], null);
+      const hidden = new Set(signature.split(".").map(Number));
+      for (const y of [0.48, 1.024, 1.765]) {
+        point.set(p.x, y, p.z);
+        if (a !== null) dir.subVectors(lens.position, point).normalize();
+        cast.set(point, dir);
+        for (const hit of cast.intersectObjects(objects, false)) {
+          const owner = hit.object.geometry.attributes.dockLot;
+          const id = owner.getX(owner.isInstancedBufferAttribute ? hit.instanceId : hit.face.a);
+          if (!id || hit.point.y <= 0.435) continue;
+          assert(hidden.has(id), "covered by " + B.address(id - 1) + " at " + [x, z, y, a]);
+          blocked++;
+        }
+      }
+    }
+  }
+  assert(blocked > 50);
+  city.dispose();
+  A.release(terrain);
+});
+
+test("Both paid repairs follow the hammer, freeze with the clock, and fall with the leaf", () => {
+  const g = playerTown(),
+    r = g.raid;
+  const { terrain, view, city } = setup(g);
+  const bars = ["Carpenter · crossbar", "Carpenter · splint"].map((name) => view.scene.getObjectByName(name));
+  const sealed = terrain.getObjectByName("Warehouse · sealed counters");
+  assert(sealed && bars.every((t) => t && !t.visible));
+  for (const part of sealed.children)
+    assert.deepEqual(new Set(part.geometry.attributes.dockLot.array), new Set([at + 1]));
+  const pins = bars.map((q) => q.children.at(-1).children[0].geometry);
+  r.repairs = 1;
+  r.joinery = 4.2;
+  city.update(1);
+  assert(bars[0].visible && !bars[1].visible);
+  assert.equal(pins[0].drawRange.count, 0);
+  assert(bars[0].position.y < -0.29);
+  r.joinery = 3.74;
+  city.update(1.46);
+  assert.equal(pins[0].drawRange.count, pins[0].index.count / 3);
+  city.update(1099);
+  assert.equal(pins[0].drawRange.count, pins[0].index.count / 3);
+  r.repairs = 2;
+  r.joinery = 4.2;
+  city.update(1100);
+  assert(bars[1].visible);
+  assert.equal(pins[0].drawRange.count, pins[0].index.count);
+  assert.equal(pins[1].drawRange.count, 0);
+  view.feedback = 0;
+  city.update(1100);
+  assert.equal(pins[1].drawRange.count, pins[1].index.count);
+  assert.equal(Math.abs(bars[1].position.y), 0);
+  r.door.hp = 0;
+  city.update(1101);
+  assert(bars.every((q) => !q.visible && q.parent.rotation.x < -1));
+  city.dispose();
+  A.release(terrain);
+});
+test("Side raids dock a real skiff outside the selected unsealed cell", () => {
+  const g = playerTown();
+  const normal = "Black fleet · landing skiff";
+  const road = require("../../js/frost/raid-road");
+  const coast = (g.raid.flank = road.flank(road.make(g.raid.net), g.raid.route));
+  assert(coast && Math.abs(coast.x) >= 11.15);
+  const { terrain, city } = setup(g);
+  const boat = terrain.getObjectByName(normal);
+  assert(boat && boat.children.length <= 4);
+  assert.equal(boat.position.x, coast.x);
+  assert.equal(boat.position.z, coast.z - B.cell / 2);
+  const bounds = new T.Box3().setFromObject(boat, true);
+  assert(bounds.max.x - bounds.min.x <= 2.16);
+  assert(bounds.min.y < -0.693 && bounds.max.y > 2.1);
+  const hull = terrain.getObjectByName("The captured cogs");
+  const point = new T.Vector3();
+  let clearance = Infinity;
+  for (const part of hull.children) {
+    if (!part.isMesh) continue;
+    const vertices = part.geometry.attributes.position;
+    for (let j = 0; j < vertices.count; j++) {
+      point.fromBufferAttribute(vertices, j).applyMatrix4(part.matrixWorld);
+      clearance = Math.min(clearance, bounds.distanceToPoint(point));
+    }
+  }
+  assert(Number.isFinite(clearance) && clearance > 0.19);
+  const toe = coast.z - B.cell / 2;
+  assert(bounds.min.z < toe - 5.1 && bounds.max.z < toe + 0.408 && bounds.max.z > toe + 0.18);
+  for (const part of boat.children) {
+    if (!part.isMesh) continue;
+    const a = part.geometry.attributes.position;
+    for (let j = 0; j < a.count; j++) {
+      assert(Number.isFinite(a.getX(j) + a.getY(j) + a.getZ(j)));
+      // The hooks touch the coping, but no rigging or lantern projects
+      // into the socket where the first enemy actually lands.
+      if (a.getZ(j) > 0) assert(Math.abs(a.getX(j)) > 0.59 && a.getY(j) < 0.34);
+    }
+  }
   city.dispose();
   A.release(terrain);
 });
