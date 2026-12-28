@@ -454,3 +454,96 @@ test("A paid tower guard spans and reloads, and both real shots leave the stock 
   change.city.dispose();
   A.release(change.terrain);
 });
+
+test("Door shields withdraw one at a time and joiners tighten only the two purchased repairs", () => {
+  const g = harbor(require("./raid-run").city),
+    store = Raid.stores(g.s)[0],
+    L = B.larder;
+  for (const [i, id] of g.s.bastion.muster.order.entries()) Gate.equip(g, id, i % 2 ? 2 : 1);
+  for (let i = 0; i < 2; i++) assert(L.sign(g, L.quote(g, store, "transfer", 1, 1)));
+  assert(g.enterRaid(store));
+  const r = g.raid,
+    { terrain, city, view } = setup(g),
+    find = (name) => view.scene.getObjectByName(name);
+  assert.deepEqual(r.hand, [0, 2, 2]);
+  const plates = r.crew[2].map((id) => find("Shield catch · " + id));
+  const lights = r.crew[2].map((id) => find("Shield boss · " + id));
+  const screw = (n, i) => find("Joiner screw · " + n + " · " + r.crew[1][i]);
+  assert(plates.every((o, i) => o.userData.officer === r.crew[2][i]));
+  assert(lights.every((o) => o.visible));
+  assert(!screw(0, 0).parent.visible && !screw(1, 0).parent.visible);
+  const ready = plates[0].position.y;
+  g.click(Raid.Road.point(B.index(11, 9)));
+  const wait = (check) => {
+    for (let i = 0; i < 1200 && !check() && !g.result; i++) {
+      g.step(0.02);
+      g.advance(g.s.time + 20);
+    }
+    assert(check());
+    city.update(g.time);
+  };
+  wait(() => r.watch.blocks === 1);
+  const caught = g.time;
+  wait(() => g.time - caught > 0.077);
+  assert(plates[0].position.y > ready + 0.117);
+  assert.equal(plates[1].position.y, ready);
+  wait(() => g.time - caught > 0.6);
+  assert(plates[0].position.y < ready - 0.219 && !lights[0].visible && lights[1].visible);
+  assert(Raid.repair(g));
+  city.update(g.time);
+  const start = screw(0, 0).position.z;
+  assert(screw(0, 0).parent.visible && !screw(1, 0).parent.visible);
+  wait(() => r.joinery < 2.83);
+  const mid = screw(0, 0).position.z;
+  assert(mid < start && screw(0, 0).rotation.z !== screw(0, 1).rotation.z);
+  city.update(88);
+  assert.equal(screw(0, 0).position.z, mid);
+  wait(() => !r.joinery && r.lost > 32);
+  assert(screw(0, 0).position.z < mid);
+  assert(Raid.repair(g));
+  city.update(g.time);
+  assert(screw(1, 1).parent.visible);
+  const before = JSON.stringify(r.paid);
+  view.feedback = 0;
+  city.update(g.time);
+  assert.equal(plates[0].rotation.x, 0);
+  assert.equal(plates[1].rotation.x, 0);
+  assert.equal(JSON.stringify(r.paid), before);
+  assert.equal(L.food(L.hours(g.s, store).t), 0);
+  wait(() => !r.door.hp);
+  assert(plates.every((o) => !o.parent.visible));
+  assert(!screw(0, 1).parent.visible && !screw(1, 1).parent.visible);
+  city.dispose();
+  A.release(terrain);
+  assert.equal(view.scene.children.length, 0);
+});
+
+test("An unstarted inspection has its paid crew at rest without creating a battle or a ledger entry", () => {
+  const g = harbor(beginner);
+  const { s } = g;
+  const swap = s.bastion.muster.order[1];
+  Gate.equip(g, swap, 2);
+  const at = Raid.stores(s)[0],
+    before = JSON.stringify(s);
+  const raid = Raid.plan(s, at);
+  const { city, view, terrain, camera } = setup({ s, raid });
+  const u = raid.stations[0],
+    body = view.scene.getObjectByName("Tower arbalest · " + B.address(u.i));
+  assert(body && view.scene.getObjectByName("Shield boss · " + swap).visible);
+  const last = body.userData.hitSurface.geom.attributes.position;
+  const still = last.array.slice();
+  const gear = body.getObjectByName("Windlass · wheel");
+  assert(gear);
+  for (const t of [2, 65, 240]) {
+    city.update(t);
+    city.mask(camera, { x: 0, z: 0 }, [], raid.door);
+    assert.equal(body.getObjectByName("Windlass · carried quarrel").scale.x, 0.0001);
+    assert.equal(raid.watch, undefined);
+    assert.equal(u.draw, 0);
+  }
+  assert.deepEqual(last.array, still);
+  assert.equal(JSON.stringify(s), before);
+  city.dispose();
+  A.release(terrain);
+  assert.equal(view.scene.children.length, 0);
+});

@@ -624,7 +624,7 @@ Art.raidCity = (() => {
   // The first bar ties the leaves together below the escutcheon; the
   // diagonal splint then braces the hanging edge. Counters and drill
   // progress are read from combat time, including a frozen F3 frame.
-  function brace(n) {
+  function brace(n, crew) {
     const wood = new Form(),
       pins = new Form(),
       timber = tile(0, 0xf1b976),
@@ -646,6 +646,7 @@ Art.raidCity = (() => {
         pins.rock(iron, ...at(u, d, 0, 0.087), 0.112, 0.096, 0.063);
         pins.rock(head, ...at(u, d, 0, 0.12), 0.071, 0.071, 0.032);
       }
+    const clamps = Art.raidPosts.clamps(wood, at, n, crew);
     const obj = wood.bake(),
       studs = pins.bake();
     obj.add(studs);
@@ -656,7 +657,8 @@ Art.raidCity = (() => {
       const built = raid.repairs || 0;
       obj.visible = whole && built > n;
       if (!obj.visible) return;
-      const age = calm || built > n + 1 ? 1 : max(0, 4.2 - (raid.joinery || 0));
+      const age = calm || built > n + 1 ? 4.2 : max(0, 4.2 - (raid.joinery || 0));
+      clamps(age, calm);
       const slip = max(0, 1 - age / 0.321) ** 2;
       obj.position.y = -0.327 * slip;
       obj.rotation.z = (n ? -0.178 : 0.081) * slip;
@@ -751,7 +753,8 @@ Art.raidCity = (() => {
         }
         panel.beam(oak, [s * 0.11, 0.474, z], [s * 1.067, 1.126, z], 0.105, 0.09);
         panel.box(copper, s * 0.061, 1.01, z, 0.071, 1.58, 0.082);
-        const x = s * 0.674;
+        // Leave the diagonal repair and its two turn screws a clear run.
+        const x = s * 0.888;
         panel.rod(iron, x, 0.942, z + d * 0.087, 0.112, 0.157, 0.112, pi / 2);
         panel.hoop(bronze, x, 0.858, z + d * 0.144, 0.105, 0.021);
         for (let k = 0; k < 2; k++) {
@@ -794,8 +797,9 @@ Art.raidCity = (() => {
     const leaf = panel.bake(),
       hang = frame.bake(),
       damage = scars.map((f) => f.bake());
-    const props = [brace(0), brace(1)];
+    const props = [0, 1].map((n) => brace(n, raid.crew?.[1]));
     leaf.add(...damage, ...props.map((q) => q.obj));
+    const shields = Art.raidPosts.shields(leaf, raid);
     root.add(hang, leaf);
     const flash = Art.halo(0xff8b22, 3.78, 0.86);
     flash.position.set(0, 1.155, 0.21);
@@ -808,6 +812,7 @@ Art.raidCity = (() => {
       const k = min(1, max(0, (door.flash || 0) / 0.27));
       const wobble = calm ? 0 : k * k * sin(k * 10.4);
       for (const q of props) q.step(raid, calm, health > 0);
+      shields(t, calm, health > 0);
       damage[0].visible = health < 0.69;
       damage[1].visible = health < 0.35;
       leaf.rotation.x = -0.186 * wobble - 0.049 * (1 - health);
@@ -906,7 +911,7 @@ Art.raidCity = (() => {
       const calm = v.feedback === 0,
         small = v.quality === "fast" || (v.software && v.quality !== "fine");
       terrain.userData.seaTime.value = calm ? 0 : t;
-      gate.step(t, calm);
+      gate.step(v.game.time ?? t, calm);
       smoke(small, calm, v.game.h || raid.door);
       dust.move(t, v.game.h || raid.door, small, calm);
     }

@@ -445,7 +445,7 @@ Art.raidPosts = (() => {
       swing: a,
       target: null,
     };
-    cycle(m, u, g.time, null, !v.feedback);
+    cycle(m, u, g.time ?? 0, null, !v.feedback);
     const body = Art.contours.actor(() => Art.parapet.soldier(m.model, movement(m)));
     const mesh = body.userData.hitSurface.draw;
     const shade = Art.shadow(0.782, 0.758, 0.757);
@@ -465,8 +465,10 @@ Art.raidPosts = (() => {
         body.visible = false;
         return;
       }
-      const t = g.time;
-      const flight = r.watch.flights.find((q) => q.u === u);
+      // A pre-battle street survey has a paid roster but no live clock
+      // or attack queue. Never invent patrol shots in this state.
+      const t = g.time ?? 0;
+      const flight = r.watch?.flights.find((q) => q.u === u);
       const active = u.draw > 0 || !!flight || t - u.last < 2.839;
       // No per-vertex work for covered or off-screen posts. At rest
       // only a breathing cycle remains, sampled at a lower frequency.
@@ -502,5 +504,157 @@ Art.raidPosts = (() => {
       for (const { u, paint } of posts) paint(bits[u.i + 1] > 0.36, frustum, !!v.frozen);
     };
   }
-  return { gallery, furl, duty };
+
+  // The shieldmen work from the inside of the granary. Each man has
+  // a dedicated shoe bolted to the coping. A ready shield sits high
+  // with its blue boss lit. After a real catch the keeper withdraws it
+  // behind the sill for the rest of that man's personal recovery.
+  function pavise(leaf, raid, id, index, count) {
+    const w = min(0.94, 3.24 / count);
+    const x = count === 1 ? 0.597 : (index - (count - 1) * 0.5) * min(1.143, 1.898 / (count - 1));
+    const sill = 1.847 - 0.033 * floor(abs(x) / 0.229) ** 2;
+    const plate = new Form(),
+      anchor = new Form(),
+      light = new Form();
+    const blue = alloy(0x20528a),
+      leather = alloy(0x704633);
+    const corners = [
+      [0, -0.482],
+      [0.177, -0.309],
+      [0.244, 0.229],
+      [0.168, 0.284],
+      [0, 0.346],
+    ];
+    const crest = (d, px, py) => [d * px, py, 0.208 - 0.362 * px];
+    for (const d of sides) {
+      // Curved ash board, fold-over edging, hand-sewn strap and paired
+      // haft stops, with the same navy enamel as the breakwater shield.
+      for (let i = 1; i < corners.length; i++) {
+        const [a, b] = corners[i - 1],
+          [c, e] = corners[i];
+        const p = crest(d, a, b),
+          q = crest(d, c, e);
+        const r = p.slice(),
+          s = q.slice();
+        r[2] -= 0.046;
+        s[2] -= 0.046;
+        const panel = [p, q];
+        if (a > 0) panel.unshift(crest(0, 0, b));
+        if (c > 0) panel.push(crest(0, 0, e));
+        if (d < 0) panel.reverse();
+        plate.face(blue, panel);
+        plate.face(
+          iron,
+          panel
+            .slice()
+            .reverse()
+            .map(([x, y, z]) => [x, y, z - 0.046]),
+        );
+        plate.face(iron, [r, p, q, s]);
+        plate.beam(brass, p, q, 0.025);
+        plate.rock(steel, ...p, 0.035, 0.039, 0.041);
+      }
+      plate.beam(bright, [0, -0.211, 0.219], [d * 0.165, 0.135, 0.155], 0.022);
+      plate.beam(bright, [d * 0.165, 0.135, 0.155], [d * 0.064, 0.089, 0.19], 0.022);
+      for (let j = 0; j < 4; j++)
+        plate.rock(brass, d * (0.198 - 0.013 * j), 0.162 - 0.114 * j, 0.139 + 0.005 * j, 0.021, 0.021, 0.023);
+      const px = d * 0.097;
+      anchor.box(iron, px, -0.146, 0.096, 0.042, 0.454, 0.063);
+      for (const y of [-0.231, -0.049]) {
+        anchor.box(brass, px, y, 0.119, 0.081, 0.041, 0.067);
+        anchor.rock(steel, px, y, 0.151, 0.029, 0.029, 0.029);
+      }
+      plate.box(leather, px, -0.089, 0.065, 0.051, 0.43, 0.036);
+      plate.box(brass, px, -0.058, 0.081, 0.067, 0.041, 0.027);
+    }
+    plate.rod(iron, 0, -0.013, 0.212, 0.196, 0.066, 0.196, pi / 2);
+    plate.hoop(brass, 0, -0.013, 0.25, 0.103, 0.019);
+    plate.rock(alloy(0x182332), 0, -0.013, 0.253, 0.177, 0.177, 0.081);
+    const ready = lit(0x65daff);
+    light.rock(ready, 0, -0.013, 0.267, 0.154, 0.153, 0.09);
+    for (const d of sides) light.beam(ready, [0, 0.267, 0.216], [d * 0.134, 0.196, 0.166], 0.019);
+    plate.box(brass, 0, 0.274, 0.136, 0.313, 0.041, 0.048);
+    plate.box(iron, 0, 0.117, 0.105, 0.081, 0.326, 0.073);
+    // A rolled leather grip is visible over the coping from the rear.
+    plate.rod(leather, 0, 0.164, 0.052, 0.051, 0.204, 0.051, 0, 0, pi / 2);
+    for (let j = -1; j <= 1; j++) plate.hoop(brass, j * 0.042, 0.164, 0.052, 0.027, 0.006, 0, pi / 2);
+    const socket = anchor.bake(),
+      board = plate.bake(),
+      gem = light.bake();
+    board.name = "Shield catch · " + id;
+    gem.name = "Shield boss · " + id;
+    board.userData.officer = id;
+    socket.position.set(x, sill, -0.123);
+    // Narrow the row for a full shield watch. Keep its depth fixed so
+    // even the smallest rim travels clear of the oak and hinge straps.
+    socket.scale.set(w, w, 1);
+    board.add(gem);
+    socket.add(board);
+    leaf.add(socket);
+    return (t, calm, whole) => {
+      socket.visible = whole;
+      if (!whole) return;
+      const wait = max(0, (raid.watch?.shields[index] ?? 0) - t);
+      const age = FrostGatewatch.roles[2].period - wait;
+      const struck = wait > 0 && age < 0.454;
+      const kick = calm ? 0 : ease(age / 0.081) * (1 - ease((age - 0.081) / 0.371));
+      const held = 1 - ease(wait / 0.482);
+      const rise = calm ? held : max(held, 1 - ease((age - 0.119) / 0.392));
+      board.position.y = -0.086 + 0.232 * rise + 0.136 * kick;
+      board.rotation.x = 0.091 * kick;
+      board.rotation.z = (index % 2 ? 1 : -1) * 0.094 * kick;
+      gem.visible = !wait || struck;
+      gem.scale.set(1 + 0.099 * kick, 1 + 0.099 * kick, 1);
+    };
+  }
+  function shields(leaf, raid) {
+    const roster = raid.crew?.[2] || [];
+    const crew = roster.map((id, i) => pavise(leaf, raid, id, i, roster.length));
+    return (t, calm, whole) => {
+      for (const move of crew) move(t, calm, whole);
+    };
+  }
+  // Extra joiners really add a pair of through-bolts to the repair.
+  // The handle and collar turn as one; the screw itself advances
+  // through the keyed guide until its foot bites the timber.
+  function clamps(wood, at, n, crew = []) {
+    const work = crew.slice(0, 2).map((id, i) => {
+      const k = i ? (n ? 0.672 : 0.74) : 0.267;
+      const [x, y, z] = at(k, 1, 0, 0.072);
+      const tilt = n ? -0.704 : 0;
+      for (const d of sides) {
+        wood.box(iron, ...at(k, d, 0, 0.041), 0.113, 0.264, 0.036, 0, 0, tilt);
+        wood.rod(brass, ...at(k, d, 0, 0.069), 0.166, 0.067, 0.166, pi / 2);
+        wood.rod(iron, ...at(k, d, 0, 0.103), 0.106, 0.04, 0.106, pi / 2);
+      }
+      const dog = new Form(),
+        mark = new Form();
+      dog.rod(steel, 0, 0, -0.036, 0.054, 0.143, 0.054, pi / 2);
+      dog.rod(brass, 0, 0, 0.016, 0.117, 0.068, 0.117, pi / 2);
+      dog.rod(iron, 0, 0, 0.062, 0.041, 0.284, 0.041, 0, 0, pi / 2);
+      for (const d of sides) {
+        dog.rock(brass, d * 0.139, 0, 0.062, 0.068, 0.066, 0.067);
+        dog.rod(brass, d * 0.087, 0, 0.062, 0.055, 0.02, 0.055, 0, 0, pi / 2);
+      }
+      mark.box(lit(0xffc37a), 0, 0, 0.083, 0.197, 0.022, 0.014);
+      mark.rock(lit(0xffefac), 0, 0, 0.087, 0.051, 0.051, 0.025);
+      const handle = dog.bake(),
+        warming = mark.bake();
+      handle.add(warming);
+      handle.name = "Joiner screw · " + n + " · " + id;
+      handle.userData.officer = id;
+      wood.group.add(handle);
+      return (age, calm) => {
+        const t = clamp((age - 0.311 - 0.165 * i) / 3.562);
+        const turn = (floor(t * 4) + ease((t * 4) % 1)) * 0.25;
+        handle.position.set(x, y, z + 0.099 - 0.057 * turn);
+        handle.rotation.z = tilt + (i ? -1 : 1) * pi * (2.5 * turn - 0.5);
+        warming.visible = !calm && t < 1;
+      };
+    });
+    return (age, calm) => {
+      for (const advance of work) advance(age, calm);
+    };
+  }
+  return { gallery, furl, duty, shields, clamps };
 })();
