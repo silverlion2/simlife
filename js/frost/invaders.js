@@ -195,7 +195,7 @@ Art.invaders = (() => {
     const dz = event?.vz ?? (e.z - (event?.z ?? e.z));
     const bearing = hypot(dx, dz) > 0.003 ? Math.atan2(dx, dz) : e.yaw + PI + (e.id % 2 ? 0.351 : -0.351);
     const side = sin(bearing - e.yaw), local = abs(side) < 0.138 ? 0 : -Math.sign(side);
-    const fire = event?.source === "fire";
+    const fire = event?.source === "fire" || event?.source === "oil";
     const force = (feedback ? 1 : 0.29) * clamp(0.58 + 1.41 * sqrt((event?.n || 1) / max(1, e.max)), 0.51, 1.711);
     const point = { push: bearing, speed: force, mass: e.kind === 2 ? 2.41 : 1.057,
       vertical: event?.vy == null ? (fire ? 0.43 : -0.32) : event.vy / hypot(1, event.vy), elastic: 0.287 };
@@ -503,8 +503,8 @@ Art.invaders = (() => {
     const push = V(p.vx || 0, 0, p.vz || 0);
     const near = m.zoom;
     if (p.kind === "wound") {
-      const spark = p.source === "fire" ? 0xff8b37 : p.source === "bolt" ? 0xcefbff : 0xffd397;
-      const secondary = p.source === "shell" || p.source === "fire" || p.source === "order";
+      const spark = p.source === "fire" || p.source === "oil" ? 0xff8b37 : p.source === "bolt" ? 0xcefbff : 0xffd397;
+      const secondary = p.source === "shell" || p.source === "fire" || p.source === "oil" || p.source === "order";
       // Avoid adding a second fireball per victim of a single broadside.
       if (age < 0.165) ball(m, point, near * (secondary ? 0.31 : 0.61), spark, (1 - age / 0.165) * 1.533);
       if (showers < 9) debris(m, point, push, age, p.id, secondary ? 2 : 6, true, secondary ? 0.67 : 1);
@@ -515,6 +515,10 @@ Art.invaders = (() => {
       ball(m, point, size, 0xfff4a8, strength * 1.72);
       smoke(m, point, age, p.id, true);
       debris(m, point, push, age, p.id, 15, true, 1.53);
+    } else if (p.kind === "block" && age < 0.201) {
+      const pulse = 1 - age / 0.201;
+      ball(m, point, 0.295, 0xffedb7, pulse * pulse * (m.feedback ? 1.67 : 0.51));
+      debris(m, point, push, age, p.id, 4, true, 0.61);
     } else if (p.kind === "knock" && age < 0.414) {
       const k = age / 0.414, h = (p.radius || 2.3) * 2.18 * (1 - (1 - k) ** 2);
       const center = point.clone();

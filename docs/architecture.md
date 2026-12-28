@@ -982,3 +982,11 @@ F9 在守闸战报里加一条可选的 `wall.winter` 数据，逐车保存行�
 FrostSallyGround 用南堤已提交地块的占用表构造每个建筑唯一的受击体。大建筑的所有格子引用同一座建筑。反向最短路按敌种、道路、地形、建筑的剩余耐久和突破时间给各个登陆点找路。守军移动只能经过自己能走的格子，墙顶和塔上是明确的驻点。战斗状态与建城图纸隔离，实际场景沿用当前南堤的正交相机、深度缓存与原始建筑。结算按战役实例写回，旧档无这一字段时保持原样。
 
 FrostSallyCharter 复用既有的旧城规划票据和治城令日结。粮仓防线与仅补城防两种方案都生成可撤销的普通建筑指令，价款与供给在施工时重算。FrostSallyDesk 在南堤相机上切换居民与守军，收兵时先释放战斗对象和临时索引，再将市民放回街道。守城计时使用固定的 1/60 秒步长，横版远征继续在原有城市日结中运行。失焦暂停，活跃战场不会写入存档。可选字段 `civic.sally` 记录三关胜场、无破口次数与最快毫秒数，读旧档时无需初始化。开战、重试和保存在同一场景内分别验证战场归属、出库和首胜港印。
+
+### Frost Harbor ordnance
+
+Use borough kind 19 for staffed roadside workshops. The shared prepaid queue and magazine belong to the optional civic engine record. Daily production must run through the same detached settlement projection as other workshops. A siege snapshots staffed sites, updates their road connections as fortifications change and consumes ammunition at the command boundary. Trajectories, timed effects and device cooldowns live in the fixed-step battle. Three.js reads that state, including the launch geometry, without owning the simulation.
+
+The magazine reserves up to twelve finished rounds per kind, counting prepaid lots, in a six-place queue. The bound receipt is rejected after any day, plan or relevant stock change. Every lot checks its own refund and work status. Per-shift work is one, two or three units in priority order, then street distance and site number. Shift projections deep-copy the outstanding jobs. Deliveries replenish a running battle without moving any unit while paused.
+
+An intact foundry keeps its original watch crew until the next sortie. Rebuild the street graph on structural loss. Re-evaluate remaining flight segments when an obstruction changes. The counterweight solver shares a launch point, release tangent, gravity and clock with the art rig. A shot which has left a destroyed engine stays airborne. A valid command spends exactly one round even if the operator retreats. Ordinary watchmen, oil fields and restraint effects resolve on the same simulation ticks.

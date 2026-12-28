@@ -320,9 +320,18 @@ test("Ordinary walls and crossfire decide the second defence, followed by repeat
   assert.deepEqual(c.sally, old);
   assert.equal(S.create(g, 3), null);
   build(g, [B.place(26, 16), B.place(27, 18), B.place(10, 16), B.place(6, 16)]);
-  const strong = play(g, S.create(g, 2), { order: cast, step: 0.25 });
+  const strong = S.create(g, 2);
+  assert.equal(strong.towers, 2);
+  play(g, strong, { order: cast, step: 0.25 });
   assert.equal(strong.phase, "won");
-  assert(strong.core.hp > 0 && strong.kills === 15 && strong.towers > 1);
+  assert(strong.core.hp > 0 && strong.kills === 15);
+  assert.equal(strong.towers,strong.sites.filter(p=>p.active&&p.hp>0).length);
+  for(const t of strong.sites.filter(p=>p.k===18&&!p.hp))assert(strong.scars.some(q=>q.at===t.at));
+  assert(M.equip(g,4,0));
+  const cross = play(g, S.create(g,2),{order:cast,step:.25});
+  assert.equal(cross.phase,"won");
+  assert(cross.towers===2&&cross.scars.length===0);
+  assert(cross.time<strong.time);
   assert(S.create(g, 3));
 });
 test("A six-billet city can complete every difficulty with the wages, powers and real fortifications it has built", () => {

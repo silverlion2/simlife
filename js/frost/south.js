@@ -119,7 +119,8 @@ const FrostSouth = (() => {
     d.dialog = name;
     d.hover = -1;
     d.preview = null;
-    if (name === "goods" || name === "confirm") inspect(d);
+    if(name!=="yard") d.yardNote=null;
+    if (name === "goods" || name === "confirm" || name === "yard") inspect(d);
     if (name === "confirm") d.estimate = d.q;
     ui.render(d);
   }
@@ -127,7 +128,7 @@ const FrostSouth = (() => {
     clear(d);
     if (B.land(at)) {
       d.selected = d.net.cells[at]?.at ?? at;
-      if (B.curtain.fort(d.net.cells[at])) d.tab = 4;
+      if (B.curtain.fort(d.net.cells[at]) || d.net.cells[at]?.k === 19) d.tab = 4;
       if (dispatch?.from === d.selected) d.dispatch = Art.procession.trace(d.work, dispatch);
       else if (dispatch?.to === d.selected && d.net.cells[d.selected]?.k === 1) d.path = dispatch.k;
       if (zoom) S.focus(d, d.selected, true);
@@ -375,6 +376,8 @@ const FrostSouth = (() => {
     }
     d.dialog = "";
     d.estimate = null;
+    const opening = d.yardDraft && d.history.includes(d.yardDraft);
+    d.yardDraft = null;
     const enlist = d.sallyDraft && d.history.includes(d.sallyDraft);
     d.sallyDraft = null;
     d.history.length = d.futureOps.length = 0;
@@ -382,8 +385,10 @@ const FrostSouth = (() => {
     const saved = d.api.save();
     d.api.chime();
     update(d, true);
-    if (saved) d.api.say("南堤施工完成 · 已开市");
+    if (saved && opening) d.yardNote={day:g.s.civic.day,text:"军械坊已落成"};
+    else if(saved) d.api.say("南堤施工完成 · 已开市");
     if (d.destination) done(d);
+    else if (opening) dialog(d, "yard");
     else if (enlist) dialog(d, "sally");
   }
   function act(d, code) {
@@ -411,6 +416,39 @@ const FrostSouth = (() => {
         return requestExit(d, "civic");
       case "edict":
         return requestExit(d, "edict");
+      case "yard":
+        return dialog(d, "yard");
+      case "yardView":
+        if (d.dialog !== "yard" || d.net.cells[n]?.k !== 19) return;
+        dialog(d, "");
+        return select(d, n, true);
+      case "yardPlan": {
+        if (d.dialog !== "yard" || d.q.changed) return;
+        const ops = FrostSally.ground.yardPlan(g.s);
+        if (!ops.length) return;
+        clear(d);
+        d.tab = 4;
+        dialog(d, "");
+        if(stage(d, ops,ops.at(-1).at)){
+          S.focus(d,d.selected,true);
+          d.yardDraft=d.history.at(-1);
+          d.api.say("新址已放入图纸 · 按 Enter 核对费用");
+        }
+        return;
+      }
+      case "lot": {
+        if (d.dialog !== "yard" || d.q.changed) return;
+        const order = d.chits?.get(n);
+        if(!order || !B.engine.commit(g,order)){
+          d.api.say("工单或库存已变化，请重新核对");
+          return dialog(d,"yard");
+        }
+        const saved=d.api.save();
+        d.api.chime();
+        if(saved)d.yardNote={day:g.s.civic.day,text:B.engine.plans[order.kind].name+(order.remove<0?" · 已排入工单":" · 材料已退回")};
+        update(d,true);
+        return;
+      }
       case "sally":
         return dialog(d, "sally");
       case "enlist":
@@ -630,6 +668,8 @@ const FrostSouth = (() => {
     if (e.repeat) return;
     if (d.dialog) {
       if (k === "Escape" || k === "F6") act(d, "dismiss");
+      else if (k === "KeyP" && d.dialog === "sally") act(d,"yard");
+      else if (k === "F5" && d.dialog === "yard") act(d,"sally");
       else if (k === "Enter" && d.dialog === "confirm") act(d, "build");
       return;
     }
@@ -657,6 +697,7 @@ const FrostSouth = (() => {
       F6: "exit",
       F4: "bastion",
       F5: "sally",
+      KeyP: "yard",
       KeyJ: "walk",
       Escape: "back",
       F1: "help",
@@ -704,7 +745,7 @@ const FrostSouth = (() => {
     } else if (d.stockKey !== stockKey(s)) {
       d.stockKey = stockKey(s);
       d.q.afford = cost(d.q).every((n, i) => n <= s.stock[i]);
-      if (d.dialog === "goods" || d.dialog === "confirm") inspect(d);
+      if (d.dialog === "goods" || d.dialog === "confirm" || d.dialog === "yard") inspect(d);
       // Current stock can cross the affordability threshold while the
       // cart count, road coverage and home assignments are unchanged.
       ui.render(d, d.dialog ? "" : "stock");

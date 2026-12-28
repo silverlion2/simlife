@@ -31,6 +31,7 @@ Art.survey = (() => {
     [3.49], // 城墙
     [7.61, 7.61], // 城门
     [7.78], // 烽塔
+    [8.5, 8.5, 8.5], // 军械坊
   ];
   const crown = (t) => heights[t.k][t.k === 1 ? B.grade(t.h) : t.l - 1];
   const clamp = (x, l, h) => Math.max(l, Math.min(x, h));
@@ -93,6 +94,7 @@ Art.survey = (() => {
   }
   function exit(d) {
     const { view: v, base } = d;
+    Art.hammers?.drop(d);
     for (const o of [d.ghost, d.docks, d.life]) if (o) Art.release(o);
     d.cache?.dispose();
     if (base.ocean) {
@@ -747,6 +749,8 @@ Art.survey = (() => {
         const size = d.backSize ?? gl.getDrawingBufferSize(new T.Vector2());
         const key = d.frameKey + "/" + size.x + "x" + size.y;
         const moving = d.moving ?? [d.life, ...d.docks.userData.mills.values()];
+        if (d.sally && !d.moving && d.docks.userData.trebuchets)
+          moving.push(...d.docks.userData.trebuchets.values());
         const lights = scene.children.filter((o) => o.isLight);
         const oldTarget = gl.getRenderTarget(),
           clear = gl.autoClear,
@@ -814,6 +818,7 @@ Art.survey = (() => {
       const step = Math.max(0, battle.r.time - battle.paintTime);
       battle.paintTime = battle.r.time;
       Art.breaches.step(d, battle.r, step);
+      Art.trebuchet?.step(d, battle.r, step);
       Art.watchfire?.step(v, d);
       Art.pennon.step(d, battle.r, step);
       Art.invaders.step(d, battle.r, step);
@@ -821,6 +826,7 @@ Art.survey = (() => {
     } else {
       Art.watchfire?.step(v, d);
       d.life.userData.advance(dt, v.t, d.camera, d.docks);
+      Art.hammers?.step(d, dt, v);
     }
     v.seaTime.value = v.t;
     if (v.gate) v.gate.userData.spin(v.t);

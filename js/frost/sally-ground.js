@@ -3,6 +3,7 @@
 // outflanked, but the second cell of a kiln never counts as a second kiln.
 const FrostSallyGround = (() => {
   const B = typeof module !== "undefined" ? require("./borough") : FrostBorough;
+  const Cover = typeof module !== "undefined" ? require("./sally-cover") : FrostSallyCover;
   const { min, max, abs, hypot } = Math;
   const { ground, around, options, xy, index, size, point, gate, cell } = B;
   const fort = B.curtain;
@@ -108,6 +109,11 @@ const FrostSallyGround = (() => {
       p.supplied = !!(p.hp && p.post && net.fort && net.fort.source[p.at] >= 0);
       p.active = p.supplied && p.k === 18;
       if (p.active) n++;
+    }
+    r.cover = Cover.solids(r.sites, net.fort?.joins);
+    for (const gun of r.guns || []) {
+      const site = net.by.get(gun.at);
+      gun.online = !!(gun.team && site?.linked);
     }
     r.towers = n;
     r.revision++;
@@ -330,6 +336,58 @@ const FrostSallyGround = (() => {
     if (q.error || !q.changed) return [];
     return ops;
   }
+  // Propose the shortest empty spur to a 2x2 yard. Prefer coverage of
+  // all three approaches and keep the bridge outside the engine's dead
+  // zone. Every operation is editable and goes through a normal quote.
+  function yardPlan(s) {
+    if (s.buildings[0].level < B.types[19].hall) return [];
+    const net = B.network((s.civic.south || B.initial()).tiles);
+    const lower = shore.map(point);
+    let best = [],
+      price = Infinity;
+    for (const at of ground) {
+      const taken = B.footprint(at, 19, 0);
+      if (!taken || taken.length !== 4 || taken.some((i) => i < 0 || net.cells[i])) continue;
+      const seen = new Set(taken),
+        queue = taken.map((i) => [i]);
+      let road = /** @type {number[]|null} */ (null);
+      for (let i = 0; i < queue.length && !road; i++) {
+        const path = queue[i];
+        for (const j of options[path[path.length - 1]]) {
+          if (seen.has(j)) continue;
+          seen.add(j);
+          if (net.bridge.cost[j] < 32767) {
+            road = [...path, j];
+            break;
+          }
+          if (!net.cells[j]) queue.push([...path, j]);
+        }
+      }
+      if (!road) continue;
+      const a = point(at),
+        p = { x: a.x + cell * 0.5, z: a.z + cell * 0.5 };
+      const worst = Math.max(...lower.map((q) => length(p, q)));
+      const score =
+        (road.length - 2) * 3.5 +
+        max(0, worst - 37) * 1.8 +
+        max(0, 11 - length(p, home)) * 1.65 +
+        worst * 0.14 +
+        length(p, home) * 0.12;
+      if (score >= price) continue;
+      const face = road[1] - road[0];
+      const r = face === B.width ? 0 : face === 1 ? 1 : face === -1 ? 3 : 2;
+      const ops = road
+        .slice(1, -1)
+        .reverse()
+        .map((i) => B.place(i));
+      ops.push(B.place(at, 19, r));
+      const q = B.quote(s, ops);
+      if (q.error || !q.changed || !B.network(q.tiles).by.get(at)?.linked) continue;
+      best = ops;
+      price = score;
+    }
+    return best;
+  }
   function gatePlan(s) {
     const tiles = (s.civic.south || B.initial()).tiles,
       net = B.network(tiles),
@@ -412,6 +470,7 @@ const FrostSallyGround = (() => {
     station,
     stand,
     face,
+    yardPlan,
     gatePlan,
     quarterPlan,
   };

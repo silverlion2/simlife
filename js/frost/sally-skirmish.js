@@ -6,6 +6,8 @@ const FrostSallySkirmish = (() => {
   const B = typeof module !== "undefined" ? require("./borough") : FrostBorough;
   const D = typeof module !== "undefined" ? require("./sally-ground") : FrostSallyGround;
   const { min, max, hypot, abs, sin, cos, round, atan2 } = Math;
+  const bombard = typeof module !== "undefined" ? require("./bombard") : FrostBombard;
+  const Cover = typeof module !== "undefined" ? require("./sally-cover") : FrostSallyCover;
   const eps = 1e-7,
     gravity = 20.8;
   const heroStats = [
@@ -198,6 +200,8 @@ const FrostSallySkirmish = (() => {
       wave: r.wave,
       stamp: q.stamp,
       noProgress: 0,
+      rounds: 0,
+      shift: 0,
     };
     p.yaw = towards(p, B.point(q.at));
     r.foes.push(p);
@@ -264,7 +268,7 @@ const FrostSallySkirmish = (() => {
   }
   function hurt(r, t, damage, source, u, shot = /** @type {any} */ (null)) {
     if (!t?.hp || r.phase !== "live") return;
-    let n = damage;
+    let n = monster(t) && t.snared ? damage * 1.3 : damage;
     if (t.side === "guard") {
       if (t.role === 2) n *= source === "shell" ? 0.596 : 0.76;
       if (t.y > 1.5) n *= 0.78;
@@ -296,7 +300,7 @@ const FrostSallySkirmish = (() => {
     idle(t);
     if (monster(t)) {
       r.kills++;
-      if (u?.side === "guard") u.kills++;
+      if (u?.side === "guard" || u?.fired) u.kills++;
     } else {
       r.casualties++;
       t.path = [];
@@ -312,14 +316,18 @@ const FrostSallySkirmish = (() => {
     );
     return { ...B.point(ref), y: h };
   }
-  function aim(u, target, kind) {
+  function aim(u, target, kind, lob = false) {
     const p = hitSpot(target, u),
       delta = D.length(u, p);
     const srcY = u.side === "place" ? 6.48 : u.y + 1.467;
     const flight =
       kind === "shell"
-        ? max(0.48, min(0.88, delta / 16))
-        : max(0.113, delta / (kind === "fire" ? 23.7 : 27.7));
+        ? lob
+          ? min(1.55, max(1.095, delta / 13 + 0.5))
+          : max(0.48, min(0.88, delta / 16))
+        : kind === "fire"
+          ? max(0.39, delta / 21 + 0.173)
+          : max(0.113, delta / 27.7);
     if (kind !== "shell" && target.vx != null) {
       const horizon = min(0.53, flight);
       p.x += target.vx * horizon;
@@ -335,9 +343,9 @@ const FrostSallySkirmish = (() => {
         pitch = -atan2(p.y - (u.y + h) + 0.5 * gravity * flight * flight, max(0.5, horizontal - front));
       }
     }
-    return { ...p, flight, pitch };
+    return { ...p, flight, pitch, lob };
   }
-  function launch(r, u, kind, goal, damage) {
+  function line(u, kind, goal) {
     const { x, y, z, pitch, flight } = goal;
     const yaw = towards(u, goal);
     const dist =
@@ -350,11 +358,10 @@ const FrostSallySkirmish = (() => {
         : kind === "bolt"
           ? u.y + 1.467 + 0.916 * sin(pitch)
           : 6.48;
-    const q = {
-      id: r.serial++,
+    return {
+      origin: u.post >= 0 && u.side === "guard" ? u.post : -1,
       kind,
       source: u,
-      damage,
       age: 0,
       gravity,
       flight,
@@ -366,12 +373,27 @@ const FrostSallySkirmish = (() => {
       vz: (z - b) / flight,
       goal: { x, y, z },
     };
+  }
+  function launch(r, u, kind, goal, damage) {
+    const yaw = towards(u, goal);
+    const q = Cover.trace(r, { ...line(u, kind, goal), id: r.serial++, damage });
+    if (kind === "shell") {
+      u.rounds++;
+      if (!(u.rounds % 3)) u.shift = 1.84;
+    }
     r.shots.push(q);
     const flare = event(r, u, "launch", damage, kind);
-    Object.assign(flare, { x: a, y: h, z: b, vx: sin(yaw), vz: cos(yaw) });
+    Object.assign(flare, { x: q.x, y: q.y, z: q.z, vx: sin(yaw), vz: cos(yaw), lob: !!goal.lob });
   }
   function landShot(r, p) {
-    const q = p.goal;
+    const q = p.impact || p.goal;
+    if (p.impact && p.kind !== "shell") {
+      const s = r.by.get(q.at);
+      if (s) s.stopped = (s.stopped || 0) + 1;
+      r.blocked++;
+      event(r, q, "block", 1, p.kind, p.source);
+      return;
+    }
     if (p.kind === "shell") {
       event(r, q, "burst", p.damage, "shell", p.source);
       const hit = new Set();
@@ -380,7 +402,7 @@ const FrostSallySkirmish = (() => {
         const d = min(...s.list.map((i) => D.length(B.point(i), q)));
         if (d > 3.81) continue;
         hit.add(s);
-        hurt(r, s, p.damage * (d < 1.93 ? 1 : 0.34), "shell", p.source);
+        hurt(r, s, p.damage * (q.at === s.at || d < 1.93 ? 1 : 0.34), "shell", p.source);
       }
       for (const u of r.guards) if (u.hp && D.length(u, q) < 2.86) hurt(r, u, p.damage, "shell", p.source);
     } else if (p.kind === "fire") {
@@ -401,28 +423,40 @@ const FrostSallySkirmish = (() => {
   }
   function shots(r, dt) {
     for (const p of r.shots) {
-      const step = min(dt, p.flight - p.age);
+      if (p.revision !== r.revision) Cover.trace(r, p);
+      const step = min(dt, max(0, p.until - p.age));
       p.x += p.vx * step;
       p.z += p.vz * step;
       p.y += p.vy * step - p.gravity * step * step * 0.5;
       p.vy -= p.gravity * step;
       p.age += step;
-      if (p.age + eps >= p.flight) landShot(r, p);
+      if (p.age + eps >= p.until) landShot(r, p);
     }
-    r.shots = r.shots.filter((p) => p.age + eps < p.flight);
+    r.shots = r.shots.filter((p) => p.age + eps < p.until);
   }
   function strike(r, u, target, special = 0) {
     const foe = monster(u),
       stats = foe ? enemyStats[u.kind] : heroStats[u.role];
     const heal = !foe && u.role === 1 && target.side !== "foe";
     const kind = heal ? "repair" : foe ? (u.kind === 1 ? "shoot" : "strike") : !u.role ? "shoot" : "strike";
-    const goal = kind === "shoot" ? aim(u, target, foe ? "shell" : "bolt") : hitSpot(target, u);
+    let goal = kind === "shoot" ? aim(u, target, foe ? "shell" : "bolt") : hitSpot(target, u);
+    let warning = null;
+    if (kind === "shoot" && foe) {
+      let forecast = Cover.trace(r, line(u, "shell", goal));
+      if (u.rounds % 3 === 2 || (forecast.impact && forecast.impact.at !== target.at)) {
+        goal = aim(u, target, "shell", true);
+        forecast = Cover.trace(r, line(u, "shell", goal));
+      }
+      warning = forecast.impact || goal;
+    }
     const a = {
       ...goal,
       kind,
       t: 0,
-      wind: stats.wind,
-      span: stats.span,
+      wind: goal.lob ? 1.25 : stats.wind,
+      span: goal.lob ? 1.72 : stats.span,
+      warning,
+      revision: r.revision,
       target,
       special,
       fired: false,
@@ -441,7 +475,11 @@ const FrostSallySkirmish = (() => {
       bow = a.kind === "shoot",
       stats = foe ? enemyStats[u.kind] : heroStats[u.role];
     if (!a.fired) {
-      if (!foe && (!t.hp || D.length(t, u) > reach(u) + 1.67)) {
+      if (bow && foe && a.revision !== r.revision) {
+        a.warning = Cover.trace(r, line(u, "shell", a)).impact || { x: a.x, y: a.y, z: a.z };
+        a.revision = r.revision;
+      }
+      if (!foe && (!t.hp || distance(u, t) > reach(u) + 1.67)) {
         u.action = null;
         u.clock = min(u.clock, 0.25);
         return;
@@ -548,19 +586,26 @@ const FrostSallySkirmish = (() => {
     }
   }
   const living = (e) => e.hp > 0;
+  const distance = (u, p) => (building(p) ? D.length(hitSpot(p, u), u) : D.length(p, u));
+  function covered(r, u, target) {
+    const kind = u.side === "place" ? "fire" : "bolt";
+    const shot = line(u, kind, aim(u, target, kind));
+    return !!Cover.intercept(r, shot, shot.flight);
+  }
   function aimGuard(r, u) {
     if (u.role === 1) {
       const options = r.sites.concat(r.guards);
       const p = closest(
         options,
-        (e) => e.hp && e.hp < e.max && e !== u && D.length(u, e) < reach(u),
-        (e) => (e.at === u.focus ? -2 : 0) + (e === r.core ? -0.3 : 0) + e.hp / e.max
+        (e) => e.hp && e.hp < e.max && e !== u && distance(u, e) < reach(u),
+        (e) =>
+          (e.at === (r.lots[u.focus]?.at ?? u.focus) ? -2 : 0) + (e === r.core ? -0.3 : 0) + e.hp / e.max
       );
       if (p) return p;
     }
     return closest(
       r.foes,
-      (e) => living(e) && D.length(e, u) <= reach(u) + threat(e),
+      (e) => living(e) && D.length(e, u) <= reach(u) + threat(e) && (u.role !== 0 || !covered(r, u, e)),
       (e) =>
         e.id === u.target
           ? -100
@@ -592,7 +637,7 @@ const FrostSallySkirmish = (() => {
     } else if (u.role === 1) {
       let changed = false;
       for (const p of r.sites.concat(r.guards)) {
-        if (D.length(u, p) <= 7.2 && repair(r, p, building(p) ? 48 : 29, u)) changed = true;
+        if (distance(u, p) <= 7.2 && repair(r, p, building(p) ? 48 : 29, u)) changed = true;
       }
       if (!changed) return false;
     } else {
@@ -615,7 +660,7 @@ const FrostSallySkirmish = (() => {
     if (!s.hp || !s.active || s.clock) return;
     const e = closest(
       r.foes,
-      (p) => p.hp && D.length(p, s) < 17.94,
+      (p) => p.hp && D.length(p, s) < 17.94 && !covered(r, s, p),
       (p) => D.length(p, s) + D.length(p, r.core) * 0.4
     );
     if (!e) return;
@@ -651,6 +696,12 @@ const FrostSallySkirmish = (() => {
       },
       (u) => D.length(e, u) - (u.role === 2 ? 5 : 0)
     );
+    // After a third actual release the shell carrier pushes forward,
+    // unless a nearby sentry or a solid next cell forces it to fire.
+    if (siege && e.shift > 0) {
+      if (!obstruction && (!near || D.length(e, near) > 3.72)) return null;
+      e.shift = 0;
+    }
     if (near) return near;
     if (siege) {
       return closest(
@@ -709,8 +760,9 @@ const FrostSallySkirmish = (() => {
     }
     e.next = at;
     const p = B.point(at),
-      speed = enemyStats[e.kind].speed / D.toll(r, at);
+      speed = (enemyStats[e.kind].speed * (e.snared ? (e.kind === 2 ? 0.52 : 0.28) : 1)) / D.toll(r, at);
     const arrived = advance(e, p, space(r, e, p, speed, dt), dt);
+    if (e.shift > 0) e.shift = max(0, e.shift - e.speed * dt);
     if (e.landing) {
       const t = min(1, max(0, (B.cell - D.length(p, e) - 0.45) / 1.31));
       e.y = -0.74 + (D.foot + 0.74) * t * t * (3 - 2 * t);
@@ -753,6 +805,7 @@ const FrostSallySkirmish = (() => {
     }
     for (const u of r.guards) old(u, dt);
     for (const e of r.foes) old(e, dt);
+    bombard.step(r, dt, event, hurt);
     for (const u of r.guards) defend(r, u, dt);
     for (const e of r.foes) raid(r, e, dt);
     shots(r, dt);
@@ -763,8 +816,14 @@ const FrostSallySkirmish = (() => {
       r.fields.clear();
     }
     if (r.clock >= 180) r.phase = "lost";
-    return r.phase === "live" && !r.waiting.length && !r.foes.some(living) && !r.shots.length;
+    return (
+      r.phase === "live" &&
+      !r.waiting.length &&
+      !r.foes.some(living) &&
+      !r.shots.length &&
+      !bombard.waiting(r)
+    );
   }
-  return { heroStats, enemyStats, reach, guard, turn, repair, order, assign, step, event };
+  return { bombard, heroStats, enemyStats, reach, guard, turn, repair, order, assign, step, event };
 })();
 if (typeof module !== "undefined") module.exports = FrostSallySkirmish;

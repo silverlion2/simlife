@@ -11,12 +11,16 @@ const FrostSallyAudio = (() => {
     "burst",
     "mend",
     "knock",
+    "block",
     "fall",
     "wave",
     "rest",
     "won",
     "lost",
     "launch",
+    "winch",
+    "sling",
+    "ordnance",
   ];
   function group(audio, bus) {
     const mix = audio.createGain();
@@ -61,6 +65,34 @@ const FrostSallyAudio = (() => {
           breath(369, 1234, 0.75, 0.26, 0.28);
           breath(1548, 437, 1.2, 0.447, 0.176, 0.091);
           break;
+        case "winch":
+          for (let i = 0; i < 4; i++) {
+            breath(1647, 832, 2.94, 0.053, 0.093, i * 0.11);
+            ring(297 - i * 15, 128, 0.086, 0.053, i * 0.11);
+          }
+          breath(481, 743, 4.8, 0.33, 0.102, 0.043);
+          break;
+        case "sling":
+          snap(0.47, 1.37);
+          ring(168, 39, 0.314, 0.14);
+          breath(493, 2371, 1.61, 0.395, 0.187, 0.009);
+          break;
+        case "ordnance":
+          if (e.n === 0) {
+            stone(1.74);
+            ring(157, 34, 0.426, 0.203);
+            for (let i = 0; i < 3; i++) breath(2026 - i * 221, 210, 1.31, 0.235, 0.127, 0.118 + i * 0.089);
+          } else if (e.n === 1) {
+            iron(0.03, 1.97);
+            breath(3798, 1419, 1.68, 0.14, 0.194);
+            ring(138, 45, 0.273, 0.118);
+            breath(1073, 139, 0.77, 1.064, 0.326, 0.048);
+          } else {
+            snap(0.83, 1.02);
+            breath(3374, 216, 0.91, 0.531, 0.227);
+            for (let i = 0; i < 4; i++) ring(502 + i * 92, 277, 0.138, 0.053, 0.057 * i);
+          }
+          break;
         case "launchbolt":
           snap(1.36, 1.03);
           breath(2086, 408, 2.6, 0.21, 0.067, 0.047);
@@ -89,6 +121,10 @@ const FrostSallyAudio = (() => {
           ring(85, 29, 0.624, 0.163);
           for (let i = 0; i < 5; i++)
             breath(1961 - i * 116, 103, 0.81, 0.369, 0.22 - i * 0.027, 0.106 * i + 0.062);
+          break;
+        case "block":
+          iron(0.029, 1.714);
+          stone(0.42);
           break;
         case "knock":
           iron(0.062, 0.766);

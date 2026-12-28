@@ -220,6 +220,7 @@ const FrostCivic = (() => {
       !edict.valid(s) ||
       !winter.valid(s) ||
       !sally.valid(s) ||
+      !borough.engine.valid(s) ||
       !saddlery.valid(s) ||
       !watch.valid(s, plots) ||
       !borough.valid(c.south, s.buildings[0].level, c.open) ||
@@ -622,6 +623,7 @@ const FrostCivic = (() => {
         ...s.civic,
         goods: s.civic.goods.slice(),
         edict: edict.clone(s.civic.edict),
+        ...(s.civic.engine && { engine: borough.engine.clone(s.civic.engine) }),
         ...(s.civic.winter && {winter: winter.clone(s.civic.winter)}),
         ...(s.civic.sally && {sally: sally.clone(s.civic.sally)}),
         watch: watch.clone(s.civic.watch),

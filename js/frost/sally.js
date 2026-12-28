@@ -88,8 +88,10 @@ const FrostSally = (() => {
     const s = game.s;
     if (!game.town || game.result || need(s, rank)) return null;
     const favor = s.civic.edict.favor;
+    const map = D.map(s);
     const r = {
-      ...D.map(s),
+      ...map,
+      ...K.bombard.init(s, map),
       rank,
       wave: 1,
       time: 0,
@@ -110,6 +112,7 @@ const FrostSally = (() => {
       waves: [],
       kills: 0,
       broken: 0,
+      blocked: 0,
       casualties: 0,
       restored: 0,
       stored: 0,
@@ -163,6 +166,9 @@ const FrostSally = (() => {
     if (!p || !K.turn(r, p)) return false;
     if (r.phase === "plan") plan(r);
     return true;
+  }
+  function fire(g, r, at, kind, x, z) {
+    return current(g, r) && r.phase === "live" && K.bombard.order(g.s, r, at, kind, x, z, K.event);
   }
   function supply(g, r) {
     if (!current(g, r) || !active(r) || r.medics >= 2 || !r.time) return false;
@@ -231,6 +237,7 @@ const FrostSally = (() => {
     }
     r.foes = [];
     r.shots = [];
+    K.bombard.reset(r);
     for (const u of r.guards) {
       if (!u.hp) {
         D.place(r, u);
@@ -252,8 +259,11 @@ const FrostSally = (() => {
     K.event(r, r.core, "rest", r.wave);
   }
   function tick(game, r, elapsed) {
-    if (!current(game, r) || r.phase !== "live" || r.paused || !(elapsed > 0) || !Number.isFinite(elapsed))
-      return 0;
+    if (!current(game, r)) return 0;
+    // Late deliveries from the civilian shift can replenish a paused siege.
+    const magazine = game.s.civic.engine;
+    if (r.guns.length && magazine) for (let i = 0; i < 3; i++) r.ammo[i] = magazine.bins[i];
+    if (r.phase !== "live" || r.paused || !(elapsed > 0) || !Number.isFinite(elapsed)) return 0;
     const dt = 1 / 60;
     r.stored += min(0.4, elapsed) * r.speed;
     let advanced = 0;
@@ -287,6 +297,7 @@ const FrostSally = (() => {
     special,
     target,
     turn,
+    fire,
     supply,
     relief,
     tick,

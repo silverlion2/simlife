@@ -142,7 +142,9 @@ const FrostSallyMarks = (() => {
     ctx.save();
     ctx.lineCap = ctx.lineJoin = "round";
     if (plan && d.pose.h > 15) routes(d, b, ctx, scale, tilt);
-    if (u?.hp && S.active(r)) {
+    if (r.guns.length)
+      FrostSallyBattery.paint(d, ctx, scale, tilt, { pt, ring, path, label, ground: A.ground });
+    if (u?.hp && S.active(r) && !(b.shell >= 0)) {
       if (!u.path.length && overview && d.pose.h > 15) {
         const a = pt(d, u);
         ctx.setLineDash([7, 6]);
@@ -187,9 +189,10 @@ const FrostSallyMarks = (() => {
     };
     for (const e of r.foes) {
       const a = e.action;
-      if (e.hp && a?.kind === "shoot" && !a.fired) danger(a, (0.48 * a.t) / a.wind);
+      if (e.hp && a?.kind === "shoot" && !a.fired) danger(a.warning || a, (0.48 * a.t) / a.wind);
     }
-    for (const q of r.shots) if (q.kind === "shell") danger(q.goal, 0.48 + (0.52 * q.age) / q.flight);
+    for (const q of r.shots)
+      if (q.kind === "shell") danger(q.impact || q.goal, 0.48 + (0.52 * q.age) / q.until);
     for (const t of r.sites) {
       if (!t.hp) continue;
       if (t === r.core) {
@@ -226,8 +229,14 @@ const FrostSallyMarks = (() => {
         ring(ctx, pt(d, e), max(9, scale * 1.35 * K.enemyStats[e.kind].radius), tilt, rose, 2, 0.06);
       p.y -= 6;
       health(ctx, p, e, e.stun ? blue : rose, e.kind === 2 ? 44 : 28, e.kind === 2 ? 5 : 3);
-      if (target || e.stun)
-        label(ctx, { x: p.x, y: p.y - 10 }, e.stun ? "眩晕" : K.enemyStats[e.kind].name, rose, false);
+      if (target || e.stun || e.snared)
+        label(
+          ctx,
+          { x: p.x, y: p.y - 10 },
+          e.stun ? "眩晕" : e.snared ? "缚网" : K.enemyStats[e.kind].name,
+          e.snared ? mint : rose,
+          false
+        );
     }
     for (const a of r.guards) {
       if (!a.hp) continue;

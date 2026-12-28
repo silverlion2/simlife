@@ -4,6 +4,7 @@
 const FrostSallyUI = (() => {
   const S = typeof module !== "undefined" ? require("./sally") : FrostSally;
   const B = typeof module !== "undefined" ? require("./borough") : FrostBorough;
+  const gunner = typeof module !== "undefined" ? require("./sally-battery") : FrostSallyBattery;
   const D = S.ground,
     K = S.war;
   const { round, max, min, ceil, floor } = Math;
@@ -53,8 +54,8 @@ const FrostSallyUI = (() => {
   // Keep whole URLs literal so the offline and single-page distributors
   // can substitute embedded WebP bytes without evaluating game code.
   const portraits = {
-    sentry: ["assets/frost/sentry-0.webp","assets/frost/sentry-1.webp","assets/frost/sentry-2.webp"],
-    invader: ["assets/frost/invader-0.webp","assets/frost/invader-1.webp","assets/frost/invader-2.webp"],
+    sentry: ["assets/frost/sentry-0.webp", "assets/frost/sentry-1.webp", "assets/frost/sentry-2.webp"],
+    invader: ["assets/frost/invader-0.webp", "assets/frost/invader-1.webp", "assets/frost/invader-2.webp"],
   };
   const card = (type, i, name, detail) =>
     `<div><img src="${portraits[type][i]}" alt=""><section><h4>${name}</h4><p>${detail}</p></section></div>`;
@@ -66,6 +67,7 @@ const FrostSallyUI = (() => {
       <div class="ss-guide">
       <section><h4>调度和集火</h4><p>${key("1–6")} 选卫，左键点地面或塔楼调动，点敌人锁定目标。右键也能下令。布防时可瞬间换位，开战后按实际街道行进。双击头像贴近观察。</p></section>
       <section><h4>闸门和补给</h4><p>${key("G")} 启闭选中的门。友方可穿过闭闸。烽塔连通桥头时自动发射火弹。每波后闸卫回复 42% 体力，建筑损伤保留至本局结束。</p></section>
+      <section><h4>军械坊 · 抛石机</h4><p>南堤按 P 排产。守城按 P 切换炮位，Z 石弹破招，X 火油留焰，N 绳网减速并增伤 30%。开战后选弹，左键瞄准地面下令，立刻出库。右键取消瞄准。</p></section>
       <section><h4>镜头与战术暂停</h4><p>${key("Space")} 暂停后可下令。WASD 或拖动平移，滚轮缩放，中键拖动环绕，Q E 转向，Home 查看全局，L 换光，H 隐藏界面，F 导出画面。</p></section>
       </div>`;
   }
@@ -126,12 +128,12 @@ const FrostSallyUI = (() => {
     return `<p class="ss-intro">${verdict}　${a?.record ? "最佳守城用时　" : ""}${r.time.toFixed(1)} 秒</p>
       <div class="ss-report"><span>击退 <b>${r.kills}</b></span><span>修补 <b>${r.restored}</b></span><span>倒地 <b>${r.casualties}</b></span><span>征粮 <b>${r.medics}</b></span></div>
       <table><thead><tr><th>攻势</th><th>用时</th><th>桥头耐久</th><th>破口</th></tr></thead><tbody>${lines}</tbody></table>
-      <div class="ss-roster">${tally}</div><p>${summary}${next || S.need(g.s, r.rank) ? "　下一班需" + (next || S.need(g.s, r.rank)) + "。" : ""}</p>
+      <div class="ss-roster">${tally}${gunner.summary(r)}</div><p>${summary}${next || S.need(g.s, r.rank) ? "　下一班需" + (next || S.need(g.s, r.rank)) + "。" : ""}</p>
       <footer>${btn("return", "返回图纸")}${btn("again:" + r.rank, "再守一次", "", "", !!S.need(g.s, r.rank))}
       ${won && r.rank < 3 ? btn("again:" + (r.rank + 1), S.fronts[r.rank].name + "　›", "", "ss-main", !!next) : btn("list", "重选关卡", "", "ss-main")}</footer>`;
   }
   const retreat = (r) => `<p class="ss-intro">离开第 ${r.wave} 波，回到南堤图纸？</p>
-    <p>本局进度将结束。城中建筑全部保留，已经征用的 ${r.medics} 份粮布照常出库。</p>
+    <p>本局进度将结束。城中建筑全部保留，已经征用的 ${r.medics} 份粮布${r.guns.length ? "和已下令的弹药" : ""}照常出库。</p>
     <footer>${btn("resume", "继续守城", "", "ss-main")}${btn("return", "撤回南堤")}</footer>`;
   function modal(g, b) {
     const mode = b.panel,
@@ -190,6 +192,7 @@ const FrostSallyUI = (() => {
           <div class="ss-brood" data-id="foes"></div>
           <div data-id="situ"></div>
         </aside>
+        ${gunner.setup(b, btn, key)}
         <aside class="ss-info" data-id="info"></aside>
         <div class="ss-toasts" role="status" aria-live="polite" data-id="note"></div>
         <section class="ss-bottom">
@@ -269,7 +272,9 @@ const FrostSallyUI = (() => {
                 ? "烽塔自动点火，弩卫可登台远射。"
                 : "供应线完整，可调弩卫上墙。"
               : "补给中断，无法登高。"
-            : "建筑会阻挡来敌。派木工到邻近街道抢修。";
+            : p.k === 19
+              ? "点选这座抛石机。开战后用 Z / X / N 选弹，左键下令。"
+              : "建筑会阻挡来敌。派木工到邻近街道抢修。";
     return "<b>" + B.address(p.at) + "　" + name + "　" + p.hp + " / " + p.max + "</b><p>" + text + "</p>";
   }
   function update(d, force = false) {
@@ -343,15 +348,19 @@ const FrostSallyUI = (() => {
         .join("")
     );
     put("situ", "<span>烽塔 " + r.towers + "　·　破口 " + r.broken + "</span>");
-    put("info", hint(b));
+    gunner.update(b, put, over);
+    put("info", b.shell >= 0 ? "" : hint(b));
     put("note", b.alert?.until > cur ? b.alert.text : "");
     put(
       "tips",
       over
         ? "可点战报里的地块回到图纸"
-        : plan
-          ? "数字键选人　·　点地面调位，点墙塔登高　·　空格迎敌　·　F1 手册"
-          : "点敌人集火　·　空格暂停下令　·　滚轮缩放　·　WASD 平移　·　H 隐藏界面"
+        : b.shell >= 0
+          ? (plan ? "布防测距 · 按空格开战　" : "左键下令即消耗 1 发　") +
+            "·　虚线估计敌人走位　·　右键取消"
+          : plan
+            ? "数字键选人　·　点地面调位，点墙塔登高　·　空格迎敌　·　F1 手册"
+            : "点敌人集火　·　空格暂停下令　·　滚轮缩放　·　WASD 平移　·　H 隐藏界面"
     );
     for (const a of r.guards) {
       const button = b.actions.get("pick:" + a.id);

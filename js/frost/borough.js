@@ -2,6 +2,7 @@
 // South Embankment is part of Frost Harbor. Its workers, shared warehouses,
 // dues and patrols advance only at the old city's settlement boundary.
 const FrostBorough = (() => {
+  const engine = typeof module !== "undefined" ? require("./engineworks") : FrostEngineWorks;
   const curtain = typeof module !== "undefined" ? require("./curtain") : FrostCurtain;
   const width = 17,
     height = 13,
@@ -80,6 +81,7 @@ const FrostBorough = (() => {
     ],
     ["船坞", "临水建造。用布匹、陶器造船。交船后收取船款与港印。", 3, 2, 3, 3, 3, 1, 28, 19, 3, 30, 0, 3],
     ...curtain.rules,
+    ["军械坊", "临街建造，生产石弹、火油罐和绳网弹。守城时可操作屋顶的抛石机。", 2, 2, 2, 2, 3, 1, 24, 15, 1, 22, 0, 4],
   ];
   const types = ruleset.map(
     ([name, tip, w, d, hall, jobs, top, dye, timber, iron, runes, gold, radius, group], k) => ({
@@ -624,7 +626,7 @@ const FrostBorough = (() => {
       if (t.k === 1) {
         const [x, y] = xy(t.at);
         for (const spot of sites) {
-          if (spot.t.k !== 5 && spot.t.k !== 10 && spot.t.k !== 12) continue;
+          if (spot.t.k !== 5 && spot.t.k !== 10 && spot.t.k !== 12 && spot.t.k !== 19) continue;
           if (spot.taken.some((i) => Math.abs(x - (i % width)) + Math.abs(y - Math.floor(i / width)) <= 2))
             source.surroundings.push(spot.at);
         }
@@ -673,7 +675,7 @@ const FrostBorough = (() => {
     const workers = regulars + spare + residents;
     let left = workers,
       vacancies = 0;
-    const order = [1, 10, 7, 2, 3, 4, 5, 6, 8, 9, 13, 11, 12, 15, 14];
+    const order = [1, 10, 7, 2, 3, 4, 5, 6, 8, 9, 13, 11, 12, 15, 14, 19];
     const duty = stages
       .slice()
       .sort(
@@ -740,6 +742,7 @@ const FrostBorough = (() => {
   function settle(c, net, spare, season, capacity, out) {
     const b = c.south;
     const work = crew(net, spare);
+    engine.shift(c, work);
     const night = emptyNight();
     const stock = c.goods;
     const reserve = stock.map((n) => Math.floor(n * [0.3, 0, 0.6][b.rules]));
@@ -893,7 +896,7 @@ const FrostBorough = (() => {
         t.risk = danger(t) ? 22 : Math.max(0, t.risk - 23);
       } else if (danger(t)) t.risk = t.risk === 100 ? 42 : t.risk - 1;
       else if (l.open) {
-        const hazard = [5, 12, 15].includes(t.k) ? 14 : t.k === 1 ? 5 + grade(t.h) : 4;
+        const hazard = [5, 12, 15, 19].includes(t.k) ? 14 : t.k === 1 ? 5 + grade(t.h) : 4;
         t.risk += hazard + (season === 1 ? 3 : 0) - (net.fort?.cover.has(t.at) ? 3 : 0);
         if (t.risk >= 100) t.risk = 102;
       } else t.risk = Math.max(0, t.risk - 2);
@@ -920,6 +923,7 @@ const FrostBorough = (() => {
   return {
     width,
     curtain,
+    engine,
     battery,
     height,
     size,

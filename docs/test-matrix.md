@@ -923,3 +923,9 @@ node tests/frost/previous-pc.js town "$OFFLINE_FOLDER" "$sample/harbor.json"
 - `npm run test:frost:sally` 同时覆盖守城结算、倒塌和两个桌面尺寸。960×540 从初始库存预览粮仓防线，核对开市、免费对调、签征卫令与两夜付饷。1536×960 从定居城镇读档。两者均以键鼠部署、暂停、通过三波、进第二关、试闸、核对粮布、撤回图纸，再由正式读档器复核。
 - `npm run test:frost:sally-rigs` 检查墙梯手脚位置、弩箭和炮口、触地、桥头八种铺路情况、所有季节的实际地表、门洞和城防破口。测材质和极低帧率时，比较同一相机的首次与重新进入画面。
 - `node tests/frost/levies-pc.js --source --large --photos` 与 `node tests/frost/invaders-pc.js --source` 从已领饷的正常经营档开始，实际操作近景的调兵、换位和战术暂停。
+
+### 军械坊
+
+- `npm run test:frost:engineworks` 验证新旧城市建造、工位抢占、移址、停产和退料，三种弹药的实战作用，沿实际抛物线拦截的闸栅与墙垛，以及两个窗口的电脑实操。检查近距离无效点击、右键取消、暂停下令、弹丸离架和命中后的存档。测试只利用正常的采集、交易和开工指令。
+- `npm run test:frost:engine-rigs` 检查锻工手腕、锤面、风箱、弹袋、抛臂和绳索。按街景相机核验透墙光点与回城。用 `node tests/frost/trebuchet-scenes.js --source --fine` 导出完整光照下的投射近照。
+- 先在城防栏造坊，再按 P 预付一批。到日结前后核对工单进度。工坊失火时检查烟囱和停工，进入 F5 后确保平民退场。退出时应恢复原有机位、灯光、居民和城建选择。

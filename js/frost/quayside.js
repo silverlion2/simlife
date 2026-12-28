@@ -149,6 +149,7 @@ const FrostQuayside = (() => {
       status +
       caption("先从桥头 I1 铺路。在路上架城门，从门边拖出城墙，墙边建烽塔。") +
       btn("sally", "潮线之围　" + key("F5"), "wide sq-primary", "按现有街区迎战海兽") +
+      btn("yard", "军械坊　" + key("P"), "wide", "生产弹药，架设抛石机") +
       btn("place:0", "铺街道　›", "wide") +
       batteries(d) + caption("墙加耐久，塔增器械威力与修补。断开补给，烽火熄灭。", "muted") +
       btn("bastion", "查看三闸布防　" + key("F4"), "wide") +
@@ -365,6 +366,7 @@ const FrostQuayside = (() => {
       message +
       home +
       service +
+      FrostFoundry.selected(d,t,btn,stat) +
       job +
       (k === 15 ? stat("全港船材", d.b.keels + " / 4") + stat("已交付", d.b.ships + " 艘") : "") +
       (k === 10 ? "" : risk) +
@@ -404,7 +406,7 @@ const FrostQuayside = (() => {
             ? "供水配餐入户"
             : spec.k === 10
               ? "改善邻里景观"
-              : ["进口远洋货物", "巡演减免开销", "建船赚取港印", "拖动接墙", "架在街上", "接墙守望"][spec.k - 13];
+              : ["进口远洋货物", "巡演减免开销", "建船赚取港印", "拖动接墙", "架在街上", "接墙守望", "生产投石弹药"][spec.k - 13];
       const label =
         items.length === 3
           ? `<div class="sq-legend"><b>${spec.name}</b><em>${hint}</em>
@@ -556,6 +558,9 @@ const FrostQuayside = (() => {
       buttons = "",
       heading = "";
     switch (d.dialog) {
+      case "yard":
+        ({heading,text,buttons}=FrostFoundry.dialog(d,{btn,title,caption,icon,key}));
+        break;
       case "swapWard":
       case "enlist": {
         const move = d.dialog === "swapWard";
@@ -615,7 +620,8 @@ const FrostQuayside = (() => {
             return btn("garrison:"+(i+1),`<b>${["Ⅰ","Ⅱ","Ⅲ"][i]}</b><section><strong>${f.name}</strong><small>${entry}</small></section><span>${locked ? "未解锁" : "布防 ›"}</span>`,
               locked ? "" : "sq-trek",locked || f.hint,!!locked);
           }).join("")}</div>`)+
-          caption("每关首胜和首次无建筑倒塌各奖 1 港印。战损仅留在本局，征用的粮布即时出库。", "muted");
+          (d.view.game.hall>=2 ? btn("yard",icon(19)+"军械库　"+key("P")+"　"+B.engine.read(s.civic).bins.join(" / ")+"　›","wide fy-open","生产弹药，架设抛石机") : "")+
+          caption("每关首胜和首次无建筑倒塌各奖 1 港印。战损仅留在本局，征用的粮布与弹药即时出库。", "muted");
         buttons =
           (plan.length && need ? btn("gatePlan", "只修城防", food?.length ? "" : "sq-primary", "只补空地，施工前可撤销") : "") +
           (s.civic.open ? btn("edict", "治城令 · 征兵") : btn("office", "城政厅 · 开市")) +
@@ -711,7 +717,7 @@ const FrostQuayside = (() => {
     if (d.dialog === "goods" || d.dialog === "confirm")
       text = `<div class="sq-settlement"><section class="sq-books">${text}</section>${ticket(d)}</div>`;
     return `<div class="sq-cardbox" role="dialog" aria-modal="true" aria-label="${heading}" data-name="${d.dialog}">
-      <header><strong>${heading}</strong>${action("dismiss", "cross", "关闭 (Esc)")}</header>
+      <header><strong>${heading}</strong>${d.dialog==="yard"&&d.yardNote?.day===d.day?'<span class="good" role="status">'+d.yardNote.text+'</span>':""}${action("dismiss", "cross", "关闭 (Esc)")}</header>
       <main>${text}</main>${buttons ? `<footer>${buttons}</footer>` : ""}</div>`;
   }
   function hints(d) {

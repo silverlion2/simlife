@@ -136,6 +136,7 @@ const FrostSallyDesk = (() => {
     d.follow = false;
     if (d.ghost) d.ghost.visible = false;
     A.update(d, true);
+    Art.hammers?.drop(d);
     v.scene.remove(d.life);
     d.life = new Art.T.Group();
     d.life.name = "潮线之围";
@@ -165,6 +166,7 @@ const FrostSallyDesk = (() => {
     Art.levies.drop(d);
     Art.pennon.drop(d);
     Art.invaders.drop(d);
+    Art.trebuchet?.drop(d);
     Art.breaches.drop(d);
     d.serial++;
     if (d.cache) d.cache.key = "";
@@ -203,6 +205,7 @@ const FrostSallyDesk = (() => {
       r = b.r;
     const u = r.guards.find((a) => a.id === id);
     if (!u) return;
+    b.shell = -1;
     const now = performance.now();
     const twice = b.lastPick?.id === id && now - b.lastPick.at < 456;
     b.lastPick = { id, at: now };
@@ -288,6 +291,34 @@ const FrostSallyDesk = (() => {
       i = Number(n);
     if (b.panel && !["exit", "resume", "again", "return", "locate", "list", "use"].includes(op)) return;
     switch (op) {
+      case "gun": {
+        if (!r.guns.length || !S.active(r)) return;
+        b.yard = (b.yard + 1) % r.guns.length;
+        const q = FrostSallyBattery.gun(b);
+        b.follow = null;
+        if (r.guns.length === 1) aim(d, { ...q, y: 3.71 }, 14.2, 0.553);
+        if (!q.online) b.shell = -1;
+        note(b, B.address(q.at) + " 抛石机 · " + (q.online ? q.team + " 人当班" : "停机"));
+        break;
+      }
+      case "ammo": {
+        const gun = FrostSallyBattery.gun(b);
+        if (!gun || !S.active(r)) return;
+        if (b.shell === i) {
+          b.shell = -1;
+          break;
+        }
+        if (!gun.online || !r.ammo[i]) {
+          note(b, K.bombard.status(r, gun, i));
+          break;
+        }
+        b.shell = i;
+        b.follow = null;
+        b.clean = false;
+        b.alert = null;
+        if (d.pose.h < 24) fit(d);
+        break;
+      }
       case "pause":
         toggle(d);
         break;
@@ -333,6 +364,10 @@ const FrostSallyDesk = (() => {
       case "resume":
         return panel(d, "");
       case "exit":
+        if (!b.panel && b.shell >= 0) {
+          b.shell = -1;
+          break;
+        }
         if (b.clean) {
           b.clean = false;
           break;
@@ -356,6 +391,7 @@ const FrostSallyDesk = (() => {
         break;
       }
       case "clean":
+        b.shell = -1;
         b.clean = !b.clean;
         if (b.clean) d.api.say("按 H 恢复指挥台", 1260);
         break;
@@ -409,6 +445,10 @@ const FrostSallyDesk = (() => {
     const cmd = {
       Space: "pause",
       Enter: "pause",
+      KeyP: "gun",
+      KeyZ: "ammo:0",
+      KeyX: "ammo:1",
+      KeyN: "ammo:2",
       KeyT: "speed",
       KeyG: "gate",
       KeyH: "clean",
@@ -465,7 +505,10 @@ const FrostSallyDesk = (() => {
       }
       return;
     }
-    b.hover = M.pick(d, x, y);
+    if (b.shell >= 0) {
+      b.alert = null;
+      b.hover = { x, y };
+    } else b.hover = M.pick(d, x, y);
   }
   function up(d, e) {
     const b = d.sally,
@@ -480,7 +523,31 @@ const FrostSallyDesk = (() => {
       u = UI.selected(b);
     const h = M.pick(d, e.clientX, e.clientY, true);
     b.hover = h;
-    if (h.guard && j.button === 0) select(d, h.guard.id);
+    if (b.shell >= 0 && S.active(r)) {
+      const gun = FrostSallyBattery.gun(b),
+        game = d.view.game;
+      if (j.button === 2) b.shell = -1;
+      else {
+        const q = FrostSallyBattery.target(d, h.x, h.y, A.ground);
+        if (q.error) note(b, q.error);
+        else if (q.line && S.fire(game, r, gun.at, b.shell, q.line.goal.x, q.line.goal.z)) {
+          const name = B.engine.plans[b.shell].name;
+          b.shell = -1;
+          b.hover = null;
+          d.dirty = true;
+          if (d.api.save())
+            note(
+              b,
+              name +
+                " −1　·　" +
+                (r.paused
+                  ? "继续后发射"
+                  : (q.line.until + FrostCounterweight.wind).toFixed(1) + " 秒后落地"),
+              1680
+            );
+        } else note(b, "本次指令无效，请重新核对库存");
+      }
+    } else if (h.guard && j.button === 0) select(d, h.guard.id);
     else if (!S.active(r)) return panel(d, "report");
     else if (h.enemy) {
       if (S.target(r, u?.id, h.enemy.id)) {
@@ -488,6 +555,13 @@ const FrostSallyDesk = (() => {
           b,
           K.heroStats[u.role].name + "集火 " + K.enemyStats[h.enemy.kind].name + " · 进入射程后优先攻击"
         );
+      }
+    } else if (h.site?.k === 19 && j.button === 0) {
+      const at = r.guns.findIndex((g) => g.at === h.site.at);
+      if (at >= 0) {
+        b.yard = at;
+        b.follow = null;
+        note(b, B.address(h.site.at) + " 抛石机 · Z 石弹　X 火油　N 绳网");
       }
     } else if (h.site?.k === 17 && (j.alt || j.button === 2)) {
       swing(d, h.site);
@@ -521,6 +595,9 @@ const FrostSallyDesk = (() => {
     if (!S.current(g, r)) return leave(d);
     const last = r.phase;
     if (document.hidden && last === "live" && !r.paused) blur(d);
+    if (r.guns.length) {
+      if (b.shell >= 0 && !FrostSallyBattery.gun(b)?.online) b.shell = -1;
+    }
     S.tick(g, r, dt);
     if (b.wide && d.viewport !== d.view.w + "/" + d.view.h) fit(d, b.wide === "focus");
     if (!b.panel && d.keys.size) {
@@ -544,6 +621,7 @@ const FrostSallyDesk = (() => {
     }
     b.sound?.hear(r, d.camera, d.pose);
     if (last !== r.phase) {
+      b.shell = -1;
       b.follow = null;
       b.clean = false;
       b.hover = null;
