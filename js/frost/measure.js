@@ -560,6 +560,9 @@ Art.measure = (() => {
   // only the rendered joints. The cut, defender and actor need not stay
   // alive to let this weapon join its next charge in the same encounter.
   const interrupted = new WeakMap();
+  function withdrawing(a) {
+    return !!a?.held && !!interrupted.get(a)?.foe?.deref()?.visible;
+  }
   function carryStep(u, g, id, body, legs, gait) {
     const a = g?.art;
     if (!a) return null;
@@ -596,6 +599,7 @@ Art.measure = (() => {
       if (!old) interrupted.set(a, r);
       r.id = id;
       r.stroke = !!cut;
+      r.foe = cut && id === 6 ? Art.sabers.witness(u.cut) : null;
       r.at = g.time;
       r.serial = a.serial;
       r.mix = 0;
@@ -732,11 +736,13 @@ Art.measure = (() => {
     }
     if (bow || r.id === 4) Art.longarms.bridgeDraw(actor, front, back, r, g);
     if (w && pole) shaftGrip(arms, chest, r.slide * w);
+    if (r.foe) Art.sabers.retract(r.foe, w, actor, arms);
     return w > 0;
   }
   return {
     carryStep,
     carryGrip,
+    withdrawing,
     ready,
     prepare,
     chamber,

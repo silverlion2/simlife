@@ -533,6 +533,66 @@ Art.sabers = (() => {
     }
     probe.actor = null;
   }
+  // During a charge the original cut is gone. Pass only a weak sight
+  // of the actual opponent into recovery, never the cut, actor or mark.
+  function witness(cut) {
+    const list = marks.get(cut);
+    if (!list || typeof WeakRef !== "function") return null;
+    // The last ordinary combo has two strokes. Prefer actual contact
+    // over a forecast, then the more recent strike if both connected.
+    const [first, second] = list;
+    const later = second && (!first || (!second.preview && (first.preview || second.at > first.at)));
+    const m = later ? second : first;
+    if (!m?.actor?.userData?.hitSurface) return null;
+    return m.sight ??= new WeakRef(m.actor);
+  }
+  const lift = [0.009, 0.016, 0.026, 0.042, 0.066, 0.097, 0.138, 0.19, 0.253, 0.331];
+  function retract(sight, w, actor, arms) {
+    // The shoulder can follow the blade into its withdrawal. Recheck
+    // just this transition against the opponent's current moving mesh.
+    // Leave both the last contact pose and the new guard untouched.
+    if (!sight || !(w > 0 && w < 1)) return;
+    const foe = sight.deref();
+    if (
+      !foe?.visible ||
+      foe.parent !== actor.parent ||
+      !foe.userData?.hitSurface?.parts?.length ||
+      !actor.userData?.hitSurface?.parts?.length ||
+      actor.position.distanceToSquared(foe.position) > 16
+    ) return;
+    const { clear, shell } = Art.clearance;
+    const rival = shell(foe);
+    // The same easing envelope as the main withdrawal bounds the
+    // correction at either end, even for sub-frame retargets.
+    const limit = PI * Math.sqrt(w * (1 - w));
+    for (let i = 0; i < arms.length; i++) {
+      const arm = arms[i], blade = arm.weapon;
+      blade.getWorldPosition(wrist);
+      blade.getWorldQuaternion(staged);
+      if (clear(rival, wrist, staged, core)) continue;
+      const armour = shell(actor);
+      bendAxes(staged, i ? 1 : -1);
+      // Choose the smallest clear change of bearing. Pivot at the grip
+      // and keep the palm and blade locked together. No frame history
+      // or model contact is written by this display-only adjustment.
+      turn: for (const slope of lift) {
+        if (slope > limit) break;
+        for (const angle of sweeps) {
+          bend(staged, angle, slope);
+          if (
+            !clear(rival, wrist, sampleQ, core) ||
+            !clear(rival, wrist, sampleQ, spine) ||
+            !clear(armour, wrist, sampleQ, core) ||
+            !clear(armour, wrist, sampleQ, spine)
+          ) continue;
+          blade.parent.getWorldQuaternion(localRotation);
+          blade.quaternion.copy(localRotation.invert()).multiply(sampleQ);
+          arm.fist.quaternion.copy(blade.quaternion);
+          break turn;
+        }
+      }
+    }
+  }
   function pose(c, actor, chest, arms) {
     const list = marks.get(c);
     if (!list || !actor?.userData.hitSurface) return;
@@ -613,5 +673,5 @@ Art.sabers = (() => {
     }
     separate(actor, chest, arms, c, list);
   }
-  return { sections, edge, remember, contact, pose, tracked: (cut) => marks.has(cut) };
+  return { sections, edge, remember, contact, pose, witness, retract, tracked: (cut) => marks.has(cut) };
 })();
