@@ -10,6 +10,35 @@
 
 ## 电脑下载
 
+**[下载 v2.1.0 电脑离线版 ZIP · 约 120 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.1.0.zip)**　[版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.1.0)
+
+完整解压，用支持 WebGL 2 的电脑版 Chrome 或 Edge 打开 `FrostHarbor.html`。请保留旁边的 `game` 文件夹。无需安装引擎，断网也能玩。
+
+| 独立客户端 | 下载与启动 |
+| --- | --- |
+| [Windows 10 / 11 x64，约 349 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.1.0/FrostHarbor-Windows-x64.zip) | 点 Download raw file，完整解压，双击 FrostHarbor 文件夹内的 FrostHarbor.exe |
+| [Linux x64，约 326 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.1.0/FrostHarbor-Linux-x64.tar.gz) | 点 Download raw file，解压后按 FrostHarbor/START-HERE.txt 操作 |
+
+两份独立客户端存放在 Git LFS，可[核对 SHA-256](https://github.com/silverlion2/simlife/blob/pc-native-v2.1.0/SHA256SUMS.txt)。如果大文件限流或仅下载到几百字节，请用页首的离线版，主线和存档相同。
+
+<details>
+<summary>在已有 Git LFS 的电脑上取回两份客户端</summary>
+
+```sh
+git clone --depth 1 --single-branch --branch pc-native-v2.1.0 https://github.com/silverlion2/simlife.git FrostHarbor-PC-210
+git -C FrostHarbor-PC-210 lfs install --local
+git -C FrostHarbor-PC-210 lfs pull
+```
+
+</details>
+
+独立客户端未签名。Linux 版已在隔离桌面验证启动和读档。Windows 版通过文件和架构校验，尚未在 Windows 实机运行。
+
+压缩包里附有[图文手册](docs/screenshots/granary-manual.webp) `FrostHarbor-Guide.html`。保留旁边的 `screenshots` 文件夹，双击手册，按 `/` 搜索“换电脑”或“常平仓”。点图可放大，按左右方向键翻图，按 Esc 返回。
+
+<details>
+<summary>上一版归档下载 · v2.0.0</summary>
+
 **[下载 v2.0.0 电脑离线版 ZIP · 约 106 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.0.0.zip)**　[版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.0.0)
 
 完整解压，用支持 WebGL 2 的电脑版 Chrome 或 Edge 打开 `FrostHarbor.html`。请保留旁边的 `game` 文件夹。无需安装引擎，断网也能玩。
@@ -21,25 +50,10 @@
 
 两个客户端均由 Git LFS 提供。独立客户端未签名。[核对客户端 SHA-256](https://github.com/silverlion2/simlife/blob/pc-native-v2.0.0/SHA256SUMS.txt)。Linux 版已在隔离环境验证启动和读档。Windows 版通过文件和架构校验，尚未在 Windows 实机运行。若大文件下载受限，请用上方的电脑离线版。
 
-<details>
-<summary>用 Git LFS 下载两个独立客户端</summary>
-
-如果网页只下载到几百字节的指针文件，可以在已有 Git 和 Git LFS 的电脑上运行下面三行。两份客户端合计约 653 MiB。第二行只在新目录里启用 LFS。
-
-```sh
-git clone --depth 1 --single-branch --branch pc-native-v2.0.0 https://github.com/silverlion2/simlife.git FrostHarbor-PC
-git -C FrostHarbor-PC lfs install --local
-git -C FrostHarbor-PC lfs pull
-```
-
-打开新目录 `FrostHarbor-PC`，按 `SHA256SUMS.txt` 核对文件。选对应系统的压缩包解压。若网络无法连接 Git LFS，可使用上面的电脑离线版，主线和存档格式相同。
-
 </details>
 
-压缩包里附有[图文手册](docs/screenshots/pc-handbook.webp) `FrostHarbor-Guide.html`。保留旁边的 `screenshots` 文件夹，双击手册，按 `/` 搜索“换电脑”或“长弓 靶”。点图可放大，按左右方向键翻图，按 Esc 返回。
-
 <details>
-<summary>上一版归档下载 · v2.0.0-frost.1</summary>
+<summary>早期归档下载 · v2.0.0-frost.1</summary>
 
 **[下载电脑离线版 ZIP，约 146 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.0.0-frost.1.zip)**　[版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.0.0-frost.1)
 
@@ -643,6 +657,24 @@ F8 进入沉城。已探索范围内的金色菱形标出封蜡箱，每层最�
 - 暂停菜单提供流畅、自动和精细三档画质。软件渲染设备首次切换场景、观景光照或导出图片时可能需要数秒。画质偏好与游戏存档分开保存。
 
 ## 构建与验证
+
+<details>
+<summary>v2.1.0 · 下载校验、回归结果与回退办法</summary>
+
+[打包源码 7516561](https://github.com/silverlion2/simlife/tree/7516561b86bd16d2175d2a2aa8000176e239416a) 使用新目录重新构建。以下为该版本实际检查记录。
+
+| 检查项 | 实测结果 |
+| --- | --- |
+| 构建 | `npm run sop:release` 通过。1,673 项逻辑测试通过，0 项跳过，发布时 npm 审计未报告已知漏洞。 |
+| 电脑离线版 | 从 GitHub 取回离线包，解压核对全部 107 份文件与 32 个分包。完整游戏页面 SHA-256 为 `f182b2b2c1248b1f73b90078a55b5d7115f5fee36fc241191e1d58559429acbf`。在含中文、空格和 # 的目录断网启动，回城、招募、并行远征、进入战斗与重开读档通过。 |
+| 主线战斗 | 新档建造、击败首领、选择战利品和换装。这轮打出 10 次击杀，获得 6 件装备。横版远征同时推进了 4 轮。 |
+| 城市 | 核对七夜预报和逐夜收支，实测常平仓给老城、南堤和闸卫发放物资。两档画质下检查货车、仓门秤台和转运收据。守城切入军械坊投石、泼油与绳网。 |
+| 换电脑 | 在 v2.0.0 导出改过盾牌的骑士和建有 19 栋老城建筑的通关港城。取消导入后仍为空档。确认后复核南堤、战绩、装备和远征。模拟第二份存档离开 10 小时，按 8 小时上限补结 3,801 轮，重开未重复发奖。 |
+| 客户端 | 从 GitHub 通过 Git LFS 回读两份压缩包，校验与本地一致。Linux x64 通过离线实战、旧版角色迁移、重复启动与中断恢复。Windows x64 核对文件、资源和架构，尚未在 Windows 运行。 |
+
+回退时，请下载 [v2.0.0](https://github.com/silverlion2/simlife/releases/tag/v2.0.0) 并载入升级前单独备份的 JSON。含新建筑的存档需使用对应版本。
+
+</details>
 
 <details>
 <summary>v2.0.0 · 下载校验、回归结果与回退办法</summary>
