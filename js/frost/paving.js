@@ -122,6 +122,11 @@ Art.paving=(()=>{
         rough=.21+.81*joint;
         tint=mix(vec3(.798,.876,.941),sqrt(stoneLight),.14);
         offset*=.261;
+        #if TIDEMARK
+          gloss=mix(.027,.165+.644*edge,wetLevel)*(1.-.72*joint);
+          rough+=.857*(1.-wetLevel);
+          offset+=grit*.044;
+        #endif
       #else
         // Bare ice is a sharp mirror. Frost scatters the reflection.
         float frostLine=smoothstep(.082,.313,frost.r*.578+snow.g*.194+.111*crust);

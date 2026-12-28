@@ -340,6 +340,7 @@ const FrostWardplan = (() => {
         south,
         watch,
         out: ledger.out,
+        decree: c.edict?.last || null,
         goods: c.goods.slice(),
         profit: c.bank - state.before,
       });
@@ -391,6 +392,41 @@ const FrostWardplan = (() => {
     }
     return { old: chart.old, next: chart.draft, q, trial, days };
   }
-  return { maximum, types, start, branch, live: (g, d) => !!read(g, d), step, edit, quote, commit, compare };
+  const seasons = new WeakMap();
+  // The very same sequence powers the city plan and the winter ledger.
+  // Only the copy wears the proposed policy. No quote on either side of
+  // the chart can authorize a purchase, a watch assignment or a signature.
+  function edictYear(g, draft, days = 4 * C.quarter) {
+    const O = typeof module !== "undefined" ? require("./ordinance") : FrostOrdinance;
+    if (!g.town || g.result || !g.s.civic.open || !O.legal(draft) ||
+        !Number.isInteger(days) || days < 1 || days > 4 * C.quarter) return null;
+    const s = g.s, c = s.civic;
+    const key = JSON.stringify([calendar(s), days]);
+    const live = seasons.get(g);
+    const current = !!c.edict;
+    const projectDays = (base) => {
+      const { history } = simulate(s, base, -1, days);
+      return history.map(({ day, season, profit, goods, decree, out }) => {
+        const fields = decree || {
+          day, net: out.tax, sales: out.sales, bread: goods[1], fish: goods[6],
+          hungry: out.hungry, thirsty: out.thirsty,
+        };
+        return { ...fields, season, profit };
+      });
+    };
+    const chart = live?.key === key ? live : { key, old: projectDays(s) };
+    const stamp = JSON.stringify([draft.tax, draft.ration, draft.menu, draft.tap, draft.watch]);
+    if (chart.stamp !== stamp) {
+      const copy = { ...s, civic: { ...c, edict: O.clone(c.edict) } };
+      O.sign(copy.civic, draft);
+      chart.trial = projectDays(copy);
+      chart.stamp = stamp;
+    }
+    seasons.set(g, chart);
+    return structuredClone({
+      current: current ? chart.old : null, trial: chart.trial, unsigned: current ? null : chart.old,
+    });
+  }
+  return { maximum, types, start, branch, live: (g, d) => !!read(g, d), step, edit, quote, commit, compare, edictYear };
 })();
 if (typeof module !== "undefined") module.exports = FrostWardplan;

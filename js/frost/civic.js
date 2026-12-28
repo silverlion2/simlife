@@ -8,6 +8,8 @@ const FrostCivic = (() => {
   const neighbors = typeof module !== "undefined" ? require("./neighbors") : FrostNeighbors;
   const watch = typeof module !== "undefined" ? require("./watch") : FrostWatch;
   const wheel = typeof module !== "undefined" ? require("./tidewheel") : FrostTidewheel;
+  const edict = typeof module !== "undefined" ? require("./ordinance") : FrostOrdinance;
+  const granary = { x: -4.2, z: -2.5 };
   const MAX = 999999999;
   const ok = (n, max = MAX) => Number.isInteger(n) && n >= 0 && n <= max;
   const clip = (n, min, max) => Math.max(min, Math.min(max, n));
@@ -187,6 +189,7 @@ const FrostCivic = (() => {
     convoy: /** @type {ReturnType<typeof convoy.initial>|null} */ (null),
     south: /** @type {ReturnType<typeof borough.initial>|null} */ (null),
     watch: /** @type {ReturnType<typeof watch.clone>} */ (null),
+    edict: /** @type {ReturnType<typeof edict.clone>} */ (null),
     wheel: /** @type {ReturnType<typeof wheel.create>|null} */ (null),
     day: 0,
     tick: 0,
@@ -211,6 +214,7 @@ const FrostCivic = (() => {
       c.version !== 1 ||
       typeof c.open !== "boolean" ||
       !wheel.valid(s) ||
+      !edict.valid(s) ||
       !watch.valid(s, plots) ||
       !borough.valid(c.south, s.buildings[0].level, c.open) ||
       !convoy.valid(c, s.buildings[0].level) ||
@@ -278,11 +282,14 @@ const FrostCivic = (() => {
     const housing = town.filter((b) => b.type === 2);
     const settled = (town[0].level + housing.reduce((n, b) => n + b.level, 0)) * 4;
     const guests = housing.reduce((n, b) => n + band(b), 0);
-    const population = settled + guests + c.works[1] * 2;
+    const people = settled + guests + c.works[1] * 2;
     const trades = (town.length - production.length - housing.length - 1) * 2;
     const hands = production.map((b) => ({ b, priority: status(b), cap: b.level + 1, assigned: 0, load: 0 }));
     hands.sort((a, b) => b.priority - a.priority || a.b.site - b.b.site);
-    let free = Math.max(0, population - trades);
+    const fixed = trades + hands.reduce((n, h) => n + (h.priority &&
+      !(watch.running(s) && watch.closed(h.b)) ? 2 : 0), 0);
+    const ward = edict.jobs(c.edict, housing, people, fixed);
+    let free = Math.max(0, ward.population - trades - ward.watch);
     for (const item of hands) {
       if (!item.priority || free < 2 || (watch.running(s) && watch.closed(item.b))) continue;
       item.assigned = 2;
@@ -297,7 +304,7 @@ const FrostCivic = (() => {
     }
     const level = (t) => hands.reduce((n, e) => n + (e.b.type === t ? e.load : 0), 0);
     const capacity = room(s);
-    return { hands, housing, free, trades, population, guests, settled, capacity, level };
+    return { hands, housing, free, trades, ...ward, guests, settled, capacity, level };
   }
   // The planning overlay shows actual contributing lots. Use the same
   // adjacency and workshop switch here and in the daily score.
@@ -397,9 +404,9 @@ const FrostCivic = (() => {
       service = reach(s, team, roads),
       { water, market, amenities } = service;
     const out = emptyDay(),
-      stock = c.goods;
+      stock = c.goods, receipt = edict.open(s, team);
     const ledgers =
-      /** @type {Array<{site:number,food:number,need:number,extra:number[],tax:number,delta:number,missing:string[]}>} */ ([]);
+      /** @type {Array<{site:number,food:number,need:number,bread:number,fish:number,extra:number[],tax:number,delta:number,missing:string[]}>} */ ([]);
     const produce = (i, n) => {
       const credit = clip(n, 0, Math.max(0, team.capacity - stock[i]));
       stock[i] += credit;
@@ -436,6 +443,8 @@ const FrostCivic = (() => {
         if (bonus) produce(1, Math.min(bonus, Math.max(0, team.capacity - stock[1])));
       }
     }
+    const oldTown = { wheat: out.harvest[0], baked: out.harvest[1], milled: out.used[0] };
+    edict.bake(c, receipt, out, take);
     const housing = team.housing.sort((a, b) => a.site - b.site);
     const start = c.day % Math.max(1, housing.length);
     for (let j = 0; j < housing.length; j++) {
@@ -443,9 +452,7 @@ const FrostCivic = (() => {
       const site = home.site,
         tier = band(home),
         source = market[site];
-      const need = Math.ceil(home.level / 2);
-      const bread = source ? take(1, need) : 0;
-      const food = bread + (source ? take(6, need - bread) : 0);
+      const { need, bread, fish, food } = edict.dine(c, receipt, take, Math.ceil(home.level / 2), !!source, j);
       const basic = !!water[site] && food === need;
       const missing = /** @type {string[]} */ ([]);
       if (!water[site]) {
@@ -492,10 +499,10 @@ const FrostCivic = (() => {
       if (satisfied) out.happy++;
       const emergency = watch.running(s) && watch.closed(home);
       if (emergency) missing.push(watch.services[watch.crisis(home)].alarm + "停税");
-      const tax =
+      const tax = edict.assess(c,
         food && !emergency
           ? (home.level + tier * 2) * [2, 4, 7][c.tax] + (tier ? neighbors.benefit(s, 4) : 0)
-          : 0;
+          : 0);
       out.tax += tax;
       const standing = home.standing || 0;
       const gain = c.festival ? 2 : c.tax === 2 ? (c.day % 3 === 0 ? 1 : 0) : c.tax === 0 ? 2 : 1;
@@ -504,8 +511,9 @@ const FrostCivic = (() => {
       const floor = basic ? (tier >= 2 && source?.main && !missing.includes(goods[3]) ? 8 : 4) : 0;
       const delta = satisfied ? gain : Math.max(floor - standing, basic ? -1 : -2);
       home.standing = clip(standing + delta, 0, 15);
-      if (details) ledgers.push({ site, food, need, extra, tax, delta: home.standing - standing, missing });
+      if (details) ledgers.push({ site, food, need, bread, fish, extra, tax, delta: home.standing - standing, missing });
     }
+    edict.levy(c, receipt, take, out);
     const oldTax = out.tax;
     const south = sectors ? borough.settle(c, sectors, team.free, season(c), team.capacity, out) : null;
     let exports = team.level(14) * 5;
@@ -534,7 +542,8 @@ const FrostCivic = (() => {
     neighbors.record(s, "bake", out.harvest[1]);
     neighbors.record(s, "happy", out.happy);
     c.last = out;
-    return { out, ledgers, patrol, south: details ? south : null };
+    edict.close(c, receipt, out, team);
+    return { out, ledgers, patrol, oldTown, south: details ? south : null };
   }
 
   // Cargo arrives one skirmish at a time. Bulk offline simulation stops at
@@ -596,6 +605,7 @@ const FrostCivic = (() => {
       civic: {
         ...s.civic,
         goods: s.civic.goods.slice(),
+        edict: edict.clone(s.civic.edict),
         watch: watch.clone(s.civic.watch),
         south: borough.clone(s.civic.south),
         convoy: convoy.clone(s.civic.convoy),
@@ -658,6 +668,35 @@ const FrostCivic = (() => {
     const b = g.s.buildings.find((b) => b.site === site);
     if (!b || b.type < 8 || status(b) === level) return false;
     b.priority = level;
+    return true;
+  }
+  const tickets = new WeakMap();
+  const route = (s) => s.tide?.sailing ? 3 : s.route;
+  // A draft does not reserve anything, and only a ticket for the same
+  // town and shipment may authorize it. A live trade midway through
+  // deliberation changes the next day's balance, invalidating the ink.
+  const seal = (s) => JSON.stringify([s.civic, s.buildings, s.neighbors, route(s), s.company?.itinerary]);
+  function edictQuote(g, draft) {
+    const s = g.s, c = s.civic;
+    if (!g.town || g.result || !c.open || !edict.legal(draft)) return null;
+    const old = edict.policy(s), q = Object.freeze({
+      tax: draft.tax, ration: draft.ration, menu: draft.menu, tap: draft.tap, watch: draft.watch,
+    });
+    const changed = !c.edict || Object.keys(q).some((k) => q[k] !== old[k]);
+    const copy = { ...s, civic: { ...c, edict: edict.clone(c.edict) } };
+    edict.sign(copy.civic, q);
+    const team = roster(projection(copy));
+    const prediction = outlook(copy, route(s));
+    const ticket = Object.freeze({});
+    if (changed) tickets.set(ticket, { g, s, q, key: seal(s) });
+    return { ticket, changed, team, prediction, next: prediction.next.civic.edict.last };
+  }
+  function edictApply(g, ticket) {
+    const entry = tickets.get(ticket);
+    if (!entry || entry.g !== g || entry.s !== g.s || !g.town || g.result ||
+        !g.s.civic.open || entry.key !== seal(g.s)) return false;
+    tickets.delete(ticket);
+    edict.sign(g.s.civic, entry.q);
     return true;
   }
   function setTax(g, n) {
@@ -830,6 +869,7 @@ const FrostCivic = (() => {
   }
   return {
     wheel,
+    edictQuote, edictApply, granary,
     commissionWheel: (g, i, level) => wheel.commission(g, roster(g.s), i, level),
     openWheel: (g, i, n) => wheel.open(g, room(g.s), i, n),
     streets,

@@ -295,3 +295,37 @@ test("invalid marks, timings and receipts fail closed", () => {
     assert.throws(() => restore(copy), /存档/);
   }
 });
+
+test("the outbound head stays on its own stroke even when the return stroke has been planned", () => {
+  for (const kind of [0,1,2]) for (const side of [-1,1]) {
+    const legs = Flail.plan({x:0,z:-3.72}, -0.648, kind ? 4.11 : 10.861, kind, side, 1.124, 1.011, true);
+    const a = { legs };
+    for (const stroke of legs) {
+      for (let i = 0; i < stroke.points.length; ++i) {
+        const p = stroke.points[i];
+        const q = A.tip(a, stroke.t + i * stroke.step);
+        assert(Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 1e-7);
+        if (!i) continue;
+        const prev = stroke.points[i-1];
+        const mid = A.tip(a,stroke.t + (i - 0.5) * stroke.step);
+        for(const axis of ["x","y","z"])assert(Math.abs(mid[axis]-(prev[axis]+p[axis])/2)<1e-7);
+      }
+    }
+    if (legs.length === 2) {
+      const halfway = A.tip(a,(legs[0].end + legs[1].t)*.5);
+      const p=legs[0].points.at(-1), q=legs[1].points[0];
+      assert(Flail.distance(halfway,Flail.lerp(p,q,.5))<1e-7);
+    }
+  }
+});
+test("a snag pins the head to the rim instead of sending it past the sheltered hero", () => {
+  const g = hunt(1), r = g.abbey;
+  until(g, () => r.action && r.action.t >= r.action.wind);
+  const { leg, t, post } = r.action.stop;
+  until(g, () => !!r.release);
+  const head = r.release.head, center = Flail.pos(leg,t);
+  assert.deepEqual(head, center);
+  const h = head.y - Flail.clamp(head.y,Flail.drum.low,Flail.drum.high);
+  assert(Math.abs(Math.hypot(h,Flail.distance(head,post)) - Flail.drum.r - leg.radius)<1e-7);
+  assert(head.z < post.z && post.z < g.h.z);
+});

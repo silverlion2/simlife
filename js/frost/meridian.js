@@ -249,6 +249,16 @@ Art.meridian = (() => {
   float glint=sin(grid.x*1.731+2.*sin(grid.y*3.6)+17.*pock.g);
   // The glass is darkest in the crowded inner five metres.
   vec3 base=darkGlass*(.77+vein*.76+pock.b*1.43+.44*facet)+.05*pock.b;
+  #if TIDEMARK
+    // The stone is porous. Only the smooth tracks of the old wheels
+    // and low spots in the mortar hold a continuous film of seawater.
+    float wear=clamp(.41+.29*gust+quartz.r*.43-.23*pock.g,0.,1.);
+    float salt=smoothstep(.34,.71,wear+.147*glint);
+    float wetLevel=smoothstep(.29,.74,wear+.176*metal+.12*enamel);
+    base=mix(base*(.647+.29*facet),darkGlass*(.91+1.66*pock.g+1.09*quartz.r),salt);
+    base+=vec3(.085,.031,.019)*smoothstep(.55,.87,thread)*vein;
+    base*=.88+.196*glint+.46*metal+.054*enamel;
+  #endif
   base=mix(base,bronze*(.44+.82*facet+.19*glint),smoothstep(.047,.77,metal));
   base=mix(base,stoneLight*(.37+.38*facet+.23*glint),smoothstep(.1,.81,enamel));
   base*=1.-.84*smoothstep(.24,.81,joint);
@@ -256,14 +266,14 @@ Art.meridian = (() => {
   float stepHeight=.086*pock.g+.16*quartz.g+.114*metal+.218*enamel-.642*joint;
   diffuseColor.rgb*=base;
  `;
-  function plate(level) {
-    const appearance = mosaic(level, Art.software && Art.detail !== "fine");
-    const [a, b, c] = floors[level],
+  function plate(level, shore = null) {
+    const appearance = shore?.mask ?? mosaic(level, Art.software && Art.detail !== "fine");
+    const [a, b, c] = shore?.palette ?? floors[level],
       brushed = Art.software;
     const material = brushed
       ? new T.MeshPhongMaterial({ map: appearance, specular: 0x4d646d, shininess: 54 })
       : new T.MeshStandardMaterial({ map: appearance, roughness: 0.333, metalness: 0.245 });
-    material.defines = { BIOME: 4 };
+    material.defines = { BIOME: 4, TIDEMARK: Number(!!shore) };
     material.customProgramCacheKey = () => "meridian/v1/" + Number(brushed);
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, {
@@ -284,6 +294,9 @@ Art.meridian = (() => {
             `
        #include <roughnessmap_fragment>
        roughnessFactor=clamp(.247+.13*quartz.g+.24*joint+.25*metal-.118*enamel,.1,.96);
+       #if TIDEMARK
+          roughnessFactor=mix(.72,.27,wetLevel)+.08*metal;
+       #endif
       `,
           )
           .replace(

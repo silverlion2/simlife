@@ -202,6 +202,9 @@ const FrostAbbey = (() => {
         const u = F.smooth(clamp((t - prev.end) / (leg.t - prev.end)));
         return F.lerp(F.pos(prev, prev.end), F.pos(leg, leg.t), u);
       }
+      // A later stroke may already be planned. Never interpolate the
+      // pause before that stroke while this one is still in flight.
+      if (t <= leg.end) return F.pos(leg, t);
       prev = leg;
     }
     return F.pos(prev, t);
@@ -269,7 +272,7 @@ const FrostAbbey = (() => {
           if (dead(g) || r.action !== a) return;
           if (a.rebound) break;
         }
-        if (t1 >= cutoff && a.stop) return haul(g, a, a.stop.post, cutoff);
+        if (a.stop?.leg === leg && t1 >= cutoff) return haul(g, a, a.stop.post, cutoff);
         if (t0 < leg.end && t1 >= leg.end && (leg.id === 0 || leg.id === 2))
           signal(g, "land", { head: F.pos(leg, leg.end) });
       }

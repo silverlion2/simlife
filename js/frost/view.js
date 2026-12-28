@@ -269,7 +269,7 @@ const FrostView = (() => {
       this.song = null;
       this.passage=null;
       this.boardDeck=null;
-      this.court=this.duelLights=null;
+      this.court=this.duelLights=this.capstans=null;
       this.vigilCity?.dispose();
       this.vigilCity=null;
       this.watches=null;
@@ -395,7 +395,7 @@ const FrostView = (() => {
         this.scene.add(this.monuments);
       }
       if (this.game.wreck) this.planSignature = "distress/" + this.game.wreck.port;
-      const terrain = this.game.prism ? Art.mirrorCourt.scene(this.game) : this.game.boarding ? Art.prizeDeck.scene(this.game) : this.game.vigil ? Art.vigilCity.scene(this.game) : this.game.caravan?Art.upland.scene(this.game):this.game.finale
+      const terrain = this.game.abbey ? Art.abbeyShore.scene(this.game) : this.game.prism ? Art.mirrorCourt.scene(this.game) : this.game.boarding ? Art.prizeDeck.scene(this.game) : this.game.vigil ? Art.vigilCity.scene(this.game) : this.game.caravan?Art.upland.scene(this.game):this.game.finale
         ? Art.aurora.shore()
         : this.game.delve
           ? Art.canals.scene(this.game)
@@ -438,6 +438,9 @@ const FrostView = (() => {
         this.lamps = [light(-4.3, 2.5, -3.7, 0xff9038, 27, 6), light(4.65, 2, 1.92, 0xff8d32, 39, 5.8)];
         for (const l of this.lamps) l.userData.strength = l.intensity;
         this.city();
+      } else if(this.game.abbey){
+        Art.abbeyShore.light(this, light);
+        this.capstans = Art.capstans.create(this);
       } else if(this.game.prism){
         this.court=terrain;
         Art.mirrorCourt.light(this,light);
@@ -615,7 +618,7 @@ const FrostView = (() => {
       if (this.actorsByArms.has(key)) return this.actorsByArms.get(key);
       const actor = this.forgeKnight(equip);
       let outline = null;
-      if (this.game.zone >= 3 || this.game.delve || this.game.caravan || this.game.boarding || this.game.prism) {
+      if (this.game.zone >= 3 || this.game.delve || this.game.caravan || this.game.boarding || this.game.abbey || this.game.prism) {
         // Draw a sparse silhouette only where an obstruction already filled
         // the depth buffer. Visible fragments are painted by the knight last.
         actor.traverse((o) => {
@@ -1154,7 +1157,8 @@ const FrostView = (() => {
               : blueprint?.livery
                 ? FrostFX.companions.actor(blueprint.livery, true)
                 : turret
-                  ? blueprint.proof
+                  ? blueprint.post ? Art.parapet.preview(blueprint.post)
+                  : blueprint.proof
                     ? Art.proving(blueprint.proof)
                     : Art.battery(blueprint.battery, blueprint.tier, blueprint.load)
                   : foe?.carapace
@@ -1363,6 +1367,7 @@ const FrostView = (() => {
         figure ? 12 : 16,
       );
       if (face) cam.position.y = center + 0.46;
+      else if (blueprint?.post) cam.position.y = center + 2.43;
       cam.lookAt(0, center, 0);
       const rack = figure && !face && (canvas.id === "mannequin" || !!blueprint?.carrier || tide?.previewMantle != null) && !blueprint?.arrowBench
         ? FrostArmory.turntable(canvas, subject, cam, center, h, FrostArsenal.profile(equip[0]).skin)
@@ -1377,6 +1382,7 @@ const FrostView = (() => {
           ? [0.521, -0.357, 0.778, -0.415, 0.447, -0.114][resident]
           : deep != null
             ? [0.56, -0.304, -0.509, 0.518, 0.061][deep]
+            : blueprint?.post?.role === 2 ? -0.127
             : turret
               ? -0.599
               : foe?.carapace
@@ -1953,6 +1959,8 @@ const FrostView = (() => {
             ? Math.max(35.8, 41 / aspect)
             : angle === Art.vespers.gallery
               ? Math.max(Art.vespers.galleryHeight, Math.min(22, 13.6 / aspect)) / g.s.zoom
+            : g.abbey
+              ? Math.max(15.66, 22.04/aspect)/g.s.zoom
             : g.prism
               ? Math.max(17.32,21.34/aspect)/g.s.zoom
             : g.boarding
@@ -1989,7 +1997,15 @@ const FrostView = (() => {
           tz = Math.max(-limit, Math.min(tz, g.h.z - shift / angle.floor));
         }
       }
-      if(g.prism){
+      if(g.abbey){
+        const p = boss || g.abbey.owner, a = g.abbey.action;
+        const aim = 1 - Frost.clamp((g.s.zoom-1) * 1.42, 0, .883);
+        const pin = a?.stop?.post;
+        const dx = (p.x-g.h.x)*.387 + (pin ? (pin.x-g.h.x)*.055 : 0);
+        const dz = (p.z-g.h.z)*.446 + (pin ? (pin.z-g.h.z)*.043 : 0);
+        tx += Frost.clamp(dx*aim, -w*.397, w*.397);
+        tz += Frost.clamp(dz*aim - 1.393, -h*.646, h*.398);
+      } else if(g.prism){
         const join=Frost.clamp((g.s.zoom-1)*1.29,0,.91);
         const face=boss||g.prism.owner;
         const offset=g.prism.copy?.locked?g.prism.copy.stand:null;
@@ -2429,6 +2445,7 @@ const FrostView = (() => {
       if(type==="coach" && this.passage)Art.passage.event(this,p);
       if (type === "roadborn") FrostFX.roadborn.event(this, p);
       if (type === "boarding") FrostFX.boarding.event(this, p);
+      if (type === "tether") Art.capstans.event(this, p);
       if (type === "mirror") Art.prism.event(this,p);
       if (type === "marionette") FrostFX.marionette.event(this, p);
       if (type.startsWith("pact")) FrostFX.companions.event(this, type, p);
@@ -2746,6 +2763,7 @@ const FrostView = (() => {
       FrostDaylight.melee(this.scene,g);
       this.waylight?.step(t);
       this.duelLights?.step(t,dt);
+      this.capstans?.step(t,dt);
       this.hero.visible = this.ring.visible = !this.build;
       FrostFX.companions.draw(this, t);
       if (g.gadget || this.gearwork || this.gearAim) FrostFX.gadgets.draw(this);
@@ -2813,6 +2831,7 @@ const FrostView = (() => {
       }
       if(this.passage)this.passage.update();
       if (g.zone === 3 || g.siege || g.wreck || g.delve || g.finale || g.caravan || g.boarding) this.seaTime.value = t;
+      if (g.abbey) this.seaTime.value = this.feedback ? t : 0;
       if (g.town) {
         this.gate.userData.spin(t);
         if (this.lockspan) Art.lockspan.animate(this, t);
@@ -2864,7 +2883,7 @@ const FrostView = (() => {
         }
         this.fire.userData.time.value = t;
       }
-      this.weather.visible = !this.build && !this.seasonal && !g.vigil && !g.boarding && !g.prism;
+      this.weather.visible = !this.build && !this.seasonal && !g.vigil && !g.boarding && !g.prism && !g.abbey;
       if (this.weather.visible) this.weather.userData.advance(t, this.feedback, this.quality);
       const rain = this.scene.userData.rain;
       if (rain) rain.set(+this.weather.visible, this.feedback && this.quality !== "fast" ? t : 0);
@@ -2909,6 +2928,7 @@ const FrostView = (() => {
     }
     get surfaceKey() {
       if(Art.vespers.arena(this.game))return 'apse/'+this.game.zone;
+      if(this.game.abbey)return "abbey/"+this.game.abbey.level;
       if(this.game.prism)return "prism/"+this.game.prism.level;
       if (this.game.boarding) return "boarding";
       if(this.game.caravan)return FrostRidgeline.frame(this.game.caravan).signature;

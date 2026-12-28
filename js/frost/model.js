@@ -440,6 +440,7 @@ const Frost = (() => {
     if (s?.neighbors && typeof s.neighbors === "object" && s.neighbors.lamps === undefined) s.neighbors.lamps = neighbors.initial().lamps;
     if (s?.bastion?.version === 1 && s.bastion.device === undefined) s.bastion.device = 0;
     if (s?.bastion?.version === 1 && s.bastion.rack === undefined) s.bastion.rack = bastion.winch.initial();
+    if (s?.bastion?.version === 1 && s.bastion.muster === undefined) s.bastion.muster = bastion.muster.initial();
     if (s && typeof s === "object" && s.kits === undefined) s.kits = kits.initial();
     if (s && typeof s === "object" && s.discipline === undefined) s.discipline = fencing.initial();
     if (s && typeof s === "object" && s.company === undefined) s.company = company.initial();
@@ -463,6 +464,7 @@ const Frost = (() => {
       s.offline.spoils = company.names.map(() => 0);
     if (s && typeof s === "object" && s.civic === undefined) s.civic = civic.initial();
     if (s && typeof s === "object" && s.tideworks === undefined) s.tideworks = tideworks.initial();
+    if (s?.civic && typeof s.civic === "object" && s.civic.edict === undefined) s.civic.edict = null;
     if (s?.civic && typeof s.civic === "object" && s.civic.watch === undefined) s.civic.watch = null;
     if (s?.civic && typeof s.civic === "object" && s.civic.south === undefined) s.civic.south = null;
     if (s?.civic && typeof s.civic === "object" && s.civic.convoy === undefined) s.civic.convoy = null;
@@ -1588,9 +1590,12 @@ const Frost = (() => {
         return;
       }
       const lim = this.town ? 18 : 10.7;
+      const booth = (x, z) => this.s.civic.open && Math.abs(x - civic.granary.x) < 1.27 &&
+        Math.abs(z - civic.granary.z) < 1.01;
       const allowed = (x, z) =>
         this.town
-          ? !postroad.office.blocked(this.s, x, z) && !this.s.buildings.some((b) => {
+          ? (!booth(x, z) || booth(unit.x, unit.z)) &&
+            !postroad.office.blocked(this.s, x, z) && !this.s.buildings.some((b) => {
               const p = plots[b.site];
               return Math.abs(p.x - x) < 2.55 && Math.abs(p.z - z) < 2.15;
             })

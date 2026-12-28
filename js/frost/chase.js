@@ -230,7 +230,7 @@ const FrostChase = (() => {
     // profile. Keep the horizontal offset on the same side across blows.
     let congestion = 0;
     if (target && !m.free && dist > 0.4) {
-      const bias = 0.083 + close * (g.prism && target === g.prism.owner ? 1.21 : boss ? 0.493 : 0.772);
+      const bias = 0.083 + close * (g.abbey && target === g.abbey.owner ? 1.162 : g.prism && target === g.prism.owner ? 1.21 : boss ? 0.493 : 0.772);
       const bearing = heading(h, target);
       const flank =
         !boss && !g.boarding && !residual && dist < 4.81 && g.enemies.length > 1

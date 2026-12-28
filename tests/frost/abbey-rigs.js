@@ -31,9 +31,12 @@ async function inspect({ stages, quick }) {
       const ball = kit.head.getWorldPosition(mark);
       const a = r.action;
       if (!fall && a && a.t >= a.wind) {
-        const target = A.tip(a);
-        m.head = max(m.head, ball.distanceTo(target));
-        m.flights++;
+        const leg = a.rebound || a.legs.find((s) => s.t <= a.t && s.end >= a.t);
+        if (leg) {
+          const target = F.pos(leg, a.t);
+          m.head = max(m.head, ball.distanceTo(target));
+          m.flights++;
+        }
       }
       if (a) m.poses.add(a.kind);
       for (const leg of kit.legs) {
@@ -66,11 +69,14 @@ async function inspect({ stages, quick }) {
         m.cloth = min(m.cloth, fabric.geometry.attributes.position.array[i]);
       m.frames++;
     }
+    // Include a long cast down an open lane. Starting every trial
+    // behind the southern drum only ever pays out a short chain.
+    if (k === 1 || quick) Object.assign(g.h, { x: 5.58, z: 7.11 });
     sample();
     for (let i = 0; i < (quick ? 135 : 365); i++) {
       const c = A.cue(g);
       if (i > 106 && c && !c.clear && c.eta < 0.12) FrostFencing.guard(g);
-      if (i > 48) {
+      if (i > (k === 1 || quick ? 82 : 48)) {
         g.h.x = e.x + (i < 159 ? 1.1 : 2.487);
         g.h.z = e.z + (i < 159 ? 1.184 : 2.981);
       }

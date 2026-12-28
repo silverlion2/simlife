@@ -44,7 +44,7 @@ Art.vespers = (() => {
   const view = (g, building = false) => {
     if (g.town) return building ? original : quay;
     if (g.trail || g.delve) return gallery;
-    return arena(g) ? court : original;
+    return g.abbey || arena(g) ? court : original;
   };
   // The same projected opening for a portcullis and the portico over
   // a street. An arch may be fifteen metres down the lane. Reveal only

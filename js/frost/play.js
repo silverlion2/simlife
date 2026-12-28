@@ -332,6 +332,17 @@
           note(225, 64, p.aim.max * 0.504, "sine", 0.077, 0.07);
         } else if (p.kind === 1) note(258, 665, 0.844, "sine", 0.044);
         break;
+      case "watchLoose":
+        note(p.log ? 214 : 620, p.log ? 53 : 238, p.log ? 0.229 : 0.104, "triangle", 0.039);
+        note(p.log ? 122 : 934, p.log ? 41 : 77, p.log ? 0.319 : 0.137, "sine", 0.034, 0.014);
+        break;
+      case "braceGate":
+        note(490, 116, 0.15, "triangle", 0.061);
+        note(127, 57, 0.228, "sine", 0.068, 0.013);
+        break;
+      case "urgeGate":
+        note(307, 416, 0.224, "triangle", 0.077);
+        break;
       case "launchGate":
         if (p.kind === 4 && p.owner.kind === 2 && p.target.id !== -1) break;
         note(
@@ -1957,6 +1968,11 @@
       if (!street.quay(view)) say("先在城内按 F6 开辟南堤街区");
       return;
     }
+    if (cmd === "bread") {
+      clearInput();
+      if (!street.bread(view)) say("开市后按 K 看粮摊与送粮车");
+      return;
+    }
     if (cmd === "watch") {
       clearInput();
       if (!street.watch(view)) say("开市后在城政厅设立巡务署");
@@ -1996,6 +2012,11 @@
       clearInput();
       buildMode(false);
       return show("trade", p.merchant);
+    }
+    if (p.bread) {
+      clearInput();
+      guild.tab = 7;
+      return show("civic");
     }
     if (p.wheel) {
       clearInput();
@@ -2620,6 +2641,15 @@
       game.home();
       changeScene();
       show("bastion", rank);
+      return;
+    }
+    if (cmd === "muster" && screen === "civic" && game.town) return show("bastion", "muster");
+    if (cmd === "edict" && screen === "bastion" && game.town) {
+      guild.tab = 7;
+      return show("civic");
+    }
+    if (cmd === "urgeGate") {
+      if (!screen && !view.frozen && game.siege?.muster && FrostBastion.muster.urge(game, n)) hud();
       return;
     }
     if (cmd === "rally") {
@@ -4735,6 +4765,11 @@
           return act("coBack");
         }
       }
+      if (!screen && !view.frozen && !e.altKey && game.siege?.muster && /^F[678]$/.test(e.code)) {
+        e.preventDefault();
+        if (!e.repeat) act("urgeGate:" + (Number(e.code.at(-1)) - 6));
+        return;
+      }
       if (e.code === "F4" && !view.stroll && !e.altKey) {
         e.preventDefault();
         if (screen === "bastion") close();
@@ -4849,6 +4884,7 @@
           KeyR: "landmark",
           KeyG: "meet",
           KeyJ: "watch",
+          KeyK: "bread",
           F6: "quay",
           KeyL: "sky",
           KeyF: "snap",
