@@ -2,14 +2,14 @@
 // Interrupt an ordinary strike with the equipped charged attack while
 // in reach of another body. Re-sample the same instants as still mode.
 const desktop = require("./pc-fixture");
-async function inspect() {
+async function inspect(extra = false) {
   await Art.ready();
   const T = THREE,
     F = FrostFencing,
     R = FrostRhythm,
     S = FrostFX.surface;
-  Art.configure(false);
-  Art.detail = "fine";
+  Art.configure(extra);
+  Art.detail = extra ? "fast" : "fine";
   const report = {
     bouts: 0,
     stops: 0,
@@ -67,13 +67,14 @@ async function inspect() {
       a.volley.flying.length,
     ]);
   }
-  for (const id of [0, 1, 2, 3, 4, 5, 6]) {
+  for (const id of extra ? [6] : [0, 1, 2, 3, 4, 5, 6]) {
     const s = Frost.initial(0);
     check(FrostKits.save(new Frost.World(s), 0, "剑盾"), "bookmark", id);
     s.equip[0] = FrostArsenal.styled(s.equip[0], id, 1, 4);
     s.equip[9] = FrostArsenal.styled(s.equip[9], id % 3, 1, 1);
-    const hero = Art.contours.actor(() => Art.warrior(-1, -1, s.equip, false, s.tide)),
-      target = Art.contours.actor(() => Art.warrior(0, 0));
+    if (extra) check(FrostKits.save(new Frost.World(s), 1, "双刀"), "backup grip", id);
+    const hero = Art.contours.actor(() => Art.warrior(-1, -1, s.equip, false, s.tide));
+    let target = Art.contours.actor(() => Art.warrior(0, 0));
     const { hilt, buckler, secondBlade, footsteps, hitSurface } = hero.userData;
     const tools = [hilt, secondBlade ?? buckler];
     const shaft = hilt.children.find((j) => j.userData.nocked),
@@ -149,6 +150,9 @@ async function inspect() {
       const limit = F.forms[id].wind;
       const full = hold >= limit;
       const dt = 1 / hz;
+      // Additional refresh rates must satisfy at least the next lower
+      // benchmark. Keep the original three sets of limits unchanged.
+      const benchmark = hz >= 120 ? 120 : hz >= 40 ? 40 : 24;
       const stats = (report.rates[hz] ??= { arc: 0, gap: 0 });
       const events = [];
       const g = new Frost.World(
@@ -168,7 +172,7 @@ async function inspect() {
         units: new Map(),
         t: 0,
         impactId: 0,
-        quality: "fine",
+        quality: Art.detail,
         fx: [],
         text: [],
         elapsed: 0,
@@ -224,7 +228,7 @@ async function inspect() {
             24: [0.86, 1.57, 1.64],
             40: [0.57, 1.13, 1.28],
             120: [0.211, 0.45, 0.585],
-          }[hz];
+          }[benchmark];
           check(d < reach && angle < roll && tip < arc, "discontinuous guard", [...at, d, angle, tip]);
           report.turnsChecked++;
         }
@@ -281,7 +285,7 @@ async function inspect() {
               report.slip = Math.max(report.slip, d);
               report.grips++;
             } else {
-              const [reach, turn] = { 24: [0.805, 1.47], 40: [0.525, 1.07], 120: [0.193, 0.45] }[hz];
+              const [reach, turn] = { 24: [0.805, 1.47], 40: [0.525, 1.07], 120: [0.193, 0.45] }[benchmark];
               check(d < reach && a < turn, "lost guard on draw", [...at, j, d, a]);
               stats.gap = Math.max(stats.gap, d);
               stats.arc = Math.max(stats.arc, a);
@@ -332,9 +336,12 @@ async function inspect() {
       }
       if (track === "lock") g.lock = e;
       const point = aim && !g.lock ? { x: e.x, z: e.z } : rear ? { x: h.x, z: h.z - 3 } : null;
+      const seen = extra && Art.sabers.witness(g.art.cut);
+      if (seen) check(seen.deref() === target, "wrong defender", trace);
       check(F.wind(g, point), "wind", trace);
       check(!g.art.cut && !g.art.volley.draw, "double attack", trace);
       sample("wind", true);
+      if (extra) check(Art.measure.withdrawing(g.art) === !!seen, "lost bearing", trace);
       if (serving) check(pin().distanceTo(serving) < 0.0001, "reset the half-drawn string", trace);
       if (id === 4) check(Math.abs(star.scale.x - pulse) < 0.0001, "lost the staff pulse", trace);
       // A stowed pair has to wait for the shot, flurry or shockwave
@@ -421,6 +428,20 @@ async function inspect() {
         check(!g.art.change && F.weapon(g.s) === 0 && !F.pose(g).action?.fading, "unfinished swap", trace);
         report.queued++;
       }
+      if (extra) check(!Art.measure.withdrawing(g.art), "retained bearing", trace);
+      if (extra && queue) {
+        for (const slot of [1, 0, 1]) {
+          for (let i = 0; i < 2 * hz && g.art.drawWait; i++) tick(dt);
+          check(FrostKits.draw(g, slot), "could not draw again", trace);
+          for (let i = 0; i < hz && g.art.change; i++) {
+            tick(dt);
+            if (F.weapon(g.s) === 6) sample("change", i === 1);
+            check(!Art.measure.withdrawing(g.art), "stale grip after swap", trace);
+          }
+          check(!g.art.change && F.weapon(g.s) === (slot ? 6 : 0), "wrong weapon", trace);
+        }
+        check(g.tally.draws === 4, "lost equipment change", trace);
+      }
       report.bouts++;
     }
     for (const hz of [24, 40, 120]) {
@@ -436,6 +457,60 @@ async function inspect() {
     if (id === 1 || id === 2 || id === 6) {
       const interrupted = id === 1 ? 0.1 : id === 2 ? 0.125 : 0.15;
       drill(120, interrupted, 0.16, false);
+      if (extra) {
+        // Repeat against fresh models. Carried cuts must follow the
+        // current pose instead of a cached mesh or the previous actor.
+        for (const hz of [144, 165, 240, 60, 90]) {
+          drill(hz, 0.15, 0.16, false);
+          drill(hz, 0.094, 0.16, false, 1.35, false, 2);
+          drill(hz, 0.155, 0.16, false, 1.35, true);
+          drill(hz, 0.155, 0.165, false, 1.35, false, 0, -0.24);
+          drill(hz, 0.155, 0.165, false, 1.35, false, 0, 0.47);
+          if (hz === 144 || hz === 240) {
+            Art.release(target);
+            target = Art.contours.actor(() => Art.warrior(0, 0));
+          }
+        }
+        // A released or missing adversary must not even sample the
+        // hands. Use an inaccessible getter so accidental reads fail.
+        const sentinel = [{
+          get weapon() {
+            throw Error("read a retired rig");
+          },
+        }];
+        check(Art.sabers.witness({}) === null, "invented contact", id);
+        for (const value of [undefined, { visible: false }, { visible: true, parent: null }])
+          Art.sabers.retract({ deref: () => value }, 0.5, hero, sentinel);
+        const scene = new T.Scene();
+        scene.add(hero, target);
+        const cut = {};
+        const spot = { surface: vec(0, 0, 1) };
+        const alternate = Art.contours.actor(() => Art.warrior(1, 0));
+        Art.sabers.remember(cut, -1, 0.13, target, spot);
+        Art.sabers.remember(cut, 1, 0.19, alternate, spot, true);
+        const old = Art.sabers.witness(cut);
+        check(old instanceof WeakRef && old.deref() === target, "illegal carry", id);
+        Art.sabers.remember(cut, 1, 0.19, alternate, spot);
+        check(Art.sabers.witness(cut)?.deref() === alternate, "followed the wrong stroke", id);
+        Art.release(alternate);
+        Art.release(target);
+        Art.sabers.retract(old, 0.5, hero, sentinel);
+        Art.release(hero);
+        check(
+          report.bouts === 37 &&
+            report.returns > 600 &&
+            report.second === 28 &&
+            report.breaks === 5 &&
+            report.turnsChecked > 450 &&
+            report.clear > 1800 &&
+            report.stops > 150 &&
+            report.overlap > 2100 &&
+            report.queued === 1,
+          "high refresh coverage",
+          report,
+        );
+        return report;
+      }
       drill(120, id === 6 ? 0.1875 : interrupted, 0.16, false, 1.93);
     }
     if (id === 6) {
@@ -511,6 +586,7 @@ desktop(
     );
     const page = await open();
     console.log("Ordinary strikes into charged attacks", await page.evaluate(inspect));
+    console.log("High refresh saber recovery on fast detail", await page.evaluate(inspect, true));
     check();
   },
   { rig: true, timeout: 180000 },
