@@ -53,6 +53,30 @@ async function prepare(s) {
     K.event(r, site, "fall", 0, "shell");
     D.connect(r);
   }
+  function winterEdge() {
+    // Follow two unobstructed I13–K13 seams at this oblique angle.
+    // A buried face under MSAA makes a regularly dotted, one-pixel
+    // gouge. Compare neighbouring snow to allow natural mottling.
+    const ctx = gl.getContext(), w = ctx.drawingBufferWidth, h = ctx.drawingBufferHeight;
+    const data = new Uint8Array(w * h * 4);
+    ctx.readPixels(0, 0, w, h, ctx.RGBA, ctx.UNSIGNED_BYTE, data);
+    let total = 0, nearby = 0, count = 0;
+    for (const col of [8, 9]) {
+      const { x, z } = B.point(B.index(col, 12));
+      const project = (offset) => Art.survey.project(q, x + B.cell * 0.5, z + offset, Art.parcels.worldY);
+      const a = project(-1.4), b = project(1.2);
+      for (let row = Math.ceil(a.y); row < b.y; row++) {
+        const i = Math.floor(a.x + (row + 0.5 - a.y) * (b.x - a.x) / (b.y - a.y));
+        const green = (j) => data[4 * ((h - row - 1) * w + j) + 1];
+        const depth = (j) => (green(j - 1) + green(j + 1)) * 0.5 - green(j);
+        const score = (j) => Math.max(0, depth(j - 1), depth(j), depth(j + 1));
+        total += score(i);
+        nearby += (score(i - 6) + score(i + 6)) * 0.5;
+        count++;
+      }
+    }
+    return { edge: total / count, nearby: nearby / count };
+  }
   window.quayFrame = (action) => {
     let dt = 0;
     switch (action) {
@@ -117,7 +141,8 @@ async function prepare(s) {
     else q.cache.draw(q);
     const mesh = q.life.getObjectByName("九齿落闸");
     const { calls, triangles } = gl.info.render;
-    return { action, geometries: gl.info.memory.geometries, calls, triangles, grate: mesh?.count ?? -1, mill: q.docks.userData.mills.get(mill.at).visible,
+    return { action, edge: action.startsWith("winter") ? winterEdge() : null,
+      geometries: gl.info.memory.geometries, calls, triangles, grate: mesh?.count ?? -1, mill: q.docks.userData.mills.get(mill.at).visible,
       unchanged: before === JSON.stringify(g.s), cache: q.cache.key, error: gl.getContext().getError() };
   };
 }
@@ -153,6 +178,11 @@ async function test({ context, open, shot, check }) {
   assert.equal(log.winter.geometries, log["winter-peace"].geometries);
   assert.equal(log.winter.triangles, log["winter-peace"].triangles);
   assert(log["winter-fight"].triangles < log.winter.triangles);
+  for (const id of ["winter", "winter-fight", "winter-peace"]) {
+    const { edge, nearby } = log[id].edge;
+    console.log(id, "snow contrast", edge.toFixed(2), "nearby", nearby.toFixed(2));
+    assert(edge < Math.max(9, 2 * nearby), "visible foundation through snow at " + id);
+  }
   console.table(Object.values(log).map(({ action, geometries, calls, triangles, grate }) =>
     ({ action, geometries, calls, triangles, grate })));
 }

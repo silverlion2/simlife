@@ -1022,13 +1022,17 @@ Art.parcels = (() => {
     bridge(f);
     for (const i of B.ground) {
       const p = B.point(i);
-      // No buried side walls between two paved lots.
-      if (B.options[i].length === 4) slab(f, granite, p.x, -0.031, p.z, cell, cell);
-      else f.box(granite, p.x, -0.426, p.z, cell, 0.79, cell);
+      // Buried upright faces shared by two adjacent lots can win an
+      // oblique MSAA depth test through the snow. Face only open water.
+      slab(f, granite, p.x, -0.031, p.z, cell, cell);
       for (let j = 0; j < 4; j++) {
-        if (B.land(B.around[i][j]) || (i === B.gate && j === 0)) continue;
+        if (B.land(B.around[i][j])) continue;
         const a = new Form();
-        edge(a, i + j, rand);
+        a.face(granite, [
+          [half, -0.821, -half], [-half, -0.821, -half],
+          [-half, -0.031, -half], [half, -0.031, -half],
+        ]);
+        if (i !== B.gate || j !== 0) edge(a, i + j, rand);
         append(f, a, p.x, 0, p.z, -j);
       }
     }

@@ -391,3 +391,32 @@ test("every deployment plot stays visible through four seasons, then regrows aft
   }
   done();
 });
+
+test("only seaward foundation faces reach up to the snow, never an internal edge", () => {
+  const docks = P.assemble(B.initial().tiles, 3), half = B.cell * 0.5;
+  const shore = new Map(), expected = new Map();
+  // Count two triangles per outward bank. A buried land/land face
+  // grazing the camera appears through the winter turf under MSAA.
+  for (const i of B.ground) {
+    const { x, z } = B.point(i);
+    for (let side = 0; side < 4; side++) {
+      if (B.land(B.around[i][side])) continue;
+      const a = x + [0, half, 0, -half][side], c = z + [-half, 0, half, 0][side];
+      expected.set(Math.round(a * 100) + "/" + Math.round(c * 100), 2);
+    }
+  }
+  for (const m of inspect(docks.children[0])) {
+    const { index, attributes: { position: p } } = m.geometry;
+    for (let i = 0; i < index.count; i += 3) {
+      const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
+      const y = [p.getY(a), p.getY(b), p.getY(c)];
+      if (Math.abs(Math.min(...y) + 0.821) > 0.00001 || Math.abs(Math.max(...y) + 0.031) > 0.00001) continue;
+      const middle = (v) => Math.round((Math.min(...v) + Math.max(...v)) * 50);
+      const key = middle([p.getX(a), p.getX(b), p.getX(c)]) + "/" + middle([p.getZ(a), p.getZ(b), p.getZ(c)]);
+      assert(expected.has(key), "interior wall at " + key);
+      shore.set(key, (shore.get(key) || 0) + 1);
+    }
+  }
+  assert.deepEqual(shore, expected);
+  A.release(docks);
+});
