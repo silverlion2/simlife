@@ -3416,6 +3416,7 @@ Art.neighbor = (() => {
       // Turn about the pelvis so the coat follows the stepping hip
       // through a greeting, a glance over one shoulder or a kneel.
       body.position.copy(waist).applyQuaternion(body.quaternion).multiplyScalar(-1).add(waist);
+      g.userData.serve?.(arms, body, head, time);
       cloth?.();
       if (fold) {
         fold(kneel);

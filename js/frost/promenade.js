@@ -18,6 +18,7 @@ const FrostPromenade = (() => {
     }
     const gate = Frost.portal;
     map.block(gate.x, gate.z, 1.18, 0.487);
+    if (view.people?.userData.counter) map.block(C.granary.x, C.granary.z, 1.048, 0.781);
     const skip = new Set([view.water?.sea, view.gate.userData.rotor, view.people, view.machines]);
     function add(o) {
       if (skip.has(o) || o.userData?.picketDisplay) return;
@@ -72,6 +73,7 @@ const FrostPromenade = (() => {
       inspect: null,
       visiting: null,
       station: false,
+      granary: false,
       fov: 61,
       frontage: null,
     });
@@ -166,6 +168,37 @@ const FrostPromenade = (() => {
     const id = ((w.crew ?? -1) + 1) % 3;
     const person = view.people.children.find((p) => p.userData.delivery?.ward === id);
     if (!person) return false;
+    w.crew = id;
+    return observe(view, person);
+  }
+  // Keep the watch office's J cycle independent. K visits a distribution
+  // counter first, then every actual supply run in production order.
+  function bread(view) {
+    const w = view.stroll, people = view.people;
+    if (!w || !people?.userData.counter) return false;
+    if (Art.breadline.changed(view.game.s, people.userData.report)) people.userData.refresh();
+    const chain = Art.breadline.routes.flatMap((kind) =>
+      people.children.filter((p) => p.userData.delivery?.cargo?.kind === kind));
+    const stop = chain.indexOf(w.inspect);
+    const cart = chain[w.granary ? 0 : stop >= 0 ? stop + 1 : chain.length];
+    w.hidden = false;
+    if (cart) {
+      const { haul, inspection } = cart.userData;
+      // Pick a loaded stretch when possible, so the itinerary can be read
+      // even after a long absence. Only this actor's visual clock is cut.
+      if (haul.returning || haul.depot > 0) inspection()(haul.departure - haul.tick);
+      return observe(view, cart);
+    }
+    const { x, z } = C.granary;
+    aim(view, x + 0.771, 1.816, z + 3.132, 0, 0);
+    w.yaw = Math.atan2(w.x - x, w.z - z);
+    w.pitch = Math.atan2(1.23 - w.camera.position.y, Math.hypot(w.x - x, w.z - z));
+    w.fov = 54;
+    w.granary = true;
+    return true;
+  }
+  function observe(view, person) {
+    const w = view.stroll;
     w.branches ??= greenery(view);
     function sight() {
       const yaw = person.rotation.y;
@@ -250,6 +283,7 @@ const FrostPromenade = (() => {
       const cycle = person.userData.haul.cycle;
       for (const delta of [0.926, 1.852, 3.311, cycle * 0.395, cycle * 0.636]) {
         shift(delta);
+        if (person.userData.delivery.cargo?.total && person.userData.haul.load < 1) continue;
         const candidate = sight();
         if (candidate.merit < selected.merit) {
           selected = candidate;
@@ -280,7 +314,6 @@ const FrostPromenade = (() => {
     const yaw = person.rotation.y;
     const side = (lens.x - x) * Math.cos(yaw) - (lens.z - z) * Math.sin(yaw);
     w.inspectSide = side < 0 ? "left" : "right";
-    w.crew = id;
     return true;
   }
   function start(view) {
@@ -376,6 +409,7 @@ const FrostPromenade = (() => {
   }
   function rotate(w, dx, dy) {
     w.station = false;
+    w.granary = false;
     w.inspect = null;
     w.visiting = null;
     w.frontage = null;
@@ -410,6 +444,7 @@ const FrostPromenade = (() => {
     const w = view.stroll,
       s = view.game.s;
     if (w.inspect?.parent && w.inspect.visible) return { delivery: w.inspect.userData.delivery };
+    if (w.granary && view.people.userData.counter) return { bread: true };
     if (w.visiting?.visible && w.visiting.parent === view.people)
       return { neighbor: w.visiting.userData.neighbor };
     const fx = -Math.sin(w.yaw),
@@ -437,6 +472,8 @@ const FrostPromenade = (() => {
       else if (person.userData.notice) trySpot(person.position, person.userData.notice, 3.85, -0.81, 0.46);
     }
     if (view.posthouse) trySpot(FrostPostroad.office.counter, { posthouse: true }, 3.72, -0.57, 0.984);
+    if (view.people.userData.counter)
+      trySpot(C.granary, { bread: true }, 4.61, -0.728, 1.735);
     if (view.harborlife) Art.harborlife.find(view, trySpot);
     if (view.tidewheel) Art.tidewheel.find(view, trySpot);
     Art.carillon.find(view, trySpot);
@@ -450,6 +487,7 @@ const FrostPromenade = (() => {
     return best;
   }
   const streets = (w) => {
+    if (w.interest?.bread) return "广场粮摊";
     if (w.interest?.bell != null) return "东港归铃";
     if (w.interest?.posthouse) return "北境驿亭";
     if (w.interest?.wheel) return "西港水轮坊";
@@ -483,6 +521,10 @@ const FrostPromenade = (() => {
       label = r.name + "　·　" + r.job;
       detail = !s.civic.open ? "初访霜港 · 开市后可接委托" : (job ? job[0] + "　" : "") + FrostFolk.hint(s, i);
       button = s.civic.open ? "看委托" : "看开市令";
+    } else if (p.bread) {
+      [label, detail, button] = Art.breadline.describe(view.people.userData.report);
+    } else if (p.delivery?.cargo?.kind) {
+      [label, detail, button] = Art.breadline.ticket(p.delivery);
     } else if (p.delivery) {
       const { kind, from, to, ward } = p.delivery;
       const spec = FrostWatch.services[ward];
@@ -590,6 +632,10 @@ const FrostPromenade = (() => {
       if (view.posthouse) Art.posthouse.mark(ctx, FrostPostroad.office.x, FrostPostroad.office.z, 0.096);
       if (view.harborlife) Art.harborlife.mark(view, ctx);
       if (view.tidewheel) Art.tidewheel.mark(ctx, view);
+      if (team.userData.counter) {
+        disc(C.granary.x, C.granary.z, 1.25, "#2b2018");
+        disc(C.granary.x, C.granary.z, 0.856, team.userData.report.short ? "#ed724f" : "#f6c261");
+      }
       for (const p of team.children) {
         const i = p.userData.neighbor;
         const id = p.userData.delivery?.ward;
@@ -648,6 +694,7 @@ const FrostPromenade = (() => {
     $("strollHud").hidden = w.hidden;
     if (w.hidden) return;
     $("streetWatch").hidden = !c.watch?.active;
+    $("streetBread").hidden = !view.people.userData.counter;
     $("streetQuay").hidden = !w.quay;
     const focusText = prompt(view);
     const side = w.inspect ? w.inspectSide : "";
@@ -713,6 +760,7 @@ const FrostPromenade = (() => {
     let dist = 0;
     if (run) {
       w.station = false;
+      w.granary = false;
       w.frontage = null;
       w.inspect = null;
       w.visiting = null;
@@ -882,6 +930,7 @@ const FrostPromenade = (() => {
     inspectPicket,
     visit,
     watch,
+    bread,
     quay,
     streets,
     zoom,

@@ -921,7 +921,7 @@ Art.residents = (() => {
     // J cuts to a waiting crew. If that point is behind a built facade,
     // sample further along this same visual route. Keep the chosen offset
     // when leaving so the driver continues exactly where they stopped.
-    if (id != null)
+    if (id != null || delivery.cargo?.kind)
       g.userData.inspection = () => {
         const base = previous - paused;
         return (seconds) => {
@@ -931,7 +931,7 @@ Art.residents = (() => {
         };
       };
     g.userData.walk = (time, visitor, elapsed, line) => {
-      const held = id != null && visitor?.inspect === g;
+      const held = (id != null || delivery.cargo?.kind) && visitor?.inspect === g;
       if (time < previous) paused = 0;
       const dt = Math.max(0, time - previous);
       let rate = defer(line, previous - paused, dt);
@@ -1012,26 +1012,44 @@ Art.residents = (() => {
       people.userData.berths = people.children.filter((p) => p.userData.berth);
     };
     people.userData.refresh = () => {
+      const line = people.userData.counter;
       const stale = new Map(
-        people.children.filter((p) => p.userData.route).map((p) => [p.userData.route, p]),
+        people.children.filter((p) => p !== line && p.userData.route).map((p) => [p.userData.route, p]),
       );
       let changed = false;
       function keep(key, build) {
-        if (stale.delete(key)) return;
+        const old = stale.get(key);
+        if (old) {
+          stale.delete(key);
+          return old;
+        }
         const actor = build();
         actor.userData.route = key;
         people.add(actor);
         actor.userData.worker?.pad.place();
         changed = true;
+        return actor;
       }
       if (game.s.civic.open) {
         const city = FrostCivic.inspect(game.s);
         const limit = Art.software ? 4 : Art.detail === "fine" ? 12 : 8;
-        city.carriers
-          .slice(0, limit)
-          .forEach((delivery, j) =>
-            keep([j, delivery.kind, ...delivery.nodes].join("/"), () => porter(delivery, j)),
-          );
+        const report = Art.breadline?.prepare(game.s, city, limit);
+        if (report) {
+          const counter = line || Art.breadline.make(game);
+          if (!line) people.add(counter);
+          people.userData.counter = counter;
+          changed = !line || report.snapshot !== people.userData.report?.snapshot;
+          people.userData.report = report;
+          counter.userData.restock(report);
+        }
+        const carts = report?.carts || city.carriers.slice(0, limit);
+        carts.forEach((delivery, j) => {
+          const key = [j, delivery.cargo?.kind || delivery.kind, ...delivery.nodes].join("/");
+          const p = keep(key, () => porter(delivery, j));
+          if (delivery.cargo?.kind) {
+            Object.assign(p.userData.delivery.cargo, delivery.cargo);
+          }
+        });
         if (city.patrol) {
           for (const route of city.patrol.patrols) {
             const ward = route.id;
@@ -1046,6 +1064,10 @@ Art.residents = (() => {
             keep(["alert", site, id, closed].join("/"), () => Art.patrol.notice(site, id, closed));
           }
         }
+      } else if (line) {
+        Art.release(line);
+        people.userData.counter = people.userData.report = null;
+        changed = true;
       }
       for (const old of stale.values()) Art.release(old);
       if (stale.size) Art.streetcraft?.prune(people);
@@ -1055,8 +1077,10 @@ Art.residents = (() => {
     people.userData.refresh();
     let lastStreet = 0;
     people.userData.walk = (t, visitor = null, dt = undefined) => {
+      if (Art.breadline?.changed(game.s, people.userData.report)) people.userData.refresh();
       const study = Art.streetcraft?.focus(people, visitor);
-      const target = visitor?.inspect ?? visitor?.visiting;
+      const counter = visitor?.granary ? people.userData.counter : null;
+      const target = visitor?.inspect ?? visitor?.visiting ?? counter;
       // The cached overview and the moving street can have unrelated
       // timestamps. Rejoin a clear section on a cut, never mid-stride.
       if (t < lastStreet || t - lastStreet > 0.55) {
@@ -1081,6 +1105,7 @@ Art.residents = (() => {
       for (const person of order) {
         person.userData.study = person === study;
         person.userData.walk(t, visitor, dt, line);
+        if (person === people.userData.counter) continue;
         const p = person.position,
           data = person.userData;
         // Let a trolley pass by, even on the narrowest street. Keep the
@@ -1092,6 +1117,9 @@ Art.residents = (() => {
           (!visitor ||
             Math.hypot(p.x + dx - visitor.x, p.z + dz - visitor.z) > (data.delivery ? 0.985 : 0.436));
         if (target?.parent !== people || person === target || !person.visible || data.notice) continue;
+        // At the counter, give way to the nearest traffic. Keep the
+        // visitor's view clear without changing any simulation clock.
+        if (counter && line && !data.waiting) line.queue.push(footprint(person));
         // J frames the driver and their cart. G frames just the resident.
         // A passing delivery should neither hide a face nor steal E. Keep
         // following the service path even while hidden behind this cut.
@@ -1100,7 +1128,7 @@ Art.residents = (() => {
         const x = p.x + dx - visitor.x,
           z = p.z + dz - visitor.z;
         const u = Math.min(1, Math.max(0, (x * X + z * Z) / (X * X + Z * Z || 1)));
-        const gap = driver ? (data.delivery ? 1.623 : 1.132) : data.delivery ? 1.37 : 0.738;
+        const gap = counter ? 1.023 : driver ? (data.delivery ? 1.623 : 1.132) : data.delivery ? 1.37 : 0.738;
         if (Math.hypot(x - X * u, z - Z * u) < gap) person.visible = false;
       }
     };

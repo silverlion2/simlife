@@ -659,16 +659,17 @@ Art.traffic = (() => {
         }
     }
   }
-  function bread(f, fine) {
-    hamper(f, fine);
+  function bread(f, fine, column = -1) {
+    if (column < 0) hamper(f, fine);
     // The upper loaves bridge the gaps between the lower ones.
     for (const d of both)
       for (let k = 0; k < 5; k++) {
+        if (column >= 0 && k !== column) continue;
         const x = [-0.174, 0, 0.174, -0.087, 0.087][k],
           y = k > 2 ? 0.672 : 0.544,
           z = 0.058 + d * 0.164;
         f.turn(
-          k % 2 ? 0xce762d : 0xdf8f38,
+          column < 0 ? (k % 2 ? 0xce762d : 0xdf8f38) : [0xc77334, 0xcf8139, 0xdc9c51][(k + d + 2) % 3],
           x,
           y,
           z,
@@ -683,6 +684,17 @@ Art.traffic = (() => {
           fine ? 11 : 7,
           pi / 2,
         );
+        if (fine && column >= 0) {
+          for (const side of both) {
+            for (let j = -2; j <= 2; j++) {
+              const v = 0.154 - 0.008 * Math.abs(j);
+              f.rock(0xedb175, x + j * 0.019, y + 0.025 - 0.004 * j * j, z + d * (v - 0.013),
+                0.032, 0.007, 0.017, 0, 0.217, side * 0.31);
+            }
+            f.rock(0xe8a855, x + side * 0.052, y + 0.049, z - d * 0.071,
+              0.018, 0.009, 0.034, 0.19, 0.48, 0);
+          }
+        }
         if (!fine && k < 3) continue;
         for (const j of both) {
           f.rock(0xffce7b, x, y + 0.075, z + j * 0.04, 0.119, 0.017, 0.036, 0, 0.37);
@@ -690,12 +702,13 @@ Art.traffic = (() => {
         }
       }
   }
-  function catchOfDay(f, fine) {
-    hamper(f, fine);
+  function catchOfDay(f, fine, column = -1) {
+    if (column < 0) hamper(f, fine);
     const scales = alloy(0x9ab4b9),
       back = alloy(0x3d6577),
       fins = alloy(0x677f8d);
     for (let i = 0; i < 5; i++) {
+      if (column >= 0 && i !== column) continue;
       const x = [-0.177, 0, 0.177, -0.089, 0.089][i],
         y = i > 2 ? 0.647 : 0.528;
       const d = i % 2 ? -1 : 1;
@@ -736,7 +749,7 @@ Art.traffic = (() => {
       f.rock(0x201921, ...q(-0.031, 0.059, -0.229), 0.034, 0.022, 0.034);
       if (fine) f.rock(0xf8d799, ...q(-0.036, 0.067, -0.231), 0.013, 0.009, 0.013);
     }
-    if (fine)
+    if (fine && column < 0)
       for (const d of both)
         for (let i = 0; i < 7; i++)
           f.rock(
@@ -927,6 +940,7 @@ Art.traffic = (() => {
   const waterLoad = 1 << 8;
   function stow(parent, cargo, fine = false) {
     if (!cargo) return null;
+    if (typeof cargo === "object") return victuals(parent, cargo, fine);
     const f = new Form();
     if (cargo === waterLoad) waterJars(f, true);
     else if (cargo === 1) wheatBags(f, fine);
@@ -960,8 +974,99 @@ Art.traffic = (() => {
       if (raw === 4) flax(f, spice ? -0.109 : 0.061, fine);
       if (raw === 16) merchant(f, spice ? -0.109 : 0.061, false, fine);
     }
+    return bundle(parent, f, "南堤货物");
+  }
+  function stitching(f) {
+    for (const d of both) {
+      for (const side of both) {
+        const x = d * 0.148, z = 0.053 + side * 0.179;
+        const open = d === 1 && side === 1;
+        const trim = open ? 0.112 : 0.058;
+        for (let j = 0; j < 2; j++) {
+          const dye = j ? 0x6c472a : 0xdac797;
+          const tilt = 0.037 * Math.sin(x * 4 + side) + 0.027 * j;
+          const path = (h, width, thickness) =>
+            [x + tilt, 0.438 + h, z + side * width * 1.155, thickness];
+          f.sweep(dye, [
+            path(0.005, 0.106, 0.008), path(0.079, 0.137, 0.01),
+            path(0.201, 0.128, 0.01), path(0.282, open ? 0.124 : 0.085, 0.009),
+            path(0.304, trim, 0.007),
+          ], 4);
+        }
+        if (open) {
+          for (let i = 0; i < 18; i++) {
+            const r = 0.017 + (i % 5) * 0.013;
+            const a = 2.33 * i;
+            f.rock(i % 2 ? 0xd6963f : 0xf5cd65, x + r * Math.cos(a), 0.823 - 0.358 * r,
+              z + r * Math.sin(a), 0.016, 0.018, 0.028, 0, i * 0.422);
+          }
+        } else {
+          for (let j = 0; j < 2; j++)
+            f.hoop(j ? rope : 0x986d47, x, 0.741 + j * 0.016, z, 0.056, 0.009, pi / 2, 0, 0, 8);
+          f.rock(rope, x, 0.746, z + 0.064 * side, 0.043, 0.044, 0.027);
+        }
+      }
+    }
+  }
+  function wicker(f) {
+    for (const d of both) {
+      for (let i = -2; i <= 2; i++) {
+        const x = i * 0.104, z = 0.059 + d * 0.359;
+        f.box(0x532a18, x + 0.009, 0.534, z, 0.004, 0.129, 0.009);
+        for (const y of [0.487, 0.59]) f.rock(bronze, x, y, z, 0.017, 0.021, 0.019);
+      }
+      for (let i = -1; i <= 1; i++) {
+        const y = 0.539 + i * 0.035;
+        f.box(i ? 0xac7841 : 0x643e22, 0, y, 0.059 + d * 0.357, 0.587, 0.021, 0.013);
+        f.box(i ? 0xac7841 : 0x643e22, d * 0.299, y, 0.059, 0.013, 0.021, 0.702);
+      }
+      for (const k of both) {
+        f.box(rope, 0.174 * k, 0.541, 0.059 + d * 0.369, 0.022, 0.169, 0.013);
+        f.box(rope, 0.314 * k, 0.538, 0.059 + d * 0.23, 0.016, 0.187, 0.018);
+      }
+    }
+  }
+  // Keep the actual basket and both possible fillings bound to the cart.
+  // Tomorrow's ration can change halfway through a visit. Replacing the
+  // driver would also lose the planted stride and the visitor's lens.
+  function victuals(parent, cargo, fine) {
+    const f = new Form();
+    if (cargo.kind === "wheat") {
+      wheatBags(f, fine);
+      if (fine) stitching(f);
+      const grain = bundle(parent, f, "麦袋");
+      return (amount) => grain(cargo.total ? amount : 0);
+    }
+    hamper(f, fine);
+    if (fine) wicker(f);
+    const basket = bundle(parent, f, "配给篮");
+    const fill = (kind, fn, k) => {
+      const form = new Form();
+      fn(form, fine, k);
+      return bundle(parent, form, kind + k);
+    };
+    const crust = [], catchment = [];
+    for (let k = 0; k < 5; k++) {
+      crust.push(fill("烤饼", bread, k));
+      if (cargo.kind === "food") catchment.push(fill("鲜鱼", catchOfDay, k));
+    }
+    // Start on the bottom row. Expose at least one portion of each food
+    // on a mixed run, even when one half came from yesterday's counter.
+    return (amount) => {
+      const count = Math.min(5, Math.ceil(2 * cargo.total));
+      const loaves = cargo.fish
+        ? cargo.bread ? Math.max(1, Math.min(count - 1, Math.round(count * cargo.bread / cargo.total))) : 0
+        : count;
+      basket(count ? amount : 0);
+      for (let k = 0; k < 5; k++) {
+        crust[k](k < loaves ? amount : 0);
+        catchment[k]?.(k >= loaves && k < count ? amount : 0);
+      }
+    };
+  }
+  function bundle(parent, f, name) {
     const joint = f.bake();
-    joint.name = "南堤货物";
+    joint.name = name;
     parent.add(joint);
     // Most pieces join the driver's single skinned draw. Their parent
     // visibility alone would leave them in mid-air on an empty return.
@@ -977,6 +1082,15 @@ Art.traffic = (() => {
       joint.position.set(-0.037 * lift, (1 - size) * 0.413 + 0.069 * lift + 0.007 * size, (1 - size) * 0.056);
       joint.rotation.z = 0.056 * lift;
     };
+  }
+  function pantry(loaves, stack) {
+    const f = new Form();
+    hamper(f, true);
+    wicker(f);
+    for (let k = 0; k < [0, 1, 3, 5][stack]; k++) (loaves ? bread : catchOfDay)(f, true, k);
+    const g = f.bake();
+    g.name = loaves ? "面包篮" : "鲜鱼篮";
+    return g;
   }
   function payload(cart, body, kind) {
     if (kind === "wash") {
@@ -1393,7 +1507,9 @@ Art.traffic = (() => {
       rest = 0.971,
       moving = length / speed + rest * stops.length;
     const half = moving + pause,
-      lane = delivery.lane ?? 0.21;
+      // Ordinary market runs share a road in both directions. Leave two
+      // wheel widths between their centres until the parapet narrows.
+      lane = delivery.lane ?? (delivery.aisle ? 0.547 : 0.21);
     // The drawbridge extends a city itinerary by three private waypoints.
     // Keep its narrower lane until it meets the shared plank entrance.
     const town = delivery.bridge || (!delivery.way && delivery.lane == null);
@@ -1547,6 +1663,8 @@ Art.traffic = (() => {
       }
       group.position.set(px, 0.024, pz);
       motion.pivot = pivoting;
+      motion.tick = tick;
+      motion.departure = moving * 0.417;
       group.rotation.y = yaw;
       const arc = cycle * 2 * length + (back ? 2 * length - along : along) + (chicane?.adjust(along, back, cycle) || 0);
       const yawTotal = cycle * tau + yaw - legs[0].yaw;
@@ -1563,7 +1681,7 @@ Art.traffic = (() => {
         // The handover occupies the whole stop. The cart is unloaded
         // before it turns and reloaded only after it faces the road.
         motion.transfer = delay > 0 ? (back ? 1 : -1) : 0;
-        motion.load = ease(smooth(((back ? delay : 1 - delay) - 0.682) / 0.223));
+        motion.load = delivery.cargo?.total === 0 ? 0 : ease(smooth(((back ? delay : 1 - delay) - 0.682) / 0.223));
         trolleyModel.userData.hold(motion.load);
       }
       motion.pace = pace * (motion.rate ?? 1);
@@ -1858,5 +1976,5 @@ Art.traffic = (() => {
     pole.userData.badge = badge;
     return pole;
   }
-  return { streets, slipway, journey, standard, trolley, payload, stow, waterLoad, spray };
+  return { streets, slipway, journey, standard, trolley, payload, stow, pantry, waterLoad, spray };
 })();
