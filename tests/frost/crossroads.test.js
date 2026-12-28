@@ -17,7 +17,10 @@ function assertSafe(g,rank=1){
   assert.equal([...html.matchAll(/data-boss=/g)].length,3);
   assert.equal([...html.matchAll(/class="cross-go /g)].length,8);
   const acts=[...html.matchAll(/data-act="([^"]+)"/g)].map(m=>m[1]);
-  assert.equal(acts.length,20);
+  assert.equal(acts.length,21);
+  assert(acts.includes("abbey"));
+  assert(html.includes("引锤砸断绞盘"));
+  assert.equal(html.includes("通关第一座秘境后可出战"), !g.s.wins[0]);
   const lit=g.s.kindling.best.filter(Boolean).length;
   assert(acts.includes("prism"));
   assert(html.includes("镜厅 <span>"+(lit===3?"›":lit+"/3")+"</span>"));
