@@ -56,6 +56,7 @@ for (const name of [
     "citizens",
     "seasonal",
     "land",
+    "curtain-art",
     "parcels",
     "effects",
     "survey",
@@ -1494,7 +1495,52 @@ test("a retained street view moves only the gate cloth and panes and can stop th
   assert.equal(unloaded, 4);
 });
 
-test("all 16 southern construction models use the same finite fabrics, hinges and pane channels as the street", () => {
+test("the four real arches pass each cart lane and the masonry blocks walking across a supplied curtain", () => {
+  const B = ctx.FrostBorough, S = A.parcels, walk = vm.runInContext("FrostPromenade", ctx);
+  const town = B.initial(), at = B.index;
+  const place = (x, y, k) => B.place(at(x, y), k);
+  const { wall, gate, tower } = B.curtain;
+  for (const op of [
+    ...B.avenue(8, 0, 8, 6), ...B.avenue(6, 2, 10, 2),
+    place(8, 2, gate), place(8, 3, gate), place(8, 4, gate),
+    place(7, 4, wall), place(9, 4, wall), place(6, 4, tower), place(10, 4, tower),
+  ]) assert.equal(B.change(town.tiles, op, 1), "");
+  const docks = S.assemble(town.tiles);
+  const net = docks.userData.network;
+  const grid = walk.survey({
+    landscape: docks, gate: { userData: {} }, game: { s: { buildings: [] } },
+    stroll: { quay: { docks, net } },
+  });
+  for (const side of [-0.81, 0, 0.81]) {
+    const a = { ...B.point(at(8, 0)), x: side };
+    P.move(grid, a, 0, B.cell * 6);
+    near(a.z, B.point(at(8, 6)).z);
+    const b = B.point(at(6, 2));
+    b.z += side;
+    P.move(grid, b, B.cell * 4, 0);
+    near(b.x, B.point(at(10, 2)).x);
+  }
+  for (const site of net.sites.filter((l) => l.t.k !== gate)) {
+    const p = B.point(site.at);
+    assert(!P.clear(grid, p.x, p.z), B.address(site.at));
+    const march = { x: p.x, z: p.z - B.cell };
+    assert(P.clear(grid, march.x, march.z));
+    P.move(grid, march, 0, 2 * B.cell);
+    assert(march.z < p.z - 0.58);
+  }
+  const revision = docks.userData.version;
+  const warm = scan(docks);
+  assert(warm.draws <= 61, "fortifications must merge into the original city blocks");
+  S.assemble(town.tiles, 0, docks);
+  assert.equal(docks.userData.version, revision);
+  assert.equal(B.change(town.tiles, { op: "remove", at: at(8, 1) }, 1), "");
+  S.assemble(town.tiles, 0, docks);
+  assert.equal(docks.userData.network.fort.live, 0);
+  assert(scan(docks).tris < warm.tris);
+  A.release(docks);
+});
+
+test("all southern construction models use the same finite fabrics, hinges and pane channels as the street", () => {
   const B = ctx.FrostBorough;
   const groups = new Set();
   for (const spec of B.types) {

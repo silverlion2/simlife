@@ -93,6 +93,7 @@ const FrostSouth = (() => {
     clear(d);
     if (B.land(at)) {
       d.selected = d.net.cells[at]?.at ?? at;
+      if (B.curtain.fort(d.net.cells[at])) d.tab = 4;
       if (dispatch?.from === d.selected) d.dispatch = Art.procession.trace(d.work, dispatch);
       else if (dispatch?.to === d.selected && d.net.cells[d.selected]?.k === 1) d.path = dispatch.k;
       if (zoom) S.focus(d, d.selected, true);
@@ -118,6 +119,13 @@ const FrostSouth = (() => {
         ops = route.filter((i) => !net.cells[i]).map((i) => B.place(i));
         label = ops.length ? "铺路 " + ops.length + " 格" : "已有街道";
       }
+    } else if (mode === "place" && k === B.curtain.wall) {
+      const from = d.drag?.road ? d.drag.start : at;
+      const plan = B.curtain.trace(net, from, at, color, B);
+      ({ marks, ops, error } = plan);
+      const lane = B.curtain.lane(B.xy(at)[0]);
+      label = B.address(at) + " · " + B.curtain.names[lane] + " · 新筑 " + ops.length + " 段";
+      if (ops.length === 1) subject = { ...ops[0], l: 1, h: 0 };
     } else if (mode === "place" || mode === "move") {
       const move = mode === "move";
       const t = move ? net.cells[d.moveFrom] : null;
@@ -127,6 +135,7 @@ const FrostSouth = (() => {
       subject = move ? { ...t, at, r } : { ...op, l: 1, h: 0, risk: 0, priority: 1 };
       marks = B.footprint(at, k, r);
       label = B.address(at) + " · " + B.types[k].name;
+      if (k === B.curtain.tower) label += " · " + B.curtain.names[B.curtain.lane(B.xy(at)[0])];
       error = B.change(
         d.q.tiles.map((u) => ({ ...u })),
         op,
@@ -143,6 +152,7 @@ const FrostSouth = (() => {
       );
       ops = [op];
       label = t ? (mode === "remove" ? "拆除" : "升级") + ui.plotName(t) : "空地";
+      if (t?.k === B.curtain.gate && mode === "remove") label = "拆门保留街道";
     }
     d.preview = { marks, subject, ops, error, label };
   }
@@ -174,7 +184,7 @@ const FrostSouth = (() => {
     const x = e.clientX,
       y = e.clientY,
       at = point(d, x, y);
-    const road = e.button === 0 && d.mode === "place" && !d.k;
+    const road = e.button === 0 && d.mode === "place" && (!d.k || d.k === B.curtain.wall);
     d.drag = { id: e.pointerId, x, y, startX: x, startY: y, button: e.button, road, start: at, moved: false };
     v.gl.domElement.setPointerCapture(e.pointerId);
     if (d.mode === "inspect" || e.button === 1) v.gl.domElement.style.cursor = "grabbing";
@@ -394,6 +404,7 @@ const FrostSouth = (() => {
       case "tab":
         d.tab = n;
         clear(d);
+        if (n === 4) d.layer = "fort";
         break;
       case "clear":
         clear(d);
@@ -404,10 +415,12 @@ const FrostSouth = (() => {
         d.r = 0;
         d.color = B.types[n].dye;
         d.mode = "place";
+        d.tab = B.types[n].group;
+        if (d.tab === 4) d.layer = "fort";
         break;
       }
       case "move": {
-        if (!t?.k) return;
+        if (!t?.k || t.k === B.curtain.gate) return;
         d.k = t.k;
         d.r = t.r;
         d.color = t.c;
@@ -426,10 +439,10 @@ const FrostSouth = (() => {
         d.mode = "rise";
         break;
       case "rotate":
-        if (d.k) d.r = (d.r + 1) % 4;
+        if (d.k && !B.curtain.fort({ k: d.k })) d.r = (d.r + 1) % 4;
         break;
       case "spin":
-        if (t?.k) stage(d, [{ op: "move", from: at, at, r: (t.r + 1) % 4 }], at);
+        if (t?.k && !B.curtain.fort(t)) stage(d, [{ op: "move", from: at, at, r: (t.r + 1) % 4 }], at);
         return;
       case "improve":
         if (t) stage(d, [{ op: "rise", at }], at);
@@ -464,6 +477,7 @@ const FrostSouth = (() => {
       case "map": {
         clear(d);
         d.layer = id;
+        if (id === "fort") d.tab = 4;
         if (cmd === "issue") {
           const item = d.work.stages.find((l) =>
             id === "road"
@@ -547,6 +561,7 @@ const FrostSouth = (() => {
       Digit2: "tab:1",
       Digit3: "tab:2",
       Digit4: "tab:3",
+      Digit5: "tab:4",
       KeyH: "clean",
       KeyL: "light",
       KeyG: "grid",

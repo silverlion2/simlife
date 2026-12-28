@@ -134,6 +134,7 @@ const FrostQuayWalk = (() => {
     const a = B.coordinate(w.x, w.z);
     if (!B.land(a)) return "南堤街区";
     if (a === B.gate) return "南堤桥门";
+    if (w.quay.net.cells[a]?.k === B.curtain.gate) return B.address(a) + " · 南堤城门";
     return B.address(a) + " · " + (w.quay.net.cells[a]?.k === 0 ? "南堤街巷" : "南堤街区");
   }
   function find(w, trySpot) {
@@ -216,6 +217,13 @@ const FrostQuayWalk = (() => {
     }
     const label = B.rankName(t) + " · " + B.address(t.at);
     const issue = B.danger(t) ? "火情停用" : !l.open ? l.need.join(" · ") : "";
+    if (B.curtain.fort(t)) {
+      const lane = B.curtain.lane(B.xy(t.at)[0]);
+      const row = w.quay.net.fort.lanes[lane];
+      const duty = t.k === B.curtain.gate ? "通往桥头 · " + (t.l === 2 ? "石板路" : "泥土路") :
+        B.curtain.names[lane] + "共增耐久 " + row.hp + " · 器械 +" + row.power + "%";
+      return [label, issue || duty, "城防"];
+    }
     let detail = issue;
     if (!issue) {
       if (t.k === 1) detail = B.population(t) + " 人　·　安居 " + t.h + " / 19";
@@ -254,6 +262,8 @@ const FrostQuayWalk = (() => {
               ? "#6f9749"
               : "#293845";
       rect(i, t.k ? 3.244 : B.cell + 0.129, t.k ? shade : t.l === 2 ? "#b2a283" : "#948068");
+      if (B.curtain.fort(t)) rect(i, t.k === B.curtain.gate ? 1.598 : 2.47,
+        u.net.fort.source[i] < 0 ? "#df6541" : t.k === B.curtain.tower ? "#f3c576" : "#7ed8d4");
     }
     for (const o of u.life.children) {
       if (!o.userData.line || o.userData.transit?.queued) continue;
@@ -291,6 +301,17 @@ const FrostQuayWalk = (() => {
       };
     }
     const place = P.center(site.t);
+    if (B.curtain.fort(site.t)) {
+      const other = B.options[at].slice().sort((a, b) => {
+        const preference = (i) => B.curtain.road(u.net.cells[i]) ? 2 : u.net.cells[i] ? 0 : 1;
+        return preference(b) - preference(a);
+      })[0];
+      const next = B.point(other);
+      const eye = FrostFootways.nearest(w.grid,
+        next.x + (next.x - place.x) * 0.416, next.z + (next.z - place.z) * 0.416);
+      return { ...eye, yaw: Math.atan2(eye.x - place.x, eye.z - place.z),
+        pitch: site.t.k === B.curtain.wall ? 0.078 : 0.319, fov: 78 };
+    }
     const origin = site.linked ? B.point(site.entry) : { x: place.x, z: place.z + 5.059 };
     const p = FrostFootways.nearest(w.grid, origin.x, origin.z);
     return { ...p, yaw: Math.atan2(p.x - place.x, p.z - place.z), pitch: 0.056 };

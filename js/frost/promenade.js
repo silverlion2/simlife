@@ -32,10 +32,20 @@ const FrostPromenade = (() => {
       const quay = view.stroll.quay;
       for (const hub of quay.docks.userData.mills.values()) skip.add(hub);
       for (const l of quay.net.sites) {
-        if (l.t.k === 10 || l.t.k === 2 || l.t.k === 3) continue;
+        const fort = FrostBorough.curtain;
+        if (l.t.k === 10 || l.t.k === 2 || l.t.k === 3 || l.t.k === fort.gate) continue;
         const p = Art.parcels.center(l.t),
           [w, h] = FrostBorough.sizeOf(l.t.k, l.t.r);
-        map.block(p.x, p.z, w * 1.86 - 0.56, h * 1.86 - 0.56);
+        // Mesh edges define each buttress. Fill only the solid core, so
+        // nearest() never selects a hollow tower or a wall's interior.
+        if (l.t.k === fort.wall) {
+          const exits = quay.net.fort.joins[l.at] || 10;
+          map.block(p.x, p.z, 0.57);
+          for (let i = 0; i < 4; i++) {
+            if (!(exits & (1 << i))) continue;
+            map.block(p.x + [0, 1.22, 0, -1.22][i], p.z + [-1.22, 0, 1.22, 0][i], 0.608);
+          }
+        } else map.block(p.x, p.z, w * 1.86 - 0.56, h * 1.86 - 0.56);
       }
     }
     view.landscape.updateWorldMatrix(true, true);

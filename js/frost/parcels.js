@@ -1032,7 +1032,7 @@ Art.parcels = (() => {
   }
   function street(f, t, net) {
     const i = t.at,
-      adj = B.around[i].map((n) => net.cells[n]?.k === 0),
+      adj = B.around[i].map((n) => B.curtain.road(net.cells[n])),
       wide = t.l === 2;
     // Road approach shoulders form a real gutter and a continuous center
     // strip through bends. Paths are one width irrespective of their cost.
@@ -1081,7 +1081,7 @@ Art.parcels = (() => {
       }
       append(f, edge, 0, 0, 0, -j);
     }
-    if ((i % 5 === 1 || adj.filter(Boolean).length >= 3) && i !== B.gate)
+    if ((i % 5 === 1 || adj.filter(Boolean).length >= 3) && i !== B.gate && !t.k)
       lamp(f, 1.641, 1.625, wide ? 2.287 : 1.88);
   }
   function pad(f, t) {
@@ -3136,7 +3136,9 @@ Art.parcels = (() => {
   // Rebuild only blocks touched by construction. Risk and employment drive
   // moving parts separately. Road colors also change after a remote cut.
   const keyOf = (t) => [t.at, t.k, t.c, t.r, t.l, B.grade(t.h), +(t.h > 0)].join(".");
-  function fixture(f, t, season, stage = 0) {
+  const fortification = Art.curtain({ append, arch, flag, lantern, slates });
+  function fixture(f, t, season, stage = 0, fort = null) {
+    if (B.curtain.fort(t)) return fortification(f, t, fort);
     const build = [
       null,
       residence,
@@ -3201,11 +3203,12 @@ Art.parcels = (() => {
       if (t && t.at === i)
         k =
           keyOf(t) +
-          (t.k
+          (!B.curtain.road(t)
             ? ""
             : "/" +
               +!!(net.bridge.cost[i] < 32767) +
-              B.around[i].map((j) => Number(cells[j]?.k === 0)).join(""));
+              B.around[i].map((j) => Number(B.curtain.road(cells[j]))).join(""));
+      if (B.curtain.fort(t)) k += ":" + net.fort.joins[i] + ":" + Number(net.fort.source[i] >= 0);
       if (t?.k === 15 && t.at === i) k += ":" + keels;
       if (t?.k && t.at === i && veil?.has(t.at)) k += "v";
       if (!blocks.has(id)) blocks.set(id, { list: [], key: season + "." + Number(compact) });
@@ -3222,10 +3225,10 @@ Art.parcels = (() => {
         const t = cells[i],
           piece = new Form();
         if (!t) lawn(piece, i, season);
-        else if (!t.k) street(piece, t, net);
         else {
-          pad(piece, t);
-          if (!veil?.has(t.at)) fixture(piece, t, season, keels);
+          if (B.curtain.road(t)) street(piece, t, net);
+          else pad(piece, t);
+          if (t.k && !veil?.has(t.at)) fixture(piece, t, season, keels, net.fort);
         }
         const p = t ? center(t) : B.point(i);
         append(f, piece, p.x, 0, p.z, t?.r || 0);

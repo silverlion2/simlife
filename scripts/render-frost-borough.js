@@ -30,7 +30,7 @@ async function bake() {
       return route.fulfill({ path: path.join(root, file) });
     });
     await page.goto("http://south.invalid/");
-    for (const name of ["three", "borough", "daylight", "art", "patina", "town", "land", "parcels"]) {
+    for (const name of ["three", "curtain", "borough", "daylight", "art", "patina", "town", "land", "curtain-art", "parcels"]) {
       await page.addScriptTag({
         url: name === "three" ? "/vendor/three-180.min.js" : "/js/frost/" + name + ".js",
       });
@@ -56,7 +56,8 @@ async function bake() {
         scene.add(sun);
       }
       const sheet = document.createElement("canvas");
-      sheet.width = sheet.height = W * 4;
+      sheet.width = W * 4;
+      sheet.height = W * Math.ceil(B.types.length / 4);
       const ctx = sheet.getContext("2d", { willReadFrequently: true });
       ctx.imageSmoothingQuality = "high";
       const stats = [];
@@ -76,7 +77,7 @@ async function bake() {
         const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 180);
         cam.position.set(
           [5, 11, 12, 15].includes(k) ? -12 : 13,
-          k > 0 && [1, 2, 7, 9, 14].includes(k) ? 12 : 19,
+          k > 0 && [1, 2, 7, 9, 14, 16, 17, 18].includes(k) ? 12 : 19,
           25,
         );
         cam.lookAt(0, 0, 0);
@@ -124,7 +125,7 @@ async function bake() {
     });
     if (errors.length) throw errors[0];
     console.log(stats);
-    if (stats.length !== 16 || stats.some(([, count, margin]) => count < 2900 || margin < 2))
+    if (stats.length !== 19 || stats.some(([, count, margin]) => count < 2900 || margin < 2))
       throw Error("Missing or clipped parcel");
     const dest = process.env.FROST_PARCEL_PROOF || path.join(root, "assets/frost/blueprints.png");
     fs.writeFileSync(dest, Buffer.from(data, "base64"));

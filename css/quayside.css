@@ -167,7 +167,7 @@
   aspect-ratio: 1;
   flex: none;
   background: url("../assets/frost/blueprints.png") no-repeat;
-  background-size: 400% 400%;
+  background-size: 400% 500%;
   filter: drop-shadow(1px 4px 4px #0009);
 }
 .sq-top {
@@ -465,7 +465,7 @@
 }
 #southHud .sq-toolbar button {
   min-height: 29px;
-  padding: 3px 15px;
+  padding: 3px 12px;
   border-color: transparent;
   color: #d8d6c6;
   font-size: 14px;
@@ -838,7 +838,7 @@
     margin-bottom: 3px;
   }
   #southHud .sq-toolbar button {
-    padding: 2px 11px;
+    padding: 2px 7px;
     min-height: 24px;
     font-size: 13px;
   }

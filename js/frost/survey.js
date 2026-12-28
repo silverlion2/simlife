@@ -28,6 +28,9 @@ Art.survey = (() => {
     [9.64, 9.64, 9.64], // 远洋商馆
     [8.19, 8.56, 9.85], // 歌剧院
     [7.3, 7.3, 7.3], // 船坞
+    [3.49], // 城墙
+    [7.33, 7.33], // 城门
+    [7.78], // 烽塔
   ];
   const crown = (t) => heights[t.k][t.k === 1 ? B.grade(t.h) : t.l - 1];
   const clamp = (x, l, h) => Math.max(l, Math.min(x, h));
@@ -535,7 +538,7 @@ Art.survey = (() => {
       for (const i of B.ground) {
         const t = net.cells[i];
         if (!t) tint(i, "#eddba9", 0.028, 0.688, 0.012);
-        else if (!t.k && d.mode === "place" && d.k === 0) tint(i, jade, 0.074, 0.89, 0.013);
+        else if (B.curtain.road(t) && d.mode === "place" && d.k === 0) tint(i, jade, 0.074, 0.89, 0.013);
       }
     if (d.q.changed) {
       for (const i of d.q.altered) {
@@ -546,16 +549,39 @@ Art.survey = (() => {
     }
     const selection = work.by.get(d.selected);
     const rows = selection?.reach;
+    if (map === "fort") {
+      // These are fixed world coordinates, even when the player orbits.
+      ctx.strokeStyle = "#fcd795b8";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 7]);
+      for (const col of [5.5, 10.5]) {
+        const x = (col - 8) * B.cell, z = B.shore;
+        const a = project(d, x, z), b = project(d, x, z + B.height * B.cell);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      for (const i of net.roads) {
+        if (i !== B.gate && !net.cells[i].k) tint(i, copper, 0.155, 1.145, 0.026);
+      }
+    }
     if (map === "road" || rows) {
       for (const i of B.ground) {
-        if (net.cells[i]?.k !== 0) continue;
+        if (!B.curtain.road(net.cells[i])) continue;
         const bad = net.bridge.cost[i] === 32767;
         if (rows && rows[i] <= B.reach(selection.t) * 2) tint(i, tones[selection.t.k] || jade, 0.365, 0.501);
         else if (map === "road") tint(i, bad ? coral : jade, bad ? 0.39 : 0.197, 1, 0.041);
       }
     }
     const heat = (l) => {
+      if (map === "fort") {
+        if (B.curtain.fort(l.t)) return l.linked ? jade : coral;
+        return net.fort?.cover.has(l.at) ? blue : "";
+      }
       if (!l.linked) return coral;
+      if (B.curtain.fort(l.t) && map !== "road") return "";
       if (map === "road") return l.open ? jade : copper;
       if (map === "fire") return l.t.risk >= 78 ? coral : l.warded || (l.t.k === 7 && l.open) ? jade : copper;
       if (map === "labor") return !B.staffed(l.t) ? "" : l.open ? jade : !l.t.priority ? copper : coral;
@@ -629,7 +655,12 @@ Art.survey = (() => {
       let text = B.danger(l.t) ? "火情" : !l.linked ? "断路" : "";
       if (!text && map === "labor" && B.staffed(l.t)) text = l.team + "/" + B.staffed(l.t);
       if (!text && map === "home" && l.t.k === 1) text = B.population(l.t) + " 人";
-      if (!text && map === "fire" && l.t.k !== 10) text = l.t.risk + "%";
+      if (!text && map === "fire" && l.t.k !== 10 && !B.curtain.fort(l.t)) text = l.t.risk + "%";
+      if (B.curtain.fort(l.t)) {
+        if (!l.linked) text = l.t.k === B.curtain.tower ? "缺墙" : l.t.k === B.curtain.wall ? "缺门" : "断路";
+        else if (map === "fort" && l.t.k !== B.curtain.wall)
+          text = l.t.k === B.curtain.gate ? B.address(l.at) + " 门" : B.curtain.names[B.curtain.lane(B.xy(l.at)[0])] + " 塔";
+      }
       if (!text && Number(map) && l.t.k === Number(map)) text = l.targets.length + " 处";
       if (!text && l.t.k === 1 && Number(map)) text = l.from[Number(map)] ? "已达" : "缺";
       if (text) tag(pos.x, pos.y, text, heat(l) || coral, true);
@@ -642,7 +673,7 @@ Art.survey = (() => {
     if (hover) {
       const color = hover.error ? coral : jade;
       for (const i of hover.marks) tint(i, color, 0.26, 2.137, 0.027);
-      if (hover.subject?.k) {
+      if (hover.subject?.k && !B.curtain.fort(hover.subject)) {
         const q = P.center(hover.subject);
         const theta = (hover.subject.r * pi) / 2,
           m = B.types[hover.subject.k].d * B.cell * 0.5;

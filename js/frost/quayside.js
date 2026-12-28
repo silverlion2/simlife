@@ -3,13 +3,15 @@
 // No UI button can directly spend goods, mutate a resident or grant a prize.
 const FrostQuayside = (() => {
   const B = FrostBorough,
-    C = FrostCivic;
+    C = FrostCivic,
+    F = B.curtain;
   const layers = [
     ["", "街景"],
     ["road", "道路"],
     ["home", "安居"],
     ["labor", "派工"],
     ["fire", "火险"],
+    ["fort", "城防"],
     ["2", "供水"],
     ["3", "配餐"],
     ["7", "巡防"],
@@ -47,7 +49,7 @@ const FrostQuayside = (() => {
   const sigil = (id, extra = "") =>
     `<svg class="sq-mark ${extra}" viewBox="0 0 24 24" aria-hidden="true"><path d="${glyph[id]}"/></svg>`;
   const icon = (k) =>
-    `<i class="sq-icon" style="background-position:${(100 * (k % 4)) / 3}% ${(100 * Math.floor(k / 4)) / 3}%"></i>`;
+    `<i class="sq-icon" style="background-position:${(100 * (k % 4)) / 3}% ${25 * Math.floor(k / 4)}%"></i>`;
   const key = (s) => `<kbd>${s}</kbd>`;
   const btn = (act, html, cls = "", hint = "", off = false) =>
     `<button type="button" data-sq="${act}" class="${cls}" ${hint ? 'title="' + hint + '" aria-label="' + hint + '"' : ""} ${off ? "disabled" : ""}>${html}</button>`;
@@ -110,6 +112,7 @@ const FrostQuayside = (() => {
       home: "绿为满足 · 黄为待改善 · 红为缺餐水",
       labor: "在岗人数 / 需求人数",
       fire: "红为高危 · 绿为有巡防",
+      fort: "绿已连通 · 红缺补给 · 蓝为烽塔照看",
     };
     return `<div class="sq-filters">${btn("layers", sigil("layer") + (d.layer ? selected[1] : "服务图层") + "　▾", d.layer ? "on" : "", "切换服务图层 (Tab)")}
       ${d.layer ? btn("map:", "关闭 ×") : ""}
@@ -125,11 +128,34 @@ const FrostQuayside = (() => {
   }
   const levelText = (t) =>
     t.k === 1 ? B.population(t) + " 位居民" : "等级 " + t.l + " / " + B.types[t.k].top;
+  function batteries(d) {
+    const fort = d.net.fort;
+    const lines = F.names.map((name, i) => {
+      const row = fort?.lanes[i];
+      const state = "+" + (row?.hp || 0) + " 耐久　+" + (row?.power || 0) + "%";
+      return stat(name + " · " + ["A–F", "G–K", "L–Q"][i], state, row?.hp || row?.power ? "good" : "muted");
+    });
+    return title("外闸增援", d.q.changed ? "图纸试算" : "F4 守城") + lines.join("") +
+      stat("烽塔减火险", (fort?.cover.size || 0) + " 处", fort?.cover.size ? "good" : "muted");
+  }
+  function fortInfo(d) {
+    const fort = d.net.fort;
+    const first = fort?.parts.find((t) => fort.source[t.at] < 0);
+    const status = first ? btn("locate:" + first.at,  B.address(first.at) + " " +
+      B.rankName(first) + " 缺补给　›", "wide short") : "";
+    return title("南堤城防", (fort?.live || 0) + " / " + (fort?.parts.length || 0) + " 处连通") +
+      status +
+      caption("先从桥头 I1 铺路。在路上架城门，从门边拖出城墙，墙边建烽塔。") +
+      btn("place:0", "铺街道　›", "wide") +
+      batteries(d) + caption("墙加耐久，塔增器械威力与修补。断开补给，烽火熄灭。", "muted") +
+      btn("map:fort", sigil("layer") + "查看城防分区", "wide");
+  }
   function summary(d) {
+    if (d.tab === 4 || d.layer === "fort") return fortInfo(d);
     const c = d.view.game.s.civic,
       work = d.work,
       n = d.future.south.last;
-    const lost = work.stages.filter((l) => !l.linked).length;
+    const lost = work.stages.filter((l) => !l.linked && !F.fort(l.t)).length;
     const empty = d.q.tiles.length === 1;
     const intro = !d.b.ticks && d.b.tiles.length === 1;
     if (empty)
@@ -140,6 +166,8 @@ const FrostQuayside = (() => {
       ${caption("图纸可自由修改，确认施工才扣除材料。", "muted")}`;
     let note = "";
     if (lost) note = btn("issue:road", lost + " 座建筑没有接通街道　›", "wide short");
+    else if (d.net.fort && d.net.fort.live < d.net.fort.parts.length)
+      note = btn("map:fort", "城防缺补给　›", "wide short");
     else if (n.lit) note = btn("issue:fire", "火情 " + n.lit + " 处 · 查看巡防　›", "wide short");
     else if (work.vacancies) note = btn("issue:labor", "缺少 " + work.vacancies + " 名工人　›", "wide short");
     else if (n.unhealthy) note = btn("issue:home", n.unhealthy + " 户缺基本供应　›", "wide short");
@@ -174,6 +202,12 @@ const FrostQuayside = (() => {
     const cost = moving ? "免费搬迁" : moneyList(d, spec.cost);
     const info = moving ? "将保留等级、住户和火险。" : spec.tip;
     const below = spec.waterfront ? "至少一格要临海" : "连接桥头 I1 的街道";
+    if (F.fort(spec)) {
+      return heading(d.k, (moving ? "迁移" : "建造") + spec.name, "占地 1 × 1 · 自动接角") +
+        `<div class="sq-quote">${cost}</div>` + caption(spec.tip) +
+        (d.k === F.gate ? btn("place:0", "先从桥头铺路　›", "wide") : "") + batteries(d) +
+        (moving ? "" : title("旗色", B.paint[d.color]) + dots(d, d.color));
+    }
     return (
       heading(
         d.k,
@@ -216,7 +250,7 @@ const FrostQuayside = (() => {
       return (
         title(B.address(d.selected) + " · 空地") +
         stat("地理", B.options[d.selected].length < 4 ? "临海" : "内街") +
-        stat("相邻街道", B.options[d.selected].filter((n) => d.net.cells[n]?.k === 0).length + " 条") +
+        stat("相邻街道", B.options[d.selected].filter((n) => F.road(d.net.cells[n])).length + " 条") +
         caption("用下方的建造栏选择图纸，左键放置。") +
         btn("clear", sigil("back") + "返回总览", "wide")
       );
@@ -228,26 +262,34 @@ const FrostQuayside = (() => {
     const protectedGate = t.at === B.gate;
     const titleline = heading(t.k, protectedGate ? "桥头街" : plotName(t), address + " · " + levelText(t));
     const canRise = k !== 1 && t.l < spec.top;
-    const needHall = k && t.l >= d.view.game.hall;
-    const extra = canRise ? (k ? spec.cost.map((n) => n * (t.l + 1)) : [0, 1, 0, 0, 1]) : [];
+    const needHall = !F.road(t) && t.l >= d.view.game.hall;
+    const extra = canRise ? (F.road(t) ? [0, 1, 0, 0, 1] : spec.cost.map((n) => n * (t.l + 1))) : [];
     const rise = canRise
       ? btn(
           "improve",
           sigil("rise") +
-            (k ? "升级" : "铺石") +
+            (F.road(t) ? "铺石" : "升级") +
             (needHall ? "　需议事厅 " + (t.l + 1) + " 级" : moneyList(d, extra)),
           "wide sq-improve",
           "将升级费用加入图纸",
           !!needHall,
         )
       : "";
-    const move = k ? btn("move", "搬迁") : "",
-      rotate = k ? btn("spin", "转向 " + key("R")) : "";
+    const move = !F.road(t) ? btn("move", "搬迁") : "",
+      rotate = k && !F.fort(t) ? btn("spin", "转向 " + key("R")) : "";
     const actions =
       rise +
       (!protectedGate
-        ? `<div class="sq-picks">${move}${rotate}${btn("demolish", "拆除", "short")}</div>`
+        ? `<div class="sq-picks">${move}${rotate}${btn("demolish", k === F.gate ? "拆门保留街道" : "拆除", "short")}</div>`
         : "");
+    if (F.fort(t)) {
+      const fort = d.net.fort, src = fort.source[t.at];
+      const sub = k === F.gate ? t.l === 2 ? "石板路" : "泥土路" : F.names[F.lane(B.xy(t.at)[0])];
+      return heading(k, plotName(t), address + " · " + sub) +
+        caption(src < 0 ? l.need[0] : "补给畅通 · " + B.address(src) + " 城门", src < 0 ? "short" : "good") +
+        actions + batteries(d) + caption(spec.tip, "muted") + dots(d, t.c) +
+        btn("map:fort", sigil("layer") + "查看城防分区", "wide");
+    }
     if (!l) {
       const cost = d.net.bridge.cost[t.at];
       return (
@@ -318,6 +360,7 @@ const FrostQuayside = (() => {
       job +
       (k === 15 ? stat("全港船材", d.b.keels + " / 4") + stat("已交付", d.b.ships + " 艘") : "") +
       (k === 10 ? "" : risk) +
+      (d.net.fort?.cover.has(t.at) ? caption("烽塔照看 · 火险每日增幅减 3", "good") : "") +
       actions +
       dots(d, t.c) +
       caption(spec.tip, "muted")
@@ -353,7 +396,7 @@ const FrostQuayside = (() => {
             ? "供水配餐入户"
             : spec.k === 10
               ? "改善邻里景观"
-              : ["进口远洋货物", "巡演减免开销", "建船赚取港印"][spec.k - 13];
+              : ["进口远洋货物", "巡演减免开销", "建船赚取港印", "拖动接墙", "架在街上", "接墙守望"][spec.k - 13];
       const label =
         items.length === 3
           ? `<div class="sq-legend"><b>${spec.name}</b><em>${hint}</em>
@@ -402,7 +445,9 @@ const FrostQuayside = (() => {
     <p>井亭供水、街市分餐。谷田供小麦，面包窑用两袋小麦做三份面包。临水渔栈能补鲜鱼。邻居每晚吃一份口粮。</p>
     <h3>晋升与消防</h3>
     <p>安居达到 5、10、15 时民居改建。安排浴场、授课、巡防和花园，留意布、陶器和香料。窑炉紧邻住宅会影响安居。</p>
-    <p>给望火楼留人手。火险达到 100 会停工，巡防优先赶往危险地块。可在图层中查看断路与空缺。</p></section>
+    <p>给望火楼留人手。火险达到 100 会停工，巡防优先赶往危险地块。可在图层中查看断路与空缺。</p>
+    <h3>城防与外闸</h3><p>按 5 切到城防。门架在通往 I1 的街道上，墙从门接出，塔需贴墙。断开一段就可能失去补给。拖动筑墙，到路口先架门。烽塔照看两格内的楼房，仍需望火楼灭火。</p>
+    <p>西 A–F、中 G–K、东 L–Q。各段每墙增 4 耐久，上限 24。每塔器械威力与修补增 5%，上限 10%。F4 开战时以已施工的布局为准。</p></section>
     <section><h3>电脑操作</h3>
     <dl>${[
       ["左键", "选中、放置，按住拖动铺路"],
@@ -412,7 +457,7 @@ const FrostQuayside = (() => {
       ["WASD / 方向键", "平移镜头"],
       ["滚轮 · Q / E", "围绕指针缩放 · 转动"],
       ["双击 · Home", "拉近查看 · 全区取景"],
-      ["1 至 4 · R", "切换图纸 · 转向"],
+      ["1 至 5 · R", "切换图纸 · 转向"],
       ["U · Delete", "升级 · 拆除"],
       ["Ctrl+Z / Y", "撤销 / 重做"],
       ["Tab · G · X", "图层 · 网格 · 遮挡处理"],
@@ -515,6 +560,8 @@ const FrostQuayside = (() => {
             ),
           )}
           ${stat("实际支出", moneyList(d, q.payment))}
+          ${d.net.fort || c.south?.tiles.some(F.fort) ? batteries(d) : ""}
+          ${d.net.fort && d.net.fort.live < d.net.fort.parts.length ? caption("有 " + (d.net.fort.parts.length - d.net.fort.live) + " 处城防缺补给，接通后才生效。", "short") : ""}
           ${q.capped ? caption("回收材料先用于本次施工。仓库放不下的部分已从回收量中扣除。", "short") : ""}
           ${q.displaced ? caption("将迁出 " + q.displaced + " 位居民。迁移工具可保留住户。", "short") : ""}
           ${

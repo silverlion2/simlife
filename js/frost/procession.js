@@ -377,7 +377,7 @@ Art.procession = (() => {
     d.endDoor = line.to !== B.gate ? select(line.to, path.at(-1), path.at(-2), false) : null;
     for (let i = 0; i < path.length; i++) {
       const id = path[i];
-      if (!doors[id] && B.options[id].filter((j) => net.cells[j]?.k === 0).length < 3) continue;
+      if (!doors[id] && B.options[id].filter((j) => B.curtain.road(net.cells[j])).length < 3) continue;
       const end = line.to === B.gate ? B.gate - B.width : -1;
       const b = path[i + 1] ?? end;
       const kind = i && b !== -1 ? arm(id, path[i - 1]) | arm(id, b) : 15;

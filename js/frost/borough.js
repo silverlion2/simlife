@@ -2,6 +2,7 @@
 // South Embankment is part of Frost Harbor. Its workers, shared warehouses,
 // dues and patrols advance only at the old city's settlement boundary.
 const FrostBorough = (() => {
+  const curtain = typeof module !== "undefined" ? require("./curtain") : FrostCurtain;
   const width = 17,
     height = 13,
     size = width * height,
@@ -78,6 +79,7 @@ const FrostBorough = (() => {
       3,
     ],
     ["船坞", "临水建造。用布匹、陶器造船。交船后收取船款与港印。", 3, 2, 3, 3, 3, 1, 28, 19, 3, 30, 0, 3],
+    ...curtain.rules,
   ];
   const types = ruleset.map(
     ([name, tip, w, d, hall, jobs, top, dye, timber, iron, runes, gold, radius, group], k) => ({
@@ -96,7 +98,7 @@ const FrostBorough = (() => {
       waterfront: k === 6 || k === 13 || k === 15,
     }),
   );
-  const sets = ["街巷", "民生", "工坊", "港务"];
+  const sets = ["街巷", "民生", "工坊", "港务", "城防"];
   const titles = ["桥头聚落", "炉火人家", "市井长街", "学徒之城", "百货通商", "南堤造船师", "海上花都"];
   const challenges = [
     ["初来乍到", "让两户人家接通道路、水源与膳食。", 1, 15],
@@ -209,9 +211,10 @@ const FrostBorough = (() => {
         types[t.k].hall > hall ||
         !ok(t.l, types[t.k].top) ||
         !t.l ||
-        (t.k && t.l > hall) ||
+        (!curtain.road(t) && t.l > hall) ||
+        (curtain.fort(t) && t.r !== 0) ||
         !ok(t.h, t.k === 1 ? 19 : 0) ||
-        !ok(t.risk, !t.k || t.k === 10 ? 0 : 103) ||
+        !ok(t.risk, !t.k || t.k === 10 || curtain.fort(t) ? 0 : 103) ||
         (!types[t.k].jobs && t.priority !== 1)
       )
         return false;
@@ -219,9 +222,11 @@ const FrostBorough = (() => {
     const map = ownerMap(b.tiles);
     return map?.[gate]?.k === 0;
   }
+  const pavement = (t) => t.l === 2 ? [1, 1, 0, 0, 2] : types[0].cost;
   const value = (t) => {
     const cost = types[t.k].cost;
-    if (!t.k && t.l === 2) return [1, 1, 0, 0, 2];
+    if (!t.k) return pavement(t);
+    if (t.k === curtain.gate) return pavement(t).map((n, i) => n + cost[i]);
     return cost.map((n) => (n * t.l * (t.l + 1)) / 2);
   };
   // An operation is evaluated against the footprint of the entire draft.
@@ -243,7 +248,14 @@ const FrostBorough = (() => {
       if (!ok(o.k, types.length - 1) || !ok(o.r, 3) || !ok(o.c, paint.length - 1)) return "图纸不完整";
       const f = types[o.k];
       if (f.hall > hall) return "需要议事厅 " + f.hall + " 级";
-      if (!o.k && t?.k === 0) return "";
+      if (!o.k && curtain.road(t)) return "";
+      if (curtain.fort(o) && o.r) return "城防自动接角";
+      if (o.k === curtain.gate) {
+        if (o.at === gate) return "给老城桥头留出空位";
+        if (t?.k !== 0) return "请在已有街道上架设城门";
+        Object.assign(t, { k: o.k, r: 0, c: o.c });
+        return "";
+      }
       const issue = check(o.k, o.r);
       if (issue) return issue;
       const placed = tile(o.at, o.k, o.r, o.c);
@@ -254,6 +266,8 @@ const FrostBorough = (() => {
       if (!land(o.from) || !ok(o.r, 3)) return "起点已变化";
       const from = cells[o.from];
       if (!from || from.at !== o.from || !from.k) return "请选择一座建筑";
+      if (from.k === curtain.gate) return "拆门保留原路，可在另一条街上架门";
+      if (curtain.fort(from) && o.r) return "城防自动接角";
       const issue = check(from.k, o.r, from);
       if (issue) return issue;
       from.at = o.at;
@@ -263,10 +277,11 @@ const FrostBorough = (() => {
     if (!t) return "请选择已有建筑";
     if (o.op === "remove") {
       if (t.at === gate) return "保留通往老城的桥头";
-      tiles.splice(tiles.indexOf(t), 1);
+      if (t.k === curtain.gate) Object.assign(t, { k: 0, r: 0, c: types[0].dye });
+      else tiles.splice(tiles.indexOf(t), 1);
     } else if (o.op === "rise") {
       if (t.l >= types[t.k].top) return t.k === 1 ? "改善供应可让民居自行晋升" : "已到最高等级";
-      if (t.k && t.l >= hall) return "请先升级议事厅";
+      if (!curtain.road(t) && t.l >= hall) return "请先升级议事厅";
       t.l++;
     } else if (o.op === "color") {
       if (!t.k || !ok(o.c, paint.length - 1)) return "请选择建筑和配色";
@@ -300,12 +315,16 @@ const FrostBorough = (() => {
       removed = 0,
       displaced = 0;
     for (const t of next) {
-      const old = existing.get(t.base),
-        before = old ? value(old) : zero();
+      const old = existing.get(t.base);
+      const stripped = old?.k === curtain.gate && !t.k;
+      const before = old ? stripped ? pavement(old) : value(old) : zero();
       const price = value(t);
       if (!old) built++;
       else if (t.at !== old.at || t.r !== old.r) moved++;
-      else if (t.c !== old.c || t.l !== old.l || t.priority !== old.priority) improved++;
+      else if (stripped) {
+        types[curtain.gate].cost.forEach((n, i) => (salvage[i] += Math.floor(n / 2)));
+        removed++;
+      } else if (t.k !== old.k || t.c !== old.c || t.l !== old.l || t.priority !== old.priority) improved++;
       else {
         existing.delete(t.base);
         continue;
@@ -386,7 +405,9 @@ const FrostBorough = (() => {
   function stroke(tiles, from, to) {
     if (!land(from) || !land(to)) return [];
     const cells = ownerMap(tiles);
-    if (!cells || cells[from]?.k || cells[to]?.k) return [];
+    if (!cells) return [];
+    const clear = (i) => !cells[i] || curtain.road(cells[i]);
+    if (!clear(from) || !clear(to)) return [];
     const list = [from],
       route = Array(size).fill(-1);
     route[from] = from;
@@ -400,7 +421,7 @@ const FrostBorough = (() => {
         return build;
       }
       for (const next of options[p].slice().sort((a, b) => distance(a) - distance(b))) {
-        if (!cells[next]?.k && route[next] < 0) {
+        if (clear(next) && route[next] < 0) {
           route[next] = p;
           list.push(next);
         }
@@ -508,7 +529,7 @@ const FrostBorough = (() => {
         if (d !== cost[pos]) continue;
         for (const i of options[pos]) {
           const t = cells[i];
-          if (t?.k !== 0) continue;
+          if (!curtain.road(t)) continue;
           const n = d + (t.l === 2 ? 1 : 2);
           if (n < cost[i]) {
             cost[i] = n;
@@ -554,18 +575,27 @@ const FrostBorough = (() => {
         skipped++;
         continue;
       }
+      if (t.k === curtain.gate) ops.push(place(t.at));
       ops.push(place(t.at, t.k, t.r, t.c));
-      for (let l = 1; l < Math.min(t.k ? hall : 2, t.l); l++) ops.push({ op: "rise", at: t.at });
+      for (let l = 1; l < Math.min(curtain.road(t) ? 2 : hall, t.l); l++) ops.push({ op: "rise", at: t.at });
       if (t.priority !== 1) ops.push({ op: "priority", at: t.at, priority: t.priority });
     }
     return { ops, skipped };
   }
   const services = [2, 3, 7, 8, 9, 14];
+  // The war table and the actual battle take the same snapshot as the
+  // construction map. No service searches, wages or settlement are needed.
+  function battery(tiles, lane) {
+    const cells = tiles?.some(curtain.fort) ? ownerMap(tiles) : null;
+    const chart = cells && curtain.chart(cells, tiles, around, xy, distances(cells, [gate]));
+    return chart?.lanes[lane] ?? { hp: 0, power: 0 };
+  }
   function network(tiles) {
     const cells = ownerMap(tiles);
     if (!cells || cells[gate]?.k !== 0) throw Error("街区缺少桥头");
     const bridge = distances(cells, [gate]);
-    const roads = tiles.filter((t) => !t.k && bridge.cost[t.at] < 32767).map((t) => t.at);
+    const roads = tiles.filter((t) => curtain.road(t) && bridge.cost[t.at] < 32767).map((t) => t.at);
+    const fort = curtain.chart(cells, tiles, around, xy, bridge);
     const sites = tiles
       .filter((t) => t.k)
       .map((t) => {
@@ -573,7 +603,7 @@ const FrostBorough = (() => {
         const doors = [
           ...new Set(taken.flatMap((i) => options[i].filter((j) => bridge.cost[j] < 32767))),
         ].sort((a, b) => a - b);
-        const entry = nearest(bridge, doors);
+        const entry = fort && curtain.fort(t) ? fort.source[t.at] : nearest(bridge, doors);
         return {
           at: t.at,
           t,
@@ -606,14 +636,14 @@ const FrostBorough = (() => {
       for (const target of sites) {
         if (target === source || !target.linked) continue;
         const k = target.t.k;
-        if (k === 10 || !(k === 1 || t.k === 7 || (t.k === 2 && k === 8))) continue;
+        if (k === 10 || curtain.fort(target.t) || !(k === 1 || t.k === 7 || (t.k === 2 && k === 8))) continue;
         const end = nearest(dist, target.doors),
           cost = dist.cost[end];
         if (cost <= reach(t) * 2) source.visits.push({ at: target.at, cost, route: path(dist, end) });
       }
       source.visits.sort((a, b) => a.cost - b.cost || a.at - b.at);
     }
-    return { sites, by, bridge, cells, roads };
+    return { sites, by, bridge, cells, roads, fort };
   }
   const reach = (t) => types[t.k].radius + 3 * (t.l - 1);
   const capacity = (t) => (t.k === 3 ? 5 : t.k === 14 ? 4 : 6) * t.l;
@@ -652,7 +682,7 @@ const FrostBorough = (() => {
       const t = l.t,
         jobs = staffed(t);
       if (!l.linked) {
-        l.need.push("街道未通桥头");
+        l.need.push(t.k === curtain.wall ? "缺连通城门" : t.k === curtain.tower ? "缺亮起的墙段" : "街道未通桥头");
         continue;
       }
       if (danger(t)) {
@@ -856,14 +886,14 @@ const FrostBorough = (() => {
           }
         }
       }
-      if (t.k === 10) continue;
+      if (t.k === 10 || curtain.fort(t)) continue;
       if (l.warded || (t.k === 7 && l.open)) {
         if (danger(t)) night.extinguished++;
         t.risk = danger(t) ? 22 : Math.max(0, t.risk - 23);
       } else if (danger(t)) t.risk = t.risk === 100 ? 42 : t.risk - 1;
       else if (l.open) {
         const hazard = [5, 12, 15].includes(t.k) ? 14 : t.k === 1 ? 5 + grade(t.h) : 4;
-        t.risk += hazard + (season === 1 ? 3 : 0);
+        t.risk += hazard + (season === 1 ? 3 : 0) - (net.fort?.cover.has(t.at) ? 3 : 0);
         if (t.risk >= 100) t.risk = 102;
       } else t.risk = Math.max(0, t.risk - 2);
       if (danger(t)) night.lit++;
@@ -888,6 +918,8 @@ const FrostBorough = (() => {
   }
   return {
     width,
+    curtain,
+    battery,
     height,
     size,
     cell,
