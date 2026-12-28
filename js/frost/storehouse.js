@@ -25,25 +25,80 @@ Art.storehouse = (() => {
         box(char, 0.216 * d, 0.109, 0, 0.035, 0.217, 0.466);
         if (near) box(trim, 0.216 * d, 0.113, 0.235, 0.04, 0.041, 0.013);
       }
-      // Split crowns are baked into every loaf. They break up the
-      // surface even on the cheaper carts used at a distance.
+      // A tapered bâtard. Lay extra rings on each side of the knife
+      // scores, so a cut has two toasted lips and a hollow, lighter crumb
+      // instead of a raised strip. The cuts run diagonally across the top.
+      const sections = [-206, -196, -166, -133, -121, -106, -92, -79, -46,
+        -24, -11, 3, 17, 29, 61, 81, 94, 108, 122, 135, 166, 196, 206];
+      const slices = 10;
+      const p = new Art.T.Vector3(), n = new Art.T.Vector3();
+      const flour = Art.random(191);
       for (let j = 0; j < 3; j++) {
         const u = (j - 1) * 0.193;
-        if (near)
-          f.orb(
-            [0xb95925, 0xe08125, 0xbe5b25][j],
-            x + u * s,
-            y + 0.267 * s,
-            z,
-            0.187 * s,
-            0.229 * s,
-            0.419 * s,
-            0,
-            u * 0.416,
-            0,
-          );
-        else f.rock(j === 1 ? 0xe7973d : 0xc26725, x + u * s, y + 0.257 * s, z, 0.188 * s, 0.232 * s, 0.406 * s);
-        if (near) for (const d of both) box(0xf6c476, u, 0.367, 0.071 * d, 0.116, 0.02, 0.033, 0, -0.294);
+        if (!near) {
+          f.rock(j === 1 ? 0xe7973d : 0xc26725, x + u * s, y + 0.257 * s, z, 0.188 * s, 0.232 * s, 0.406 * s);
+          continue;
+        }
+        const b = f.start(0x9a4a1f);
+        const start = b.p.length / 3, firstFace = b.idx.length;
+        for (let i = 0; i < sections.length; i++) {
+          const t = sections[i] / 206;
+          const dome = Math.sqrt(1 - t * t);
+          const score = Math.min(Math.abs(sections[i] + 106), Math.abs(sections[i] - 3), Math.abs(sections[i] - 108));
+          for (let k = 0; k < slices; k++) {
+            const a = (k * 2 * pi) / slices;
+            const side = Math.sin(a), h = Math.cos(a);
+            const crown = Math.max(0, h * 1.45 - 0.4);
+            const cut = crown * Math.max(0, 1 - score / 19);
+            const lift = score > 8 && score < 18 ? crown * 0.009 : 0;
+            const width = 0.023 + 0.07 * dome;
+            const dx = u + side * width;
+            const dy = 0.258 + h * (0.035 + dome * 0.079) - 0.016 * cut + lift;
+            const dz = t * 0.206 + (0.031 + 0.004 * j) * side * dome * dome;
+            p.set(x + s * dx, y + s * dy, z + s * dz);
+            n.set(side * dome, h * dome * 0.93, t * 0.57).normalize();
+            const heat = h * dome + 0.163 * flour() + (j === 1 ? 0.16 : 0);
+            const crust = heat < 0.16 ? 0x7a2e14 : heat < 0.5 ? 0xae4c16 :
+              heat < 0.79 ? 0xd06b24 : heat < 1.016 ? 0xe58f3d : 0xeeac57;
+            const lip = score > 8 && score < 18 && h > 0.57;
+            f.start(cut > 0.4 ? 0xffda87 : lip ? 0x87350f : crust);
+            f.vertex(b, p, n, k / slices, i / sections.length, 0.77 + flour() * 0.424);
+            if (i) {
+              const right = start + i * slices + k;
+              const left = start + i * slices + (k + 1) % slices;
+              b.idx.push(right - slices, right, left, right - slices, left, left - slices);
+            }
+          }
+        }
+        // Small flecks of flour lie inside the top triangles. Evaluate
+        // their positions from the crust itself, including raised lips.
+        const a = new Art.T.Vector3(), c = new Art.T.Vector3(), center = new Art.T.Vector3();
+        const dust = (i) => {
+          p.fromArray(b.p, i * 3).lerp(center, 0.79 + 0.129 * flour());
+          p.addScaledVector(n, s * 0.00051);
+          f.vertex(b, p, n, 0, 0);
+        };
+        for (let i = 0; i < 38; i++) {
+          const row = 1 + Math.floor(flour() * (sections.length - 3));
+          const col = (Math.floor(flour() * 4) + slices - 2) % slices;
+          const face = firstFace + 6 * (slices * row + col) + (flour() > 0.5 ? 0 : 3);
+          const l = b.idx[face], m = b.idx[face + 1], r = b.idx[face + 2];
+          a.fromArray(b.p, l * 3);
+          c.fromArray(b.p, m * 3);
+          p.fromArray(b.p, r * 3);
+          center.copy(a).add(c).add(p).multiplyScalar(1 / 3);
+          n.subVectors(c, a).cross(p.sub(a)).normalize();
+          f.start(i % 6 ? 0xffd490 : 0xffecd1);
+          const first = b.p.length / 3;
+          dust(l);
+          dust(m);
+          dust(r);
+          b.idx.push(first, first + 1, first + 2);
+        }
+        const end = start + (sections.length - 1) * slices;
+        for (let i = 2; i < slices; i++) {
+          b.idx.push(start, start + i - 1, start + i, end, end + i, end + i - 1);
+        }
       }
       return;
     }

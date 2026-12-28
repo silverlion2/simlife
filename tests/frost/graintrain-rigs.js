@@ -48,6 +48,32 @@ async function inspect({open,context,check}){
     const T=THREE,B=FrostBorough,G=Art.graintrain;
     const need=(ok,msg)=>{if(!ok)throw Error(msg);};
     const data=[];
+    // Verify that the pale crumb is a recess with a browned rim on both
+    // sides. It must stay inside the same basket as the lower detail rig.
+    const loaf=new Art.Form();
+    Art.storehouse.goods(loaf,1,0,0,0,1,true);
+    const p=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3();
+    const crowns=[],colours=new Set();
+    for (const bucket of loaf.parts.values()) {
+      const {p:xyz,c:rgb,n,idx}=bucket;
+      for(let i=0;i<xyz.length;i+=3) {
+        const x=xyz[i],y=xyz[i+1],z=xyz[i+2];
+        need(Math.abs(x)<.342&&Math.abs(z)<.244&&y<.405,"pannier bounds");
+        if (y<.241) continue;
+        need(Number.isFinite(n[i]+n[i+1]+n[i+2]),"invalid pastry normal");
+        colours.add(rgb[i]);
+        if(Math.abs(x)<.0001&&y>.338&&Math.abs(z)<.022)crowns.push(y);
+      }
+      for(let i=0;i<idx.length;i+=3) {
+        p.fromArray(xyz,idx[i]*3);
+        if(p.y<.22)continue;
+        a.fromArray(xyz,idx[i+1]*3).sub(p);
+        b.fromArray(xyz,idx[i+2]*3).sub(p);
+        need(a.cross(b).lengthSq()>1e-15,"collapsed crust");
+      }
+    }
+    need(crowns.length===3&&colours.size>110,"flat pastry or missing scores");
+    need(crowns[1]+.012<Math.min(crowns[0],crowns[2]),"missing recess in the crown");
     const rider=life=>life.children.find(p=>p.userData.supply);
     const near=(x,y,epsilon=1e-6)=>Math.abs(x-y)<epsilon;
     for(const low of [true,false]) {
