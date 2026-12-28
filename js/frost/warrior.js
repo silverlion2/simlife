@@ -2433,6 +2433,14 @@ Art.warrior = (() => {
           // Leave a palm-width for the sword pommel or the axe ferrule
           // between the idle wrist and the belt.
           if (!studio && !longarms && (!unit.action || coil)) arm.upper.rotation.z -= 0.374 * (coil?.rest ?? 1);
+          if (studio && unit.cut?.id < 3 && unit.cut.overhead && !unit.cut.wide) {
+            // On the way back up from a low strike the butt of the
+            // handle passes the belt before the elbow comes in again.
+            const stroke = unit.cut;
+            const end = stroke.wind + stroke.half;
+            const rest = (stroke.age - end) / (stroke.life - end);
+            if (rest > 0 && rest < 1) arm.upper.rotation.z -= 0.249 * Math.sin(pi * rest) ** 2;
+          }
           arm.upper.rotation.x -= lift * 1.36;
           arm.lower.rotation.x += lift * 0.24;
         }

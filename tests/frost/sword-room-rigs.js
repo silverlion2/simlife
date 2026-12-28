@@ -22,7 +22,12 @@ async function inspect(saves) {
   };
   const vec = () => new T.Vector3();
   function armProbe(model, player) {
-    const { hitSurface, hilt } = model.userData;
+    const { hitSurface, hilt, pierHead, mantle } = model.userData;
+    // Studio figures have no combat hit regions. Use their real render
+    // joints to check the same five parts without modifying the mesh.
+    const display = pierHead && new Map([
+      [hilt, -1], [hilt.parent, 6], [hilt.parent.parent, 5], [mantle, 1], [pierHead, 4],
+    ]);
     const ix = hitSurface.geom.index.array;
     function main(j) {
       for (; j && j !== model; j = j.parent) if (j === hilt.parent.parent) return true;
@@ -35,7 +40,8 @@ async function inspect(saves) {
     const tools = [],
       plates = [];
     for (const p of hitSurface.parts) {
-      const { joint, garment, region } = p;
+      const { joint, region } = p;
+      const garment = display ? display.get(joint) : p.garment;
       const tool = player ? main(joint) && [-1, 5, 6].includes(garment) : region === "兵刃";
       const guard = player ? garment === 1 || garment === 4 : /头部|躯干|胸甲|腰部|肩甲|盾牌/.test(region);
       if (!tool && !guard) continue;
@@ -102,6 +108,51 @@ async function inspect(saves) {
         }
       }
     };
+  }
+  // Inspect the pier rehearsal independently of the clock used in the
+  // field. Slow seeking must not leave the grip in a previous pose.
+  report.pier = [];
+  for (const id of [0, 1, 2]) {
+    const g = new Frost.World(Frost.initial(0), () => {}, () => 0.5);
+    if (id) FrostArsenal.refit(g, 0, id, 4);
+    const outfit = { worn: g.s.equip, gear: g.s.equip, stat: g.attributes };
+    const actor = Art.muster.dress(g, outfit);
+    const rig = actor.userData, probe = armProbe(actor, true);
+    const { period, duration, sample } = Art.muster.strokes(g, outfit, 0.273);
+    check(sample(0).cut.id === id, "wrong pier weapon", id);
+    function pose(time) {
+      const body = sample(time / duration);
+      body.pierRelax = 0;
+      rig.pose(body, 1 + time);
+      actor.updateMatrixWorld(true);
+      return rig.hilt.getWorldPosition(vec());
+    }
+    let frames = 0;
+    for (let tick = -32; tick / 120 <= duration; tick++) {
+      pose(tick / 120);
+      probe(["pier", id, tick]);
+      frames++;
+    }
+    let peak = 0, travel = Infinity;
+    for (const combo of [1, 2]) {
+      const end = period * combo;
+      const life = sample((end - period / 2) / duration).cut.life;
+      const startFrame = Math.ceil((end - period + life) * 60);
+      const first = pose(startFrame / 60);
+      let previous = first, path = 0;
+      for (let tick = startFrame + 1; tick <= Math.ceil(end * 60) + 2; tick++) {
+        const grip = pose(tick / 60);
+        const step = previous.distanceTo(grip);
+        peak = Math.max(peak, step);
+        if (tick / 60 < end) path += step;
+        previous = grip;
+      }
+      travel = Math.min(travel, path);
+      check(first.distanceTo(pose(startFrame / 60)) < 1e-6, "pier seek drift", [id, combo]);
+    }
+    check(peak < 0.23 && travel > 0.32, "jerky or frozen windup", [id, peak, travel]);
+    report.pier.push({ id, frames, peak, travel });
+    Art.release(actor);
   }
   // Keep inputs at 40 Hz, then replay the first fight with three
   // physical substeps. The guard is still moving when each edge arrives.

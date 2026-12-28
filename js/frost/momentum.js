@@ -15,6 +15,12 @@ Art.momentum = (() => {
   // 180 ms for the travel and the game's separate invulnerability clock.
   const dive = (time) => time > 0 ? ease((0.18 - time) / 0.071) * ease(time / 0.074) : 0;
 
+  // Reuse the sweep forecast that guides the wrist. Keep this off
+  // the simulation and let an unexpected earlier collision win.
+  const approach = new WeakMap();
+  function forecast(cut, at) {
+    approach.set(cut, min(at, cut.wind));
+  }
   // A hand waiting for a forehand, a return cut or an overhead strike.
   // The old stroke can finish without returning the blade to neutral.
   // Turn the grip as a unit, preserving roll along the blade axis and
@@ -127,6 +133,7 @@ Art.momentum = (() => {
     let at = -Infinity, x = 0, z = 0, zone, yaw = 0, omega = 0, steer = 0;
     let side = 0, ahead = 1, source = null;
     let soft = false, reset = false, relaxed = false;
+    let pivot = null, offset = 0, span = 0;
     const gather = p.hero && weapon < 3 ? recovery(weapon, body, chest, head, arms) : null;
 
     function face(u, t, g) {
@@ -142,10 +149,31 @@ Art.momentum = (() => {
         u.change || u.castTime > 0 || u.swing > 0 || u.stun > 0 ||
         u.reaction || u.spellDue || u.breach > 0 || u.buckler?.lift > 0 || u.rush || u.charging ||
         u.intent || u.showCut || u.resistance || actor.userData.bind || g?.result);
+      // A normal one-hand cut can start with the enemy behind the
+      // knight. Turn into the blow during its existing wind-up. Start
+      // from the displayed belt, never the newly acquired target line.
+      const c = u.cut;
+      const drawing = p.hero && c && c === g?.art?.cut && c.id <= 2 &&
+        !reset && !u.fall && !u.reaction && !u.action && !u.stun && !u.resistance &&
+        !c.crossing && !c.wide && !c.special && !c.fixture && !c.stopped &&
+        !c.bite && !c.wall && !c.taken?.size && c.age < c.wind;
+      if (!drawing) pivot = null;
+      else if (pivot !== c) {
+        offset = wrap(yaw - target);
+        if (abs(offset) > PI - 0.001) offset = (omega < 0 ? 1 : -1) * abs(offset);
+        span = max(c.wind - c.half, (approach.get(c) || 0) * 0.91);
+        pivot = c;
+      }
       // Formation.survey already integrates acceleration for a sentry.
       // A second filter here would turn its planted foot off the mark.
       if (reset || !soft || u.squad) {
         yaw = target;
+        if (pivot && c.age < span) {
+          // Ease out of the pivot by the first predicted touch. Read
+          // stroke time so a hit stop or a second camera can't advance it.
+          const q = clamp(c.age / span);
+          yaw += offset * (1 - q) * (1 - 0.83 * q * q);
+        }
         omega = soft && u.squad ? u.squad.rate || 0 : 0;
         steer = tanh(omega * 0.049);
         side = 0;
@@ -277,5 +305,5 @@ Art.momentum = (() => {
     }
     return { face, carry, follow };
   }
-  return { bind, dive };
+  return { bind, dive, forecast };
 })();

@@ -85,6 +85,36 @@ test("locks, prepared attacks, contact and teleports use the authoritative angle
   assert.equal(sample(t + 0.02, -0.41), -0.41, "double-filtered a sentry step");
 });
 
+test("turning to strike follows stroke age and yields immediately to unexpected contact", () => {
+  function read(hz, early = false) {
+    const { u, g, sample } = rig();
+    const cut = { id: 0, age: 0, wind: 0.087, half: 0.05, taken: new Set() };
+    sample(0, 0);
+    u.cut = cut;
+    g.art = { cut };
+    Art.momentum.forecast(cut, 0.08);
+    const curve = [];
+    let prev = 0;
+    for (let i = 0; i <= hz / 10; i++) {
+      const t = i / hz;
+      cut.age = t;
+      if (early && t >= 0.04) cut.bite = { at: 0.04 };
+      const value = sample(t, PI);
+      assert.equal(value, sample(t, PI), "double draw advanced the attack");
+      if (cut.bite || t >= 0.08) assert.equal(value, PI, "wrong contact direction");
+      else if (i > 0) {
+        assert.ok(value > prev && value <= PI);
+        assert.ok(value - prev < 56 / hz);
+      }
+      if (!(i % (hz / 60))) curve.push(value);
+      prev = value;
+    }
+    return curve;
+  }
+  assert.deepEqual(read(60), read(120));
+  assert.deepEqual(read(60, true), read(240, true));
+});
+
 test("evasion unloads before touchdown without reversing the actor in one frame", () => {
   const { dive } = Art.momentum;
   assert.equal(dive(undefined), 0);

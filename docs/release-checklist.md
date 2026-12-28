@@ -145,3 +145,9 @@ Record version, owner, timestamp, artifact path or PR URL, evidence, and rollbac
 - Run the studio desktop suite, the first-night test on an unpacked offline folder, and a full release gate on a clean source snapshot.
 - Review the F6 and N controls, paid U progression, public source link, desktop guides and screenshots at the release commit.
 - Retain the previous release and export an independent save before switching versions. A previous client cannot read every new district type.
+
+### Sword and footwork
+
+- Run the motion, troupe, rig and arrival checks in the [test matrix](test-matrix.md). In the practice room, step away from the target, turn to attack without aiming, then inspect a hit and a shield block with F3. See the [capture notes](motion-pc.md).
+- Unpack the previous release into a separate folder. Export a campaign there. Try cancellation, confirm the import into a clean profile and reopen it from the new build. Keep that export and the previous tag for rollback.
+- Check the distribution links and hashes after downloading. Run the unpacked build offline on a desktop, including a 3D encounter while a 2D party progresses. State which native packages have been executed on their target OS.

@@ -11,6 +11,14 @@ const path = {
   hurt: { run: [], cuts: [], last: 156, defend: true },
 };
 
+// Take a few steps away from the dummy. Turn into the starter weapon's
+// actual attack, without changing the aim or inserting a wait on J.
+for (const weapon of [0, 1, 2]) {
+  path["pivot" + weapon] = {
+    weapon, run: [[7, -0.94047, 0.3399], [10, 0, 0]], cuts: [26], last: 42,
+  };
+}
+
 async function rehearse(scene) {
   localStorage.setItem("frost.quality", "fine");
   await Art.ready();
@@ -23,6 +31,7 @@ async function rehearse(scene) {
     if (type === "hit" || type === "hurt") contacts.push(tick);
   };
   const game = new Frost.World(Frost.initial(0), event, () => 0.37);
+  if (scene.weapon) FrostArsenal.refit(game, 0, scene.weapon, 4);
   if (!FrostFencing.practice(game, 0, scene.defend ? 2 : 0, false, false, !scene.defend))
     throw Error("practice room unavailable");
   view = new FrostView(game, get("world"), get("effects"));
@@ -95,6 +104,19 @@ async function checkMotion({ open, context, check }) {
           assert.ok(move(rows, i, limb) < 1e-6, "advanced in hit stop");
       }
       console.log("Turn degrees", peak * 180 / Math.PI, "return grip travel", move(rows, 143, "hilt"));
+    } else if (scene.weapon != null) {
+      const first = scene.cuts[0], id = scene.weapon, at = [31, 32, 34][id];
+      assert.deepEqual(contacts, [at]);
+      assert.equal(rows[at - 1].foe - rows[at].foe, [20, 22, 26][id]);
+      assert.ok(turn(rows[first].target, rows[first - 1].target) > 3.13);
+      let peak = 0;
+      for (let i = first; i <= at; i++) {
+        peak = Math.max(peak, turn(rows[i].yaw, rows[i - 1].yaw));
+        assert.ok(move(rows, i, "hilt") < 0.79 && move(rows, i, "shield") < 0.57);
+      }
+      assert.ok(peak < [0.91, 0.71, 0.56][id], "snapped into attack");
+      assert.equal(rows[at].target, rows[at].yaw, "late blade on impact");
+      console.log("Turn into strike", id, "peak degrees", peak * 180 / Math.PI);
     } else if (name === "dodge") {
       assert.deepEqual(contacts, [117]);
       assert.ok(turn(rows[49].target, rows[48].target) > 3.13);

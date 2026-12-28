@@ -970,3 +970,13 @@ The pure suite covers emergency portions and cut loaves, production or custody o
 ### 首领战的真实消耗
 
 桌面浏览器流程在 1100×720 下按住 J 并穿插 E、Q、R。读取生命条及 F 键剩余瓶数，半血以下才饮药。六分钟内需要看到首领名、有效血量和结算。要求新档首胜、战利品、横版圈数增加、装备试穿及读档生效。没有预设胜场、额外药剂或自动重开。
+
+### 剑势与步法
+
+| 场景 | 复测 | 观察 |
+| --- | --- | --- |
+| 跑动、滑步、受击、转身出刀 | `npm run test:frost:motion` | 用初始装备在演武场切换方向，检查盾与剑柄的逐帧路径、膝部承重、顿帧和三次命中。背身按 J 另测剑、斧、锤，比较命中帧和伤害。 |
+| 收刀与反手 | `node tests/frost/sword-room-rigs.js --source` | 三把兵器在东码头按 120 Hz 检查手臂和兵器对胸甲、头盔的三角面相交。60 Hz 检查后两刀起手路径和倒拖一致性。另测秘境中的实际接触。 |
+| 东码头试招 | `npm run test:frost:arrival` | 七种武器试招、剪影、声音、镜头边缘、转身以及新角色进入霜港。 |
+| 远征小队 | `npm run test:frost:troupe` | 检查相位、脚底定位、图集边界、旧图集回退、窗口刷新和战斗进度。 |
+| 城内台阶与敌人 | `npm run test:frost:footwork`、`npm run test:frost:rigs` | 检查反向、停步、鞋底对路面的高度、兵器位置、受击牵动、猎狼、熔蛛、夜枭和战斗回看。 |

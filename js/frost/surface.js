@@ -498,6 +498,7 @@ FrostFX.surface = (() => {
     const contact = FrostMelee.anticipate(g, cut, part);
     if (!contact) return;
     const { e, at, origin } = contact;
+    if (!part && cut.id <= 2) Art.momentum.forecast(cut, at);
     const closing = FrostWild.closing(g, e, at);
     const working = FrostTechniques.bearing(e, origin, contact.edge) - closing;
     const guarded = e.buckler?.hp && e.buckler.lift > 0.1;
