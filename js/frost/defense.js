@@ -3,7 +3,7 @@
 // damage rolls or settlement are computed by the panel.
 const FrostDefense = (() => {
   const W = FrostBastion;
-  const state = () => ({ rank: 1, id: -1, kind: -1, quote: null, rack: null, look: null, angle: 0.204 });
+  const state = () => ({ rank: 1, id: -1, post: 2, kind: -1, quote: null, rack: null, look: null, angle: 0.204 });
   const numerals = ["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ"];
   const paths = [
     "M5 27L25 7M8 13C13 14 17 18 19 24M4 10L10 12L20 22L22 28M4 10L6 26L22 28M20 6L27 5L26 12M4 23L9 28",
@@ -19,6 +19,10 @@ const FrostDefense = (() => {
     const recommended = W.fronts.filter((_, i) => W.available(g.s, i + 1)).length;
     Object.assign(ui, state(), { rank: W.fronts[rank - 1] ? rank : Math.max(1, recommended) });
     if (rank === "honors") fit(ui, g.s.bastion);
+    if (rank === "muster") {
+      ui.id = -3;
+      ui.post = g.s.bastion.muster.order[0];
+    }
   }
   function front(g, ui, { title, btn }) {
     const s = g.s,
@@ -61,6 +65,7 @@ const FrostDefense = (() => {
       })
       .join("");
     const stage = `<section class="wall-paint">
+        ${btn("wallMuster", "闸卫轮值　" + M.count(s) + " 人　›", "wall-medals wall-muster")}
         ${btn("wallHonors", "战功甲饰　" + o.wins.filter(Boolean).length + " / " + W.prizes.length + "　›", "wall-medals")}
         <div><span>第 ${r} 阶　 /　推荐 Lv.${front.lv}</span><h2>${front.name}</h2>
         <small>${wins ? `胜 ${wins} 次　·　三闸全守 ${o.intact[r - 1]} 次　·　最佳耐久 ${(o.best[r - 1] / 10).toFixed(1)}%` : "首胜解锁「" + W.prizes[r - 1][0] + "」并多得 2 枚铜螺"}</small></div>
@@ -200,8 +205,67 @@ const FrostDefense = (() => {
     ui.angle = 0.204;
     ui.look = { badges: o.badges, patina: o.patina };
   }
+  const M = W.muster;
+  const crests = [
+    "M5 5L27 27M4 3L11 6L7 11L4 3ZM6 23Q8 9 23 6M6 23L22 22L23 6M18 22L21 26M22 18L26 21",
+    "M5 20L18 7C23 3 31 12 26 17L13 29M5 20C2 24 9 32 13 29C18 25 9 16 5 20M7 23L11 26M12 13Q19 12 20 22M16 9Q23 8 24 18",
+    "M16 3L27 7V15Q26 24 16 29Q6 24 5 15V7L16 3ZM16 7V23M10 12L16 19L22 12",
+  ];
+  const crest = (k) =>
+    `<svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke="currentColor"><path d="${crests[k]}"/></svg>`;
+  function posts(g, view, ui, { title, btn, detailTools }) {
+    const s = g.s, n = M.count(s), oath = s.civic.edict;
+    const member = M.post(s, ui.post, n), id = member.lane, gate = W.hardware(g, id);
+    const role = M.roles[member.role], front = W.fronts[ui.rank - 1];
+    const current = M.power(gate, member.role, front);
+    const occupied = (k) => {
+      const p = M.post(s, k, n), role = M.roles[p.role];
+      return `<button data-act="wallPost:${k}" class="${p.active ? "sworn" : "reserve"}" aria-pressed="${member.id === k}" style="--ink:${role.color}"><i>${p.priority + 1}</i>${crest(p.role)}<span>${role.name}</span><small>${p.active ? "在岗" : "候补"}</small></button>`;
+    };
+    const groups = W.names.map((name, j) =>
+      `<section><h4>${name}<small>${W.engines[s.bastion.kinds[j]].name} · F${j + 6}</small></h4>${occupied(2 * j)}${occupied(2 * j + 1)}</section>`,
+    ).join("");
+    const options = M.roles.map((r, i) =>
+      `<button data-act="wallRole:${i}" aria-pressed="${member.role === i}" style="--ink:${r.color}">${crest(i)}${r.name}</button>`,
+    ).join("");
+    const pay = !oath?.watch
+      ? "在治城令中征调闸卫。每个市政日可用 1 匹布训练 1 人。"
+      : n < oath.watch
+        ? "每日用 1 布训练 1 人。每两人需 1 份粮、1 枚税金，短缺时按序补位。"
+        : "本班已领粮饷，按左上角数字依次驻闸。再次守城无需重复支付。";
+    const duty = [
+      `优先射击炮螺，威力额外提高 36%。催阵时优先射击你在射程内锁定的敌人。`,
+      `放下包铁滚木，沿本闸扫过前排。每名敌人受击一次，缓速 1.28 秒。`,
+      `看准敌炮、钳击或冲撞架板，每次挡一击。双人轮替。催阵时再多挡 20% 伤害。`,
+    ];
+    const power = member.role === 2 ? "挡伤 " + current + "%" : "威力 " + current + "　射程 " + role.reach + " 米";
+    const rank = member.priority;
+    title("霜港外闸　·　闸卫轮值",
+      `<div class="wall-fitting wall-guard">
+        <div class="display-case wall-model">
+          <section class="showpiece">${detailTools}
+            <canvas id="blueprint" tabindex="0" width="914" height="918" aria-label="${role.name}全身与装备，拖动或按方向键转动"></canvas>
+            <div class="rotate">${btn("spin:-1", "↶")}<span>${W.names[id]}　${role.name}　·　${member.active ? "在岗" : "候补"}</span>${btn("spin:1", "↷")}</div>
+          </section>
+          <article>
+            <div class="wall-line"><h3>出勤 ${n} / ${oath?.watch || 0} 人</h3><span>已训练 ${oath?.trained || 0} 人</span>${btn("edict","治城令　›")}</div>
+            <small class="guard-pay">${pay}</small>
+            <div class="guard-queue">${groups}</div>
+            <div class="guard-orders"><b>出勤顺位 ${rank + 1}</b>
+              ${btn("wallFirst","优先","", !rank)}${btn("wallPlace:"+(rank-1),"前移","", !rank)}
+              ${btn("wallPlace:"+(rank+1),"后移","", rank === 5)}
+            </div>
+            <div class="guard-kinds">${options}</div>
+            <div class="guard-notes"><b>${ui.rank} 阶　${power}　/ ${role.period} 秒</b><small>${duty[member.role]}</small></div>
+          </article>
+        </div>
+        <footer><span>按 <kbd>F6</kbd> <kbd>F7</kbd> <kbd>F8</kbd> 催阵　·　花 ${M.cost} 号令，本闸守军立即整备，${M.duration} 秒内整备加倍。</span>${btn("wallBack", "返回布防　›", "primary")}</footer>
+      </div>`, true);
+    view.preview(document.querySelector("#blueprint"), { battery: 0, post: member });
+  }
   function panel(g, view, ui, h) {
     if (ui.rack) FrostProofBench.panel(g, view, ui, h);
+    else if (ui.id === -3) posts(g, view, ui, h);
     else if (ui.id === -2) honors(g, view, ui, h);
     else if (ui.id < 0) front(g, ui, h);
     else works(g, view, ui, h);
@@ -216,6 +280,22 @@ const FrostDefense = (() => {
       ui.kind = o.kinds[id] ?? -1;
       ui.quote = null;
     };
+    if (cmd === "wallMuster") {
+      slot(-3);
+      ui.post = o.muster.order[0];
+      return false;
+    }
+    if (ui.id === -3 && cmd !== "wallBack") {
+      if (cmd === "wallPost" && Number.isInteger(n) && n >= 0 && n < 6) ui.post = n;
+      else if (cmd === "wallRole" && M.equip(g, ui.post, n)) {
+        h.say(W.names[ui.post >> 1] + "已改派" + M.roles[n].name);
+        return true;
+      } else if ((cmd === "wallFirst" || cmd === "wallPlace") && M.place(g, ui.post, cmd === "wallFirst" ? 0 : n)) {
+        h.say("出勤顺位已调整");
+        return true;
+      }
+      return false;
+    }
     if (cmd === "wallHonors" || (ui.id === -2 && cmd === "wallUndo")) {
       fit(ui, o);
       return false;
@@ -288,6 +368,38 @@ const FrostDefense = (() => {
     }
     return false;
   }
+  function flags(g, el) {
+    let panel = el.querySelector(".guard-flags");
+    const q = g.siege.muster;
+    if (!q) {
+      if (panel) panel.remove();
+      return;
+    }
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.className = "guard-flags";
+      panel.innerHTML = `<div><span>催阵</span><span></span></div>${W.names.map((name, i) =>
+        `<button data-act="urgeGate:${i}"><i></i><span>${name[0]} <kbd>F${i + 6}</kbd></span><span></span></button>`,
+      ).join("")}`;
+      el.append(panel);
+    }
+    panel.firstElementChild.lastElementChild.textContent = Math.floor(g.siege.signal) + " / " + M.cost + " 号令";
+    for (const lane of q.lanes) {
+      const { id, hp } = lane.gate, btn = panel.children[id + 1];
+      const place = W.names[id], names = lane.crew.map((u) => M.roles[u.role].name);
+      btn.disabled = !M.available(g, id);
+      const raised = hp && lane.flag > 0;
+      btn.classList.toggle("raised", !!raised);
+      btn.firstElementChild.style.width = (raised ? lane.flag * 100 / M.duration : 0) + "%";
+      btn.lastElementChild.textContent = hp
+        ? raised ? lane.flag.toFixed(1) + "秒" : names.map((name) => name[0]).join("·") || "空岗"
+        : "失守";
+      btn.title = !hp ? place + "失守" : names.length
+        ? place + "　" + names.join("、") + "　耗 " + M.cost + " 号令，立即完成整备，" + M.duration + " 秒内整备加倍。"
+        : place + "未派闸卫，可在城中布防时调整轮值。";
+      btn.setAttribute("aria-label", btn.title);
+    }
+  }
   function hud(g, el) {
     const s = g.siege;
     el.hidden = !s;
@@ -316,6 +428,7 @@ const FrostDefense = (() => {
       : s.boost > 0
         ? "射速翻倍　" + s.boost.toFixed(1) + "s"
         : "号令　" + Math.floor(s.signal) + "%";
+    flags(g, el);
   }
   function recap(g) {
     const s = g.siege;
@@ -333,7 +446,11 @@ const FrostDefense = (() => {
     const bolts = a?.shots
       ? `<small>重弩 ${a.shots} 发　命中 ${a.strikes} 次${a.through ? "　贯穿追加 " + a.through + " 次" : ""}${a.ties ? "　锚定 " + a.ties + " 次　牵制 " + a.held.toFixed(1) + " 秒　少走 " + a.denied.toFixed(1) + " 米" : ""}</small>`
       : "";
-    return `<div class="wall-recap">${score}${reward}${bolts}
+    const q = s.muster;
+    const watch = q
+      ? `<small>闸卫 ${q.n} 人　催阵 ${q.orders} 次　伤害 ${q.damage}　短矢 ${q.hits}/${q.bolts}　滚木扫中 ${q.swept} 次　盾卫挡伤 ${q.saved}</small>`
+      : "";
+    return `<div class="wall-recap">${score}${reward}${bolts}${watch}
       <small>守住 ${3 - s.broken} 闸　器械伤害 ${s.damage}　修复 ${s.repairs}　拦截 ${s.stops} 次　鸣钟 ${s.uses} 次</small></div>`;
   }
   return { state, open, panel, act, hud, recap };

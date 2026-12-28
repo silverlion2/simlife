@@ -945,6 +945,7 @@ Object.assign(
         const live = f.bake(),
           ruin = r.bake();
         live.add(model);
+        const crew = Art.parapet.install(live, g.siege.muster?.lanes[gate.id], W.setback);
         const site = new T.Group(),
           shade = Art.shadow(4.741, 3.993, 0.927);
         shade.position.y = 0.074;
@@ -958,6 +959,7 @@ Object.assign(
           live,
           ruin,
           model,
+          crew,
           shutter,
           fadeFence: cutaway(shutter),
           fade: cutaway(live),
@@ -978,6 +980,7 @@ Object.assign(
             continue;
           }
           model.userData.advance(t, gate);
+          site.crew?.(g.time);
           const near = obscures(h, gate, eye) || g.enemies.some((p) => p.hp > 0 && obscures(p, gate, eye));
           const target = near ? 0.817 : 0,
             dt = t - (site.updated ?? t - 0.09);

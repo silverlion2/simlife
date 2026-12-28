@@ -443,6 +443,7 @@ FrostFX.barrage = (() => {
       o.userData.advance(view);
     }
     if (!g.result) {
+      if (g.siege?.muster) for (const p of g.siege.muster.flights) use(p, () => Art.parapet.shot(p));
       for (const p of g.siege?.flights ?? g.practice?.sluice?.flights ?? [])
         use(p.returning ? p.contact : p, () => shot(p));
       for (const e of g.enemies) {
@@ -662,7 +663,19 @@ FrostFX.barrage = (() => {
     });
   }
   function event(view, type, p) {
-    if (type === "launchGate") {
+    if (type === "watchLoose" && !p.log) {
+      blaze(view, p.sx, p.sy, p.sz, 0, 0.165, true);
+    } else if (type === "watchStrike") {
+      const { x, y, z } = p.spot;
+      blaze(view, x, y, z, 0, p.log ? 0.358 : 0.217, true);
+    } else if (type === "urgeGate") {
+      blaze(view, p.x, 0.18, p.z, 0, 1.705);
+    } else if (type === "braceGate") {
+      const gate = p.gate;
+      blaze(view, gate.x, 0.719, gate.z - 0.314, 1, 0.524, true);
+      if (p.saved && !view.pc?.numbers)
+        view.text.push({ x: gate.x, z: gate.z + 0.629, t: 0, side: -17, s: "架板　挡 " + p.saved, c: "#9ee7ff" });
+    } else if (type === "launchGate") {
       const hostile = p.kind === 4,
         k = p.kind,
         size = [0.471, 0.861, 1.179, 0.75, 0.88][k];

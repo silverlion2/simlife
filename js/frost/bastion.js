@@ -5,6 +5,7 @@
 const FrostBastion = (() => {
   const winch = typeof module !== "undefined" ? require("./windlass") : FrostWindlass;
   const quarrel = typeof module !== "undefined" ? require("./quarrel") : FrostQuarrel;
+  const muster = typeof module !== "undefined" ? require("./gatewatch") : FrostGatewatch;
   const arms = typeof module !== "undefined" ? require("./heraldry") : FrostHeraldry;
   const breakers = () => (typeof module !== "undefined" ? require("./breakwater") : FrostBreakwater);
   const gunner = () => (typeof module !== "undefined" ? require("./ordnance") : FrostOrdnance);
@@ -78,6 +79,7 @@ const FrostBastion = (() => {
     version: 1,
     kinds: [0, 1, 2],
     rack: winch.initial(),
+    muster: muster.initial(),
     tiers: [1, 1, 1],
     wins: zero(),
     best: zero(),
@@ -117,6 +119,7 @@ const FrostBastion = (() => {
       !wearable(o, o.badges, o.patina) ||
       !arms.valid(o.device) ||
       !winch.valid(o) ||
+      !muster.valid(o.muster) ||
       !int(o.shells, cap)
     )
       return false;
@@ -210,6 +213,7 @@ const FrostBastion = (() => {
     });
     return {
       gates,
+      muster: muster.begin(g, gates, fronts[g.rank - 1]),
       flights: /** @type {any[]} */ ([]),
       signal: 60,
       salvo: winch.data(),
@@ -259,7 +263,9 @@ const FrostBastion = (() => {
     if (!target.hp || g.result) return;
     const old = target.hp;
     const lesson = g.practice?.sluice;
-    target.hp = Math.max(0, target.hp - Math.round(n * (lesson ? 1 : level(g).force)));
+    const loss = Math.round(n * (lesson ? 1 : level(g).force));
+    const paid = g.siege?.muster ? muster.block(g, target, loss) : loss;
+    target.hp = Math.max(0, target.hp - paid);
     target.flash = 0.3;
     if (!target.hp) {
       if (g.siege) g.siege.broken++;
@@ -319,6 +325,7 @@ const FrostBastion = (() => {
   function spawn(g) {
     const s = g.siege;
     s.flights = [];
+    if (s.muster) muster.clear(s.muster);
     if (g.wave > 1) charge(s, 10);
     g.h.mp = 100;
     const offsets = [0, 0, 0];
@@ -437,6 +444,7 @@ const FrostBastion = (() => {
     quarrel.frame(s, g.enemies, dt);
     s.boost = Math.max(0, s.boost - dt);
     if (!s.boost) charge(s, dt * 2.9);
+    if (s.muster) muster.step(g, dt);
     rounds(g, s, dt, prior);
     if (g.result) return;
     for (const gate of s.gates) {
@@ -621,6 +629,7 @@ const FrostBastion = (() => {
   }
   return {
     zone,
+    muster,
     winch,
     quarrel,
     breakers,
