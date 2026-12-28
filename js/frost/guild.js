@@ -15,6 +15,7 @@ const FrostGuild = (() => {
     service: 0,
     wheel: -1,
     chronicle: false,
+    edict: null,
   });
   const titles = ["街道与居民", "工坊与仓库", "港口贸易", "议事与备战"];
   const layers = ["送货路线", "供水", "市集", "宜居度"];
@@ -278,7 +279,7 @@ const FrostGuild = (() => {
       })
       .join("");
     return `<div class="port-body port-works">
-     <section class="port-ledger"><div class="port-headline"><h3>市政议案</h3>${group(btn, "portTax", C.taxes, c.tax)}</div>
+     <section class="port-ledger"><div class="port-headline"><h3>市政议案</h3>${btn("portTab:7", "治城令 ›", "edict-entry")}${group(btn, "portTax", C.taxes, c.tax)}</div>
      <small>${["轻税 · 税额减半，安居每日增加 2。", "常税 · 住户按标准缴税，安居每日增加 1。", "重税 · 多收 75%，安居每三天增加 1。"][c.tax]}</small>
      ${works}
      ${FrostLockyard.entry(s, btn, "cta")}
@@ -299,9 +300,12 @@ const FrostGuild = (() => {
       "街坊委托" + (pending ? " · " + pending : ""),
       "巡务署" + (alerts ? " · " + alerts : ""),
       "水轮坊" + (boxes ? " · " + boxes : ""),
+      "治城令",
     );
     const content =
-      ui.tab === 6
+      ui.tab === 7
+        ? FrostOrdinanceUI.panel(g, ui, ctx, { ...api, art })
+        : ui.tab === 6
         ? FrostTidewheelUI.panel(g, ui, ctx, { ...api, art })
         : ui.tab === 0
         ? `<div class="port-body">${streets(g, ui, ctx, api)}${plot(g, ui, ctx, api)}</div>`
@@ -313,7 +317,7 @@ const FrostGuild = (() => {
           );
     title(
       "霜港城政",
-      `<div class="port${ui.tab === 6 ? " wheel-open" : ""}">${manifest(g, ctx, api)}${group(btn, "portTab", tabs, ui.tab, "tabs port-nav")}${content}</div>`,
+      `<div class="port${ui.tab === 6 ? " wheel-open" : ui.tab === 7 ? " edict-open" : ""}">${manifest(g, ctx, api)}${group(btn, "portTab", tabs, ui.tab, "tabs port-nav")}${content}</div>`,
       true,
     );
   }
@@ -329,6 +333,8 @@ const FrostGuild = (() => {
     };
     if (["portAsk", "portHand", "portCaptain", "portMeet"].includes(cmd))
       return FrostFolk.act(g, ui, cmd, n, val, confirm);
+    if (cmd.startsWith("portEdict"))
+      return FrostOrdinanceUI.act(g, ui, cmd, n, val, confirm);
     if (cmd.startsWith("portWheel"))
       return FrostTidewheelUI.act(g, ui, cmd, n, val, confirm);
     if (FrostBrigade.commands.includes(cmd)) return FrostBrigade.act(g, ui, cmd, n, val, confirm);
@@ -336,7 +342,7 @@ const FrostGuild = (() => {
       case "portFound":
         return confirm(C.found(g), "霜港开市 · 首船货物已入仓");
       case "portTab":
-        if (!Number.isInteger(n) || n < 0 || n > 6) return false;
+        if (!Number.isInteger(n) || n < 0 || n > 7) return false;
         if (n === 6 && ui.wheel < 0) ui.wheel = c.wheel?.active ?? 0;
         if (n === 5 && C.plots[ui.site]?.need > g.hall) ui.site = g.s.buildings[0].site;
         ui.chronicle = false;

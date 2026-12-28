@@ -1,0 +1,343 @@
+/* Ordinances in the harbor office. One writing desk spans all three
+   columns. Its right leaves always refer to the same dated entry. */
+#content .port .port-nav {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+#content .port .port-nav button {
+  letter-spacing: .015em;
+  padding-inline: 0;
+}
+.edict-sheet {
+  --rule: #c9975250;
+  --line: #d2ab7840;
+  display: grid;
+  grid-template-columns: 1fr 1.04fr 1.07fr;
+  text-align: left;
+  background:
+    linear-gradient(98deg, #15110bc7, #4033287a 33%, #0c1013af 34%, #1e2526ad 67%, #101d26a8),
+    #171c22;
+  border: 1px solid #ab8758;
+  box-shadow: inset 0 0 0 2px #100f11, 0 4px 13px #0507087f;
+  position: relative;
+  line-height: 1.42;
+  font-size: 14px;
+}
+.edict-sheet > section {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 15px;
+}
+.edict-sheet > section + section {
+  border-left: 1px solid #080d11;
+  box-shadow: inset 1px 0 var(--rule), inset 11px 0 13px -11px #070a0e;
+}
+#content .port .edict-sheet button {
+  padding: 5px 8px;
+  font-size: 14px;
+  line-height: 1.42;
+}
+#content .port .edict-sheet small {
+  line-height: 1.48;
+}
+.edict-mandate {
+  background:
+    radial-gradient(ellipse at 14% 0, #ad5c2933, transparent 59%),
+    repeating-linear-gradient(113deg, #2b1b110d 0 1px, #8a6b3610 2px 3px);
+}
+.edict-caption,
+.edict-lever,
+.edict-day,
+.edict-sign,
+.edict-brew,
+.edict-favor,
+.edict-homes,
+.edict-watch > div,
+.edict-coins {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.edict-caption {
+  gap: 15px;
+}
+.edict-seal {
+  width: 54px;
+  height: 63px;
+  filter: drop-shadow(2px 3px 2px #0009);
+}
+#content .port .edict-caption h3 {
+  color: #ffe3a4;
+  font-size: 24px;
+  letter-spacing: .18em;
+  text-shadow: 0 2px 5px #140904;
+}
+#content .port .edict-caption small {
+  color: #e6c897;
+  font-size: 13px;
+}
+.edict-levers {
+  display: grid;
+  gap: 11px;
+  border-block: 1px solid var(--rule);
+  padding-block: 15px;
+}
+.edict-lever {
+  gap: 4px;
+}
+#content .port .edict-lever b {
+  width: 43px;
+  color: #d7c09c;
+  font: 700 15px var(--serif);
+}
+#content .port .edict-lever button {
+  flex: 1;
+  padding-inline: 0;
+  position: relative;
+  color: #d6cbb5;
+  border-color: #8e734c88;
+  background: linear-gradient(178deg, #282a2c, #171818);
+}
+#content .port .edict-lever button.active {
+  background: linear-gradient(164deg, #8c5728, #503020);
+  color: #ffe8ae;
+  border-color: #e8b764;
+}
+#content .port .edict-lever .enacted::after {
+  content: "";
+  width: 4px;
+  height: 4px;
+  transform: rotate(45deg);
+  background: #eabe6e;
+  position: absolute;
+  inset: auto 0 2px;
+  margin-inline: auto;
+}
+#content .port .edict-hint {
+  min-height: 4.44em;
+  color: #d0c4af;
+}
+.edict-diff {
+  display: block;
+  white-space: nowrap;
+  color: #d8ba8e;
+}
+.edict-sign > button:last-child {
+  flex: 1;
+}
+#content .port .edict-sign > button {
+  padding-inline: 18px;
+  min-height: 36px;
+  letter-spacing: .1em;
+}
+.edict-day h3 {
+  flex: 1;
+}
+.edict-ledger table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+}
+.edict-ledger th,
+.edict-ledger td {
+  text-align: center;
+  font-weight: 400;
+  padding: 4px 0;
+  border-bottom: 1px solid #b7936331;
+}
+.edict-ledger th:first-child {
+  text-align: left;
+}
+.edict-ledger thead th {
+  font: 700 15px var(--serif);
+  color: #e5d0aa;
+  padding-top: 0;
+}
+.edict-ledger tbody tr:last-child > * {
+  color: #ffe2a3;
+  font-weight: 700;
+  background: #82623824;
+  border-block: 1px solid var(--rule);
+}
+.edict-sheet .ware-art {
+  width: 34px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+.edict-remnant {
+  text-align: center;
+}
+.edict-brew {
+  padding-block: 7px;
+  border-block: 1px solid var(--line);
+  font-size: 13px;
+}
+.edict-brew .ware-art + .ware-art {
+  margin-left: -17px;
+  transform: translateY(5px);
+}
+.edict-brew strong {
+  margin-left: auto;
+  color: #ffe0a4;
+  font: 700 20px Georgia;
+}
+.edict-brew em {
+  font: 13px var(--sans);
+  color: #cfc3ac;
+}
+.edict-coins {
+  text-align: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.edict-coins b {
+  font: 700 17px/1.4 Georgia;
+}
+.edict-coins > span:last-child {
+  padding-left: 8px;
+  border-left: 1px solid var(--rule);
+}
+.edict-coins .resource {
+  vertical-align: text-bottom;
+}
+.edict-favor {
+  background:
+    linear-gradient(180deg, #10161a12 15%, #0d1418bd 68%, #0d1418ea 100%),
+    url("../assets/frost/watch.png") 50% 5% / cover;
+  border: 1px solid var(--rule);
+  min-height: 102px;
+  padding: 10px 13px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  align-content: flex-end;
+  justify-content: space-between;
+  text-shadow: 0 2px 3px #000, 0 1px 7px #000;
+}
+.edict-favor h3,
+.edict-favor strong {
+  filter: drop-shadow(0 2px 3px #000);
+}
+.edict-favor strong {
+  font: 700 20px Georgia;
+}
+.edict-favor b {
+  font-size: 26px;
+}
+.edict-meter {
+  position: relative;
+  flex: 1 0 100%;
+  height: 8px;
+  border: 1px solid #bba37e;
+  background: linear-gradient(90deg, #a95036 35%, #846033 35% 65%, #398979 65%);
+  box-shadow: inset 0 1px 3px #130c08;
+}
+.edict-meter i {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1px solid #fff1c3;
+  background: #f4b45b;
+  box-shadow: 1px 1px 4px #120e0d;
+}
+.edict-causes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px 0;
+  font-size: 13px;
+}
+.edict-causes > span {
+  white-space: nowrap;
+  text-align: center;
+}
+.edict-causes > span:not(:nth-child(4n + 1)) {
+  border-left: 1px solid var(--line);
+}
+.edict-homes,
+.edict-watch > div {
+  justify-content: space-between;
+}
+.edict-homes {
+  border-top: 1px solid var(--rule);
+  padding-top: 10px;
+}
+.edict-need {
+  font-size: 13px;
+}
+.edict-watch {
+  padding-top: 9px;
+  border-top: 1px solid var(--rule);
+}
+.edict-watch > div {
+  margin-bottom: 4px;
+}
+.edict-watch i {
+  display: inline-block;
+  height: 18px;
+  width: 14px;
+  margin-inline: 2px;
+  clip-path: polygon(0 0, 100% 0, 97% 58%, 81% 81%, 50% 100%, 19% 81%, 3% 58%);
+  background: #635948;
+  vertical-align: middle;
+  position: relative;
+}
+.edict-watch i::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  clip-path: inherit;
+  background: #191d23;
+}
+.edict-watch .called,
+.edict-watch .drilled { background: #dcb573; }
+.edict-watch .drilled::before {
+  background: linear-gradient(90deg, #936035 50%, #694225 50%);
+}
+.edict-watch .on { background: #fae1a4; }
+.edict-watch .on::before {
+  background:
+    linear-gradient(180deg, transparent 31%, #f9db99 31% 39%, transparent 39%),
+    linear-gradient(90deg, #52bcad 45%, #f9db99 45% 55%, #296c68 55%);
+}
+#content .port button.edict-muster {
+  color: #bce5e1;
+  border-color: #708880;
+  background: linear-gradient(177deg, #283e40, #142629);
+  min-height: 36px;
+}
+@media (max-width: 1050px) {
+  #content .port .port-nav button {
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+  .edict-sheet > section { padding-inline: 10px; }
+  .edict-coins { font-size: 12px; gap: 3px; }
+  .edict-coins > span:last-child { padding-left: 5px; }
+}
+@media (max-height: 790px) {
+  .edict-sheet > section { gap: 6px; padding-block: 11px; }
+  .edict-favor { min-height: 76px; }
+  .edict-seal { width: 43px; height: 52px; }
+  .edict-levers { padding-block: 10px; gap: 7px; }
+  .edict-ledger th, .edict-ledger td { padding-block: 2px; }
+}
+@media (max-height: 700px) {
+  .edict-open .port-stock { display: none; }
+  .edict-sheet > section { gap: 4px; padding-block: 8px; }
+  .edict-sheet { font-size: 13px; }
+  .edict-favor { min-height: 61px; padding-block: 6px; gap: 4px; }
+  .edict-seal { width: 34px; height: 40px; }
+  .edict-levers { padding-block: 6px; gap: 5px; }
+  .edict-ledger th, .edict-ledger td { padding-block: 1px; }
+  .edict-brew, .edict-watch, .edict-homes { padding-top: 4px; }
+  .edict-brew { padding-bottom: 4px; }
+  .edict-sheet .ware-art { width: 27px; }
+  #content .port .edict-sheet small { font-size: 12px; line-height: 1.4; }
+  #content .port .edict-hint { min-height: 4.2em; }
+  #content .port .edict-sheet button { padding-block: 3px; }
+  #content .port .edict-caption h3 { font-size: 18px; }
+  #content .port .edict-sign > button, #content .port button.edict-muster { min-height: 28px; }
+}
