@@ -134,7 +134,7 @@ def build(platform, destination, stage):
     subprocess.run(["node", "scripts/handbook", str(folder)], check=True)
     guide = (ROOT / "docs/desktop-guide.md").read_text(encoding="utf-8")
     start = (
-        "烬誓 · 霜港　归航之夜\n\n" + intro
+        "烬誓 · 霜港　铁门之冬　v2.1.0\n\n" + intro
         + "\n使用键盘、鼠标与支持 WebGL 2 的显卡。本压缩包中的程序未签名。"
         + "\n\n首次进港　按 1 至 7 选兵器，空格试招，按 Enter 确认。按 F1 查看接下来的任务。"
         + "\n换机续玩　先在旧电脑回到霜港，按 Esc → 存档管理 → 导出存档。"

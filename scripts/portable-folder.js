@@ -82,12 +82,14 @@ function build(root = ROOT) {
   fs.writeFileSync(
     path.join(dir, "开始游戏.txt"),
     [
-      "\ufeff烬誓 · 霜港　归航之夜　　电脑离线版",
+      "\ufeff烬誓 · 霜港　铁门之冬　v2.1.0　　电脑离线版",
       "",
       "启动游戏",
       "完整解压整个 ZIP。保留 game 文件夹与 FrostHarbor.html 在一起。",
       "双击 FrostHarbor.html，用支持 WebGL 2 的电脑版 Chrome 或 Edge 打开。",
       "无需安装引擎或开发工具。请使用普通窗口，保留本地游戏进度。",
+      "",
+      "在港城按 F6，到南堤后按 Y 建仓备粮，按 P 筹办军械坊，按 F5 在自家街道布防。",
       "",
       "换电脑继续玩",
       "1. 在旧电脑回港，按 Esc → 存档管理 → 导出存档。把 JSON 文件复制到新电脑。",

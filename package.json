@@ -1,8 +1,8 @@
 {
   "name": "simlife-hearthbyte-edition",
   "productName": "SimLife: Hearthbyte Edition",
-  "version": "2.0.0",
-  "description": "A cozy offline-first browser and Electron life simulation with isometric home building, autonomous characters, careers, relationships, and migration-safe local saves.",
+  "version": "2.1.0",
+  "description": "Frost Harbor is an offline desktop action RPG with an armored hero, a parallel expedition and a single player-built port. The original SimLife is included separately.",
   "main": "main.js",
   "scripts": {
     "test": "npm run verify:structure && npm run verify:assets && npm run verify:generated && npm run lint && npm run typecheck && npm run test:pure && npm run test:electron",

@@ -8,6 +8,7 @@ const assert = require("node:assert/strict");
 const book = "FrostHarbor-Guide.html";
 const plate = /^screenshots\/[\w-]+\.(webp|png|jpg)$/;
 const art = new Map([
+  ["常平仓与七夜粮路", ["granary-quarter", "冬日当班的三级常平仓"]],
   ["在东码头选兵器", ["watchman", "一级剑盾骑士的正面护具"]],
   ["刚到霜港", ["gate-watch", "霜港广场与左下角的远征小窗"]],
   ["首领的第一招", ["chain-regent", "熔炉深处，炉王举锤"]],
@@ -25,7 +26,7 @@ const escape = (s) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const two = (n) => String(n).padStart(2, "0");
 function sections(source) {
-  const list = [{ title: "归航之夜", lines: [], id: "start" }];
+  const list = [{ title: "铁门之冬", lines: [], id: "start" }];
   for (const line of source.split(/\r?\n/)) {
     const heading = /^(#{1,3})\s+(.+)$/.exec(line);
     if (!heading) list.at(-1).lines.push(line);
@@ -113,7 +114,7 @@ function build(root, folder) {
   }
   let banner = "";
   if (parts[0].title.includes("霜港")) {
-    banner = `<img src="${use("screenshots/bell-forest.webp", "月下的暮林遗迹")}" alt="">`;
+    banner = `<img src="${use("screenshots/garrison-cover.webp", "霜冬的面包、城门与护送车队")}" alt="">`;
   }
   const links = parts
     .slice(1)
@@ -126,6 +127,8 @@ function build(root, folder) {
   for (const [label, name] of [
     ["选兵器", "在东码头选兵器"],
     ["打首领", "首领的第一招"],
+    ["开粮仓", "常平仓与七夜粮路"],
+    ["守桥头", "南堤守城与军械坊"],
     ["换电脑与存档", "保存进度"],
   ]) {
     const match = parts.find((p) => p.title === name);
@@ -146,7 +149,7 @@ function build(root, folder) {
       if (!i)
         return `<header>
        ${banner}
-       <div class="opening"><p>烬誓 · 霜港</p><h1>归航之夜</h1>
+       <div class="opening"><p>烬誓 · 霜港</p><h1>铁门之冬</h1>
        <div class="quick">${quick.join("")}</div></div>
        </header><div class="intro">${prose}</div>`;
       const shots = Array.from(
@@ -175,7 +178,7 @@ function build(root, folder) {
     return String(data[name]);
   });
   for (const url of pictures.keys()) {
-    const from = path.join(docs, url),
+    const from = url === "screenshots/garrison-cover.webp" ? path.join(root, "assets/frost/winter.webp") : path.join(docs, url),
       to = path.join(folder, url);
     assert(fs.lstatSync(from).isFile(), url);
     fs.mkdirSync(path.dirname(to), { recursive: true });

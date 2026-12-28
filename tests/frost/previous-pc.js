@@ -36,6 +36,9 @@ const inspect = async (p) => {
 };
 
 async function older(p) {
+  // Final releases have a weapon dock before first arrival. Older
+  // archives start in the harbour and can skip this screen.
+  await require("./arrive")(p);
   await p.click("#expedition");
   await button(p, "recruit");
   await button(p, "toggleMini");

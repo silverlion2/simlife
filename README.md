@@ -1,4 +1,4 @@
-# 烬誓 · 霜港　归航之夜
+# 烬誓 · 霜港　铁门之冬
 
 三十天前，七艘船消失在雾里。今夜，霜港的守灯人回来了。
 
@@ -55,6 +55,16 @@ git -C FrostHarbor-PC lfs pull
 </details>
 
 进度保存在本机。换电脑前按 Esc → 存档管理 → 导出存档。把 JSON 文件复制到新电脑，在东码头右上角选「导入存档」。已经入城可以从「存档管理」选文件。详见[存档与换设备](#存档与换设备)。
+
+### 在霜港度过第一夜
+
+按 **F6 → Y**。想早些修墙，先试铺 35 木的储粮街，给两户人家送面包。想从一片麦田开始，试铺 73 木的庄园，修通老城配送。选中常平仓按 **J** 到门前，沿街跟踪货车。[开仓与配餐指南](docs/desktop-guide.md#常平仓与七夜粮路)
+
+| 霜冬的三级常平仓 | 司仓和领粮人 |
+| --- | --- |
+| ![窗边挂着三种实存数牌，身后是城墙与烽塔](docs/screenshots/granary-quarter.webp) | ![仓前称好面包，领粮人从柜台接过托盘](docs/screenshots/granary-street.webp) |
+
+[七夜试算](docs/screenshots/granary-seven.webp)　·　[运粮驴车](docs/screenshots/granary-bread.webp)　·　[电脑手册首页](docs/screenshots/granary-manual.webp)　·　[腌鱼驴车](docs/screenshots/granary-fish.webp)　·　[给住户称面包](docs/screenshots/granary-scale.webp)　·　[金秋的麦田庄园](docs/screenshots/granary-farm.webp)
 
 ### 从锻台到城墙
 
