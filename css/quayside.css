@@ -167,7 +167,7 @@
   aspect-ratio: 1;
   flex: none;
   background: url("../assets/frost/blueprints.png") no-repeat;
-  background-size: 400% 500%;
+  background-size: 400% 600%;
   filter: drop-shadow(1px 4px 4px #0009);
 }
 .sq-top {

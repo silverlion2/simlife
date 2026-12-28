@@ -5,6 +5,7 @@ const FrostCivic = (() => {
   const heraldry = typeof module !== "undefined" ? require("./heraldry") : FrostHeraldry;
   const convoy = typeof module !== "undefined" ? require("./convoy") : FrostConvoy;
   const borough = typeof module !== "undefined" ? require("./borough") : FrostBorough;
+  const larder = borough.larder;
   const neighbors = typeof module !== "undefined" ? require("./neighbors") : FrostNeighbors;
   const watch = typeof module !== "undefined" ? require("./watch") : FrostWatch;
   const wheel = typeof module !== "undefined" ? require("./tidewheel") : FrostTidewheel;
@@ -224,6 +225,7 @@ const FrostCivic = (() => {
       !saddlery.valid(s) ||
       !watch.valid(s, plots) ||
       !borough.valid(c.south, s.buildings[0].level, c.open) ||
+      !larder.history(c) ||
       !convoy.valid(c, s.buildings[0].level) ||
       !ok(c.day) ||
       !ok(c.tick, pace - 1) ||
@@ -452,6 +454,16 @@ const FrostCivic = (() => {
     }
     const oldTown = { wheat: out.harvest[0], baked: out.harvest[1], milled: out.used[0] };
     edict.bake(c, receipt, out, take);
+    // Both banks share one roster. A warehouse shift cannot be reassigned
+    // between the early town meal and the last southern delivery.
+    const shift=sectors?.stores?borough.crew(sectors,team.free):undefined;
+    const stores=shift?larder.begin(shift):[];
+    if(stores.length){
+      larder.pour(stores,receipt);
+      const houses=team.housing.filter(b=>market[b.site]);
+      const meals=larder.rations({housing:houses},c)-Number(!!c.edict?.half)*.5;
+      larder.release(c,stores,meals,2);
+    }
     const housing = team.housing.sort((a, b) => a.site - b.site);
     const start = c.day % Math.max(1, housing.length);
     for (let j = 0; j < housing.length; j++) {
@@ -522,16 +534,21 @@ const FrostCivic = (() => {
     }
     const joint = !!(receipt?.joint && sectors?.fort?.live);
     const gross = out.tax;
-    if (!joint) edict.levy(c, receipt, take, out);
-    const south = sectors ? borough.settle(c, sectors, team.free, season(c), team.capacity, out) : null;
+    if (!joint){
+      larder.troops(c,stores,receipt,gross);
+      edict.levy(c, receipt, take, out);
+    }
+    const south = sectors ? borough.settle(c, sectors, team.free, season(c), team.capacity, out, shift,stores) : null;
     if (receipt && joint && south) {
       // With a supplied gatehouse, both wards eat before the watch.
       // The south's credited household levy is a ceiling, never income
       // on top of borough.settle's existing contribution.
       receipt.bridge = 1;
       const levy = south.homes.reduce((sum, row) => sum + row.levy, 0);
+      larder.troops(c,stores,receipt,gross+Math.min(levy,Math.max(0,out.tax-gross)));
       edict.levy(c, receipt, take, out, gross, levy);
     }
+    if(stores.length&&south)larder.close(c,stores,team,receipt,south.homes.length);
     const oldTax = Math.max(0, gross - (receipt?.wage || 0));
     let exports = team.level(14) * 5;
     const reserve = Math.floor(0.65 * team.capacity);

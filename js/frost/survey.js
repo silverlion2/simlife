@@ -32,6 +32,7 @@ Art.survey = (() => {
     [7.61, 7.61], // 城门
     [7.78], // 烽塔
     [8.5, 8.5, 8.5], // 军械坊
+    [4.92, 5.93, 7.08], // 常平仓
   ];
   const crown = (t) => heights[t.k][t.k === 1 ? B.grade(t.h) : t.l - 1];
   const clamp = (x, l, h) => Math.max(l, Math.min(x, h));
@@ -94,6 +95,9 @@ Art.survey = (() => {
   }
   function exit(d) {
     const { view: v, base } = d;
+    Art.graintrain?.drop?.(d);
+    Art.stewards?.drop?.(d);
+    Art.storehouse?.drop?.(d);
     Art.hammers?.drop(d);
     for (const o of [d.ghost, d.docks, d.life]) if (o) Art.release(o);
     d.cache?.dispose();
@@ -429,7 +433,7 @@ Art.survey = (() => {
     // the same model only changes its transform. Shipyards follow work
     // on the hull even if the cursor has stayed on the same cell.
     const seed = [1, 4, 10].includes(subject.k) ? subject.at : subject.k === 15 ? d.b.keels : 0;
-    const key = [subject.k, subject.l, subject.c, subject.h, Number(!!state.error), d.season, seed].join("/");
+    const key = [subject.k, subject.l, subject.c, subject.h, Number(!!state.error), d.season, seed,subject.loaves,subject.brine,subject.ale].join("/");
     if (d.ghostKey !== key) {
       if (d.ghost) Art.release(d.ghost);
       const obj = P.fitting(subject, d.season, d.b.keels, true);
@@ -457,7 +461,7 @@ Art.survey = (() => {
     jade = "#66f5ca",
     blue = "#7acbff",
     coral = "#ff8261";
-  const tones = { 2: "#77ddff", 3: "#ffd681", 7: "#ff8562", 8: "#9af2d5", 9: "#a3abff", 14: "#f6aafa" };
+  const tones = { 2: "#77ddff", 3: "#ffd681", 7: "#ff8562", 8: "#9af2d5", 9: "#a3abff", 14: "#f6aafa",20:"#91ebba" };
   function marks(d) {
     const v = d.view,
       ctx = v.ctx;
@@ -591,6 +595,8 @@ Art.survey = (() => {
       if (map === "home")
         return l.t.k === 1 ? (l.need.length > 0 ? (l.from[2] && l.meal >= 0 ? copper : coral) : jade) : "";
       const k = Number(map);
+      if (k===3 && l.t.k===20) return tones[20];
+      if (k===3 && l.t.k===1) return l.meal>=0 ? jade : coral;
       if (k)
         return l.t.k === k
           ? tones[k]
@@ -633,6 +639,26 @@ Art.survey = (() => {
         ctx.stroke();
       }
     }
+    // Special cart trips keep their own dispatch budget and street
+    // path. A citizen can be served by a warehouse while off market.
+    let relief=false;
+    if((selection||map==="3")&&net.stores){
+      for(const warehouse of work.stages){
+        if(!warehouse.granary)continue;
+        for(const run of warehouse.granary.runs){
+          const chosen=selection&&(selection.at===warehouse.at||selection.at===run.to)&&(!d.path||d.path===20);
+          if(chosen)relief=true;
+          if (chosen || map==="3") {
+            // A one-tile lane still has two different doorsteps. Follow
+            // both curbs and reverse only the trip back from public stores.
+            const load=run.way==="load";
+            const path=load?run.path.slice().reverse():run.path;
+            const way=Art.procession.route(net,{from:warehouse.at,to:run.to,path});
+            line(load?way.reverse():way, tones[20],chosen?3.22:2.11,!!chosen);
+          }
+        }
+      }
+    }
     if (map && Number(map)) {
       for (const a of work.walks)
         if (a.k === Number(map)) line(Art.procession.route(net, a), tones[a.k], 1.923);
@@ -646,7 +672,7 @@ Art.survey = (() => {
           );
       // A gate's supply route runs underneath the portcullis. Keep the
       // moving dash on requested layers, off the stone in a bare view.
-      if (!routes.length && selection.linked && (!B.curtain.fort(selection.t) || map || d.path))
+      if (!routes.length && !relief && selection.linked && (!B.curtain.fort(selection.t) || map || d.path))
         line(selection.walk.map(B.point), copper, 2.311, true);
       for (const m of routes) {
         const way = Art.procession.route(net, m);
@@ -668,6 +694,8 @@ Art.survey = (() => {
           text = l.t.k === B.curtain.gate ? B.address(l.at) + " 门" : B.curtain.names[B.curtain.lane(B.xy(l.at)[0])] + " 塔";
       }
       if (!text && Number(map) && l.t.k === Number(map)) text = l.targets.length + " 处";
+      if (!text && map==="3" && l.t.k===20) text="存粮 "+B.larder.food(l.t);
+      if (!text && map==="3" && l.t.k===1) text=l.from[20]?"开仓":l.meal<0?"缺餐":"已达";
       if (!text && l.t.k === 1 && Number(map)) text = l.from[Number(map)] ? "已达" : "缺";
       if (text) tag(pos.x, pos.y, text, heat(l) || coral, true);
     }
@@ -827,6 +855,9 @@ Art.survey = (() => {
       Art.watchfire?.step(v, d);
       d.life.userData.advance(dt, v.t, d.camera, d.docks);
       Art.hammers?.step(d, dt, v);
+      Art.storehouse?.step?.(d,dt,v);
+      Art.stewards?.step?.(d,dt,v);
+      Art.graintrain?.step?.(d,dt,v);
     }
     v.seaTime.value = v.t;
     if (v.gate) v.gate.userData.spin(v.t);

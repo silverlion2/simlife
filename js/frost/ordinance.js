@@ -49,6 +49,7 @@ const FrostOrdinance = (() => {
     if (!c.open || !legal({ ...o, tax: c.tax }) || !int(o.favor, 100) || !int(o.half, 2) ||
       !int(o.brew, 12) || !int(o.trained, 6) || !int(o.ready, o.trained) || !int(o.settlers, 144, -144))
       return false;
+    if (o.casks !== undefined && (!c.south || !o.last || !int(o.casks, 12, -12) || o.casks === 0)) return false;
     if (o.last === null) return !o.ready && !o.trained && !o.half && !o.brew && !o.settlers && o.favor === 50;
     const r = o.last;
     // Receipts from before the bridges charter have no supplement fields.
@@ -60,7 +61,7 @@ const FrostOrdinance = (() => {
     return legal(r) && Object.entries(limits).every(([key, top]) => int(r[key], top)) &&
       [r.start, r.end, r.civil, r.army].every(pair) &&
       r.day === c.day && r.day > 0 && r.hungry <= r.houses && r.thirsty <= r.houses && r.cut <= r.houses &&
-      r.favor === o.favor && r.brew === o.brew && r.settlers === o.settlers && r.half === o.half &&
+      r.favor === o.favor && r.brew + (o.casks ?? 0) === o.brew && r.settlers === o.settlers && r.half === o.half &&
       r.trained === o.trained && r.duty === o.ready && r.hands <= r.watch && r.duty <= r.hands &&
       r.wage === ceil(r.duty / 2) && r.wage <= r.gross + (r.grant || 0) && r.army[0] + r.army[1] === r.wage &&
       r.stitched <= r.trained && r.brewed === r.grain && r.grain === 2 * r.jars &&
@@ -210,6 +211,7 @@ const FrostOrdinance = (() => {
     r.end = [c.goods[1], c.goods[6]];
     r.net = out.tax;
     r.sales = out.sales;
+    delete o.casks;
     o.last = r;
   }
   return { rations, menus, taps, watches, funding, causes, policy, legal, sign, valid, clone, jobs,

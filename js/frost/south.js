@@ -119,8 +119,10 @@ const FrostSouth = (() => {
     d.dialog = name;
     d.hover = -1;
     d.preview = null;
+    if(name!=="swapWard")d.wardStore=null;
     if(name!=="yard") d.yardNote=null;
-    if (name === "goods" || name === "confirm" || name === "yard") inspect(d);
+    if (name === "goods" || name === "confirm" || name === "yard" || name === "larder") inspect(d);
+    if (name !== "larder") d.grain = null;
     if (name === "confirm") d.estimate = d.q;
     ui.render(d);
   }
@@ -128,6 +130,7 @@ const FrostSouth = (() => {
     clear(d);
     if (B.land(at)) {
       d.selected = d.net.cells[at]?.at ?? at;
+      if (d.net.cells[at]?.k === 20) d.tab = 1;
       if (B.curtain.fort(d.net.cells[at]) || d.net.cells[at]?.k === 19) d.tab = 4;
       if (dispatch?.from === d.selected) d.dispatch = Art.procession.trace(d.work, dispatch);
       else if (dispatch?.to === d.selected && d.net.cells[d.selected]?.k === 1) d.path = dispatch.k;
@@ -376,6 +379,8 @@ const FrostSouth = (() => {
     }
     d.dialog = "";
     d.estimate = null;
+    const store = d.grainDraft && d.history.includes(d.grainDraft) ? d.grainDraft.at(-1).at : -1;
+    d.grainDraft = null;
     const opening = d.yardDraft && d.history.includes(d.yardDraft);
     d.yardDraft = null;
     const enlist = d.sallyDraft && d.history.includes(d.sallyDraft);
@@ -386,8 +391,13 @@ const FrostSouth = (() => {
     d.api.chime();
     update(d, true);
     if (saved && opening) d.yardNote={day:g.s.civic.day,text:"军械坊已落成"};
-    else if(saved) d.api.say("南堤施工完成 · 已开市");
+    else if(saved && store<0) d.api.say("南堤施工完成 · 已开市");
     if (d.destination) done(d);
+    else if (d.net.cells[store]?.k===20) {
+      select(d,store,true);
+      FrostGrainDesk.choose(d,store,saved?"常平仓已落成 · 可调入公粮":"");
+      dialog(d,"larder");
+    }
     else if (opening) dialog(d, "yard");
     else if (enlist) dialog(d, "sally");
   }
@@ -416,6 +426,52 @@ const FrostSouth = (() => {
         return requestExit(d, "civic");
       case "edict":
         return requestExit(d, "edict");
+      case "larder":
+        FrostGrainDesk.choose(d);
+        return dialog(d,"larder");
+      case "grainWard":
+        if (d.dialog !== "larder" || d.q.changed) return;
+        d.wardStore=d.grain?.at;
+        return dialog(d,"swapWard");
+      case "grainFarm":
+      case "grainPlan": {
+        if(d.q.changed||d.dialog!=="larder") return;
+        const ops=cmd==="grainFarm"?FrostGrainbook.homestead(g.s):FrostGrainbook.site(g.s);
+        if(!ops.length)return;
+        clear(d);
+        d.tab=1;
+        dialog(d,"");
+        if(stage(d,ops,ops.at(-1).at)){
+          d.grainDraft=d.history.at(-1);
+          if(ops.length===1) S.focus(d,d.selected,true);
+          else S.fit(d,"plan");
+          d.api.say("已放入图纸 · 可调整仓址，按 Enter 核对费用");
+        }
+        return;
+      }
+      case "grainSee":
+        if(d.dialog||t?.k!==20) return;
+        if(n===B.gate)return dialog(d,"goods");
+        if(d.net.cells[n]?.k===1){
+          select(d,n,true);
+          d.path=20;
+        }
+        break;
+      case "grainVisit":
+        if(d.dialog!=="larder"||d.net.cells[n]?.k!==20) return;
+        d.pose.a=d.net.cells[n].r*Math.PI/2-0.38;
+        dialog(d,"");
+        return select(d,n,true);
+      case "grainSwitch":
+      case "grainDay":
+      case "grainReset":
+      case "grainEdit":
+      case "grainMove":
+      case "grainSign":
+        FrostGrainDesk.act(d,cmd,id);
+        if(cmd==="grainMove"||cmd==="grainSign")update(d,true);
+        else ui.render(d);
+        return;
       case "yard":
         return dialog(d, "yard");
       case "yardView":
@@ -466,6 +522,11 @@ const FrostSouth = (() => {
         d.api.save();
         if(swap)v.city();
         d.api.chime();
+        if(swap && d.wardStore!=null){
+          inspect(d);
+          FrostGrainDesk.choose(d,d.wardStore,"老城配送已恢复");
+          return dialog(d,"larder");
+        }
         d.dialog="sally";
         update(d,true);
         d.api.say(swap?"民居和铁匠铺已对调":"新班表将在入夜时执行");
@@ -668,6 +729,8 @@ const FrostSouth = (() => {
     if (e.repeat) return;
     if (d.dialog) {
       if (k === "Escape" || k === "F6") act(d, "dismiss");
+      else if (k==="KeyY"&&!e.ctrlKey&&d.dialog==="goods")act(d,"larder");
+      else if (k==="KeyO"&&d.dialog==="larder")act(d,"goods");
       else if (k === "KeyP" && d.dialog === "sally") act(d,"yard");
       else if (k === "F5" && d.dialog === "yard") act(d,"sally");
       else if (k === "Enter" && d.dialog === "confirm") act(d, "build");
@@ -698,6 +761,7 @@ const FrostSouth = (() => {
       F4: "bastion",
       F5: "sally",
       KeyP: "yard",
+      KeyY: "larder",
       KeyJ: "walk",
       Escape: "back",
       F1: "help",
@@ -745,7 +809,7 @@ const FrostSouth = (() => {
     } else if (d.stockKey !== stockKey(s)) {
       d.stockKey = stockKey(s);
       d.q.afford = cost(d.q).every((n, i) => n <= s.stock[i]);
-      if (d.dialog === "goods" || d.dialog === "confirm" || d.dialog === "yard") inspect(d);
+      if (d.dialog === "goods" || d.dialog === "confirm" || d.dialog === "yard" || d.dialog === "larder") inspect(d);
       // Current stock can cross the affordability threshold while the
       // cart count, road coverage and home assignments are unchanged.
       ui.render(d, d.dialog ? "" : "stock");

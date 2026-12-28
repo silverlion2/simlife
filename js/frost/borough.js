@@ -2,6 +2,7 @@
 // South Embankment is part of Frost Harbor. Its workers, shared warehouses,
 // dues and patrols advance only at the old city's settlement boundary.
 const FrostBorough = (() => {
+  const larder = typeof module !== "undefined" ? require("./larder") : FrostLarder;
   const engine = typeof module !== "undefined" ? require("./engineworks") : FrostEngineWorks;
   const curtain = typeof module !== "undefined" ? require("./curtain") : FrostCurtain;
   const width = 17,
@@ -82,6 +83,7 @@ const FrostBorough = (() => {
     ["船坞", "临水建造。用布匹、陶器造船。交船后收取船款与港印。", 3, 2, 3, 3, 3, 1, 28, 19, 3, 30, 0, 3],
     ...curtain.rules,
     ["军械坊", "临街建造，生产石弹、火油罐和绳网弹。守城时可操作屋顶的抛石机。", 2, 2, 2, 2, 3, 1, 24, 15, 1, 22, 0, 4],
+    ["常平仓", "临街储备面包、腌鱼和麦酒。开仓可为缺餐住户和闸卫送粮。", 2, 1, 1, 1, 3, 4, 14, 6, 0, 10, 8, 1],
   ];
   const types = ruleset.map(
     ([name, tip, w, d, hall, jobs, top, dye, timber, iron, runes, gold, radius, group], k) => ({
@@ -206,6 +208,7 @@ const FrostBorough = (() => {
       if (
         !t ||
         !ok(t.k, types.length - 1) ||
+        !larder.valid(t) ||
         !land(t.at) ||
         !ok(t.r, 3) ||
         !ok(t.c, paint.length - 1) ||
@@ -278,6 +281,7 @@ const FrostBorough = (() => {
     }
     if (!t) return "请选择已有建筑";
     if (o.op === "remove") {
+      if (t.k === 20 && larder.total(t)) return "常平仓还有储备 · 按 Y 先调出余粮和麦酒";
       if (t.at === gate) return "保留通往老城的桥头";
       if (t.k === curtain.gate) Object.assign(t, { k: 0, r: 0, c: types[0].dye });
       else tiles.splice(tiles.indexOf(t), 1);
@@ -645,7 +649,7 @@ const FrostBorough = (() => {
       }
       source.visits.sort((a, b) => a.cost - b.cost || a.at - b.at);
     }
-    return { sites, by, bridge, cells, roads, fort };
+    return { sites, by, bridge, cells, roads, fort, stores: sites.some((l) => l.t.k === 20) };
   }
   const reach = (t) => types[t.k].radius + 3 * (t.l - 1);
   const capacity = (t) => (t.k === 3 ? 5 : t.k === 14 ? 4 : 6) * t.l;
@@ -657,7 +661,7 @@ const FrostBorough = (() => {
       team: 0,
       open: false,
       targets: /** @type {number[]} */ ([]),
-      from: /** @type {(any|null)[]} */ (Array(16).fill(null)),
+      from: /** @type {(any|null)[]} */ (Array(types.length).fill(null)),
       need: /** @type {string[]} */ ([]),
       made: /** @type {string[]} */ ([]),
       // Transient waybill. Each bit refers to a provision actually
@@ -675,7 +679,7 @@ const FrostBorough = (() => {
     const workers = regulars + spare + residents;
     let left = workers,
       vacancies = 0;
-    const order = [1, 10, 7, 2, 3, 4, 5, 6, 8, 9, 13, 11, 12, 15, 14, 19];
+    const order = [1, 10, 7, 2, 3, 4, 5, 6, 20, 8, 9, 13, 11, 12, 15, 14, 19];
     const duty = stages
       .slice()
       .sort(
@@ -739,9 +743,9 @@ const FrostBorough = (() => {
   const provisions = ["小麦", "面包", "亚麻", "布匹", "黏土", "陶器", "鲜鱼", "香料"];
   // Old city households have already been supplied. A reserve is drawn
   // from what remains on those shelves, never from newly made goods.
-  function settle(c, net, spare, season, capacity, out) {
+  function settle(c, net, spare, season, capacity, out, shift = crew(net, spare), stores = larder.begin(shift)) {
     const b = c.south;
-    const work = crew(net, spare);
+    const work = shift;
     engine.shift(c, work);
     const night = emptyNight();
     const stock = c.goods;
@@ -808,15 +812,23 @@ const FrostBorough = (() => {
       let missingCloth = false;
       const add = (s) => l.need.push(s);
       if (!l.from[2]) add("未送水");
-      if (!l.from[3]) add("未配送");
-      else if (l.open) {
-        const food = free(1) > 0 ? 1 : free(6) > 0 ? 6 : -1;
-        if (food >= 0) {
-          remove(food, 1);
-          l.meal = food;
-          night.used++;
-        } else add(stock[1] || stock[6] ? "口粮已预留" : "面包或鱼");
+      const food = free(1) > 0 ? 1 : free(6) > 0 ? 6 : -1;
+      if (l.open && l.from[3] && food >= 0) {
+        remove(food, 1);
+        l.meal = food;
+        night.used++;
+      } else if (l.open && stores.length && larder.assist(c, stores, l)) {
+        // The post has already spent its dispatch slot. Drop the empty
+        // market visit so a relief customer never sees two meal carts.
+        if (l.from[3]) {
+          l.from[3].targets = l.from[3].targets.filter((at) => at !== l.at);
+          l.from[3] = null;
+          work.walks = work.walks.filter((leg) => leg.k !== 3 || leg.to !== l.at);
+        }
+        night.used++;
       }
+      else if (!l.from[3]) add("未配送");
+      else if (l.open) add(stock[1] || stock[6] ? "口粮已预留" : "面包或鱼");
       const basic = l.open && l.meal >= 0 && !!l.from[2];
       if (basic) {
         night.served++;
@@ -924,6 +936,7 @@ const FrostBorough = (() => {
     width,
     curtain,
     engine,
+    larder,
     battery,
     height,
     size,
@@ -972,6 +985,7 @@ const FrostBorough = (() => {
     regulate,
     claim,
     network,
+    distances,
     services,
     reach,
     capacity,

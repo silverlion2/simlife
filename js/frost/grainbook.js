@@ -1,0 +1,155 @@
+"use strict";
+// Seven actual settlements including route changes, closures and staff
+// turnover. The drawer displays these rows without rerunning gameplay.
+const FrostGrainbook = (() => {
+  const B = typeof module !== "undefined" ? require("./borough") : FrostBorough;
+  const C = typeof module !== "undefined" ? require("./civic") : FrostCivic;
+  const L = B.larder;
+  const policy = (t) => ({ plan: t.plan ?? 0, dest: t.dest ?? 0, keep: t.keep ?? 0 });
+  const changed = (t, p) => Object.keys(policy(t)).some((k) => p[k] !== policy(t)[k]);
+  function week(s, route, at, draft) {
+    const sim = C.sequence({ buildings: s.buildings, civic: s.civic, neighbors: s.neighbors });
+    const c = sim.next.civic;
+    const tile = c.south?.tiles.find((q) => q.at === at && q.k === 20);
+    if (!tile || !c.open || !Number.isInteger(route) || route < 0 || route > 3) return [];
+    if (draft) Object.assign(tile, draft);
+    const rows = [];
+    const legs = C.deliveries(s, route);
+    for (let i = 0; i < 7; i++) {
+      const season = C.season(c);
+      let ledger;
+      do {
+        const leg = legs[0];
+        if (!leg || !Number.isInteger(leg.route) || leg.route < 0 || leg.route > 3) return [];
+        const n = Math.min(C.pace - c.tick, leg.remaining);
+        if (n > 0) ledger = sim.arrive(leg.route, n)?.ledger;
+        leg.remaining -= n;
+        if (leg.remaining <= 0) legs.shift();
+      } while (c.tick || !ledger);
+      const town = ledger.south,
+        l = town.by.get(at);
+      const hungry = town.homes.filter((a) => a.meal < 0).length + c.last.hungry;
+      const runs = l.granary.runs;
+      rows.push({
+        day: c.day,
+        season,
+        open: l.open,
+        team: l.team,
+        issues: l.need.slice(),
+        delivered: L.stats(tile),
+        stock: L.food(tile),
+        ale: L.amount(tile, 2),
+        need: ledger.ledgers.filter((h) => h.missing.includes("配送")).length,
+        reserve: c.goods[1] + c.goods[6],
+        hungry,
+        guards: c.edict?.ready ?? 0,
+        favor: c.edict?.favor ?? null,
+        serving: town.homes.filter((h) => h.meal >= 0 && h.from[2]).length,
+        runs: runs.map((run) => ({ ...run, path: run.path.slice() })),
+      });
+    }
+    return rows;
+  }
+  // A first street can be played from a founding inventory. In an
+  // occupied town suggest a single roadside lot within reach of as
+  // many unserved front doors as possible. Always preserve existing lots.
+  function starter() {
+    const i = B.index;
+    return [
+      B.place(i(8, 1)),
+      B.place(i(8, 2)),
+      B.place(i(8, 3)),
+      B.place(i(7, 1), 1),
+      B.place(i(7, 2), 1),
+      B.place(i(9, 1), 2),
+      B.place(i(8, 4), 20, 2),
+    ];
+  }
+  function homestead(s) {
+    if ((s.civic.south?.tiles.length || 1) !== 1) return [];
+    const p = (x, y, k = 0, r = 0) => B.place(B.index(x, y), k, r);
+    // A covered lane. The mill stays beyond the homes' two-lot noise
+    // radius. Walking distances are short enough for a single patrol.
+    const ops = [
+      p(8, 1),
+      p(8, 2),
+      p(8, 3),
+      p(8, 4),
+      p(8, 5),
+      p(7, 1, 1),
+      p(7, 2, 1),
+      p(9, 1, 2),
+      p(9, 2, 4, 3),
+      p(7, 5, 5, 1),
+      p(7, 0, 7),
+      p(9, 0, 3),
+      p(9, 4, 20, 3),
+    ];
+    return B.quote(s, ops).error ? [] : ops;
+  }
+  function site(s) {
+    const tiles = s.civic.south?.tiles || B.initial().tiles;
+    if (tiles.length === 1) return starter();
+    const net = B.network(tiles),
+      c = net.cells,
+      frontage = new Set(net.roads);
+    const work = B.crew(net, C.roster(s).free);
+    const list = [];
+    for (const at of B.ground) {
+      if (c[at]) continue;
+      for (const r of [0, 1]) {
+        const pair = B.footprint(at, 20, r);
+        if (pair.length !== 2 || pair.some((i) => !B.land(i) || c[i])) continue;
+        let face = -1,
+          dist = Infinity;
+        const doors = new Set();
+        for (const i of pair)
+          for (const j of B.options[i]) {
+            if (!frontage.has(j)) continue;
+            doors.add(j);
+            const delta = j - i;
+            let turn = delta === B.width ? 0 : delta === 1 ? 1 : delta === -1 ? 3 : 2;
+            if ((turn & 1) !== r) turn = r;
+            const weight =
+              net.bridge.cost[j] + ((r ? Math.abs(delta) === 1 : Math.abs(delta) > 1) ? 0 : 13);
+            if (weight >= dist) continue;
+            face = turn;
+            dist = weight;
+          }
+        if (face < 0) continue;
+        const walk = B.distances(c, Array.from(doors));
+        let rank = dist * 0.22;
+        for (const l of work.homes) {
+          const gap = Math.min(...l.doors.map((i) => walk.cost[i])) / 2;
+          if (gap <= B.types[20].radius) rank -= (l.from[3] ? 1 : 4) * (1 - gap / 12);
+        }
+        list.push({ at, face, rank });
+      }
+    }
+    if (!list.length) return [];
+    const { at, face } = list.sort((a, b) => a.rank - b.rank || a.at - b.at)[0];
+    const ops = [B.place(at, 20, face)];
+    return B.quote(s, ops).error ? [] : ops;
+  }
+  const total = (rows, k) => rows.reduce((n, row) => n + row[k], 0);
+  const moves = (q) => q.reduce((n, r) => n + r.amount, 0);
+  function activity(rows) {
+    let sent = 0,
+      received = 0;
+    for (const day of rows)
+      for (const run of day.runs) {
+        if (run.way === "load") received += run.amount;
+        else sent += run.amount;
+      }
+    return { hungry: total(rows, "hungry"), guards: total(rows, "guards"), sent, received };
+  }
+  const regions = { tap: "老城酒席", watch: "桥头闸卫", old: "老城居民", home: "住户", load: "公库入仓" };
+  const trip = (run) =>
+    (run.way === "home" ? B.address(run.to) + " 住户" : regions[run.way]) +
+    " · " +
+    L.names[L.kinds.indexOf(run.kind)] +
+    " ×" +
+    run.amount;
+  return { week, site, homestead, policy, changed, moves, activity, trip };
+})();
+if (typeof module !== "undefined") module.exports = FrostGrainbook;

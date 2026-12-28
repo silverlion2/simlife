@@ -136,6 +136,9 @@ const FrostSallyDesk = (() => {
     d.follow = false;
     if (d.ghost) d.ghost.visible = false;
     A.update(d, true);
+    Art.graintrain?.drop?.(d);
+    Art.stewards?.drop?.(d);
+    Art.storehouse?.drop?.(d);
     Art.hammers?.drop(d);
     v.scene.remove(d.life);
     d.life = new Art.T.Group();

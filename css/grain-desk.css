@@ -1,0 +1,430 @@
+/* One local granary at a time. Keep the live stock panel visually apart
+   from the draft and the seven nights of simulated waybills. */
+.sq-cardbox[data-name="larder"] {
+  --gd-rule: #b6a27154;
+  --gd-sea: #7bdac0;
+  --gd-corn: #efbf6a;
+  --gd-pad: clamp(10px, 1.5vh, 18px);
+  width: min(988px, 95vw);
+  max-height: calc(100cqh - 28px);
+}
+.sq-cardbox[data-name="larder"]:has(.gd-intro) {
+  width: min(556px, 94vw);
+}
+.gd-intro,
+.gd-cost,
+.gd-mast,
+.gd-room,
+.gd-top,
+.gd-keys,
+.gd-dispatch,
+.gd-draft,
+.gd-outcome,
+.gd-bar,
+.gd-choices {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gd-cost {
+  gap: 15px;
+  margin-block: 8px;
+}
+.gd-yard,
+.gd-room,
+.gd-ledgers > section,
+.gd-days,
+.gd-dispatch {
+  border: 1px solid var(--gd-rule);
+  border-radius: 4px;
+  background: #05121a82;
+}
+.gd-yard {
+  padding: 13px;
+  background: radial-gradient(ellipse, #6b562b79, transparent 73%);
+}
+.gd-yard .sq-icon {
+  width: 118px;
+}
+.gd-ledgers {
+  display: grid;
+  grid-template-columns: 1.08fr 1fr;
+  gap: 16px;
+}
+.gd-ledgers > section {
+  display: flex;
+  flex-direction: column;
+  padding: var(--gd-pad) 18px;
+  gap: 10px;
+  min-width: 0;
+}
+.gd-ledgers > .gd-store {
+  gap: 4px;
+  background: radial-gradient(ellipse at left top, #41545250, transparent 64%), #060f14a6;
+}
+.gd-mast {
+  gap: 7px;
+}
+.gd-mast > div {
+  margin-right: auto;
+}
+.gd-mast .sq-icon {
+  width: 62px;
+  margin-top: -6px;
+}
+.gd-mast small {
+  display: block;
+}
+#southHud .gd-flip {
+  font: 22px/1 var(--serif);
+  padding: 4px 12px;
+}
+.gd-room {
+  padding: 6px 10px;
+  gap: 16px;
+  margin-block: 3px 4px;
+}
+.gd-bar {
+  flex: 1;
+  gap: 7px;
+  white-space: nowrap;
+  color: var(--sq-faint);
+  font-size: 12px;
+}
+.gd-bar i {
+  display: flex;
+  flex: 1;
+  height: 6px;
+  background: #293842;
+  box-shadow: 0 1px 1px #000a inset;
+}
+.gd-bar i b {
+  background: linear-gradient(90deg, #a8752d, var(--gd-corn));
+  box-shadow: 0 0 5px #f3b03855;
+}
+.gd-bar.gd-ale i b {
+  background: linear-gradient(90deg, #964122, #f78c3b);
+}
+.gd-bar > b,
+.gd-dispatch > b,
+.gd-night .gd-outcome b {
+  color: var(--sq-pale);
+  font-weight: 500;
+}
+.gd-stock {
+  display: grid;
+  grid-template-columns: 38px 2.1fr 2fr 2fr repeat(4, minmax(38px, 1.55fr));
+  gap: 5px;
+  align-items: center;
+  text-align: center;
+}
+.gd-stock > b {
+  font-size: 16px;
+  font-family: var(--serif);
+}
+.gd-column span:first-child {
+  grid-column: span 2;
+}
+.gd-column span:last-child {
+  grid-column: span 4;
+}
+.gd-column {
+  font: 12px/1.4 var(--sans);
+  color: var(--sq-faint);
+}
+.gd-ware {
+  width: 36px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #0a141f;
+  box-shadow:
+    0 0 0 1px #d6ad5e61,
+    0 2px 6px #0008;
+}
+.gd-kind0,
+.gd-kind1 {
+  background-image: url("../assets/frost/wares.png");
+  background-size: 400% 200%;
+}
+.gd-kind0 {
+  background-position: 33.33333% 0%;
+}
+.gd-kind1 {
+  background-position: 66.66667% 100%;
+}
+#southHud .gd-stock button {
+  padding-inline: 0;
+  min-height: 29px;
+}
+#southHud .gd-in:not(:disabled) {
+  background: linear-gradient(#28574e, #103132);
+  color: #bff5d5;
+  border-color: #487b6d;
+}
+#southHud .gd-out:not(:disabled) {
+  background: linear-gradient(#554836, #261e15);
+  color: #ffe3a7;
+  border-color: #927850;
+}
+#southHud .gd-store p {
+  margin: 3px auto 6px 0;
+}
+.gd-last {
+  display: flex;
+  gap: 13px;
+  align-items: baseline;
+  color: var(--gd-corn);
+  margin-top: auto;
+  border-top: 1px solid var(--gd-rule);
+  padding-top: 7px;
+}
+.gd-choices {
+  gap: 6px;
+}
+.gd-choices span {
+  min-width: 64px;
+  color: var(--sq-faint);
+}
+#southHud .gd-choices button {
+  flex: 1;
+  min-height: 36px;
+  padding-inline: 6px;
+}
+#southHud .gd-policy h3 {
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--gd-rule);
+}
+.gd-draft {
+  justify-content: space-between;
+  margin-top: auto;
+  border-top: 1px solid var(--gd-rule);
+  padding-top: 6px;
+}
+.gd-draft b {
+  font-weight: 500;
+}
+.gd-top {
+  justify-content: space-between;
+  margin-block: 4px 10px;
+}
+.gd-keys {
+  font-size: 13px;
+  color: var(--sq-faint);
+}
+.gd-keys span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 9px;
+}
+.gd-keys span::before {
+  content: "";
+  background: var(--gd-sea);
+  width: 10px;
+  height: 10px;
+  border-radius: 1px;
+}
+.gd-keys span + span::before {
+  background: var(--gd-corn);
+}
+.gd-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  padding: 4px;
+}
+#southHud .gd-night {
+  position: relative;
+  background: linear-gradient(#152631a1, #0f1c2570);
+  flex-direction: column;
+  gap: 6px;
+  border-color: transparent;
+  padding: 6px 7px;
+  box-shadow: none;
+}
+#southHud .gd-night:not(.on):not(:last-child) {
+  border-right-color: #8b978839;
+}
+#southHud .gd-night.on {
+  background: linear-gradient(#443b2e, #25221d);
+  border-color: #d2ad67;
+}
+#southHud .gd-night.on small {
+  color: #f4c77b;
+}
+#southHud .gd-night:hover {
+  border-color: #edcb8a;
+}
+.gd-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 9px;
+  height: clamp(34px, 6.5vh, 79px);
+  padding-top: 16px;
+  background: repeating-linear-gradient(to top, #9eac9a20 0 1px, transparent 1px 20px);
+  width: 94%;
+  border-bottom: 1px solid var(--gd-rule);
+}
+.gd-bars i {
+  position: relative;
+  width: 18%;
+  display: block;
+  height: 100%;
+}
+.gd-bars b {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  box-shadow: inset 0 1px 0 #ffe9c055;
+  background: linear-gradient(#6ecca9, #24555a);
+}
+.gd-bars i + i b {
+  background: linear-gradient(#eecc81, #986c33);
+}
+.gd-bars span {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 600 12px/1.2 var(--sans);
+  color: var(--gd-sea);
+}
+.gd-bars i + i span {
+  color: var(--gd-corn);
+}
+.gd-outcome {
+  width: 92%;
+  justify-content: space-between;
+  gap: 2px;
+  font-size: 12px;
+}
+.gd-dispatch {
+  margin-top: 5px;
+  gap: 13px;
+  font-size: 13px;
+  padding: 8px 13px;
+}
+.gd-dispatch > b,
+.gd-dispatch > small {
+  white-space: nowrap;
+}
+.gd-dispatch > b {
+  color: var(--gd-corn);
+}
+.gd-dispatch > small,
+.gd-draft button {
+  margin-left: auto;
+}
+.gd-note {
+  margin-right: auto;
+}
+#southHud .gd-dispatch span {
+  color: #ffe8be;
+}
+#southHud .sq-cardbox[data-name="larder"] footer .sq-primary {
+  min-width: 152px;
+}
+@media (max-height: 780px), (max-width: 1100px) {
+  .sq-cardbox[data-name="larder"] {
+    --gd-pad: 10px;
+    padding: 11px 17px 16px;
+  }
+  .sq-cardbox[data-name="larder"] header {
+    padding-bottom: 6px;
+  }
+  .gd-ledgers {
+    gap: 10px;
+  }
+  .gd-ledgers > section {
+    padding-inline: 13px;
+    gap: 7px;
+  }
+  .gd-ledgers > .gd-store {
+    gap: 3px;
+  }
+  .gd-mast .sq-icon {
+    width: 52px;
+  }
+  .gd-ware {
+    width: 30px;
+  }
+  .gd-stock {
+    grid-template-columns: 32px 2.1fr 2fr 2fr repeat(4, minmax(36px, 1.55fr));
+  }
+  .gd-top {
+    margin-block: 1px 6px;
+  }
+}
+@media (max-height: 620px) {
+  .sq-cardbox[data-name="larder"] {
+    padding-block: 7px 10px;
+    max-height: calc(100vh - 12px);
+    font-size: 13px;
+  }
+  .sq-cardbox[data-name="larder"] main {
+    margin-top: 5px;
+    gap: 4px;
+  }
+  .sq-cardbox[data-name="larder"] footer {
+    margin-top: 5px;
+  }
+  #southHud .sq-cardbox[data-name="larder"] footer button {
+    min-height: 32px;
+  }
+  .gd-ledgers > section {
+    padding-block: 6px;
+    gap: 5px;
+  }
+  .gd-ledgers > .gd-store {
+    gap: 2px;
+  }
+  .gd-last,
+  .gd-draft {
+    padding-top: 2px;
+  }
+  .gd-room {
+    padding-block: 2px;
+    margin-block: 1px;
+  }
+  #southHud .gd-choices button {
+    min-height: 29px;
+  }
+  #southHud .gd-store p {
+    margin-bottom: 1px;
+  }
+  #southHud .gd-night {
+    gap: 2px;
+    padding-block: 2px;
+  }
+  .gd-days {
+    padding: 2px;
+  }
+  .gd-dispatch {
+    padding-block: 4px;
+  }
+  .gd-top {
+    margin-block: 1px 3px;
+  }
+}
+
+#southHud .gd-farm {
+  justify-content: space-between;
+  text-align: left;
+  white-space: normal;
+  padding: 10px 14px;
+  gap: 16px;
+}
+#southHud .gd-farm b {
+  color: var(--sq-green);
+  font-weight: 600;
+}
+#southHud .gd-farm small {
+  display: block;
+  margin-top: 4px;
+}
+.gd-farm .gd-cost {
+  gap: 10px;
+  flex: none;
+}

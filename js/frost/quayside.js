@@ -49,7 +49,7 @@ const FrostQuayside = (() => {
   const sigil = (id, extra = "") =>
     `<svg class="sq-mark ${extra}" viewBox="0 0 24 24" aria-hidden="true"><path d="${glyph[id]}"/></svg>`;
   const icon = (k) =>
-    `<i class="sq-icon" style="background-position:${(100 * (k % 4)) / 3}% ${25 * Math.floor(k / 4)}%"></i>`;
+    `<i class="sq-icon" style="background-position:${(100 * (k % 4)) / 3}% ${20 * Math.floor(k / 4)}%"></i>`;
   const key = (s) => `<kbd>${s}</kbd>`;
   const btn = (act, html, cls = "", hint = "", off = false) =>
     `<button type="button" data-sq="${act}" class="${cls}" ${hint ? 'title="' + hint + '" aria-label="' + hint + '"' : ""} ${off ? "disabled" : ""}>${html}</button>`;
@@ -169,6 +169,7 @@ const FrostQuayside = (() => {
       ${caption("把街道接到桥头 I1，再沿街放下民居、井亭和街市。")}
       ${btn("village", sigil("paper") + "试铺桥头聚落", "sq-primary wide", "放入一张可以继续编辑的图纸")}
       ${d.view.game.hall >= 3 ? btn("metropolis", sigil("city") + "试铺港口新城", "wide") : ""}
+      ${btn("larder","预览储粮街　"+key("Y"),"wide","建设常平仓，沿街送粮")}
       ${caption("图纸可自由修改，确认施工才扣除材料。", "muted")}`;
     let note = "";
     if (lost) note = btn("issue:road", lost + " 座建筑没有接通街道　›", "wide short");
@@ -192,7 +193,7 @@ const FrostQuayside = (() => {
       stat("巡防到户", n.watched + " 户") +
       stat("麦收 · 烤制", n.harvest + " 袋 · " + n.bread + " 份");
     return `<div class="sq-titleline"><strong>${d.q.changed ? "待建方案" : "南堤总览"}</strong><small>${work.stages.length} 栋 · ${d.net.roads.length} 街</small></div>
-    ${note}${forecast}
+    ${note}${d.tab===1||work.homes.some(h=>h.meal<0)?btn("larder","常平仓 · 开仓赈粮　"+key("Y"),"wide"):""}${forecast}
     ${
       data?.tick
         ? `<div class="sq-ledger">${title("上夜实收", "第 " + data.tick + " 日")}
@@ -335,9 +336,10 @@ const FrostQuayside = (() => {
     let home = "";
     if (k === 1) {
       const next = d.future.south.tiles.find((p) => p.at === t.at);
-      const routes = B.services.map((id) => {
+      const routes = B.services.map((kind) => {
+        const id=kind===3&&l.from[20]?20:kind;
         const src = l.from[id],
-          label = ["水", "食", "巡", "浴", "学", "戏"][B.services.indexOf(id)];
+          label = ["水", "食", "巡", "浴", "学", "戏"][B.services.indexOf(kind)];
         return btn(
           "path:" + id,
           label,
@@ -349,10 +351,10 @@ const FrostQuayside = (() => {
       home =
         stat("安居", t.h + " → " + next.h + " / 19") +
         `<div class="sq-bar"><i style="width:${(100 * t.h) / 19}%"></i></div>` +
-        stat("今晚口粮", l.meal < 0 ? "未分配" : B.provisions[l.meal], l.meal < 0 ? "short" : "good") +
+        stat("今晚口粮", l.meal < 0 ? "未分配" : (l.from[20]?"常平仓 · ":"")+B.provisions[l.meal], l.meal < 0 ? "short" : "good") +
         `<div class="sq-paths">${routes.join("")}</div>`;
       const src = l.from[d.path],
-        route = src && d.work.walks.find((w) => w.from === src.at && w.to === l.at);
+        route = src && (d.path===20?src.visits.find(v=>v.at===l.at):d.work.walks.find((w) => w.from === src.at && w.to === l.at));
       if (route)
         home += btn(
           "locate:" + src.at,
@@ -366,6 +368,7 @@ const FrostQuayside = (() => {
       message +
       home +
       service +
+      FrostGrainDesk.selected(d,t,btn,stat) +
       FrostFoundry.selected(d,t,btn,stat) +
       job +
       (k === 15 ? stat("全港船材", d.b.keels + " / 4") + stat("已交付", d.b.ships + " 艘") : "") +
@@ -406,7 +409,7 @@ const FrostQuayside = (() => {
             ? "供水配餐入户"
             : spec.k === 10
               ? "改善邻里景观"
-              : ["进口远洋货物", "巡演减免开销", "建船赚取港印", "拖动接墙", "架在街上", "接墙守望", "生产投石弹药"][spec.k - 13];
+              : ["进口远洋货物", "巡演减免开销", "建船赚取港印", "拖动接墙", "架在街上", "接墙守望", "生产投石弹药", "仓储和放粮"][spec.k - 13];
       const label =
         items.length === 3
           ? `<div class="sq-legend"><b>${spec.name}</b><em>${hint}</em>
@@ -474,6 +477,8 @@ const FrostQuayside = (() => {
       ["L · H · F", "光照 · 隐藏界面 · 原图"],
       ["J · 到街上", "选中楼房后从临街侧步行巡城"],
       ["O · 仓库", "看粮票、军饷与派工，核对七日库存"],
+      ["Y · 常平仓", "存粮、开仓、试算未来七夜"],
+      ["F5 · P", "守城 · 军械坊排产"],
       ["F4 · 三闸", "查看城防与布置器械"],
       ["Enter · F6", "确认施工 · 离开南堤"],
     ]
@@ -558,6 +563,9 @@ const FrostQuayside = (() => {
       buttons = "",
       heading = "";
     switch (d.dialog) {
+      case "larder":
+        ({heading,text,buttons}=FrostGrainDesk.dialog(d,{btn,title,caption,icon,key,moneyList}));
+        break;
       case "yard":
         ({heading,text,buttons}=FrostFoundry.dialog(d,{btn,title,caption,icon,key}));
         break;
@@ -567,7 +575,7 @@ const FrostQuayside = (() => {
         const g = d.view.game;
         const q = d.offer = FrostSallyCharter.review(g, move);
         heading = move ? "打通老城送餐线" : "首班闸卫　·　两岸合饷";
-        buttons = btn("sally","返回守城");
+        buttons = move&&d.wardStore!=null?btn("larder","返回常平仓"):btn("sally","返回守城");
         if(!q){
           text = caption("这项建议已不适用。可在老城四季推演里自行调换地块。");
         }else if(move){
@@ -640,6 +648,7 @@ const FrostQuayside = (() => {
       case "goods":
         heading = "全城仓库 · 七日预报";
         text = goods(d);
+        buttons = btn("larder","常平仓 · 七夜送粮　"+key("Y")) + btn("dismiss","返回图纸");
         break;
       case "plans": {
         heading = "街区图纸";

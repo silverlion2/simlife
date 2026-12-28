@@ -22,7 +22,11 @@ test("every help topic resolves its own keys against this PC's current bindings"
   assert.ok(rows.every((row) => !row.body.match(/undefined|\[|\]|\{|\}/)));
   assert.match(H.find(rows, "  格挡   Numpad2 ")[0].body, /<kbd>N2<\/kbd>/);
   assert.match(H.find(rows, "闪避  右键")[0].body, /当前为 蓄力/);
-  assert.equal(H.find(rows, "j").length, 0);
+  assert.deepEqual(
+    H.find(rows, "j").map((row) => row.name),
+    ["跟着粮车走"]
+  );
+  assert.match(H.find(rows, "常平仓 麦田")[0].body, /<kbd>Y<\/kbd>/);
   assert.equal(H.find(rows, "回看 F3 慢放")[0].name, "秘境回看");
   assert.match(H.find(rows, "秘境回看 End")[0].body, /记录当前波次/);
   assert.match(H.find(rows, "航迹 词缀")[0].body, /<kbd>F9<\/kbd>/);
