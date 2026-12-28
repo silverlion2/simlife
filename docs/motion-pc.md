@@ -2,14 +2,22 @@
 
 [![同一时刻的反向急转，左为旧版，右为新版](screenshots/sword-motion.webp)](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/sword-motion.mp4)
 
+**[原速看折返、反手挥剑和横版远征 · 13.05 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/motion-speed.mp4)**
+
 [看背身出剑与抡锤 · 6.7 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/pivot-motion.mp4)　·　[播放 3D 连击对照 · 13.5 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/sword-motion.mp4)　·　[播放横版对照 · 12.6 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/troupe-motion.mp4)
 
-三段对照均使用相同场景和相同输入，无声播放。左边是 v2.2.0，右边是 v2.3.0 制作期间的实机画面。背身攻击使用五分之一速度。连击和横版按每秒 60 次取样，每秒播放 30 张原生画面。实际帧率取决于电脑和画质设置。
+这四段影片比较版本差异。两边使用相同的场景和输入，无声播放。左边是 v2.2.0，右边是 v2.3.0 制作期间的实机画面。原速片按每秒 60 次取样，每秒播放 60 帧。其余三段放慢了节奏，背身攻击为五分之一速，连击和横版各为半速。实际帧率取决于电脑和画质设置。
+
+原速片的 405 组 3D 画面和半速连击片逐帧对应。后 378 组来自重新录制的松影哨道第九战。每个小格代表剑士当前动作中的一个姿势，突出的一格是游戏真正选中的姿势。在这段录像里能看到跑步从 12 个姿势增加到 24 个，挥剑从 17 个增加到 30 个。姿势条只在影片中显示。
 
 ## 从哪一秒看
 
 | 影片 | 时间 | 观察点 |
 | --- | --- | --- |
+| 原速 | 0.73 秒 | 骑士突然折返，观察剑尖和后脚怎样跟上转身 |
+| 原速 | 3.30 秒 | 从左前方重看三次出剑，留意第一刀和第二刀之间的收势 |
+| 原速 | 6.75 秒 | 镜头转到松影哨道。先比较跑步时的脚，再看挥剑的步幅 |
+| 原速 | 8.52 秒 | 同一击让游魂斥候的生命从 527 降到 486 |
 | 背身 | 0.50 秒 | 开始按 J，从盾牌的角度判断持剑人何时面向目标 |
 | 背身 | 3.50 秒 | 重锤从另一侧起手，4.21 秒命中，留意收锤时手腕与胸甲的距离 |
 | 3D | 1.53 秒 | 左图骑士已转到背面。右图能看到目光先转，胸甲和盾跟进，后脚离地 |

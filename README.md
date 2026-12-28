@@ -8,7 +8,9 @@
 
 [![转身出剑的三秒实机对照，左侧为 v2.2.0，右侧为 v2.3.0](docs/screenshots/pivot-sword.webp)](https://raw.githubusercontent.com/silverlion2/simlife/b14be4e70026f74872dbb10d28f87feaffb8217c/docs/screenshots/pivot-motion.mp4)
 
-**[看转身、三连击和受击 · 13.5 秒](https://raw.githubusercontent.com/silverlion2/simlife/34be0e73c708df92d1f27b0a7453539edebef36a/docs/screenshots/sword-motion.mp4)**　·　[背身出刀与重锤 · 五分之一速](https://raw.githubusercontent.com/silverlion2/simlife/b14be4e70026f74872dbb10d28f87feaffb8217c/docs/screenshots/pivot-motion.mp4)　·　[看横版小队 · 12.6 秒](https://raw.githubusercontent.com/silverlion2/simlife/541a57a3cd154d1dd10c8bf5d50bde50940eaaab/docs/screenshots/troupe-motion.mp4)　·　[实测数据与动画参考](docs/motion-pc.md)
+**[原速实机对照 · 3D 与横版 · 13 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/motion-speed.mp4)**　·　[实测数据与动画参考](docs/motion-pc.md)
+
+[连击与受击 · 半速](https://raw.githubusercontent.com/silverlion2/simlife/34be0e73c708df92d1f27b0a7453539edebef36a/docs/screenshots/sword-motion.mp4)　·　[背身出刀与重锤 · 五分之一速](https://raw.githubusercontent.com/silverlion2/simlife/b14be4e70026f74872dbb10d28f87feaffb8217c/docs/screenshots/pivot-motion.mp4)　·　[横版小队 · 半速](https://raw.githubusercontent.com/silverlion2/simlife/541a57a3cd154d1dd10c8bf5d50bde50940eaaab/docs/screenshots/troupe-motion.mp4)
 
 第一刀落下，骑士就开始为反手挥砍调整握姿。胸甲挨了一记重击，膝盖弯下去，手肘和手腕随后回防。回港按 **K** 选「单体试刃」，背对近处的目标按 **J**。想看清哪一帧碰到敌人，按 **F3** 选中命中菱形，按 **C** 查看落点，再按一次换边，按 **← →** 逐帧查看。
 
