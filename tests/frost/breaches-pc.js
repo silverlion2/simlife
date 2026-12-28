@@ -37,6 +37,15 @@ async function prepare(s) {
   scene.add(q.life, q.docks);
   Art.survey.position(q);
   const gate = r.by.get(a), wall = r.by.get(a - 1);
+  const origin = { ...q.pose }, mill = r.sites.find((site) => site.k === 4);
+  const district = { x: -2.15, z: B.point(B.index(8, 5)).z, h: 18.41, pitch: 0.951, a: 0.375 };
+  // The renderer uploads off-screen blocks lazily. Warm up both camera
+  // frusta before measuring allocations made by battle objects.
+  Object.assign(q.pose, district);
+  Art.survey.position(q);
+  q.cache.draw(q);
+  Object.assign(q.pose, origin);
+  Art.survey.position(q);
   function fell(site) {
     K.event(r, site, "dent", site.hp, "shell");
     site.hp = site.down = 0;
@@ -64,7 +73,22 @@ async function prepare(s) {
       case "passage": dt = 1.953; break;
       case "gate": fell(gate); dt = 0.32; break;
       case "rubble": dt = 2.6; break;
-      case "restored": H.drop(q); q.sally = null; break;
+      case "district":
+        Object.assign(q.pose, district);
+        Art.survey.position(q);
+        break;
+      case "farm":
+        fell(mill);
+        fell(r.by.get(B.index(9, 5)));
+        fell(r.by.get(B.index(7, 8)));
+        dt = 0.305;
+        break;
+      case "stubble": dt = 2.59; break;
+      case "restored":
+        Object.assign(q.pose, origin);
+        H.drop(q);
+        q.sally = null;
+        break;
     }
     r.time += dt;
     for (const site of r.sites) if (site.hp <= 0) site.down += dt;
@@ -75,7 +99,7 @@ async function prepare(s) {
     else q.cache.draw(q);
     const mesh = q.life.getObjectByName("九齿落闸");
     const { calls, triangles } = gl.info.render;
-    return { action, geometries: gl.info.memory.geometries, calls, triangles, grate: mesh?.count ?? -1,
+    return { action, geometries: gl.info.memory.geometries, calls, triangles, grate: mesh?.count ?? -1, mill: q.docks.userData.mills.get(mill.at).visible,
       unchanged: before === JSON.stringify(g.s), cache: q.cache.key, error: gl.getContext().getError() };
   };
 }
@@ -89,7 +113,7 @@ async function test({ context, open, shot, check }) {
   const p = await open();
   await p.evaluate(prepare, s);
   const log = {};
-  for (const action of ["city", "closed", "open", "lower", "damaged", "fall", "dust", "passage", "gate", "rubble", "restored"]) {
+  for (const action of ["city", "closed", "open", "lower", "damaged", "fall", "dust", "passage", "gate", "rubble", "district", "farm", "stubble", "restored"]) {
     const result = await p.evaluate((name) => window.quayFrame(name), action);
     log[action] = result;
     check();
@@ -104,6 +128,7 @@ async function test({ context, open, shot, check }) {
   assert.notEqual(log.damaged.cache, log.fall.cache);
   assert.equal(log.dust.cache, log.fall.cache);
   assert(log.dust.calls <= 28);
+  assert(log.district.mill && !log.farm.mill && !log.stubble.mill && log.restored.mill);
   assert.equal(log.city.geometries, log.restored.geometries);
   assert.equal(log.city.triangles, log.restored.triangles);
   console.table(Object.values(log).map(({ action, geometries, calls, triangles, grate }) =>

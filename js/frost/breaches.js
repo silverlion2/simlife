@@ -205,6 +205,40 @@ Art.breaches = (() => {
     }
     return f.bake().children[0].geometry;
   }
+  // A windmill occupies only the first quadrant of its rotated field.
+  // The other three leave stubble, broken rails and split grain heads.
+  // A public garden leaves its stone planters and scattered blossom.
+  function planting(layers, x, z, garden, rng) {
+    const [rocks, beams, ash] = layers;
+    for (let k = 0; k < 4; k++) {
+      const dx = k & 1 ? 1 : -1, dz = k & 2 ? 1 : -1;
+      const u = x + dx * (1.151 + 0.147 * rng());
+      const v = z + dz * (1.184 + 0.119 * rng());
+      place(ash, null, u, 0.142, v, 2.013, 2.733, 1, -pi / 2, 0, 0);
+      if (garden) {
+        place(rocks, 0xbbb3a6, u, 0.197, v, 0.927, 0.351, 0.521, 0, rng() * 0.321, 0.197);
+        place(beams, 0x6b492d, u, 0.322, v, 0.126, 0.744, 0.187, rng() * 0.397, 0, dx * 0.56);
+        place(beams, 0xaf7142, u - dx * 0.113, 0.362, v, 0.714, 0.113, 0.149, 0, 0.796, -dx * 0.423);
+      } else {
+        place(rocks, 0xb3803f, u, 0.146, v, 0.551, 0.132, 0.916, 0, rng() * pi, 0.133);
+        place(beams, 0x986440, u, 0.33, v, 0.113, 0.697, 0.163, dz * 0.36, dx * 0.362, rng());
+        place(beams, 0xaf8753, u, 0.228, v, 1.122, 0.092, 0.115, 0, dx * dz * 0.656, rng() * 0.414);
+        place(beams, 0xc69957, u, 0.141, v, 1.147, 0.078, 0.091, 0, dx * dz * 0.336, 0.192);
+      }
+    }
+    for (let k = 0; k < 19; k++) {
+      const u = x + (k & 1 ? 1 : -1) * (0.88 + rng() * 0.581);
+      const v = z + (k & 2 ? 1 : -1) * (0.737 + rng() * 0.751);
+      if (garden) {
+        const leaf = k < 11;
+        const hue = leaf ? k % 2 ? 0x658546 : 0x828d2b : k % 2 ? 0xe38190 : 0xf1bf8f;
+        place(rocks, hue, u, leaf ? 0.316 : 0.404, v, leaf ? 0.331 : 0.151, 0.173, 0.287, 0, rng() * tau, rng());
+      } else {
+        place(rocks, k % 3 ? 0xf0c066 : 0x848633, u, 0.154, v,
+          0.071 + rng() * 0.106, 0.104, 0.576, rng() * 0.3, rng() * pi, rng());
+      }
+    }
+  }
   function ruins(state) {
     if (!state.ruin) {
       const solid = () => new T.MeshLambertMaterial({ map: Art.maps[0], vertexColors: true, side: T.DoubleSide });
@@ -230,6 +264,12 @@ Art.breaches = (() => {
         const x = site.x + (i - (w - 1) * 0.5) * B.cell;
         const z = site.z + (j - (h - 1) * 0.5) * B.cell;
         place(ash, null, x, 0.127, z, 5.321, 5.321, 1, -pi / 2, 0, 0);
+        const turn = lot.tile.r;
+        const mill = i === Number(turn > 1) && j === Number(turn === 1 || turn === 2);
+        if (site.k === 10 || site.k === 4 && !mill) {
+          planting(state.ruin, x, z, site.k === 10, rng);
+          continue;
+        }
         for (let k = 0; k < 23; k++) {
           const a = k & 1 ? 1 : -1, b = k & 2 ? 1 : -1;
           const base = k < 4, high = k >= 4 && k < 8;
@@ -252,9 +292,11 @@ Art.breaches = (() => {
           place(beams, 0x9c735a, x + a * 0.691, h * 0.614, z + b * 1.517,
             1.332, 0.114, 0.134, 0.472, 0.122, a * 0.313);
         }
+        const u = rng() < 0.5 ? -1 : 1, v = rng() < 0.5 ? -1 : 1;
         for (let n = 0; n < 3; n++)
-          place(beams, n ? 0x755446 : 0xab8162, x + 1.183 + n * 0.193, 0.551, z - 1.277,
-            0.164, 1.294 - n * 0.242, 0.186, 0.349 + 0.164 * n, 0, -0.26);
+          place(beams, gate ? steel : n ? 0x755446 : 0xab8162,
+            x + u * (1.131 + n * 0.231), 0.551, z + v * 1.247,
+            gate ? 0.079 : 0.164, 1.294 - n * 0.172, gate ? 0.093 : 0.186, v * (0.349 + 0.104 * n), 0, u * 0.26);
       }
     }
     for (const layer of state.ruin) upload(layer);
@@ -618,7 +660,9 @@ Art.breaches = (() => {
       battles.set(d, state);
     }
     state.fast = d.view.software || d.view.quality === "fast";
-    state.reduced = d.view.feedback === 0;
+    // When the final blow ends a wave only rubble may remain on the
+    // planning board. A tactical pause during a live wave freezes instead.
+    state.reduced = d.view.feedback === 0 || r.phase !== "live";
     rebuild(state, d, r);
     lower(state, r, max(0, dt));
     shards(state, r.time);

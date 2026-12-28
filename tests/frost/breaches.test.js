@@ -84,6 +84,7 @@ function restored(meshes) {
 
 test("a collapsed cell loses precisely its upper spans and cached shadow while paving and neighbours survive", () => {
   const { g, r, d, step, part, fall, done } = setup();
+  assert(S.start(g, r));
   const before = structuredClone(g.s);
   const models = snapshot(d);
   const at = B.index(9, 5), house = r.by.get(at);
@@ -237,6 +238,7 @@ test("the piece clock freezes in a tactical pause and cache refreshes never leav
 });
 test("heavy destruction stays batched and returns a playable town on repeated exits", () => {
   const { g, r, d, step, fall, done } = setup(true);
+  assert(S.start(g, r));
   const copy = snapshot(d), s = structuredClone(g.s);
   step();
   for (const site of r.sites) if (site.k > 0) fall(site);
@@ -321,5 +323,26 @@ test("a complete three-wave simulation can render, pause and leave without mutat
   assert.deepEqual(g.s.civic.south, before);
   H.drop(d);
   restored(meshes);
+  done();
+});
+test("a lethal shot ending a wave does not freeze a roof across the next planning turn", () => {
+  const { g, r, step, part, fall, done } = setup();
+  assert(S.start(g, r));
+  step();
+  const mill = r.sites.find((s) => s.k === 4);
+  fall(mill);
+  r.time = mill.down = 0.20;
+  step(0.2);
+  const name = "坍塌 · " + mill.at;
+  const fragment = part(name);
+  assert(fragment && fragment.geometry.attributes.uv.count > 50);
+  assert([...fragment.geometry.attributes.uv.array].some((n) => n > 0.3));
+  r.paused = true;
+  step(0);
+  assert(part(name));
+  r.phase = "plan";
+  step(0);
+  assert(!part(name) && !part("灰泥尘烟").visible);
+  assert(part("崩落石块").count > 0);
   done();
 });
