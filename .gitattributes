@@ -1,0 +1,2 @@
+FrostHarbor-Windows-x64.zip filter=lfs diff=lfs merge=lfs -text
+FrostHarbor-Linux-x64.tar.gz filter=lfs diff=lfs merge=lfs -text
