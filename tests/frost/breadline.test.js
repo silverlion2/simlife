@@ -440,3 +440,61 @@ test("V frames the real counter on a dry, unobstructed path and K still follows 
   assert.deepEqual(s, before);
   A.release(people);
 });
+test("the first two real posts share one ration and put their issued gear on their backs", () => {
+  const g = market(), s = g.s;
+  sign(g, { watch: 2, tap: 2, ration: 0 });
+  closeDay(g);
+  closeDay(g);
+  const stand = B.make(g), G = ctx.FrostGatewatch;
+  const eye = { x: -3.257, z: 0.447, granary: true, dole: 3 };
+  const visible = (name) => {
+    const all = [];
+    stand.traverseVisible((o) => { if (o.name === name) all.push(o); });
+    return all;
+  };
+  const report1 = report(s);
+  assert.equal(report1.closing.duty, "中闸弩卫、东闸木工");
+  stand.userData.restock(report1);
+  // The broad visitor-only keep-out zone extends in front of the
+  // counter. Test clearance against its actual lip and the rest of town.
+  const view = { game: g, people: { userData: {} }, landscape: new T.Group(), gate: new T.Group() };
+  const grid = street.survey(view);
+  const worst = [0, 0];
+  for (let i = 0; i <= 64; i++) {
+    stand.userData.walk(i * 0.1, eye);
+    assert.equal(visible("背弩").length, 1);
+    assert.equal(visible("木槌与起钉钩").length, 1);
+    const lead = visible("当值闸卫")[0], mate = visible("闸卫同袍")[0];
+    assert(mate.position.distanceTo(lead.position) > 0.667);
+    assert(lead.position.z > 0.8 && mate.position.z > 1.1);
+    for (const unit of [lead, mate]) {
+      const pos = unit.getWorldPosition(new T.Vector3());
+      assert(P.clear(grid, pos.x, pos.z), JSON.stringify(pos));
+    }
+    let calls = 0, tris = 0;
+    stand.traverseVisible((o) => {
+      if (!o.isMesh) return;
+      calls++;
+      tris += (o.geometry.index?.count || o.geometry.attributes.position.count) / 3;
+    });
+    worst[0] = Math.max(calls, worst[0]);
+    worst[1] = Math.max(tris, worst[1]);
+  }
+  assert(worst[0] < 60 && worst[1] < 205000, JSON.stringify(worst));
+  assert(G.equip(g, 4, 2));
+  assert(B.changed(s, report1));
+  stand.userData.restock(report(s));
+  stand.userData.walk(7, eye);
+  assert.equal(visible("背盾").length, 1);
+  assert.equal(visible("木槌与起钉钩").length, 0);
+  for (const visit of [null, { ...eye, dole: 2 }, { ...eye, dole: null }]) {
+    stand.userData.walk(9, visit);
+    assert(!visible("闸卫同袍").length);
+  }
+  sign(g, { watch: 0 });
+  stand.userData.restock(report(s));
+  stand.userData.walk(11, eye);
+  assert(!visible("闸卫同袍").length);
+  assert(!visible("当值闸卫").length);
+  A.release(stand);
+});

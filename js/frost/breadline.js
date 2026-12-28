@@ -352,11 +352,12 @@ Art.breadline = (() => {
     clerk.position.set(0.106, 0.01, -0.241);
     clerk.rotation.y = -0.253;
     resident.rotation.y = pi - 0.343;
-    let watch, enlist;
+    let watch, enlist, mate;
     let last = -1;
     const hide = () => {
       clerk.visible = resident.visible = false;
       if (watch) watch.visible = false;
+      if (mate) mate.visible = false;
       last = -1;
     };
     const pose = (time, visitor, plate, hero, service) => {
@@ -373,10 +374,12 @@ Art.breadline = (() => {
         enlist = hands(watch, true);
         stand.add(watch);
       }
+      if (close && service?.guard && service.role != null) Art.dole.kit(watch, service.role);
       const local = service?.guard ? watch : resident;
       const take = service?.guard ? enlist : civil;
       resident.visible = false;
       if (watch) watch.visible = false;
+      if (mate) mate.visible = false;
       clerk.visible = true;
       const t = service?.t ?? (time + 1.41) % 7.41;
       const counter = smooth(t / 1.591) - smooth((t - 4.083) / 1.783);
@@ -409,6 +412,23 @@ Art.breadline = (() => {
       }
       clerk.userData.stride(time, 0, 0, -0.253 * counter,
         !handing ? 0.478 * give.bow : 0, 0.291 * give.grip);
+      // The first two guards share one paid ration. Never spawn their
+      // partner during training, in the island overview or after leave.
+      if (close && local.visible && service?.mate != null) {
+        if (!mate) {
+          mate = Art.neighbor(3, [
+            Art.complexion(0xc08769), 0x6f331d, 0xb37e3a, 0x672d24, 0xd6aa54, 0x413a32, 0x433327, 0.947, 0.977,
+          ]);
+          mate.name = "闸卫同袍";
+          mate.rotation.y = pi - 0.812;
+          stand.add(mate);
+        }
+        Art.dole.kit(mate, service.mate);
+        mate.visible = true;
+        const follow = smooth((t - 0.411) / 1.391) - smooth((t - 4.493) / 1.782);
+        mate.position.set(-1.644 + 0.498 * follow, 0.011, 1.807 - 0.593 * follow);
+        mate.userData.stride(time, follow * 6.37, 0.711 * sin(pi * follow), 0.119 * counter, 0, 0.64 * follow);
+      }
       if (local.visible) local.userData.stride(time, 1.571 + counter * 7.042, step * 0.786, -0.073,
         0, handing ? 0.239 * take.grip : 0.892 * counter);
     };

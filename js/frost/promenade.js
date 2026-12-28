@@ -220,12 +220,14 @@ const FrostPromenade = (() => {
   function counter(view, page) {
     const { x, z } = C.granary, w = view.stroll;
     const close = page != null;
-    const tx = x - (close ? 0.13 : 0), tz = z + (close ? 0.316 : 0);
-    if (close) aim(view, x + 1.442, 1.816, z + 2.152, 0, 0);
+    const pair = page === 3 && view.people.userData.report.closing.mate;
+    const tx = x - (pair ? 0.429 : close ? 0.13 : 0), tz = z + (close ? 0.316 : 0);
+    if (pair) aim(view, x + 0.943, 1.816, z + 2.947, 0, 0);
+    else if (close) aim(view, x + 1.173, 1.816, z + 2.318, 0, 0);
     else aim(view, x + 0.771, 1.816, z + 3.132, 0, 0);
     w.yaw = Math.atan2(w.x - tx, w.z - tz);
     w.pitch = Math.atan2(1.23 - w.camera.position.y, Math.hypot(w.x - tx, w.z - tz));
-    w.fov = close ? 43 : 54;
+    w.fov = close ? (pair ? 48 : 43) : 54;
     w.hidden = false;
     w.dole = page;
     w.granary = true;

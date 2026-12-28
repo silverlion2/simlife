@@ -2,11 +2,15 @@
 // Re-enact the last signed docket at the granary. The street must never
 // take inventory or advance a second day to make an animation happen.
 Art.dole = (() => {
-  const { T, Form, alloy, pi } = Art;
+  const { Form, alloy, pi } = Art;
   const O = FrostOrdinance;
   const next = ["看麦酒", "看军衣", "看军饷", "回今夜"];
   const day = (s) => s.civic.edict?.last ?? null;
-  const first = (s) => s.bastion?.muster?.order[0];
+  const gate = (s, i) => s.bastion?.muster?.order[i];
+  const detail = (p) => ["西闸", "中闸", "东闸"][p.lane] + FrostGatewatch.roles[p.role].name;
+  function reassigned(s, post) {
+    return !!post && (post.id !== gate(s, post.priority) || post.role !== s.bastion.muster.roles[post.id]);
+  }
   const rate = (n) => n < 1 ? 0 : n < 2 ? 1 : 2;
   function closing(s) {
     const o = s.civic.edict, r = day(s);
@@ -15,9 +19,10 @@ Art.dole = (() => {
     // before subtracting the half which is still on the counter.
     const food = r.civil.map((amount, i) =>
       amount + (Number(r.halfBefore === i + 1) - Number(r.half === i + 1)) / 2);
-    const active = O.muster(s), id = first(s);
+    const active = O.muster(s), id = gate(s, 0);
     const post = active && id != null ? FrostGatewatch.post(s, id, active) : null;
-    const duty = post ? ["西闸", "中闸", "东闸"][post.lane] + FrostGatewatch.roles[post.role].name : "";
+    const mate = active > 1 && post ? FrostGatewatch.post(s, gate(s, 1), active) : null;
+    const duty = post ? detail(post) + (mate ? "、" + detail(mate) : "") : "";
     const issues = (items, pay) => items.flatMap((amount, i) => amount ?
       [(pay ? "pay" : "meal") + i + rate(amount)] : []);
     const list = [
@@ -47,15 +52,15 @@ Art.dole = (() => {
       ["家户领粮 · " + O.rations[r.ration], split + "　" + need],
       ["麦酒 · " + O.taps[r.tap], "新酿 " + r.brewed + " · 余 " + r.brew + "/12 桶　" + beer],
       ["裁制军衣 · 已训 " + r.trained + " 人", drill + (active < r.duty ? " · 已减征" : "")],
-      ["闸卫领饷 · 现当值 " + active + " 人", wage + (duty ? "　首岗 " + duty : r.duty ? " · 已撤岗" : "")],
+      ["闸卫领饷 · 现当值 " + active + " 人", wage + (duty ? (mate ? "　首队 " : "　首岗 ") + duty : r.duty ? " · 已撤岗" : "")],
     ].map(([title, detail]) => ["上夜交班 · " + title, detail, "治城令"]);
-    return { r, active, duty, post, food, list, pages, key: list.join("/") };
+    return { r, active, duty, post, mate, food, list, pages, key: list.join("/") };
   }
   function changed(s, last) {
     if (!last || last.r !== day(s)) return true;
     if (!last.r) return false;
     if (last.active !== O.muster(s)) return true;
-    return !!last.post && (last.post.id !== first(s) || last.post.role !== s.bastion.muster.roles[last.post.id]);
+    return reassigned(s, last.post) || reassigned(s, last.mate);
   }
   function describe(data, page) {
     return data.pages[page] || ["上夜交班 · 暂无账单",
@@ -185,6 +190,79 @@ Art.dole = (() => {
     }
     return { plate };
   }
+  // Off-duty weapons have a case, an undrawn string or a covered blade.
+  // All three sit behind the mantle so that both hands are free to work.
+  function straps(person, role) {
+    const f = new Form(), steel = alloy(0x9daeba), dark = alloy(0x324351);
+    const tint = [0x126461, 0x8e3922, 0x1c4179][role];
+    for (const d of both) {
+      f.sweep(hide, [[0, -0.18, 0.052, 0.016], [d * 0.117, -0.019, 0.083, 0.018],
+        [d * 0.183, 0.197, 0.122, 0.017], [d * 0.166, 0.244, 0.193, 0.014]], 7);
+      f.box(band, d * 0.119, 0.02, 0.061, 0.044, 0.051, 0.011, 0, 0, -d * 0.317);
+      f.box(hide, d * 0.119, 0.02, 0.053, 0.031, 0.037, 0.009, 0, 0, -d * 0.317);
+    }
+    if (!role) {
+      f.sweep(oak, [[0, -0.388, 0.028, 0.048], [0, -0.236, 0.013, 0.039],
+        [0, -0.101, 0, 0.035], [0, 0.302, 0, 0.028]], 9);
+      f.box(bronze, 0, 0.077, -0.034, 0.057, 0.421, 0.012);
+      f.box(iron, 0, 0.077, -0.04, 0.033, 0.411, 0.009);
+      for (const h of [0.279, 0.114, 0.038, -0.104, -0.267]) {
+        f.rod(h < 0 ? hide : band, 0, h, 0, 0.092, 0.021, 0.094);
+      }
+      f.hoop(dark, 0, 0.342, 0, 0.058, 0.013);
+      f.hoop(band, 0, -0.123, 0.059, 0.039, 0.007, 0, pi / 2);
+      for (const d of both) {
+        f.sweep(dark, [[0, 0.236, -0.026, 0.034], [d * 0.153, 0.26, -0.026, 0.027],
+          [d * 0.281, 0.218, -0.026, 0.022], [d * 0.36, 0.178, -0.026, 0.013]], 7);
+        f.sweep(band, [[0, 0.25, -0.056, 0.008], [d * 0.151, 0.27, -0.052, 0.007],
+          [d * 0.281, 0.226, -0.046, 0.006], [d * 0.355, 0.182, -0.039, 0.004]], 6);
+        f.beam(selvage, [0, 0.164, -0.052], [d * 0.359, 0.176, -0.031], 0.005);
+        f.rock(bronze, d * 0.358, 0.175, -0.023, 0.041, 0.048, 0.042);
+      }
+      f.rod(Art.pelt(tint), 0, -0.332, 0.019, 0.094, 0.097, 0.093);
+      f.rod(band, 0, -0.391, 0.029, 0.102, 0.014, 0.102);
+    } else if (role === 1) {
+      f.rod(oak, -0.047, -0.033, 0, 0.042, 0.601, 0.039);
+      f.rod(hide, -0.047, -0.23, 0, 0.049, 0.166, 0.048);
+      f.rod(band, -0.047, -0.308, 0, 0.054, 0.013, 0.052);
+      f.box(dark, -0.047, 0.233, 0, 0.211, 0.101, 0.091);
+      for (const d of both)
+        f.rod(d > 0 ? steel : bronze, -0.047 + d * 0.098, 0.233, 0, 0.123, 0.046, 0.122, 0, 0, pi / 2);
+      f.box(band, -0.047, 0.233, 0, 0.058, 0.118, 0.107);
+      f.rod(dark, 0.078, -0.05, 0, 0.033, 0.504, 0.033);
+      f.sweep(steel, [[0.078, 0.177, 0, 0.017], [0.108, 0.218, 0, 0.017],
+        [0.131, 0.22, 0, 0.015], [0.166, 0.197, 0, 0.004]], 8);
+      f.box(hide, 0.016, -0.024, 0, 0.211, 0.203, 0.064);
+      f.box(canvas(tint), 0.016, -0.003, -0.035, 0.208, 0.151, 0.014);
+      f.box(band, 0.016, -0.025, -0.049, 0.044, 0.043, 0.013, 0, 0, 0.785);
+    } else {
+      const rim = [[-0.436, 0, -0.061], [-0.24, 0.163, -0.023], [0.194, 0.228, 0.019],
+        [0.259, 0.052, -0.047], [0.284, 0, -0.061]];
+      for (const d of both) {
+        const point = ([y, x, z]) => [x * d, y, z];
+        for (let j = 1; j < rim.length; j++) {
+          const a = point(rim[j - 1]), b = point(rim[j]);
+          const face = [a, b, [0, 0, -0.097]];
+          f.face(Art.lacquer(tint), d < 0 ? face : face.reverse());
+          f.beam(band, a, b, 0.023);
+          f.rock(steel, ...a, 0.032, 0.031, 0.031);
+        }
+        f.beam(band, [0, -0.149, -0.091], [d * 0.113, 0.108, -0.069], 0.024);
+      }
+      f.beam(bronze, [0, -0.424, -0.066], [0, 0, -0.106], 0.018);
+      f.rock(band, 0, 0, -0.091, 0.139, 0.139, 0.053);
+      f.rock(steel, 0, 0, -0.108, 0.124, 0.124, 0.074);
+    }
+    const rig = mount(person.userData.coat, f, ["背弩", "木槌与起钉钩", "背盾"][role], 0, 1.08, -0.304);
+    rig.rotation.set(0.071, 0, [0.382, 0.213, 0][role]);
+    return rig;
+  }
+  function kit(person, role) {
+    const packs = person.userData.packs ||= [];
+    if (!packs[role]) packs[role] = straps(person, role);
+    for (let i = 0; i < packs.length; i++) if (packs[i]) packs[i].visible = i === role;
+  }
+
   function make(parent, packet) {
     let data, idle = [], page, began = 0, item;
     const cache = new Map();
@@ -217,10 +295,12 @@ Art.dole = (() => {
       pose.t = clock % 7.41;
       pose.plate = pick === -1 ? forecast : item?.plate;
       pose.guard = kind === "cloth" || !!kind?.startsWith("pay");
+      pose.role = data?.post?.role;
+      pose.mate = pick === 3 ? data?.mate?.role : null;
       item?.animate?.(pose.t);
       return pose;
     }
     return { frame, restock };
   }
-  return { closing, changed, describe, label, make };
+  return { closing, changed, describe, label, make, kit };
 })();

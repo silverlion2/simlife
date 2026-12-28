@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const F = require("../../js/frost/model"), C = require("../../js/frost/civic");
 const { market, sign } = require("./breadline-run");
 const desktop = require("./pc-fixture");
+const pair = process.argv.includes("--pair");
 const small = process.argv.includes("--small"), width = small ? 960 : 1440, height = small ? 540 : 900;
 async function run({ context, origin, key, open, ready, saved, check, act, shot }) {
   const g = market(), s = g.s;
@@ -12,6 +13,11 @@ async function run({ context, origin, key, open, ready, saved, check, act, shot 
   C.advance(s, F.route(s), C.pace);
   assert.deepEqual(s.civic.edict.last, quote);
   assert(quote.stitched && quote.duty && quote.served && quote.half === 1);
+  if (pair) {
+    C.advance(s, F.route(s), C.pace);
+    const r = s.civic.edict.last;
+    assert(r.served && r.halfBefore === 1 && r.stitched && r.duty === 2);
+  }
   s.time = Date.now();
   assert.deepEqual(F.load(JSON.stringify(s), s.time), s);
   const p = await open(context, "empty");
@@ -46,7 +52,7 @@ async function run({ context, origin, key, open, ready, saved, check, act, shot 
     assert.deepEqual(bounds, []);
     await shot(p, name);
     if (process.argv.includes("--portrait") && ["ale", "cloth", "watch"].includes(name)) {
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < 4; i++) {
         await next();
         await shot(p, name + i);
       }
@@ -65,7 +71,7 @@ async function run({ context, origin, key, open, ready, saved, check, act, shot 
   await act(p, "street:dole");
   await read("领布 1 匹", "看军饷", "cloth");
   await press("v");
-  await read("中闸弩卫", "回今夜", "watch");
+  await read(pair ? "中闸弩卫、东闸木工" : "中闸弩卫", "回今夜", "watch");
   await press("e");
   await p.waitForSelector(".edict-sheet");
   await verify();
@@ -85,7 +91,7 @@ async function run({ context, origin, key, open, ready, saved, check, act, shot 
   await verify();
   console.log("PASS V ration, tap, cloth, watch, E dismissal, K cargo and reload");
 }
-desktop("dole-" + width, run, { width, height, timeout: 90000 }).catch((e) => {
+desktop("dole-" + width + (pair ? "-pair" : ""), run, { width, height, timeout: 90000 }).catch((e) => {
   console.error(e);
   process.exitCode = 1;
 });
