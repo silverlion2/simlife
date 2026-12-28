@@ -1,0 +1,125 @@
+/* The gates and signal stay on the left. Orders for this cart sit
+   directly under Return, clear of the skill strip and the compass. */
+#hud #lightOrder[data-relief] {
+  --freight: #ffdf93;
+  left: auto;
+  right: 24px;
+  grid-template-columns: 38px 1fr auto;
+  gap: 3px 8px;
+  padding: 9px 12px 11px 8px;
+  min-width: 215px;
+  max-width: min(242px, 22vw);
+  background: linear-gradient(112deg, #101918f2 24%, #111b20e3);
+  color: var(--freight);
+  text-shadow: 1px 1px 3px #020408;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 6px 19px #0307196b;
+}
+/* The live soul strip can move other world orders down the left edge.
+   This order stays in its own column, ahead of a selected foe's plate. */
+#game #hud #lightOrder[data-relief] {
+  top: var(--plate-top, 246px);
+}
+#hud:has(#lightOrder[data-relief]) #focusFoe:not([hidden]) {
+  top: calc(var(--plate-top, 246px) + 98px);
+}
+#hud #lightOrder[data-cargo="1"] {
+  --freight: #91f1db;
+}
+#hud #lightOrder[data-cargo="2"] {
+  --freight: #ffb787;
+}
+#hud #lightOrder[data-relief]:is([data-relief="guard"],[data-relief="arrived"]) {
+  --freight: #a0ffd2;
+}
+#hud #lightOrder[data-relief]:is([data-relief="danger"],[data-relief="lost"]) {
+  --freight: #ff9262;
+}
+#hud #lightOrder[data-relief][aria-disabled="false"] {
+  border-color: var(--freight);
+  background: linear-gradient(110deg, #17302ded, #0a1918f2);
+}
+#hud #lightOrder[data-relief] svg > path:nth-child(2) {
+  display: none;
+}
+#hud #lightOrder[data-relief] svg {
+  grid-row: 1 / 4;
+}
+#hud #lightOrder[data-relief] #lightBearing {
+  transform-origin: 0 0;
+}
+#hud #lightOrder[data-relief]::after {
+  content: attr(data-wagon);
+  grid-column: 2 / -1;
+  color: #c7dacd;
+  font-size: 13px;
+}
+#hud #lightOrder[data-relief]::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 6px;
+  height: 2px;
+  background: linear-gradient(to right, #a2d8ff var(--distance), #55656b61 var(--distance));
+}
+#hud #lightOrder[data-relief] i {
+  height: 3px;
+}
+#content .wall-desk button.winter-entry {
+  color: #b0f1df;
+  background: linear-gradient(135deg, #203735, #101d20);
+  border-color: #6eaa998a;
+}
+#content .wall-desk button.winter-entry:is(:focus-visible,:hover) {
+  border-color: #d7f2e6;
+  color: #effff9;
+}
+#content .relief-report {
+  margin: 4px 0;
+  padding: 4px 0;
+  border-block: 1px solid #ae8c5e5e;
+  color: #dfcfb8;
+  font: 13px/1.55 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+#content .relief-report summary {
+  color: #a8f5d8;
+  cursor: pointer;
+}
+#content .relief-report table {
+  width: 100%;
+  margin: 3px auto;
+  border-collapse: collapse;
+}
+#content .relief-report :is(th,td) {
+  font-weight: 400;
+  padding: 4px 2px;
+  text-align: center;
+  border-top: 1px solid #9976533a;
+}
+#content .relief-report th {
+  color: #f8d69e;
+}
+@media (max-width: 1120px), (max-height: 700px) {
+  #content .wall-desk footer button {
+    min-width: 116px;
+  }
+}
+@media (max-width: 1040px), (max-height: 700px) {
+  #game #hud #lightOrder[data-relief] {
+    top: var(--plate-top, 199px);
+  }
+  #hud:has(#lightOrder[data-relief]) #focusFoe:not([hidden]) {
+    top: calc(var(--plate-top, 199px) + 81px);
+    padding-block: 5px;
+    row-gap: 1px;
+  }
+  #hud #lightOrder[data-relief] {
+    right: 14px;
+    grid-template-columns: 32px 1fr auto;
+    min-width: 188px;
+    max-width: 206px;
+    font-size: 13px;
+    gap: 2px 6px;
+    padding: 7px 8px 9px 7px;
+  }
+}

@@ -193,6 +193,7 @@ const FrostOrdnance = (() => {
   }
   const field = (g) => g.siege ?? g.practice?.sluice;
   function gates(g) {
+    if (g.siege?.relief) return (typeof module !== "undefined" ? require("./relief") : FrostRelief).walls(g);
     return g.siege?.gates ?? (g.practice?.sluice ? [g.practice.sluice.gate] : []);
   }
   function capture(g) {
@@ -478,7 +479,9 @@ const FrostOrdnance = (() => {
       breach(g, wall, loss, hit);
       hit.cost = oldHp - wall.hp;
       g.emit("roundGate", { gate: wall, mark: hit, unit: p.owner });
-    } else if (!g.result && p.target.id >= 0 && p.target.hp && hypot(p.x - p.tx, p.z - p.tz) <= blast) {
+    } else if (!g.result && p.target.id >= 0 && p.target.hp && (p.target.handcart
+      ? p.target.outcome === "moving" && hypot(p.x - p.target.x, p.z - p.target.z) <= blast
+      : hypot(p.x - p.tx, p.z - p.tz) <= blast)) {
       const oldHp = p.target.hp;
       breach(g, p.target, p.n);
       hit.cost = oldHp - p.target.hp;

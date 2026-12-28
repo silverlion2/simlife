@@ -4,6 +4,7 @@
 // pay a wound once and load a gate once, even on a long display frame.
 const FrostBreakwater = (() => {
   const P = typeof module !== "undefined" ? require("./pincer") : FrostPincer;
+  const relief = () => typeof module !== "undefined" ? require("./relief") : FrostRelief;
   const Physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const C = typeof module !== "undefined" ? require("./trajectory") : FrostTrajectory;
   const Face = typeof module !== "undefined" ? require("./guardface") : FrostGuardFace;
@@ -118,6 +119,7 @@ const FrostBreakwater = (() => {
   }
   function gateFace(gate, v, w, r, ta = /** @type {number|null} */ (null), tb = ta) {
     if (!gate?.hp) return null;
+    if (gate.handcart) return relief().face(gate, v, w, r, ta, tb);
     const a = gate.yaw;
     if (!a) return slab(gate, v, w, r, ta, tb);
     const local = (p) => ({ ...rotate(p.x - gate.x, p.z - gate.z, -a), y: p.y });
@@ -321,6 +323,7 @@ const FrostBreakwater = (() => {
   // A plank has its own damping and is coupled to its neighbours by
   // the transverse straps. Repeated impulses add without snapping back.
   function dent(gate, at, hit) {
+    if (gate.handcart) return;
     const hits = (gate.impacts || []).filter((p) => at - p.at < 0.73);
     if (hits.length >= 6) hits.shift();
     hits.push({
@@ -513,12 +516,13 @@ const FrostBreakwater = (() => {
   function move(g, p, x, z, limit) {
     const r = p === g.h ? 0.343 : p === g.pet ? 0.193 : p.carapace ? Physics.profile(g, p)[0] * 0.792 : 0.176;
     const n = max(1, Math.ceil(hypot(x, z) / 0.149));
-    const gates = g.siege.gates;
+    const gates = g.siege.gates, escort = g.siege.relief && relief();
     for (let i = 0; i < n; i++) {
       const tx = clamp(p.x + x / n, -limit.x, limit.x),
         tz = clamp(p.z + z / n, -limit.z, limit.z);
-      if (free(gates, tx, p.z, r) || (!free(gates, p.x, p.z, r) && free(gates, tx, p.z))) p.x = tx;
-      if (free(gates, p.x, tz, r) || tz < p.z) p.z = tz;
+      if ((!escort || escort.free(g, tx, p.z, r)) &&
+          (free(gates, tx, p.z, r) || (!free(gates, p.x, p.z, r) && free(gates, tx, p.z)))) p.x = tx;
+      if ((!escort || escort.free(g, p.x, tz, r)) && (free(gates, p.x, tz, r) || tz < p.z)) p.z = tz;
     }
   }
   function rig(g, e, artillery = false, ram = false) {

@@ -39,7 +39,9 @@ const FrostRam = (() => {
     }
     return { back, front };
   }
-  const gates = (g) => g.siege?.gates ?? [g.practice.sluice.gate];
+  const gates = (g) => g.siege?.relief
+    ? (typeof module !== "undefined" ? require("./relief") : FrostRelief).walls(g)
+    : g.siege?.gates ?? [g.practice.sluice.gate];
   const plan = (a, fury = false) => {
     const speed = fury ? 12.4 : 10.61,
       ramp = fury ? 0.284 : 0.319;

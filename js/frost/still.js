@@ -9,6 +9,7 @@ const FrostStill = (() => {
   const center = new T.Vector3(),
     offset = new T.Vector3();
   function site(g) {
+    if (g.siege?.relief) return FrostWinter.title + " · " + FrostBastion.fronts[g.rank-1].name;
     if (g.abbey) return FrostAbbey.title + " · " + g.abbey.q.name;
     if (g.prism) return FrostPrism.title+" · "+FrostPrism.tiers[g.prism.level];
     if (g.boarding) return FrostSeaway.routes[FrostSeaway.last].name + " · 沉锚号";
@@ -333,6 +334,7 @@ const FrostStill = (() => {
     const falling = p.review?.tape.fallen.size ? FrostRewind.enemy(view, subject) : null;
     for (const effect of view.fx) if (effect.o !== falling) hide(effect.o);
     for (const model of view.barrage.values()) hide(model);
+    hide(view.relief?.root);
     hide(p.review?.group);
     hide(view.monuments?.userData.hunter);
   }
@@ -360,6 +362,7 @@ const FrostStill = (() => {
     const face = p.review?.active ? null : p.portrait, live = face?.draw.geometry;
     try {
       view.waylight?.portrait?.(cam, p, hide);
+      hide(view.relief?.route);
       if (p.solo) isolateFrame(view, p, hide);
       else
         for (const [unit, actor] of p.review?.tape.enemies ?? view.units)

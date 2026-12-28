@@ -7,6 +7,7 @@ const FrostBastion = (() => {
   const quarrel = typeof module !== "undefined" ? require("./quarrel") : FrostQuarrel;
   const muster = typeof module !== "undefined" ? require("./gatewatch") : FrostGatewatch;
   const bill = typeof module !== "undefined" ? require("./watchbill") : FrostWatchbill;
+  const relief = typeof module !== "undefined" ? require("./relief") : FrostRelief;
   const arms = typeof module !== "undefined" ? require("./heraldry") : FrostHeraldry;
   const borough = () => (typeof module !== "undefined" ? require("./borough") : FrostBorough);
   const breakers = () => (typeof module !== "undefined" ? require("./breakwater") : FrostBreakwater);
@@ -195,7 +196,7 @@ const FrostBastion = (() => {
     const power = Math.round(works.power * (1 + boost / 100) * (1 + 0.42 * (tier - 1)));
     return { kind, tier, boost, patrol, max: capacity, power, battery };
   }
-  function begin(g) {
+  function begin(g, lead = -1) {
     const gates = lanes.map((x, id) => {
       const spec = hardware(g, id);
       return {
@@ -219,6 +220,7 @@ const FrostBastion = (() => {
     return {
       gates,
       muster: muster.begin(g, gates, fronts[g.rank - 1]),
+      relief: relief.begin(lead),
       flights: /** @type {any[]} */ ([]),
       signal: 60,
       salvo: winch.data(),
@@ -270,6 +272,7 @@ const FrostBastion = (() => {
     const old = target.hp;
     const lesson = g.practice?.sluice;
     const loss = Math.round(n * (lesson ? 1 : level(g).force));
+    if (target.handcart) return relief.damage(g, target, loss, cause);
     const paid = g.siege?.muster ? muster.block(g, target, loss, cause === 1) : loss;
     target.hp = Math.max(0, target.hp - paid);
     bill.record(g, target, cause, loss, old);
@@ -277,6 +280,7 @@ const FrostBastion = (() => {
     if (!target.hp) {
       if (g.siege) g.siege.broken++;
       target.fell = g.time;
+      if (g.siege?.relief) relief.broken(g, target);
     }
     g.emit("hitGate", { target, n: old - target.hp, claw });
     if (g.siege?.broken >= 2) g.finish(false);
@@ -286,6 +290,7 @@ const FrostBastion = (() => {
       o = g.s.bastion,
       r = g.rank - 1;
     if (!s || s.settled || s.broken > 1 || g.wave !== 3 || g.enemies.some((e) => e.hp > 0)) return false;
+    if (s.relief && (relief.pending(g) || s.relief.saved + s.relief.lost !== 3)) return false;
     s.settled = true;
     s.record = Math.max(
       1,
@@ -362,6 +367,7 @@ const FrostBastion = (() => {
         aim: null,
       });
     }
+    if (s.relief) relief.spawn(g, level(g).force);
     g.emit("wave", g.wave);
   }
   const lift = [0.24, 1.03, 3.16, 1.71, 3.4];
@@ -465,6 +471,7 @@ const FrostBastion = (() => {
     quarrel.frame(s, g.enemies, dt);
     s.boost = Math.max(0, s.boost - dt);
     if (!s.boost) charge(s, dt * 2.9);
+    if (s.relief) relief.tick(g, dt, mend);
     if (s.muster) muster.step(g, dt);
     rounds(g, s, dt, prior);
     if (g.result) return;
@@ -621,11 +628,12 @@ const FrostBastion = (() => {
       if (!t) return;
       e.lane = t.id;
     }
+    if (g.siege.relief) t = relief.objective(g, e, t);
     const mark = e.lured ? null : t;
     const dest = mark || g.h;
     const close = gap(g.h, e),
       d = gap(e, dest);
-    const ready = d <= (boss ? 3.59 : e.kind === 1 ? 13.82 : 1.79);
+    const ready = d <= (boss ? 3.59 : e.kind === 1 ? 13.82 : mark?.handcart ? 2.71 : 1.79);
     if (e.cool <= 0) {
       if (boss) {
         if (e.turn % 4 === 0 && mark) return wind(g, e, 3);
@@ -652,6 +660,7 @@ const FrostBastion = (() => {
     zone,
     muster,
     bill,
+    relief,
     winch,
     quarrel,
     breakers,

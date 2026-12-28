@@ -112,7 +112,7 @@ const FrostDefense = (() => {
       <div class="wall-waves">${forces}</div>
       <p>守住两闸，坚持三波。按 <kbd data-keycap="6">Shift</kbd> 持盾截弹，点按可架反。破防打断冲撞。号令满后按 <kbd>F4</kbd> 修补并加速。</p>
       <footer><span class="${locked ? "warning" : ""}">${locked || `守城奖励　魂核 +${r}　铜螺 +${r + (wins ? 0 : 2)}　·　三闸全守再得 1 枚`}</span>
-        ${btn("atlas", "航海图")}${btn("wallGo", "开战　›", "primary", !!locked)}
+        ${btn("winter:" + r, "铁门之冬　›", "winter-entry")}${btn("atlas", "航海图")}${btn("wallGo", "开战　›", "primary", !!locked)}
       </footer>
     </div>`,
       true,
@@ -510,7 +510,7 @@ const FrostDefense = (() => {
       q.logs && "滚木扫中 " + q.swept + " 次", q.blocks && "盾卫挡伤 " + q.saved,
       q.plateSaved && "披膊挡炮 " + q.plateSaved,
     ].filter(Boolean).map((t) => "<span>" + t + "</span>").join("　") + "</small>" : "";
-    return `<div class="wall-recap">${score}${reward}${reviewTable(g)}${bolts}${watch}
+    return `<div class="wall-recap">${score}${reward}${s.relief ? FrostReliefUI.report(g) : ""}${reviewTable(g)}${bolts}${watch}
       <small>守住 ${3 - s.broken} 闸　器械伤害 ${s.damage}　修复 ${s.repairs}　拦截 ${s.stops} 次　鸣钟 ${s.uses} 次</small></div>`;
   }
   return { state, open, panel, act, hud, recap, review };

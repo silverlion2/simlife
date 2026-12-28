@@ -303,6 +303,7 @@ const FrostMap = (() => {
         ctx.lineWidth = 2;
         ctx.strokeRect(x - 11, y - 10, 22, 19);
       }
+      if (game.siege.relief) FrostReliefUI.mini(ctx, game, ward);
       for (const p of game.siege.flights) {
         if (p.kind !== 4) continue;
         circle(ctx, ...ward({ x: p.tx, z: p.tz }), 22, "#f86c612b", "#ff947d", 3);
