@@ -664,6 +664,7 @@ const FrostBorough = (() => {
       from: /** @type {(any|null)[]} */ (Array(types.length).fill(null)),
       need: /** @type {string[]} */ ([]),
       made: /** @type {string[]} */ ([]),
+      production: /** @type {{kind:number,amount:number}[]} */ ([]),
       // Transient waybill. Each bit refers to a provision actually
       // credited to stores, or issued from stores to a shipwright.
       cargo: 0,
@@ -764,6 +765,7 @@ const FrostBorough = (() => {
       if (n > credit) l.need.push(provisions[i] + "仓满");
       if (credit) {
         l.cargo |= 1 << i;
+        l.production.push({kind:i,amount:credit});
         l.made.push(provisions[i] + " +" + credit);
       }
       return credit;
