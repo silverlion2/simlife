@@ -139,6 +139,13 @@ async function district({ context, open, origin, ready, key, shot, saved, check 
   await p.goto(origin);
   await ready(p);
   await p.evaluate(() => {
+    const arrival = FrostQuayWalk.arrival;
+    FrostQuayWalk.arrival = (w, at) => {
+      const p = arrival(w, at);
+      const center = FrostBorough.point(at);
+      window.entrance = p && { x: p.x - center.x, z: p.z - center.z };
+      return p;
+    };
     const original = FrostSouth.draw;
     FrostSouth.draw = (v, dt) => {
       original(v, dt);
@@ -194,9 +201,18 @@ async function district({ context, open, origin, ready, key, shot, saved, check 
   await keypress("j");
   await p.waitForSelector("#strollNear", { timeout: 18000 });
   await settle();
-  assert.match(await p.innerText("#strollNear"), /H4/);
+  assert.match(await p.innerText("#strollNear"), /石港行馆.*H4.*工匠 3 级/);
+  const entry = await p.evaluate(() => window.entrance);
+  assert(entry.z > 3 && entry.z < 5.2 && Math.abs(entry.x) < 1.66);
+  await picture("charter");
   await keypress("h");
   await picture("porch");
+  await keypress("h");
+  await keypress("e");
+  await p.waitForSelector("#southHud", { timeout: 23000 });
+  await p.waitForFunction((i) => window.house().selected === i, at, { timeout: 18000 });
+  assert.deepEqual((await saved(p)).civic.south, s.civic.south);
+  check();
   console.log("PASS earned worker and merchant charters, measured district and street at H4");
 }
 
