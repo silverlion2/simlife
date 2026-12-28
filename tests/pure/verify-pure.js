@@ -1486,6 +1486,51 @@ function checkEventChoiceGuards() {
   }
 }
 
+function checkPausedMovementPersistence() {
+  const context = createGameLogicContext();
+  const { State, Character, Signals } = context.Game;
+  const storage = context.localStorage;
+  // EasyStar includes the current tile in a successful route. A second
+  // walk can therefore start at the exact centre of its first waypoint.
+  vm.runInContext(fs.readFileSync(path.join(root, 'vendor/easystar.min.js'), 'utf8'), context);
+  const finder = vm.runInContext(`(() => {
+    const finder = new EasyStar.js();
+    finder.setGrid(Array.from({ length: 8 }, () => Array(8).fill(0)));
+    finder.setAcceptableTiles([0]);
+    finder.enableSync();
+    return finder;
+  })()`, context);
+  Signals.on('path:find', ({ startX, startY, endX, endY, callback }) => {
+    finder.findPath(startX, startY, endX, endY, callback);
+    finder.calculate();
+  });
+  const slot = State.createSave('Two walks', { name: 'Walker' });
+  const actor = State.get().character;
+  actor.targetPosition = { x: 4, y: 3 };
+  for (let i = 0; i < 10; i++) Character.updatePosition(0.1);
+  actor.targetPosition = { x: 6, y: 3 };
+  Character.updatePosition(0.016);
+  if (actor.path?.[0]?.x !== 4 || actor.path[0].y !== 3) fail('Expected the route to begin at the standing tile');
+  Character.updatePosition(0);
+  if (actor.position.x !== 4.5 || actor.position.y !== 3.5 || actor.path?.[0]?.x !== 4) {
+    fail('A paused frame must preserve the current position and route');
+  }
+  if (!State.save() || !State.loadSlot(slot)) fail('Expected a paused walk to survive save and reload');
+  const loaded = State.get().character;
+  for (let i = 0; i < 12; i++) Character.updatePosition(0.1);
+  if (loaded.position.x !== 6.5 || loaded.position.y !== 3.5 || loaded.targetPosition) {
+    fail('Expected a loaded walk to finish at the requested tile');
+  }
+
+  const previous = storage.getItem(slot);
+  const index = storage.getItem('simlife_saves_index');
+  loaded.position.x = NaN;
+  if (State.save() || storage.getItem(slot) !== previous || storage.getItem('simlife_saves_index') !== index) {
+    fail('Invalid live coordinates must not replace the previous save or its index');
+  }
+  if (!State.loadSlot(slot) || State.get().character.position.x !== 4.5) fail('Expected the previous save to remain loadable');
+}
+
 function checkSaveManagerRobustness() {
   const context = createGameLogicContext();
   const storage = context.localStorage;
@@ -1969,6 +2014,7 @@ function runPureChecks() {
   checkMainStartupIdempotence();
   checkStateAppearanceMigration();
   checkSaveManagerRobustness();
+  checkPausedMovementPersistence();
   checkGameDataIntegrity();
   checkHomeGrowthAndFamilySystems();
   checkCampaignBehavior();

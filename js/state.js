@@ -622,6 +622,11 @@ Game.State = (function() {
     delete saveData.ui;
     delete saveData.events;
     delete saveData.npcWalkers;
+    // JSON turns non-finite coordinates into null. Check the persisted
+    // snapshot before it can replace the player's last loadable world.
+    if (!isPayloadWithinLimits(saveData) || !isStructurallyCompatiblePayload(saveData) || !isValidLoadCandidate(saveData)) {
+      throw new TypeError('Cannot persist an invalid save state');
+    }
     return saveData;
   }
 
@@ -764,11 +769,13 @@ Game.State = (function() {
       let previousPayload = null;
       /** @type {string | null} */
       let previousIndex = null;
+      let payloadWritten = false;
       try {
         previousPayload = localStorage.getItem(activeSlotId);
         previousIndex = localStorage.getItem(SAVE_INDEX_KEY);
         const saveData = createSaveData(state);
         localStorage.setItem(activeSlotId, JSON.stringify(saveData));
+        payloadWritten = true;
 
         // Update index metadata
         let idx = getIndex();
@@ -794,10 +801,12 @@ Game.State = (function() {
         return true;
       } catch(e) {
         try {
-          if (previousPayload === null) localStorage.removeItem(activeSlotId);
-          else localStorage.setItem(activeSlotId, previousPayload);
-          if (previousIndex === null) localStorage.removeItem(SAVE_INDEX_KEY);
-          else localStorage.setItem(SAVE_INDEX_KEY, previousIndex);
+          if (payloadWritten) {
+            if (previousPayload === null) localStorage.removeItem(activeSlotId);
+            else localStorage.setItem(activeSlotId, previousPayload);
+            if (previousIndex === null) localStorage.removeItem(SAVE_INDEX_KEY);
+            else localStorage.setItem(SAVE_INDEX_KEY, previousIndex);
+          }
         } catch (rollbackError) {
           console.error('Failed to restore the previous save transaction:', rollbackError);
         }

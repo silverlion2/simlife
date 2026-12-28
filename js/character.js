@@ -625,6 +625,9 @@ Game.Character = (function() {
 
   // ---- Position ----
   function updatePosition(delta) {
+    // Pausing still delivers render ticks. EasyStar's first waypoint can
+    // already be underfoot, so a zero-length step must not be normalized.
+    if (!Number.isFinite(delta) || delta <= 0) return;
     const char = getState();
 
     // Physics update (Gravity and Z-Axis jumping)
