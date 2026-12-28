@@ -2,14 +2,16 @@
 
 [![同一时刻的反向急转，左为旧版，右为新版](screenshots/sword-motion.webp)](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/sword-motion.mp4)
 
-[播放 3D 对照 · 13.5 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/sword-motion.mp4)　·　[播放横版对照 · 12.6 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/troupe-motion.mp4)
+[看背身出剑与抡锤 · 6.7 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/pivot-motion.mp4)　·　[播放 3D 连击对照 · 13.5 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/sword-motion.mp4)　·　[播放横版对照 · 12.6 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/troupe-motion.mp4)
 
-两段都是同一场景、同一输入的无声半速回放。左边是 v2.2.0，右边是 v2.3.0 开发时的实机画面。按每秒 60 次取样，每秒播放 30 张原生画面。实际帧率取决于电脑和画质设置。
+三段对照均使用相同场景和相同输入，无声播放。左边是 v2.2.0，右边是 v2.3.0 制作期间的实机画面。背身攻击使用五分之一速度。连击和横版按每秒 60 次取样，每秒播放 30 张原生画面。实际帧率取决于电脑和画质设置。
 
 ## 从哪一秒看
 
 | 影片 | 时间 | 观察点 |
 | --- | --- | --- |
+| 背身 | 0.50 秒 | 开始按 J，从盾牌的角度判断持剑人何时面向目标 |
+| 背身 | 3.50 秒 | 重锤从另一侧起手，4.21 秒命中，留意收锤时手腕与胸甲的距离 |
 | 3D | 1.53 秒 | 左图骑士已转到背面。右图能看到目光先转，胸甲和盾跟进，后脚离地 |
 | 3D | 8.03 秒 | 第一刀的收势直接过渡到反手引剑 |
 | 3D | 9.10 秒 | 第三刀前先沉肩，再把剑提过头盔 |
@@ -25,6 +27,13 @@
 [查看按 J 后 25 毫秒的原始定格](screenshots/pivot-strike.png)　·　[单独播放 3 秒动图](screenshots/pivot-sword.webp)
 
 背对近处的对手按 J。同一机位下，左侧的旧版在一帧内转到对手正面，右侧的新版仍能看清后脚、披风和握剑手的位置。动图为演武场的独立采集，右侧使用本次打包的游戏代码。脚本向浏览器发送 J 键，控制机位，以 120 Hz 取样，按每秒 24 帧回放。从按键到长剑触靶，两边都是 11 个模拟步，约 91.67 毫秒。
+
+[完整背身攻击片](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/pivot-motion.mp4)的前 72 帧就是上面这组动作，后 88 帧换重锤。两版都使用一级骑士和同一个固定训练靶，间距 2.426 米。浏览器收到自动按键后调用游戏的普攻入口，隐藏了二维菜单。下面记录的是这个 120 Hz 片段的显示值。实战中双方位置、武器和词缀都会影响结果。
+
+| 兵器 | 起手最大单帧转角（旧 → 新） | 按键到命中 | 两版伤害 |
+| --- | ---: | ---: | ---: |
+| 旅者长剑 | 180° → 23.89° | 91.67 毫秒 | 20 |
+| 旅者重锤 | 180° → 14.28° | 150.00 毫秒 | 26 |
 
 ## 自己试一次
 
