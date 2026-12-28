@@ -323,6 +323,15 @@ const FrostFieldbook = (() => {
       "先拦截冲闸的敌兵。有炮弹落向外闸时，抢到落点架反。鸣钟抢修受损闸门。",
       "保住货箱。贴近巨魇，先击断拖锚腕和臼炮腕，再抓紧时间攻击心钟。",
     ];
+    if (g.abbey) {
+      const r = g.abbey;
+      return {
+        title: "断链修院", ribbon: "战场手记　·　断盘 " + r.order.length + "/3",
+        line: "引曳锚人的锤头撞上绞盘。先断哪座，就锁定哪里的装备。",
+        prose: "沉锚抛出后还会沿地面拖回。贴近避开横扫，背后有绞盘时可以借它挡锤。迎着锤头架反，能把铁锤弹向附近的绞盘。",
+        primary: goal("继续战斗", "resume"), side: goal("查看绞盘", "abbeyField"),
+      };
+    }
     if(g.prism){
       const p=g.prism;
       return {title:"逆光镜厅",ribbon:"战场手记　·　引灯 "+p.returned+"/3",

@@ -9,6 +9,7 @@ const FrostStill = (() => {
   const center = new T.Vector3(),
     offset = new T.Vector3();
   function site(g) {
+    if (g.abbey) return FrostAbbey.title + " · " + g.abbey.q.name;
     if (g.prism) return FrostPrism.title+" · "+FrostPrism.tiers[g.prism.level];
     if (g.boarding) return FrostSeaway.routes[FrostSeaway.last].name + " · 沉锚号";
     if (g.vigil) return FrostNightfall.place.name + " · " + FrostNightfall.nights[g.vigil.chapter].name;
@@ -25,7 +26,7 @@ const FrostStill = (() => {
       return (decorated && e.elite ? FrostHollows.temper[e.elite] + "·" : "") + FrostHollows.names[e.hollow];
     if (e.roadborn != null) return FrostRoadborn.names[e.roadborn];
     if (g.caravan && e.raider) return "驿路持斧者";
-    if ((g.vigil || g.boarding || g.prism) && e.name) return e.name;
+    if ((g.vigil || g.boarding || g.prism || g.abbey) && e.name) return e.name;
     if (g.vigil && e.kind === 2) return FrostNightfall.nights[g.vigil.chapter].boss;
     if (e.creature) return FrostWild.beasts[e.creature - 1].name;
     if (e.deep != null) return FrostWreck.names[e.deep];

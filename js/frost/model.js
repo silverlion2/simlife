@@ -3,11 +3,13 @@
 const Frost = (() => {
   const kindling = typeof module !== "undefined" ? require("./kindling") : FrostKindling;
   const arena = typeof module !== "undefined" ? require("./arena") : FrostArena;
+  const abbey = typeof module !== "undefined" ? require("./abbey") : FrostAbbey;
   const prism = typeof module !== "undefined" ? require("./prism") : FrostPrism;
   const knell = typeof module !== "undefined" ? require("./knell") : FrostKnell;
   // A late contact from a duel that was left and re-entered cannot
   // credit the current run or strike a copy in a different encounter.
   const foreignDuelist = (g,e) => (e.lookingGlass&&g.prism?.owner!==e) ||
+    (e.chainbearer && g.abbey?.owner !== e) ||
     (e.knell&&g.trail?.night?.owner!==e) ||
     (e.reliquary&&g.trail?.night?.keeper!==e) ||
     (e.boarder!=null&&g.boarding?.captain!==e&&g.boarding?.gunner!==e);
@@ -332,7 +334,7 @@ const Frost = (() => {
   /** @typedef {{x:number,z:number}} Position */
   /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,soul?:number,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number,cast?:{spent:boolean}}} Hazard */
-  /** @typedef {Position & {kind:number,max:number,hp:number,knell?:boolean,reliquary?:boolean,bellArmor?:boolean,tutor?:number,mooring?:number,roadborn?:number,marionette?:boolean,boarder?:number,mimic?:boolean,veiled?:boolean,raider?:{wind:number,max:number,delay:number},deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,fasteners?:number[],angle:number,turn:number,spellDue?:boolean,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,claws?:{hostile?:boolean},aim?:{kind:number,t:number,ram?:object},hunt?:{time:number}|null,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,buckler?:ReturnType<typeof bulwark.create>,squad?:ReturnType<typeof formation.create>,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
+  /** @typedef {Position & {kind:number,max:number,hp:number,chainbearer?:boolean,knell?:boolean,reliquary?:boolean,bellArmor?:boolean,tutor?:number,mooring?:number,roadborn?:number,marionette?:boolean,boarder?:number,mimic?:boolean,veiled?:boolean,raider?:{wind:number,max:number,delay:number},deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,fasteners?:number[],angle:number,turn:number,spellDue?:boolean,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,claws?:{hostile?:boolean},aim?:{kind:number,t:number,ram?:object},hunt?:{time:number}|null,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,buckler?:ReturnType<typeof bulwark.create>,squad?:ReturnType<typeof formation.create>,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   /** @typedef {[number,number,number,number,number]} Joinery */
   /** @typedef {{skin:number,style:number,ornament:number,joinery?:Joinery}} Drawing */
   /** @typedef {{site:number,type:number,level:number,skin:number,style:number,turn:number,ornament?:number,joinery?:Joinery,standing?:number}} Building */
@@ -347,6 +349,7 @@ const Frost = (() => {
       pilot: seaway.initial(),
       bookmark: 0,
       kindling: kindling.initial(),
+      abbey: abbey.initial(),
       prism: prism.initial(),
       arsenal: arsenal.initial(),
       delve: engram.initial(),
@@ -419,6 +422,7 @@ const Frost = (() => {
     if (s && typeof s === "object" && s.road === undefined) s.road = postroad.initial();
     if (s && typeof s === "object" && s.gadgets === undefined) s.gadgets = gadgets.initial(s);
     if (s && typeof s === "object" && s.kindling === undefined) s.kindling = kindling.initial(false);
+    if (s && typeof s === "object" && s.abbey === undefined) s.abbey = abbey.initial();
     if (s && typeof s === "object" && s.prism === undefined) s.prism = prism.initial();
     if (s && typeof s === "object" && s.bookmark === undefined) s.bookmark = 0;
     if (s && typeof s === "object" && s.delve === undefined) s.delve = engram.initial();
@@ -571,6 +575,7 @@ const Frost = (() => {
       !ok(s.bookmark, 5) ||
       !kindling.valid(s) ||
       !prism.valid(s) ||
+      !abbey.valid(s) ||
       !bastion.valid(s) ||
       !civic.valid(s) ||
       !tideworks.valid(s) ||
@@ -621,6 +626,7 @@ const Frost = (() => {
     /** @type {ReturnType<typeof boarding.begin>|null} */ boarding = null;
     /** @type {ReturnType<typeof kindling.begin>|null} */ kindling = null;
     /** @type {ReturnType<typeof arena.profile>|null} */ arena = null;
+    /** @type {ReturnType<typeof abbey.begin>|null} */ abbey = null;
     /** @type {ReturnType<typeof prism.begin>|null} */ prism = null;
     /** @type {ReturnType<typeof bastion.begin>|null} */ siege = null;
     /** @type {ReturnType<typeof wreck.begin>|null} */ wreck = null;
@@ -838,6 +844,7 @@ const Frost = (() => {
             this.emit("ward", this.h.ward);
           }
           appendReport(this.support, batch);
+          if (!away) civic.wheel.support(this);
           if(this.kindling && !away) kindling.help(this);
           if(this.prism && !away) prism.help(this);
         }
@@ -1107,6 +1114,7 @@ const Frost = (() => {
       return partners.command(this);
     }
     home() {
+      this.wheelAid = null;
       this.delve = null;
       this.wreck = null;
       this.finale = null;
@@ -1131,6 +1139,7 @@ const Frost = (() => {
       this.kindling = null;
       this.arena = null;
       this.prism = null;
+      this.abbey = null;
       this.charge = this.salutes = this.signalCooldown = this.dustGained = this.surges = 0;
       this.squall = 4;
       this.support = report();
@@ -1234,6 +1243,24 @@ const Frost = (() => {
       this.h.angle = Math.PI;
       this.recall();
       this.provisionShip();
+      this.summary = { kills: 0, gear: 0, gold: 0, xp: 0, core: 0, scales: 0, glass: 0 };
+      journal.mark(this);
+      return true;
+    }
+    enterAbbey(rank = 1, board = 0) {
+      if (!this.town || this.result || !abbey.can(this.s, rank) || !abbey.owns(this.s, board)) return false;
+      this.home();
+      this.zone = rank - 1;
+      this.rank = rank;
+      this.wave = 3;
+      this.intro = 1;
+      this.h.z = 5.643;
+      this.h.angle = Math.PI;
+      this.abbey = abbey.begin(this, board);
+      this.recall();
+      this.provisionShip();
+      this.h.hp = this.attributes.hp;
+      this.h.pots = this.attributes.pots;
       this.summary = { kills: 0, gear: 0, gold: 0, xp: 0, core: 0, scales: 0, glass: 0 };
       journal.mark(this);
       return true;
@@ -1477,7 +1504,7 @@ const Frost = (() => {
       if (this.trail && !near && this.trail.active >= 0)
         point = trails.path(this.trail, this.h, point).at(-1) || this.h;
       this.lock = near;
-      this.target = near || loot || point;
+      this.target = near || loot || (this.abbey ? abbey.destination(this.abbey, point) : point);
       this.emit("mark", this.target);
     }
     // A camera focus may guide an attack, but must never start one or
@@ -1521,6 +1548,7 @@ const Frost = (() => {
       if (physics.training(this) && (physics.drills(x, z, 0.402, this) || crates.near(this, x, z, 0.402)))
         return false;
       if (this.delve) return cave.inside(this.delve.map, x, z);
+      if (this.abbey) return abbey.free(this.abbey, x, z);
       if (this.prism) return prism.inside(x, z);
       if (this.finale) return Math.hypot(x, z) <= canto.radius;
       if (this.wreck) return wreck.inside(x, z);
@@ -1534,6 +1562,7 @@ const Frost = (() => {
       return this.trail ? trails.inside(this.trail, x, z) : Math.hypot(x, z) < 10.7;
     }
     moveBy(unit, x, z) {
+      if (this.abbey) return abbey.move(this.abbey, unit, x, z);
       if (this.boarding) return boarding.move(this.boarding,unit,x,z);
       if(this.vigil)return curfew.move(this.vigil, unit, x,z);
       if(this.caravan)return caravan.move(this.caravan, unit, x,z);
@@ -1929,6 +1958,7 @@ const Frost = (() => {
           this.emit("death",e);
           return;
         }
+        if (this.abbey) return abbey.down(this, e);
         if (this.prism) return prism.down(this,e);
         if (this.boarding) return boarding.down(this,e);
         if(this.vigil)return curfew.down(this,e);
@@ -1951,6 +1981,7 @@ const Frost = (() => {
       if (this.town || this.practice || this.result || this.rewarded.has(e) || foreignDuelist(this,e)) return;
       // An unfinished boarding can be retried from the same gangway.
       if (this.prism && !this.prism.granted) return;
+      if (this.abbey && (!this.abbey.granted || this.abbey.owner !== e)) return;
       if (this.boarding && !this.boarding.granted) return;
       if (e.reliquary && !this.trail?.night?.granted) return;
       this.rewarded.add(e);
@@ -1988,6 +2019,7 @@ const Frost = (() => {
         // Early victories include a primary piece while the rest of a run
         // rolls across every slot, including the new defensive pieces.
         const slot =
+          this.abbey ? abbey.slot(this.abbey) ?? randomSlot :
           watch ? watch.slot : order?.wins ? order.slot : boss && !this.delve && this.zone < 3 && !this.clears(this.zone)
             ? [0, 1, 2][this.zone]
             : boss && this.wreck
@@ -2051,6 +2083,7 @@ const Frost = (() => {
           this.delve.relic = gear;
         }
         heritage.roll(this, e, gear);
+        if (this.abbey) abbey.award(this.abbey, gear);
         if (watch) knell.award(this,e,gear);
         if (order) this.hunt = hallmark.mark(this, order, gear);
         this.drops.push({ x: e.x, z: e.z, gear });
@@ -2111,6 +2144,12 @@ const Frost = (() => {
       if (this.practice) return;
       if (this.town || this.result) return;
       if (win && this.trail?.night && !knell.settle(this)) return;
+      if (this.abbey) {
+        if (win) {
+          if (!abbey.settle(this)) return;
+          this.reward(this.abbey.owner, true);
+        } else this.abbey.failed = true;
+      }
       if (this.prism) {
         if (win) {
           if (!prism.settle(this)) return;
@@ -2161,8 +2200,8 @@ const Frost = (() => {
           this.s.tide.kills = Math.min(1e9, this.s.tide.kills + 1);
           this.summary.scales = company.credit(this.s.tide.scales, this.rank);
           this.s.tide.scales += this.summary.scales;
-        } else if (!this.delve && !this.vigil && !this.boarding && !this.prism) this.s.wins[this.zone] = Math.min(1e9, this.s.wins[this.zone] + 1);
-        this.summary.core = this.prism ? 3*this.rank+this.prism.returned : this.boarding ? 4*this.rank : this.vigil ? (this.vigil.chapter+2)*this.rank : this.caravan ? (this.zone+3)*this.rank : this.finale ? this.rank * 5 : this.wreck
+        } else if (!this.delve && !this.vigil && !this.boarding && !this.prism && !this.abbey) this.s.wins[this.zone] = Math.min(1e9, this.s.wins[this.zone] + 1);
+        this.summary.core = this.abbey ? abbey.core(this.abbey) : this.prism ? 3*this.rank+this.prism.returned : this.boarding ? 4*this.rank : this.vigil ? (this.vigil.chapter+2)*this.rank : this.caravan ? (this.zone+3)*this.rank : this.finale ? this.rank * 5 : this.wreck
           ? this.rank + this.wreck.count
           : this.siege
             ? this.rank
@@ -2390,6 +2429,7 @@ const Frost = (() => {
         return;
       }
       if (impact.step(this, e, dt, true, prior)) return;
+      if (this.abbey) return abbey.ai(this, e, dt, prior);
       if (this.prism) return prism.ai(this, e, dt, prior);
       if (e.knell) return knell.ai(this, e, dt, impact.prepare);
       if (e.roadborn != null) return roadborn.step(this, e, dt, prior);
@@ -2522,7 +2562,7 @@ const Frost = (() => {
       journal.mark(this);
       const previous = missiles.poses(this, dt);
       const gadgetPoses = gadgets.capture(this, previous);
-      const lightStep=(this.kindling||this.prism||this.trail?.night)?{x:h.x,z:h.z}:null;
+      const lightStep=(this.kindling||this.prism||this.abbey||this.trail?.night)?{x:h.x,z:h.z}:null;
       const incoming = this.siege || this.practice?.sluice ? bastion.capture(this) : null;
       const prior = this.enemies.some(
         (e) =>
@@ -2606,7 +2646,8 @@ const Frost = (() => {
             } else if (this.lock) this.use(0);
             else this.target = this.delve?.path.shift() || this.trail?.path.shift() || this.caravan?.path.shift() || this.vigil?.path.shift() || this.boarding?.path.shift() || null;
           } else {
-            const next = this.boarding ? boarding.steer(this.boarding,h,this.target) : this.vigil ? curfew.steer(this.vigil,h,this.target) : detour && this.delve ? cave.steer(this.delve.map, h, this.target) : this.target;
+            const next = this.abbey ? abbey.steer(this.abbey, h, this.target) :
+              this.boarding ? boarding.steer(this.boarding,h,this.target) : this.vigil ? curfew.steer(this.vigil,h,this.target) : detour && this.delve ? cave.steer(this.delve.map, h, this.target) : this.target;
             if (next) {
               x = next.x - h.x;
               z = next.z - h.z;
@@ -2633,7 +2674,7 @@ const Frost = (() => {
                       ? 0.491
                       : 1)) /
             Math.hypot(x, z);
-          const step = (this.boarding || this.vigil || this.delve || this.caravan) && this.target ? Math.min(1, n) : n;
+          const step = (this.abbey || this.boarding || this.vigil || this.delve || this.caravan) && this.target ? Math.min(1, n) : n;
           physics.walk(this, x * step, z * step, dt);
         } else physics.walk(this, 0, 0, dt);
       }
@@ -2721,7 +2762,7 @@ const Frost = (() => {
         if ((this.art.press?.stroke ?? -1) >= 0) this.art.guard = 0;
         this.art.press = null;
         if (this.practice) return;
-        if (this.prism) return this.finish(true);
+        if (this.prism || this.abbey) return this.finish(true);
         if (this.boarding) {
           if (this.boarding.finished) this.finish(true);
           return;
@@ -2770,7 +2811,7 @@ const Frost = (() => {
       fleet.current(this, dt);
       formation.arrange(this, dt);
       warband.step(this, dt);
-      for (const e of this.enemies) if (e.hp > 0 && !this.result) this.ai(e, dt, this.prism ? lightStep : prior);
+      for (const e of this.enemies) if (e.hp > 0 && !this.result) this.ai(e, dt, this.prism || this.abbey ? lightStep : prior);
       if (sweep && !this.result) fencing.crossings(this, dt, sweep);
       fencing.resolve(this, dt);
       physics.settle(this, dt);

@@ -107,6 +107,7 @@ const FrostHallmark = (() => {
     !g.caravan &&
     !g.vigil &&
     !g.boarding &&
+    !g.abbey &&
     !g.prism &&
     !g.finale;
   function active(g) {
@@ -217,7 +218,7 @@ const FrostHallmark = (() => {
       (finalSpace && (rescue || reserve(g, next))) ||
       next.tier < 2 ||
       !next.imprint?.mods.length ||
-      (weakest && weakest.tier < 2 && next !== g.trail?.night?.prize)
+      (weakest && weakest.tier < 2 && next !== g.trail?.night?.prize && next !== g.abbey?.prize)
     );
   }
   // A quote is for ONE physical item, evaluated against the pack as it

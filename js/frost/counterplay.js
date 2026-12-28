@@ -8,6 +8,7 @@ const FrostCounterplay=(()=>{
   const G=typeof module!=="undefined"?require("./regalia"):FrostRegalia;
   const M=typeof module!=="undefined"?require("./marionette"):FrostMarionette;
   const Officers=typeof module!=="undefined"?require("./boarding"):FrostBoarding;
+  const Abbey = typeof module !== "undefined" ? require("./abbey") : FrostAbbey;
   const Prism=typeof module!=="undefined"?require("./prism"):FrostPrism;
   const {max,min}=Math;
   const clamp=x=>min(1,max(0,x));
@@ -33,6 +34,20 @@ const FrostCounterplay=(()=>{
   }
   function read(g,e,aim,hot){
     if(!e||e.hp<=0||g.town||g.result||g.practice||g.intro>.02)return null;
+    if (e.chainbearer) {
+      if (e.opening > 0) return bar(e.turned ? "回击 · 破绽" : "破绽", "counter", e.opening, e.turned ? 2 : 0.765);
+      const cue = Abbey.cue(g);
+      if (!cue) return null;
+      const { eta, span, a, clear, source } = cue;
+      if (clear) {
+        const text = a.stop ? a.stop.post.name + "盘拦锤" : a.kind === 1 ? "扫幅外" : "锤路外";
+        return bar(text, "clear", eta, span);
+      }
+      const guard = F.faces(g, source, aim());
+      const b = blade(g, e, eta, span, guard, hot);
+      if (b.tone === "danger") b.text = (guard ? (cue.leg.id === 3 ? "回锤　" : "链锤　") : "转身迎锤　") + time(eta);
+      return b;
+    }
     if(e.lookingGlass){
       const cue=Prism.cue(g);
       if(!cue)return null;

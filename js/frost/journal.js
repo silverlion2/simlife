@@ -64,7 +64,7 @@ const FrostJournal = (() => {
     "school",
   ];
   const names = [...counters, ...extra];
-  const bound = { crest: 3, zone: 8, mode: 10, result: 2, grip: 6, band: 5, crit: 1000, school: 3 };
+  const bound = { crest: 3, zone: 8, mode: 11, result: 2, grip: 6, band: 5, crit: 1000, school: 3 };
   const num = (n, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(n) && n >= 0 && n <= max;
   const size = (a, n) => Array.isArray(a) && a.length === n;
   const positive = (v) =>
@@ -411,7 +411,7 @@ const FrostJournal = (() => {
     const r = {
       ...b.start,
       zone: g.zone,
-      mode: g.prism ? 10 : g.boarding ? 9 : g.vigil ? 8 : g.caravan ? 7 : g.finale ? 6 : g.delve ? 5 : g.wreck ? 4 : g.siege ? 3 : g.leg ? 2 : g.trail ? 1 : 0,
+      mode: g.abbey ? 11 : g.prism ? 10 : g.boarding ? 9 : g.vigil ? 8 : g.caravan ? 7 : g.finale ? 6 : g.delve ? 5 : g.wreck ? 4 : g.siege ? 3 : g.leg ? 2 : g.trail ? 1 : 0,
       tier: g.leg?.depth ?? g.rank,
       result: win ? 1 : g.delve?.left ? 2 : 0,
       ms: b.frames.at(-1)[0],
@@ -435,6 +435,10 @@ const FrostJournal = (() => {
       guard: guardRecord(g),
       ...(g.trail ? { survey: log.receipt(g) } : {}),
       ...(g.siege ? { wall: wallRecord(g.siege) } : {}),
+      ...(g.abbey ? { abbey: [
+        g.abbey.board, g.abbey.mask, g.abbey.order.length ? g.abbey.order[0] + 1 : 0,
+        positive(g.abbey.parries), g.abbey.deflected, positive(g.abbey.tumbles), positive(g.abbey.hits),
+      ] } : {}),
       ...(g.prism ? {prism:[g.prism.copies,g.prism.returned,g.prism.missed,
         g.prism.parries,g.prism.turnedDamage,g.prism.mask].map(positive)} : {}),
       ...(g.boarding ? {deck:[g.boarding.parries,g.boarding.crossfire,g.boarding.snags,
@@ -470,12 +474,19 @@ const FrostJournal = (() => {
       Object.keys(r).length !==
         names.length +
           4 +
-          ["padding", "edging", "guard", "pact", "wall", "arrows", "night", "deck", "prism", "survey"].filter((key) => r[key] !== undefined)
+          ["padding", "edging", "guard", "pact", "wall", "arrows", "night", "deck", "prism", "survey", "abbey"].filter((key) => r[key] !== undefined)
             .length ||
       (r.guard !== undefined && (!validGuard(r) || (r.mode === 3) !== (r.wall !== undefined))) ||
       (r.pact !== undefined && (!r.guard || !validPact(r.pact, r))) ||
       (r.arrows !== undefined && (!r.guard || !validArrows(r))) ||
       (r.wall !== undefined && (!r.guard || !validWall(r.wall))) ||
+      ((r.abbey !== undefined) !== (r.mode === 11)) ||
+      (r.abbey !== undefined && (!size(r.abbey, 7) || !r.abbey.every((n) => num(n)) ||
+        r.abbey[0] > 3 || r.abbey[1] > 7 || r.abbey[2] > 3 ||
+        (!!r.abbey[1] !== !!r.abbey[2]) ||
+        (r.abbey[1] && !(r.abbey[1] & (1 << (r.abbey[2] - 1)))) ||
+        r.abbey[3] > r.parries || r.abbey[4] > r.abbey[3] ||
+        r.abbey[4] > [1, 2, 4].filter((b) => b & r.abbey[1]).length)) ||
       ((r.prism!==undefined)!==(r.mode===10)) ||
       (r.prism!==undefined&&(!size(r.prism,6)||!r.prism.every(n=>num(n))||
         r.prism[1]+r.prism[2]>r.prism[0]||r.prism[3]>r.parries||r.prism[5]>7||
@@ -507,13 +518,14 @@ const FrostJournal = (() => {
     )
       return false;
     if (
-      r.zone > [4, 2, 4, 5, 6, 2, 7, 2, 8, 2, 2][r.mode] ||
+      r.zone > [4, 2, 4, 5, 6, 2, 7, 2, 8, 2, 2, 2][r.mode] ||
       (r.mode === 3 && r.zone !== 5) ||
       (r.mode === 4 && r.zone !== 6) ||
       (r.mode === 6 && (r.zone !== 7 || r.tier > 3)) ||
       (r.mode === 7 && r.tier > 3) ||
       (r.mode === 8 && (r.tier > 3 || r.zone !== 8)) ||
       ((r.mode === 9 || r.mode === 10) && (r.tier > 3 || r.zone !== 2)) ||
+      (r.mode === 11 && r.tier !== r.zone + 1) ||
       (r.result === 2 && r.mode !== 5)
     )
       return false;

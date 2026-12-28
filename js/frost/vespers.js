@@ -30,6 +30,7 @@ Art.vespers = (() => {
     !g.town &&
     g.zone >= 0 &&
     g.zone <= 2 &&
+    !g.abbey &&
     !g.prism &&
     !g.practice &&
     !g.trail &&

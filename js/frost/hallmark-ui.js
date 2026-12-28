@@ -45,6 +45,7 @@ const FrostHallmarkUI = (() => {
   }
   function boss(g, zone) {
     if (g.zone === zone) {
+      if (g.abbey) return FrostAbbey.boss;
       if (g.prism) return FrostPrism.boss;
       if (g.boarding) return FrostBoarding.names[0];
       if (g.caravan) return FrostRoadborn.names[zone];

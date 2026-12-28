@@ -109,6 +109,7 @@ const FrostChase = (() => {
   // boom throughout the bout so the landing and the counter share a view.
   const forge = { radius: 1.863, centre: 2.537, width: 1.19, height: 5.51, pull: 1.748 };
   function framing(g, e) {
+    if (e?.chainbearer) return { radius: 1.326, centre: 1.602, width: 1.34, height: 3.44, pull: 1.062 };
     if (e?.lookingGlass) return { radius: 1.213, centre: 1.396, width: 1.23, height: 2.86, pull: 0.931 };
     if (e?.boarder != null) return officers[e.boarder] ?? null;
     if (e?.knell) return { radius: 1.121, centre: 1.394, width: 1.24, height: 2.941, pull: 0.994 };
@@ -123,6 +124,7 @@ const FrostChase = (() => {
       !g.delve &&
       !g.vigil &&
       !g.boarding &&
+      !g.abbey &&
       !g.prism &&
       !g.siege &&
       !g.wreck &&
@@ -370,6 +372,9 @@ const FrostChase = (() => {
       for (const p of deck.posts)
         bodies.push({ x: p.x - origin.x, z: p.z - origin.z, w: p.r + (p.i > 2 ? 0.26 : 0), h: p.height });
       for (const p of foreground) bodies.push({ x: p.x - origin.x, z: p.z - origin.z, w: p.w, h: p.h });
+    }
+    for (const p of g.abbey?.posts || []) {
+      if (!p.broken) bodies.push({ x: p.x - origin.x, z: p.z - origin.z, w: 0.766, h: 1.54 });
     }
     for (const a of g.prism?.stations || [])
       bodies.push({ x: a.x - origin.x, z: a.z - origin.z, w: 0.399, h: 1.85 });

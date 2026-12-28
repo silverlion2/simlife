@@ -4,6 +4,7 @@
 const FrostThreshold = (() => {
   const F = typeof module !== "undefined" ? require("./model") : Frost;
   const K = typeof module !== "undefined" ? require("./kindling") : FrostKindling;
+  const Abbey = typeof module !== "undefined" ? require("./abbey") : FrostAbbey;
   const R = typeof module !== "undefined" ? require("./prism") : FrostPrism;
   const tips = [
     "双斧绕身时先横移。斧刃落下的一刻举盾，能把进攻变成反击。",
@@ -35,6 +36,10 @@ const FrostThreshold = (() => {
           : q?.[1] || "打开守灯人手记，看看港里还需要什么。",
       ];
     }
+    if (g.abbey) return [
+      "sea", Abbey.title + "　·　" + g.abbey.q.name, Abbey.boss,
+      "把绞盘留在你和锤头之间。先撞断哪一座，就拿那里的装备。锤头回拉时记得再躲一次。",
+    ];
     if(g.prism) return ["mirror", R.title+"　·　"+R.tiers[g.rank-1], "背灯人", "击中对手会留下倒影。带它走到船灯下面，白圈锁定后便可离开。按 M 暂停看地图。"];
     if (g.practice)
       return ["home", "演武场", "先练一招", "在木桩上试出兵器的发力距离。换一把，再听听碰撞的声音。"];

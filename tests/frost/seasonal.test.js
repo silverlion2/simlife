@@ -133,6 +133,7 @@ function softwareHarbor() {
     FrostWatch: require("../../js/frost/watch"),
     FrostCompany: require("../../js/frost/company"),
     FrostKnell: require("../../js/frost/knell"),
+    FrostTidewheel: require("../../js/frost/tidewheel"),
     FrostTideworks: require("../../js/frost/tideworks"),
     FrostPostroad: require("../../js/frost/postroad"),
     FrostSeaway: require("../../js/frost/seaway"),
@@ -140,7 +141,7 @@ function softwareHarbor() {
     ImageData: class {},
     devicePixelRatio: 1,
   });
-  for (const name of ["lockspan", "posthouse", "picket", "carillon", "crosswind", "vespers", "view"]) {
+  for (const name of ["lockspan", "posthouse", "picket", "carillon", "tidewheel-art", "crosswind", "vespers", "view"]) {
     const file = path.resolve(__dirname, "../../js/frost", name + ".js");
     vm.runInContext(fs.readFileSync(file, "utf8"), scope, { filename: file });
   }

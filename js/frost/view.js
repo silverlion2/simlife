@@ -295,6 +295,7 @@ const FrostView = (() => {
         this.harborlife = null;
         this.seasonal = null;
         this.carillon = null;
+        this.tidewheel = null;
         this.tribute = null;
 
         this.sun.shadow.dispose();
@@ -692,6 +693,7 @@ const FrostView = (() => {
         Art.posthouse.stamp(s) +
         Art.seasonal.stamp(s) +
         Art.carillon.stamp(s) +
+        Art.tidewheel.stamp(s) +
         (fleet ? "/fleet/" + fleet.proa + "/" + fleet.lamp : "");
       return fleet;
     }
@@ -708,7 +710,10 @@ const FrostView = (() => {
     }
     refreshCity() {
       Art.tributes.install(this);
-      if (Art.carillon.changed(this) || Art.seasonal.changed(this) || Art.posthouse.changed(this)) return this.city();
+      if (
+        Art.carillon.changed(this) || Art.tidewheel.changed(this) ||
+        Art.seasonal.changed(this) || Art.posthouse.changed(this)
+      ) return this.city();
       if (this.civicSignature !== FrostCivic.streets(this.game.s)) return this.city();
       if (this.people?.userData.refresh()) {
         this.stampCrowd();
@@ -755,6 +760,7 @@ const FrostView = (() => {
       this.gl.shadowMap.needsUpdate = true;
       Art.seasonal.install(this);
       Art.carillon.install(this);
+      Art.tidewheel.install(this);
       const previousPeople = this.people;
       if (this.traffic) release(this.traffic);
       if (this.machines) release(this.machines);
@@ -2813,6 +2819,7 @@ const FrostView = (() => {
         Art.harborlife.update(this, t);
         Art.seasonal.advance(this, t);
         Art.carillon.advance(this, t);
+        Art.tidewheel.advance(this, t);
         Art.tributes.draw(this,t);
         this.portLights?.userData.animate?.(t,this.lampScale);
         if (this.flagCode && (!this.software || this.needsBackdrop))

@@ -9,7 +9,7 @@ const FrostFormation = (() => {
   const wrap = (r) => atan2(sin(r), cos(r));
   const pace = [2.162, 1.984, 2.322];
   const pivot = [4.558, 3.723, 4.996];
-  const allowed = (g) => g.zone < 3 && !g.prism && !g.boarding && !g.delve && !g.siege && !g.wreck && !g.practice && !g.town;
+  const allowed = (g) => g.zone < 3 && !g.abbey && !g.prism && !g.boarding && !g.delve && !g.siege && !g.wreck && !g.practice && !g.town;
   const human = (e) => !e.raider && !e.creature && e.kind < 2 && e.hp > 0 && !e.anchor;
   function create(i) {
     return {

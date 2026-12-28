@@ -440,6 +440,10 @@
       case "omen":
         roar(p.shape);
         break;
+      case "wheelAid":
+        say(p.text, 1800);
+        note(497, 822, 0.18, "sine", 0.03);
+        break;
       case "ward":
         note(497, 822, 0.19, "sine", 0.025);
         break;
@@ -1993,6 +1997,12 @@
       buildMode(false);
       return show("trade", p.merchant);
     }
+    if (p.wheel) {
+      clearInput();
+      guild.tab = 6;
+      guild.wheel = s.civic.wheel?.active ?? 0;
+      return show("civic");
+    }
     if (p.posthouse) {
       clearInput();
       buildMode(false);
@@ -2559,6 +2569,16 @@
       if (FrostWayside.change(s, n, $("#partyStage"))) save();
       return;
     }
+    if (screen === "civic" && cmd === "visitWheel" && game.town && !view.south && s.civic.wheel) {
+      if (view.stroll) close();
+      else {
+        buildMode(true);
+        street.start(view);
+      }
+      street.inspectWheel(view);
+      last = performance.now();
+      return;
+    }
     if (screen === "camp" && cmd === "campPicket") {
       if (!game.town || view.south || !FrostCompany.line(s).includes(camp.id)) return;
       const walking = !!view.stroll;
@@ -2938,7 +2958,8 @@
           (n !== 0 && (wardrobe.recipe === 3 || wardrobe.recipe === 7)) ||
           (n !== 3 && wardrobe.recipe === 4) ||
           (n !== 1 && wardrobe.recipe === 5) ||
-          (n !== 9 && wardrobe.recipe === 6)
+          (n !== 9 && wardrobe.recipe === 6) ||
+          (n !== 6 && wardrobe.recipe === 8)
         ) {
           wardrobe.recipe = 0;
           wardrobe.focus = false;
@@ -3037,6 +3058,17 @@
         wardrobe.rimTest = n;
         wardrobe.rimAim = null;
         break;
+      case "springHold":
+        if (screen !== "bag" || tab !== 3 || wardrobe.recipe !== 8 || !wardrobe.focus) return;
+        wardrobe.springHold = !wardrobe.springHold;
+        break;
+      case "springTest":
+        if (screen !== "bag" || tab !== 3 || wardrobe.recipe !== 8 || !Number.isInteger(n) || n < 0 || n > 2)
+          return;
+        wardrobe.springTest = n;
+        display();
+        FrostMainspringUI.test(view, wardrobe);
+        return;
       case "padTest":
         if (screen !== "bag" || tab !== 3 || wardrobe.recipe !== 5 || !A.lining.moves[n]) return;
         wardrobe.pressTest = n;
@@ -3077,7 +3109,8 @@
         wardrobe.floor = n;
         break;
       case "recipe":
-        if (screen !== "bag" || tab !== 3 || !Number.isInteger(n) || n < 0 || n > 7) return;
+        if (screen !== "bag" || tab !== 3 || !Number.isInteger(n) || n < 0 || n > 8) return;
+        if (n === 8) wardrobe.slot = 6;
         if (n === 6) {
           wardrobe.slot = 9;
           wardrobe.rimAim = null;
@@ -3118,6 +3151,7 @@
           return;
         wardrobe.operation = { act: "head", n };
         break;
+      case "spring":
       case "edging":
       case "lining":
       case "sole":
@@ -3130,10 +3164,11 @@
         if (
           screen !== "bag" ||
           tab !== 3 ||
-          (!game.town && cmd !== "weight" && cmd !== "sole" && cmd !== "lining" && cmd !== "edging")
+          (!game.town && !["weight", "sole", "lining", "edging", "spring"].includes(cmd))
         )
           return;
         if (wardrobe.recipe === 7) return;
+        if ((cmd === "spring") !== (wardrobe.recipe === 8)) return;
         if ((cmd === "edging") !== (wardrobe.recipe === 6)) return;
         if ((cmd === "lining") !== (wardrobe.recipe === 5)) return;
         if ((cmd === "sole") !== (wardrobe.recipe === 4)) return;
@@ -3681,6 +3716,9 @@
       "sole",
       "lining",
       "edging",
+      "spring",
+      "springTest",
+      "springHold",
       "head",
       "recipe",
       "bore",

@@ -139,6 +139,7 @@ const FrostPhysics = (() => {
   ];
   function profile(g, u) {
     if (u === g.h) return knight;
+    if (u.chainbearer) return [0.64, 3.123, 1.586, 1.991, 0.597];
     if (u.lookingGlass) return [0.611, 2.67, 1.426, 1.772, 0.542];
     if (u.mooring != null) return stay;
     if (u.boarder != null) return (typeof module !== "undefined" ? require("./boarding-course") : FrostBoardPath).officers[u.boarder];
