@@ -124,7 +124,7 @@ const FrostQuayside = (() => {
   }
   function bookends(d) {
     const count = B.challenges.filter((a) => d.b.achieved & ~d.b.claim & (1 << a.id)).length;
-    return `<div class="sq-bookends">${btn("goods", sigil("store") + "仓库")}${btn("awards", sigil("crest") + "契约" + (count ? marks(count) : ""))}</div>`;
+    return `<div class="sq-bookends">${btn("goods", "仓库 " + key("O"), "", "共用仓库、今夜粮票与人手")}${btn("awards", sigil("crest") + "契约" + (count ? marks(count) : ""))}</div>`;
   }
   const levelText = (t) =>
     t.k === 1 ? B.population(t) + " 位居民" : "等级 " + t.l + " / " + B.types[t.k].top;
@@ -140,6 +140,7 @@ const FrostQuayside = (() => {
   }
   function fortInfo(d) {
     const fort = d.net.fort;
+    const locked = FrostBastion.requirement(d.view.game.s, 1);
     const first = fort?.parts.find((t) => fort.source[t.at] < 0);
     const status = first ? btn("locate:" + first.at,  B.address(first.at) + " " +
       B.rankName(first) + " 缺补给　›", "wide short") : "";
@@ -148,7 +149,9 @@ const FrostQuayside = (() => {
       caption("先从桥头 I1 铺路。在路上架城门，从门边拖出城墙，墙边建烽塔。") +
       btn("place:0", "铺街道　›", "wide") +
       batteries(d) + caption("墙加耐久，塔增器械威力与修补。断开补给，烽火熄灭。", "muted") +
-      btn("map:fort", sigil("layer") + "查看城防分区", "wide");
+      btn("bastion", "查看三闸布防　" + key("F4"), "wide") +
+      (locked ? caption("出战需" + locked, "gold") : "") +
+      (d.layer === "fort" ? "" : btn("map:fort", sigil("layer") + "查看城防分区", "wide"));
   }
   function summary(d) {
     if (d.tab === 4 || d.layer === "fort") return fortInfo(d);
@@ -175,12 +178,14 @@ const FrostQuayside = (() => {
     else if (n.pop > occupants(d))
       note = caption("今晚预计迁入 " + (n.pop - occupants(d)) + " 名居民。", "good");
     else note = caption("点击建筑查阅住户需求、配送路线和升级方案。", "muted");
-    const data = c.south?.last;
+    const data = c.south?.last, forecastAid = d.ticket.army.aid;
+    const paid = c.edict?.last?.day === data?.tick ? c.edict?.last?.aid || 0 : 0;
     const forecast =
       title("入夜预报", d.q.changed ? "图纸试算" : "已含远征补给") +
       stat("人口", occupants(d) + " → " + n.pop) +
       stat("有水有餐", n.served + " / " + work.homes.length + " 户") +
-      stat("南堤税金", "+" + n.coin + " 金币", "good") +
+      stat("南堤实收", "+" + (n.coin - forecastAid) + " 金币", "good") +
+      (forecastAid ? stat("其中已扣军饷", forecastAid + " 金币", "gold") : "") +
       stat("巡防到户", n.watched + " 户") +
       stat("麦收 · 烤制", n.harvest + " 袋 · " + n.bread + " 份");
     return `<div class="sq-titleline"><strong>${d.q.changed ? "待建方案" : "南堤总览"}</strong><small>${work.stages.length} 栋 · ${d.net.roads.length} 街</small></div>
@@ -188,7 +193,8 @@ const FrostQuayside = (() => {
     ${
       data?.tick
         ? `<div class="sq-ledger">${title("上夜实收", "第 " + data.tick + " 日")}
-      ${stat("送餐 · 税金", data.used + " 份 · " + data.coin + " 金币")}
+      ${stat("送餐 · 实收", data.used + " 份 · " + (data.coin - paid) + " 金币")}
+      ${paid ? stat("其中已扣军饷", paid + " 金币", "gold") : ""}
       ${data.extinguished ? stat("扑灭火情", data.extinguished + " 处") : ""}
       ${data.launch ? stat("交付船舶", data.launch + " 艘") : ""}</div>`
         : ""
@@ -463,10 +469,52 @@ const FrostQuayside = (() => {
       ["Tab · G · X", "图层 · 网格 · 遮挡处理"],
       ["L · H · F", "光照 · 隐藏界面 · 原图"],
       ["J · 到街上", "选中楼房后从临街侧步行巡城"],
+      ["O · 仓库", "看粮票、军饷与派工，核对七日库存"],
+      ["F4 · 三闸", "查看城防与布置器械"],
       ["Enter · F6", "确认施工 · 离开南堤"],
     ]
       .map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`)
       .join("")}</dl></section></div>`;
+  function ticket(d) {
+    const { old, army, south, half } = d.ticket, w = d.work;
+    const remaining = half ? "柜台留有半份" + (half === 1 ? "面包" : "鱼") + "，下次先分。" : "";
+    const row = (label, r, need, tax) => `<tr><td>${label}</td><td>${r.bread}</td><td>${r.fish}</td>
+      <td class="${r.bread + r.fish < need ? "short" : "good"}">${r.bread + r.fish} / ${need}</td><td>${signed(tax)}</td></tr>`;
+    const homes = row("老城", old, old.need, old.tax), quay = row("南堤", south, south.need, south.tax);
+    const guards = row("闸卫", army, army.need, -army.wage);
+    const joint = army.joint && army.bridge;
+    const notice = old.cut ? "老城有 " + old.cut + " 户缺水或无人送餐。南堤井亭和街市只服务本区。" :
+      old.short ? old.short + " 户老城住户缺粮。查看余粮或安排小队运鱼。" :
+      w.vacancies ? "有 " + w.vacancies + " 个岗位缺人。调整优先级，或让更多住户安家。" :
+      south.bread + south.fish < south.need ? "南堤缺餐。查看街市的配送范围和仓库预留。" :
+      "南堤每户用一份口粮。老城居民依照治城令领粮。";
+    const fund = joint ? "两岸合饷 · 南堤代付 " + army.aid + " / " + army.grant + " 金" :
+      army.joint ? "城门未通桥头 · 今夜仍由老城发饷" : "老城独支军饷";
+    const policy = joint ? "两岸住户先领粮。南堤仅用当晚住户税补军饷，交船款除外。" :
+      army.joint ? "按 5 选城防，在通往 I1 的路上架门，让南堤分担军饷。" :
+      "签发两岸合饷并打通城门后，南堤可用住户税补足军饷。";
+    const gap = !army.call || army.call === army.duty ? "" :
+      army.call > army.hands ? "留足老城底班后人手不足。" :
+      army.reserve < army.need ? "军粮不足，每两名闸卫需一份粮。" :
+      old.tax + army.grant < army.need ? "当夜税款不足，每两名闸卫需一金。" :
+      "每晚用一匹布训练一名新卫。";
+    return `<section class="sq-ticket">
+      ${title("今夜粮票", d.q.changed ? "图纸试算" : "预计发放")}
+      <table><thead><tr><th>分发</th><th>面包</th><th>鱼</th><th>领粮 / 所需</th><th>税饷</th></tr></thead>
+        <tbody>${homes}${joint ? quay + guards : guards + quay}</tbody></table>
+      ${caption(notice + remaining, old.cut || old.short ? "short" : "")}
+      <div class="sq-picks">
+        ${btn("ward", "老城四季推演　›", "", "在老城规划供水与送餐")}
+        ${d.view.game.s.civic.open || d.q.changed ? btn("edict", "治城令　›", "", "调整征调与军饷") : ""}
+      </div>
+      ${title(fund)}
+      ${caption(policy, army.joint && !joint ? "short" : "muted")}
+      ${title("南堤派工", (w.workers - w.left) + " / " + w.workers + " 人")}
+      ${stat("常工 " + w.regulars + "　住户帮工 " + w.residents, "老城支援 " + w.spare)}
+      ${stat("老城征调 " + army.hands + " 人　已训 " + army.trained, "当值 " + army.duty + " / " + army.call + " 人", army.duty < army.call ? "short" : "")}
+      ${caption(gap || "老城留足底班、征卫和加班人手，余下的支援南堤。", gap ? "short" : "muted")}
+    </section>`;
+  }
   function goods(d) {
     const s = d.view.game.s,
       c = s.civic,
@@ -483,7 +531,7 @@ const FrostQuayside = (() => {
       ${title("老城储备", b ? "立即生效" : "首次施工后可调整")}
       ${choices("rule", B.rules, d.b.rules, !b)}
       <p>老城居民先用货物。预留比例保护剩余库存，南堤当日新产出可直接使用。</p>
-      ${caption((s.paused ? "小队恢复后，" : "") + (s.company.itinerary ? "按现有路书" : "按当前路线") + "和图纸试算，不含手动交易。七日后南堤预计 " + week.south.last.pop + " 人，累计交船 " + week.south.ships + " 艘。", "good")}
+      ${caption((s.paused ? "小队恢复后，" : "") + (s.company.itinerary ? "按路书" : "按路线") + "和图纸推演，不含手动交易。七日后 " + week.south.last.pop + " 人，交船共 " + week.south.ships + " 艘。", "good")}
       ${!c.open ? caption("首次施工开市，赠货仅一次，不计入产量。", "muted") : ""}
       ${btn("office", "前往老城城政厅　›", "wide")}`;
   }
@@ -560,6 +608,7 @@ const FrostQuayside = (() => {
             ),
           )}
           ${stat("实际支出", moneyList(d, q.payment))}
+          ${stat("入夜人口 · 南堤实收", d.future.south.last.pop + " 人 · " + (d.future.south.last.coin - d.ticket.army.aid) + " 金币", "good")}
           ${d.net.fort || c.south?.tiles.some(F.fort) ? batteries(d) : ""}
           ${d.net.fort && d.net.fort.live < d.net.fort.parts.length ? caption("有 " + (d.net.fort.parts.length - d.net.fort.live) + " 处城防缺补给，接通后才生效。", "short") : ""}
           ${q.capped ? caption("回收材料先用于本次施工。仓库放不下的部分已从回收量中扣除。", "short") : ""}
@@ -590,6 +639,8 @@ const FrostQuayside = (() => {
       default:
         return "";
     }
+    if (d.dialog === "goods" || d.dialog === "confirm")
+      text = `<div class="sq-settlement"><section class="sq-books">${text}</section>${ticket(d)}</div>`;
     return `<div class="sq-cardbox" role="dialog" aria-modal="true" aria-label="${heading}" data-name="${d.dialog}">
       <header><strong>${heading}</strong>${action("dismiss", "cross", "关闭 (Esc)")}</header>
       <main>${text}</main>${buttons ? `<footer>${buttons}</footer>` : ""}</div>`;

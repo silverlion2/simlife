@@ -668,8 +668,9 @@ const FrostBorough = (() => {
     }));
     const by = new Map(stages.map((l) => [l.at, l]));
     const homes = stages.filter((l) => l.t.k === 1);
-    const workers =
-      7 + spare + homes.reduce((n, h) => n + (h.linked && !danger(h.t) ? population(h.t) / 2 : 0), 0);
+    const regulars = 7;
+    const residents = homes.reduce((n, h) => n + (h.linked && !danger(h.t) ? population(h.t) / 2 : 0), 0);
+    const workers = regulars + spare + residents;
     let left = workers,
       vacancies = 0;
     const order = [1, 10, 7, 2, 3, 4, 5, 6, 8, 9, 13, 11, 12, 15, 14];
@@ -731,7 +732,7 @@ const FrostBorough = (() => {
         else if (t.open) home.score--;
       }
     }
-    return { stages, by, homes, workers, vacancies, left, walks };
+    return { stages, by, homes, workers, regulars, residents, spare, vacancies, left, walks };
   }
   const provisions = ["小麦", "面包", "亚麻", "布匹", "黏土", "陶器", "鲜鱼", "香料"];
   // Old city households have already been supplied. A reserve is drawn

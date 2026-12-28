@@ -5,6 +5,12 @@ const F = require("../../js/frost/model");
 const B = require("../../js/frost/borough");
 const C = require("../../js/frost/civic");
 const W = require("../../js/frost/bastion");
+const O = require("../../js/frost/ordinance");
+const fs = require("node:fs"), vm = require("node:vm");
+const ticket = vm.runInNewContext(
+  fs.readFileSync(require.resolve("../../js/frost/south"), "utf8") + "\nFrostSouth.ticket",
+  { FrostBorough: B, FrostCivic: C, FrostQuayside: {}, Art: { survey: {} } },
+);
 const { metropolis } = require("./metropolis");
 const { wall, gate, tower, trace } = B.curtain;
 const at = B.index;
@@ -43,6 +49,55 @@ test("a level one treasury buys a wall, gatehouse, paired signal towers and two 
   assert.equal(outlook.next.civic.south.last.served, 2);
   assert.equal(outlook.next.civic.south.last.pop, 4);
   assert(!b.ticks);
+});
+
+test("a first-day pay slip separates two wards, spare labour and actual gate payroll", () => {
+  const g = fresh(), s = g.s;
+  build(g, B.settlement());
+  const forecast = C.outlook(s, F.route(s)), work = forecast.result.ledger.south;
+  const first = structuredClone(ticket(forecast));
+  assert.deepEqual(first.old, { need: 1, bread: 0, fish: 0, cut: 1, short: 1, tax: 0 });
+  assert.deepEqual(first.south, { need: 2, bread: 2, fish: 0, tax: 4 });
+  assert.deepEqual([work.workers, work.regulars, work.residents, work.spare], [13, 7, 0, 6]);
+  const before = structuredClone(s);
+  const decree = C.edictQuote(g, { ...O.policy(s), watch: 2, joint: 1 });
+  const trial = ticket(decree.prediction), a = trial.army;
+  assert(a.joint && !a.bridge);
+  assert.deepEqual([a.hands, a.need, a.duty, a.aid, a.grant, a.wage], [2, 1, 0, 0, 0, 0]);
+  assert.equal(decree.prediction.result.ledger.south.spare, 4);
+  assert(a.reserve > 0);
+  assert.deepEqual(s, before);
+  assert(C.edictApply(g, decree.ticket));
+  build(g, [place(8, 1, gate)]);
+  const next = C.outlook(s, F.route(s)), paid = ticket(next);
+  const r = paid.army;
+  assert(r.joint && r.bridge);
+  assert.deepEqual([r.hands, r.trained, r.duty, r.wage, r.aid, r.grant], [2, 1, 1, 1, 1, 4]);
+  assert.equal(paid.south.tax + paid.old.tax - r.wage, next.result.ledger.out.tax);
+  assert.equal(paid.south.bread + r.bread, 3);
+  assert.equal(O.muster(s), 0);
+  const fallback = ticket(C.edictQuote(g, { ...O.policy(s), joint: 0 }).prediction);
+  assert(!fallback.army.joint && !fallback.army.duty);
+  C.advance(s, F.route(s), C.pace);
+  assert.deepEqual(s.civic.edict.last, next.next.civic.edict.last);
+  assert.equal(O.muster(s), 1);
+  assert.deepEqual(reload(s), s);
+});
+
+test("a half-ration slip counts what residents eat, even when the store releases a whole item", () => {
+  const g = fresh(), s = g.s;
+  assert(g.relocate(3, 4));
+  build(g, B.settlement());
+  for (const menu of [0, 1]) {
+    const q = C.edictQuote(g, { ...O.policy(s), ration: 0, menu });
+    const slip = ticket(q.prediction);
+    assert.equal(slip.half, menu + 1);
+    assert.equal(slip.old.need, 0.5);
+    assert.equal(slip.old.bread + slip.old.fish, 0.5);
+    assert.equal(q.next.civil[menu], 1);
+    assert.equal(slip.south.bread, 2);
+    assert.equal(slip.old.cut + slip.old.short, 0);
+  }
 });
 
 test("adding or lifting a gate keeps the paving, four exits, road grade and the original bridge", () => {

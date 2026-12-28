@@ -12,6 +12,39 @@ const FrostSouth = (() => {
     return s.stock.join("/") + "/" + s.civic.tick + "/" + Number(s.paused);
   }
   const cost = (q) => q.payment;
+  // The counter can split the last portion. Household ledgers record the
+  // half actually eaten while the warehouse lists whole loaves taken down.
+  // Never infer meals or wages from a net stock change after commerce.
+  function ticket(forecast) {
+    const ledger = forecast.result.ledger, town = forecast.next.civic;
+    const work = ledger.south, night = town.south.last, r = town.edict?.last;
+    const old = { need: 0, bread: 0, fish: 0, cut: 0, short: 0, tax: 0 };
+    for (const home of ledger.ledgers) {
+      old.bread += home.bread;
+      old.fish += home.fish;
+      old.need += home.need;
+      old.tax += home.tax;
+      if (home.food < home.need) old.short++;
+      if (home.missing.includes("供水") || home.missing.includes("配送")) old.cut++;
+    }
+    // Demand is for all hands called up tonight. Training, a shortage
+    // of cloth, pay or rations can leave some of those hands off duty.
+    const army = {
+      bread: r?.army[0] || 0, fish: r?.army[1] || 0, call: r?.watch || 0,
+      duty: r?.duty || 0, wage: r?.wage || 0, hands: r?.hands || 0,
+      need: Math.ceil((r?.hands || 0) / 2), trained: r?.trained || 0, reserve: r?.reserve || 0,
+      joint: !!r?.joint, bridge: !!r?.bridge, grant: r?.grant || 0, aid: r?.aid || 0,
+    };
+    const south = { need: work.homes.length, bread: 0, fish: 0, tax: 0 };
+    for (const l of work.homes) {
+      if (l.meal === 1) south.bread++;
+      if (l.meal === 6) south.fish++;
+      south.tax += l.levy;
+    }
+    // Ship launches are also credited to night.coin, but cannot fund a watch.
+    south.tax = Math.min(south.tax, night.coin);
+    return { old, army, south, half: r?.half || 0 };
+  }
   function inspect(d) {
     const s = d.view.game.s,
       c = s.civic;
@@ -28,6 +61,7 @@ const FrostSouth = (() => {
     };
     const route = Frost.route(s);
     const forecast = C.outlook(model, route);
+    d.ticket = ticket(forecast);
     d.work = forecast.result.ledger.south;
     if (d.dispatch) d.dispatch = Art.procession.trace(d.work, d.dispatch);
     d.future = forecast.next.civic;
@@ -85,7 +119,7 @@ const FrostSouth = (() => {
     d.dialog = name;
     d.hover = -1;
     d.preview = null;
-    if (name === "goods") inspect(d);
+    if (name === "goods" || name === "confirm") inspect(d);
     if (name === "confirm") d.estimate = d.q;
     ui.render(d);
   }
@@ -367,6 +401,12 @@ const FrostSouth = (() => {
         return requestExit(d, "walk");
       case "office":
         return requestExit(d, "civic");
+      case "edict":
+        return requestExit(d, "edict");
+      case "ward":
+        return requestExit(d, "ward");
+      case "bastion":
+        return requestExit(d, "bastion");
       case "dismiss":
         d.destination = "";
         return dialog(d, "");
@@ -552,6 +592,7 @@ const FrostSouth = (() => {
     }
     const commands = {
       F6: "exit",
+      F4: "bastion",
       KeyJ: "walk",
       Escape: "back",
       F1: "help",
@@ -597,7 +638,7 @@ const FrostSouth = (() => {
     } else if (d.stockKey !== stockKey(s)) {
       d.stockKey = stockKey(s);
       d.q.afford = cost(d.q).every((n, i) => n <= s.stock[i]);
-      if (d.dialog === "goods") inspect(d);
+      if (d.dialog === "goods" || d.dialog === "confirm") inspect(d);
       // Current stock can cross the affordability threshold while the
       // cart count, road coverage and home assignments are unchanged.
       ui.render(d, d.dialog ? "" : "stock");
@@ -676,5 +717,5 @@ const FrostSouth = (() => {
       d.dirty = true;
     }
   }
-  return { start, stop, act, key, zoom, release, down, up, move, draw, capture };
+  return { start, stop, act, key, zoom, release, down, up, move, draw, capture, ticket };
 })();

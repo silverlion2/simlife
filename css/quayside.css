@@ -657,8 +657,28 @@
 .sq-cardbox[data-name="awards"] {
   width: min(648px, 88vw);
 }
-.sq-cardbox[data-name="goods"] {
-  width: min(536px, 88vw);
+.sq-cardbox:is([data-name="goods"], [data-name="confirm"]) {
+  width: min(900px, 93vw);
+}
+.sq-settlement {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.sq-books,
+.sq-ticket {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.sq-ticket {
+  padding-left: 20px;
+  border-left: 1px solid #b6a27169;
+}
+.sq-ticket h3:not(:first-child) {
+  border-top: 1px solid #b6a27145;
+  padding-top: 9px;
 }
 .sq-cardbox :where(header, footer) {
   display: flex;
@@ -873,12 +893,26 @@
   .sq-cardbox {
     max-height: calc(100vh - 28px);
   }
+  .sq-cardbox:is([data-name="goods"], [data-name="confirm"]) {
+    padding-block: 12px;
+  }
+  .sq-cardbox footer {
+    margin-top: 9px;
+  }
   .sq-cardbox main {
     margin-top: 9px;
     gap: 8px;
   }
   .sq-cardbox :is(th, td) {
     padding: 3px 5px;
+  }
+  .sq-books,
+  .sq-ticket,
+  .sq-report {
+    gap: 6px;
+  }
+  .sq-ticket h3:not(:first-child) {
+    padding-top: 5px;
   }
   .sq-awards > div {
     padding: 5px 0;

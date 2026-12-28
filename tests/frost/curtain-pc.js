@@ -86,7 +86,24 @@ async function run({ context, origin, key, open, ready, saved, check, shot, act 
           b.top < -1 || e.scrollWidth > e.clientWidth + 1);
       }).map((e) => [e.className, e.scrollWidth, e.clientWidth]));
     assert.deepEqual(bad, []);
+    const clipped = await p.locator(".sq-cardbox main,.sq-settlement,.sq-books,.sq-ticket,.sq-ticket td,.sq-ticket button").evaluateAll(
+      (els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => [e.className, e.innerText]));
+    assert.deepEqual(clipped, []);
     check();
+  };
+  const slip = async (name, joint) => {
+    await scene(name);
+    const ticket = await p.innerText(".sq-ticket");
+    assert.match(ticket, /老城有 1 户/);
+    assert.match(ticket, /常工 7/);
+    assert.match(ticket, joint ? /老城支援 4/ : /老城支援 6/);
+    assert.match(ticket, joint ? /南堤代付 1 \/ 4 金/ : /老城独支军饷/);
+    const rows = await p.locator(".sq-ticket tbody tr").evaluateAll(
+      (els) => els.map((e) => [...e.cells].map((cell) => cell.innerText)));
+    const quay = ["南堤", "2", "0", "2 / 2", "+4"];
+    const army = joint ? ["闸卫", "1", "0", "1 / 1", "-1"] : ["闸卫", "0", "0", "0 / 0", "0"];
+    assert.deepEqual(rows[0], ["老城", "0", "0", "0 / 1", "0"]);
+    assert.deepEqual(rows.slice(1), joint ? [quay, army] : [army, quay]);
   };
   await press("F6");
   await p.waitForFunction(() => !!window.plot);
@@ -111,7 +128,9 @@ async function run({ context, origin, key, open, ready, saved, check, shot, act 
     await ready(p);
     const old = await saved(p);
     assert.deepEqual(old.civic.south, s.civic.south);
-    await press("F4");
+    await press("F6");
+    await press("5");
+    await doIt("bastion");
     await p.waitForSelector(".wall-lanes", { timeout: 13000 });
     await scene("order");
     await p.evaluate(() => {
@@ -159,8 +178,12 @@ async function run({ context, origin, key, open, ready, saved, check, shot, act 
   await choose(9, 1);
   await press("5");
   await scene("plan");
+  assert.match(await p.innerText(".sq-scroll"), /议事厅二级并通关暮林/);
+  await press("F4");
+  assert.match(await p.innerText(".sq-cardbox"), /图纸尚未施工/);
+  await doIt("dismiss");
   await press("Enter");
-  await scene("estimate");
+  await slip("estimate", false);
   assert.equal((await saved(p)).civic.south, null);
   await doIt("build");
   const file = await saved(p), b = file.civic.south;
@@ -182,9 +205,29 @@ async function run({ context, origin, key, open, ready, saved, check, shot, act 
   await press("e");
   await p.waitForSelector("#southHud", { timeout: 15000 });
   await scene("detail");
-  console.log("PASS public construction, fortification quote, load and walk");
+  await press("o");
+  await slip("warehouse", false);
+  await doIt("edict");
+  await p.waitForSelector(".edict-sheet");
+  await act(p, "portEdictSet:4,2");
+  await act(p, "portEdictSet:5,1");
+  assert.equal((await saved(p)).civic.edict, null);
+  await act(p, "portEdictSign");
+  const charter = await saved(p);
+  assert.equal(charter.civic.edict.joint, 1);
+  assert.equal(charter.civic.edict.ready, 0);
+  assert.deepEqual(charter.civic.south, b);
+  await press("Escape");
+  await p.waitForSelector("#window", { state: "hidden" });
+  await press("F6");
+  await doIt("goods");
+  await slip("joint", true);
+  await doIt("ward");
+  await p.waitForSelector(".ward-desk");
+  assert.deepEqual((await saved(p)).civic, charter.civic);
+  console.log("PASS public construction, quote, walk, pay order and four-season planning");
 }
-if (require.main === module) desktop("curtain-" + width + (established ? "-city" : ""), run, { width, height, timeout: 70000 }).catch((e) => {
+if (require.main === module) desktop("curtain-" + width + (established ? "-city" : ""), run, { width, height, timeout: 95000 }).catch((e) => {
   console.error(e);
   process.exitCode = 1;
 });
