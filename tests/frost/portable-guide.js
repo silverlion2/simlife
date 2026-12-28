@@ -106,6 +106,15 @@ async function test() {
       assert(layout.every(Boolean), width + " " + layout);
       if (width <= 1366) await shot("opening-" + width);
     }
+    await page.locator(".quick a").filter({hasText:"查粮历"}).click();
+    const food = page.locator("section:target");
+    assert.match(await food.innerText(),/今晚谁能吃饱/);
+    await food.locator('a.picture[href="screenshots/supper-roll.webp"]').click();
+    const rollImage=page.locator("dialog img");
+    await rollImage.evaluate(img=>img.decode());
+    assert.equal(await rollImage.evaluate(img=>img.naturalWidth),1536);
+    await page.keyboard.press("Escape");
+    await page.goBack();
     await page.locator(".quick a").last().click();
     assert((await page.locator("section:target h2").innerText()).includes("保存进度"));
     await page.goBack();

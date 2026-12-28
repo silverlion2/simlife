@@ -27,6 +27,7 @@ test("every help topic resolves its own keys against this PC's current bindings"
     ["跟着粮车走"]
   );
   assert.match(H.find(rows, "常平仓 麦田")[0].body, /<kbd>Y<\/kbd>/);
+  assert.match(H.find(rows, "逐户粮历 过冬")[0].body, /<kbd>Home<\/kbd>/);
   assert.match(H.find(rows, "两岸同粮 半粮")[0].body, /双粮分两轮发/);
   assert.match(H.find(rows, "缺餐 街市")[0].body, /门牌.*<kbd>Y<\/kbd>/);
   assert.match(H.find(rows, "散货 贸易")[0].body, /每档每天前四船/);
