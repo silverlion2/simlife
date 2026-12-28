@@ -1,14 +1,45 @@
-# 烬誓 · 霜港　铁门之冬
+# 烬誓 · 霜港　南堤营造与黑帆劫粮
+
+**[下载 v2.2.0 电脑离线版 · 128 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.2.0.zip)**　·　[Windows 和 Linux](https://github.com/silverlion2/simlife/releases/tag/v2.2.0)　·　[建造与升级](#先盖一栋房子)　·　[守仓实录](https://raw.githubusercontent.com/silverlion2/simlife/54db32828fa8bf571367dae3366cd67e8f74d966/docs/screenshots/black-sails.mp4)
 
 三十天前，七艘船消失在雾里。今夜，霜港的守灯人回来了。
 
 一款供键盘和鼠标游玩的单人离线动作角色扮演游戏。亲自闯进 3D 秘境，让横版小队同时穿越森林、矿道和海峡。两边带回的材料在同一座港城里汇合。铸一把顺手的兵器，给街角的炉房接通石板路，最后出海寻找失踪的船队。
 
-[电脑下载](#电脑下载)　·　[看骑士转身 · 8 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/moonlit-knight.mp4)　·　[看 11 秒实机慢放](https://raw.githubusercontent.com/silverlion2/simlife/c3826e9ec50e2de65c28498af6a4d12ed6975913/docs/screenshots/blades-in-motion.mp4)　·　[新旧角色对比](#同一位骑士归港前后)　·　[电脑操作指南](docs/desktop-guide.md)　·　[存档与换设备](#存档与换设备)　·　[构建与验证](#构建与验证)
+[启动游戏](#电脑下载)　·　[看骑士转身 · 8 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/moonlit-knight.mp4)　·　[看 11 秒实机慢放](https://raw.githubusercontent.com/silverlion2/simlife/c3826e9ec50e2de65c28498af6a4d12ed6975913/docs/screenshots/blades-in-motion.mp4)　·　[新旧角色对比](#同一位骑士归港前后)　·　[电脑操作指南](docs/desktop-guide.md)　·　[存档与换设备](#存档与换设备)　·　[构建与验证](#构建与验证)
 
-![一级剑盾骑士在月光下的装备留影](docs/screenshots/watchman.webp)
+![霜港南堤雪地上五座不同屋型的临街宅邸](docs/screenshots/quay-manors.webp)
 
 ## 电脑下载
+
+**[下载 v2.2.0 电脑离线版 ZIP · 约 128 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.2.0.zip)**　[版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.2.0)
+
+完整解压，用支持 WebGL 2 的电脑版 Chrome 或 Edge 打开 `FrostHarbor.html`。请保留旁边的 `game` 文件夹。无需安装引擎，断网也能玩。
+
+| 独立客户端 | 下载与启动 |
+| --- | --- |
+| [Windows 10 / 11 x64，约 357 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.2.0/FrostHarbor-Windows-x64.zip) | 点 Download raw file，完整解压，双击 FrostHarbor 文件夹内的 FrostHarbor.exe |
+| [Linux x64，约 334 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.2.0/FrostHarbor-Linux-x64.tar.gz) | 点 Download raw file，解压后按 FrostHarbor/START-HERE.txt 操作 |
+
+两份独立客户端存放在 Git LFS，可[核对 SHA-256](https://github.com/silverlion2/simlife/blob/pc-native-v2.2.0/SHA256SUMS.txt)。如果大文件限流或仅下载到几百字节，请用上方的离线版，主线和存档相同。
+
+<details>
+<summary>在已有 Git LFS 的电脑上取回两份客户端</summary>
+
+```sh
+git clone --depth 1 --single-branch --branch pc-native-v2.2.0 https://github.com/silverlion2/simlife.git FrostHarbor-PC-220
+git -C FrostHarbor-PC-220 lfs install --local
+git -C FrostHarbor-PC-220 lfs pull
+```
+
+</details>
+
+独立客户端未签名。Linux 版已在隔离桌面验证启动和读档。Windows 版通过文件和架构校验，尚未在 Windows 实机运行。
+
+压缩包里附有[图文手册](docs/screenshots/granary-manual.webp) `FrostHarbor-Guide.html`。保留旁边的 `screenshots` 文件夹，双击手册，按 `/` 搜索「换电脑」「营造所」或「常平仓」。点图可放大，按左右方向键翻图，按 Esc 返回。
+
+<details>
+<summary>上一版归档下载 · v2.1.0</summary>
 
 **[下载 v2.1.0 电脑离线版 ZIP · 约 120 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.1.0.zip)**　[版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.1.0)
 
@@ -36,8 +67,10 @@ git -C FrostHarbor-PC-210 lfs pull
 
 压缩包里附有[图文手册](docs/screenshots/granary-manual.webp) `FrostHarbor-Guide.html`。保留旁边的 `screenshots` 文件夹，双击手册，按 `/` 搜索“换电脑”或“常平仓”。点图可放大，按左右方向键翻图，按 Esc 返回。
 
+</details>
+
 <details>
-<summary>上一版归档下载 · v2.0.0</summary>
+<summary>归航之夜归档下载 · v2.0.0</summary>
 
 **[下载 v2.0.0 电脑离线版 ZIP · 约 106 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.0.0.zip)**　[版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.0.0)
 
@@ -70,6 +103,32 @@ git -C FrostHarbor-PC-210 lfs pull
 
 进度保存在本机。换电脑前按 Esc → 存档管理 → 导出存档。把 JSON 文件复制到新电脑，在东码头右上角选「导入存档」。已经入城可以从「存档管理」选文件。详见[存档与换设备](#存档与换设备)。
 
+### 先盖一栋房子
+
+进港按 **F6**，选「试铺桥头聚落」，按两次 **Enter** 核价和施工。点选一栋民居按 **N** 打开营造所，改屋型、梁架、窗格、门廊和屋脊。按 **R** 转动正门，按 **Enter** 列入图纸。回到街区再按两次 **Enter** 核价和施工。选中建好的房屋按 **J** 到门前走走，按 **E** 回到这块地。
+
+想从空地开始，可以先按 **N** 自选铺装，从 I1 桥头拖出街道，沿街盖房。在庭院里铺出相连的水池，冬天结冰后可以走上去。
+
+| [挑门窗和屋瓦](docs/desktop-guide.md#南堤营造所) | [看扩建要花多少钱](docs/desktop-guide.md#建筑升级与定业) |
+| --- | --- |
+| ![营造所里预览临街民居和自选部件](docs/screenshots/quay-architect.webp) | ![核对工匠户与商户升级后的用工、税收和费用](docs/screenshots/quay-deeds.webp) |
+
+点选建筑按 **U**。小屋可以一路扩建为联排住宅、工坊宅院和行会府邸。工匠户多出人手，商户在送足水粮时多交税。工坊可选精作，服务设施可选巡街，两者都能选轮班来节省人手。**定业随建筑保留**，进图纸前可以逐级预览。只改外观免费。
+
+[四级府邸实测路线](docs/district-guide.md)　·　[五种屋型](docs/screenshots/quay-manors.webp)　·　[自选庭院](docs/screenshots/quay-courtyard.webp)　·　[街道铺装](docs/screenshots/quay-stones.webp)　·　[连池与公园](docs/screenshots/quay-parkway.webp)　·　[暮色中的海燕池](docs/screenshots/quay-fountain.webp)
+
+新档默认**安居模式**。编辑时暂缓入夜，小队照常运货。前十夜有开城口粮缓冲，南堤的火险也涨得更慢。旧港城沿用原来的节奏，想放轻松时可在南堤顶栏切换。[两种模式的实测对照](docs/district-guide.md#标准和安居第一场雪有什么区别)
+
+### 黑帆劫粮
+
+白天在老城按 **O → 治城令 → 过冬推演 → 逐户粮历**，点一扇挨饿人家的门牌，回到现场补齐配送。在南堤按 **B** 先看冲车经过哪些路口，施工后可以亲自守仓。一级骑士就能打第一场，失败也不会毁掉房屋。
+
+| [15 秒实机 · 从麦袋到餐桌](https://raw.githubusercontent.com/silverlion2/simlife/48d06d3b1b62f7a7231cd82fefcb86dfd1bbcc29/docs/screenshots/grain-to-table.mp4) | [25 秒实机 · 拦下冲车](https://raw.githubusercontent.com/silverlion2/simlife/54db32828fa8bf571367dae3366cd67e8f74d966/docs/screenshots/black-sails.mp4) |
+| --- | --- |
+| [![给城里的住户运送面包](docs/screenshots/granary-bread.webp)](https://raw.githubusercontent.com/silverlion2/simlife/48d06d3b1b62f7a7231cd82fefcb86dfd1bbcc29/docs/screenshots/grain-to-table.mp4) | [![守在冲车前的骑士](docs/screenshots/raid-ram.webp)](https://raw.githubusercontent.com/silverlion2/simlife/54db32828fa8bf571367dae3366cd67e8f74d966/docs/screenshots/black-sails.mp4) |
+
+按 **M** 看街图，**Z** 架索，**C** 用仓粮修门。守住三波后，首胜能把战徽别在自己的胸甲上。按 **F9** 查战报。[勘查粮道](docs/screenshots/raid-planning.webp)　·　[守仓轮值](docs/desktop-guide.md#黑帆劫粮与守仓轮值)　·　[三份战书和战徽](docs/desktop-guide.md#三份战书和战徽)
+
 ### 在霜港度过第一夜
 
 按 **F6 → Y**。想早些修墙，先试铺 35 木的储粮街，给两户人家送面包。想从一片麦田开始，试铺 73 木的庄园，修通老城配送。选中常平仓按 **J** 到门前，沿街跟踪货车。[开仓与配餐指南](docs/desktop-guide.md#常平仓与七夜粮路)
@@ -92,7 +151,9 @@ git -C FrostHarbor-PC-210 lfs pull
 
 ### 同一位骑士归港前后
 
-| 上一版 · v2.0.0-frost.1 | 归航之夜 · v2.0.0 |
+![一级剑盾骑士在月光下的装备留影](docs/screenshots/watchman.webp)
+
+| 早期版本 · v2.0.0-frost.1 | 归航之夜 · v2.0.0 |
 | --- | --- |
 | [![旧版的一级剑盾骑士](docs/screenshots/export-knight.webp)](docs/screenshots/export-knight.webp) | [![同一份存档在新版中的全身照](docs/screenshots/restore-knight.webp)](docs/screenshots/restore-knight.webp) |
 
@@ -602,7 +663,7 @@ F8 进入沉城。已探索范围内的金色菱形标出封蜡箱，每层最�
 2. 新电脑第一次打开时，在东码头右上角选「导入存档」。看清[人物、等级、上次保存时间与建筑数量](docs/screenshots/restore-inspect.webp)，按 Esc 可以取消。按 Enter 或「确认恢复」才会写入本机。
 3. 如果已经入城，按 Esc → 存档管理 → 选择存档文件，核对后确认。系统保留一份本机替换前的存档，可以在同一菜单恢复。
 
-网页离线包和独立客户端能通过 JSON 互相转移普通角色。上一版 `v2.0.0-frost.1` 从一级开始培养的角色也能迁入。开发用的预设展示角色有单独的存档，不能导入这里。清除站点数据会删除浏览器里的记录，请保管好导出的文件。
+网页离线包和独立客户端能通过 JSON 互相转移普通角色。已验证从 v2.1.0 和 v2.0.0 的正常冒险档迁入。已施工的城市、定业和庭园会随角色一起恢复。样式收藏和整座街区的图纸留在原电脑，到新电脑可以选中房屋按 N 重新收藏样式。开发用的预设展示角色有单独的存档，不能导入这里。清除站点数据会删除浏览器里的记录，请保管好导出的文件。
 
 | 通关角色的十二件行装 | 重开后回到十九栋建筑的霜港 |
 | --- | --- |
@@ -659,6 +720,24 @@ F8 进入沉城。已探索范围内的金色菱形标出封蜡箱，每层最�
 ## 构建与验证
 
 <details>
+<summary>v2.2.0 · 下载校验、回归结果与回退办法</summary>
+
+[打包源码 6c190c0](https://github.com/silverlion2/simlife/tree/6c190c0667a428fc875c6e4bda1750bdd3b81ea5) 在干净目录执行 `npm run sop:release`。另行执行 `npm run build:offline`，两次生成的离线目录共 139 个文件，逐字节一致。
+
+| 检查项 | 实测结果 |
+| --- | --- |
+| 构建和战斗 | 1,820 项逻辑测试通过，0 项跳过。发布时 npm 审计未报告已知漏洞。浏览器在 3D 秘境获得 10 次击杀、7 件装备，横版小队同时推进 6 轮。 |
+| 离线包 | 从 GitHub 取回 ZIP，全部 139 个文件与本地一致。用 32 个分包还原的完整页面 SHA-256 为 `1455c51684fd3e5450656b9e1368c1192f42b81f10eecf72f4c0246da94dbf16`。在含中文、空格和 # 的路径断网启动，招募、出战与重开读档通过。 |
+| 第一夜 | 隔离本地窗口，一级、零强化开局。全程键鼠操作，建储粮街，改配送，开街市，签令，守住三波，佩戴战徽，重开查 F9。 |
+| 南堤 | 960 × 540 和 1536 × 960 两种桌面窗口实测改装、旋转、撤销重做、定业和重新读档。另用正常收入和两次秘境首领掉落，在第十三夜将第一座住宅扩建为四级行会府邸。 |
+| 换电脑 | 先取消再确认导入，核对 v2.1.0 的自选盾牌和通关港城。另测 41 块自选造型、10 份定业和 2 座公共庭园。模拟离线 10 小时，按上限补结 8 小时的 3,801 轮，重开没有重复发奖。 |
+| 客户端 | 两份压缩包经 Git LFS 回读后与本地一致，内置游戏包相同。Linux x64 通过断网实战、渲染进程中断恢复、重复启动和旧档迁移。Windows x64 核对文件、资源与架构，尚未在 Windows 运行。 |
+
+如需回退，另行解压 [v2.1.0](https://github.com/silverlion2/simlife/releases/tag/v2.1.0)，导入升级前备份的 JSON。带有新地块、定业或战徽的存档请使用新版本打开。
+
+</details>
+
+<details>
 <summary>v2.1.0 · 下载校验、回归结果与回退办法</summary>
 
 [打包源码 7516561](https://github.com/silverlion2/simlife/tree/7516561b86bd16d2175d2a2aa8000176e239416a) 使用新目录重新构建。以下为该版本实际检查记录。
@@ -700,6 +779,8 @@ F8 进入沉城。已探索范围内的金色菱形标出封蜡箱，每层最�
 </details>
 
 使用 Node.js 22 和 `npm ci` 安装开发工具。`npm run build:offline` 会构建网页和独立的离线目录，将相对路径打印在末行。保留完整目录，运行 `node tests/frost/offline-folder.js <目录路径> --electron` 检查还原、断网启动、横版远征、3D 施法和重开读档。去掉 `--electron` 可用 Chromium 和拦截请求的模拟站点检查相同内容。换成 `--transfer` 可检查两个独立浏览器配置之间的存档迁移。
+
+用 `node tests/frost/first-night-pc.js <目录路径> --electron` 在本地文件窗口验证开街、签令和首场守仓。`npm run test:frost:studio` 在两个桌面窗口尺寸检查改建和升级。
 
 使用 `python3 scripts/package-frost.py --archives-only linux windows` 生成并校验两个平台的离线游戏包。省略平台名时只构建当前支持的平台。保留解包目录时去掉 `--archives-only`。跨平台工具链与签名注意事项见 [发行检查表](docs/release-checklist.md)。
 
