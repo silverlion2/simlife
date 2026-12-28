@@ -34,6 +34,7 @@ async function bake() {
       "three",
       "curtain",
       "engineworks",
+      "larder",
       "borough",
       "daylight",
       "art",
@@ -46,6 +47,7 @@ async function bake() {
       "sling",
       "trebuchet",
       "engineyard",
+      "storehouse",
       "parcels",
     ]) {
       await page.addScriptTag({
@@ -139,6 +141,7 @@ async function bake() {
           l: Math.min(spec.top, k === 14 || k === 7 ? 3 : 2),
           c: spec.dye,
           h: k === 1 ? 11 : 0,
+          ...(k === 20 ? { loaves: 8, brine: 6, ale: 4 } : {}),
           risk: 0,
           priority: 1,
         });
@@ -153,7 +156,7 @@ async function bake() {
         stats.push(
           portrait(obj, k, ctx, W, x, y, [
             [5, 11, 12, 15].includes(k) ? -12 : 13,
-            [1, 2, 7, 9, 14, 16, 17, 18].includes(k) ? 12 : 19,
+            [1, 2, 7, 9, 14, 16, 17, 18, 20].includes(k) ? 12 : 19,
             25,
           ]),
         );
@@ -192,7 +195,7 @@ async function bake() {
     });
     if (errors.length) throw errors[0];
     console.log(stats);
-    if (stats.length !== 20 || stats.some(([, count, margin]) => count < 2900 || margin < 2))
+    if (stats.length !== 21 || stats.some(([, count, margin]) => count < 2900 || margin < 2))
       throw Error("Missing or clipped parcel");
     const dest = process.env.FROST_PARCEL_PROOF || path.join(root, "assets/frost/blueprints.png");
     console.log(ammoStats);
