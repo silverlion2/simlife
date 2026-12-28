@@ -10,6 +10,7 @@ const B = require("../../js/frost/borough"),
 const ctx = vm.createContext({
   AbortController,
   Frost: require("../../js/frost/model"),
+  FrostChase: require("../../js/frost/chase"),
   FrostCivic: require("../../js/frost/civic"),
   FrostFootways: Foot,
   FrostGatewatch: require("../../js/frost/gatewatch"),
@@ -56,6 +57,10 @@ for (const script of [
     "effects",
     "procession",
     "survey",
+    "fjord",
+    "aurora",
+    "depthpass",
+    "pursuit",
     "raid-harbor",
     "raid-posts",
     "raid-city",
@@ -543,6 +548,80 @@ test("An unstarted inspection has its paid crew at rest without creating a battl
   }
   assert.deepEqual(last.array, still);
   assert.equal(JSON.stringify(s), before);
+  city.dispose();
+  A.release(terrain);
+  assert.equal(view.scene.children.length, 0);
+});
+
+test("Bridge braziers, soot and halos share the foreground cut in both raid lenses", () => {
+  const g = playerTown();
+  Object.assign(g, { zone: 0, time: 0, enemies: [], danger: [], nearest: () => null, s: {} });
+  g.h.angle = 0;
+  const { city, view, terrain, camera } = setup(g);
+  const follow = vm.runInContext("FrostPursuit", ctx);
+  Object.assign(view, {
+    landscape: terrain,
+    camera,
+    t: 0,
+    sky: new T.HemisphereLight(),
+    sun: new T.DirectionalLight(),
+    rim: new T.DirectionalLight(),
+    gl: { shadowMap: {}, getPixelRatio: () => 1, setPixelRatio() {} },
+    w: 960,
+    h: 540,
+    frozen: true,
+    lens3: { zoom: 1 },
+    focus: { ...g.h },
+  });
+  view.scene.fog = new T.Fog(0, 13, 62);
+  const signals = [];
+  terrain.traverse((o) => {
+    if (o.userData.pierLight) signals.push(o);
+  });
+  assert.equal(signals.length, 4);
+  const opacity = signals[0].material.opacity;
+  const flames = view.scene.getObjectByName("Baskets of pitch"),
+    smoke = view.scene.getObjectByName("Sea fret and soot");
+  const weights = flames.material.uniforms.baskets.value;
+  assert.equal(smoke.material.uniforms.baskets.value, weights);
+  for (const cloud of [smoke, flames]) {
+    const p = cloud.geometry.attributes;
+    assert.equal(p.hearth.count, p.fire.count);
+    const ids = new Set(p.hearth.array);
+    assert(ids.size > 4);
+    for (let i = 0; i < p.fire.count; i++) {
+      const halo = signals[p.hearth.getX(i)];
+      if (halo) assert(halo.position.distanceTo(new T.Vector3().fromBufferAttribute(p.fire, i)) < 1e-5);
+    }
+  }
+  const frame = (x, y, z, yaw, pitch, r) => {
+    const eye = new T.Vector3(
+      x + r * Math.sin(yaw) * Math.cos(pitch),
+      y + r * Math.sin(pitch),
+      z + r * Math.cos(yaw) * Math.cos(pitch),
+    );
+    view.chase.trim.update({ x, z }, eye);
+    for (const [i, o] of signals.entries()) {
+      assert(Math.abs(o.material.opacity - opacity * weights[i]) < 1e-6);
+      assert.equal(o.visible, weights[i] > 0);
+    }
+  };
+  for (const software of [false, true]) {
+    view.software = software;
+    follow.start(view);
+    frame(0, 0.914, -8.61, -0.61, 0.56, 8.37);
+    assert.deepEqual(Array.from(weights), [0, 1, 1, 1]);
+    frame(0, 1.15, -7.1, -1.306, 0.339, 6.33);
+    assert.deepEqual(Array.from(weights), [0, 1, 1, 1]);
+    frame(0, 0.914, -8.61, 0, 0.56, 8.37);
+    assert(weights[0] > 0.55 && weights[0] < 0.61, "fade with the rim of the cut");
+    frame(0, 0.92, -5, 2, 0.4, 7);
+    assert.deepEqual(Array.from(weights), [1, 0, 0, 1]);
+    follow.stop(view);
+    assert.deepEqual(Array.from(weights), [1, 1, 1, 1]);
+    assert(signals.every((o) => o.visible && o.material.opacity === opacity));
+    assert.equal(view.camera, camera);
+  }
   city.dispose();
   A.release(terrain);
   assert.equal(view.scene.children.length, 0);

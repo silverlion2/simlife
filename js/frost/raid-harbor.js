@@ -521,16 +521,20 @@ Art.raidHarbor = (() => {
   // carries all sparks and flame tongues; a second carries the cold
   // sea mist and darker rising soot. The underlying harbour remains
   // eligible for the software view's stationary panorama.
-  function air(points, time, smoke) {
+  function air(points, time, smoke, baskets) {
     const rng = random(smoke ? 1283 : 9057),
       data = [],
+      source = [],
       seeds = [];
-    const add = (p, k) => {
+    const add = (p, k, i = 4) => {
       data.push(p[0], p[1], p[2], k);
+      // 0..3 are the four bridge baskets. The burning warehouses and
+      // sea mist have no pier fixture to remove in a close portrait.
+      source.push(i);
       seeds.push(rng(), rng(), rng(), rng());
     };
     for (let j = 0; j < (smoke ? 6 : 14); j++) {
-      for (const p of points) add(p, smoke ? 2 : j % 3 ? 0 : 1);
+      for (const [i, p] of points.entries()) add(p, smoke ? 2 : j % 3 ? 0 : 1, i);
       if (smoke) for (const d of sides) add([d * (4.315 + rng() * 7.89), -0.489, -16.15 + 15 * rng()], 3);
     }
     const geo = new T.InstancedBufferGeometry();
@@ -538,13 +542,16 @@ Art.raidHarbor = (() => {
     geo.setIndex([0, 1, 2, 0, 2, 3]);
     geo.setAttribute("fire", new T.InstancedBufferAttribute(Float32Array.from(data), 4));
     geo.setAttribute("dice", new T.InstancedBufferAttribute(Float32Array.from(seeds), 4));
+    geo.setAttribute("hearth", new T.InstancedBufferAttribute(Uint8Array.from(source), 1));
     const material = new T.ShaderMaterial({
-      uniforms: { now: time },
+      uniforms: { now: time, baskets },
       transparent: true,
       depthWrite: false,
       blending: smoke ? T.NormalBlending : T.AdditiveBlending,
       vertexShader: `
         uniform float now;
+        uniform vec4 baskets;
+        attribute float hearth;
         attribute vec4 fire;attribute vec4 dice;
         varying vec4 tint;varying vec3 local;
         void main(){
@@ -576,6 +583,7 @@ Art.raidHarbor = (() => {
             radius=vec2(5.716,1.211)*(.847+dice.x*.478);
             tint=vec4(.374,.572,.618,show*.278);
           }
+          if(hearth<4.)tint.a*=baskets[int(hearth)];
           vec4 spot=viewMatrix*vec4(center,1.);
           local=vec3(position.xy,dice.y*55.+t*1.42);
           spot.xy+=position.xy*radius;
@@ -601,7 +609,7 @@ Art.raidHarbor = (() => {
     return obj;
   }
   function kindle(root, harbor, time) {
-    const plumes = [air(harbor.points, time, true), air(harbor.points, time, false)];
+    const plumes = [true, false].map((smoke) => air(harbor.points, time, smoke, harbor.baskets));
     root.add(...plumes);
     return (small, calm, hero) => {
       const visible = hero.z < 14 && abs(hero.x) < 24;
@@ -869,13 +877,19 @@ Art.raidHarbor = (() => {
       coast.add(halo);
     }
     terrain.add(coast, tide(time, flank));
-    for (const p of points) {
+    const baskets = { value: new Float32Array(4).fill(1) };
+    for (const [i, p] of points.entries()) {
       const halo = Art.halo(0xff681f, 4.18, 0.936);
       halo.position.fromArray(p);
+      const opacity = halo.material.opacity;
+      halo.userData.pierLight = (weight) => {
+        baskets.value[i] = weight;
+        halo.material.opacity = opacity * weight;
+      };
       coast.add(halo);
     }
     northBank(terrain, points);
-    return { points, boat };
+    return { points, boat, baskets };
   }
   return { harbor, kindle, shutters, seal };
 })();

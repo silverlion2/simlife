@@ -17,6 +17,18 @@ const FrostPursuit = (() => {
   ];
   const near = new T.Vector3(),
     v = new T.Vector3();
+  // The bridge baskets are baked into the rail, but their sparks, smoke
+  // and halos move independently. Sample the same tapered cut as the
+  // district shader at each basket's hearth, before the wind moves it.
+  function hearth(f) {
+    if (f < 0.524) return 0;
+    if (f >= 1.07) return 1;
+    v.addScaledVector(near, -Math.min(1, f));
+    v.y *= 0.72;
+    const { smoothstep } = T.MathUtils;
+    const rim = 0.82 + 1.06 * smoothstep(f, 0.03, 0.81) + 0.632 + 1.312 * (1 - smoothstep(f, 0.52, 1));
+    return smoothstep(v.length(), rim - 0.26, rim + 0.31);
+  }
   // A tapered volume around the line of sight reveals the fighter through
   // masonry, tree crowns and bridge chains. The cut is applied to local
   // copies of the scenery materials only. The ground always stays solid.
@@ -109,12 +121,19 @@ const FrostPursuit = (() => {
           if (!orig) continue;
           o.getWorldPosition(v).sub(eye);
           const f = v.dot(near) / length;
-          o.visible = f > 1.05 || v.addScaledVector(near, -f).lengthSq() > 3.85;
+          if (o.userData.pierLight) {
+            const weight = hearth(f);
+            o.userData.pierLight(weight);
+            o.visible = weight > 0;
+          } else o.visible = f > 1.05 || v.addScaledVector(near, -f).lengthSq() > 3.85;
         }
       },
       restore() {
         for (const [o, src] of meshes) o.material = src;
-        for (const [o, shown] of lights) o.visible = shown;
+        for (const [o, shown] of lights) {
+          o.userData.pierLight?.(1);
+          o.visible = shown;
+        }
         for (const m of materials.values()) m.dispose();
       },
     };
