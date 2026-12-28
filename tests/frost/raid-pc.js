@@ -212,6 +212,9 @@ desktop(
       await p.keyboard.up("j");
     }
     await wait("result");
+    await p.waitForFunction(() => document.querySelector("#raidOrders").hidden);
+    assert.equal(await p.textContent("#place b"), "黑帆劫粮");
+    assert.match(await p.textContent("#place small"), /^北桥试锋 · (成功守仓|仓门无损)$/);
     await snap("result");
     const after = F.load(JSON.stringify(await saved(p)), Date.now());
     assert.equal(after.fights[0].mode, 12);

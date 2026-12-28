@@ -47,6 +47,48 @@ desktop(
         Q = FrostRaid;
       const fight = new Frost.World(structuredClone(states.at(-1)));
       if (!fight.enterRaid(Q.stores(fight.s)[0], 2, 2)) throw Error("ineligible");
+      // Closing the battle controls must not reveal the name of an
+      // unrelated dungeon behind the loot report, on a loss or on a win.
+      function checkHeading(ui, id, mode, state, result, name, message) {
+        const panel = $(id);
+        panel.hidden = false;
+        const header = ui.hud({ [mode]: state, result }, $, tools.hot);
+        if (!panel.hidden || header?.region !== name || !header.info.endsWith(message))
+          throw Error(mode + " settlement heading " + JSON.stringify(header));
+        if (ui.hud({}, $, tools.hot) !== null || !panel.hidden) throw Error(mode + " on return");
+      }
+      for (const [hp, clean, message] of [
+        [0, null, "仓门被攻破"],
+        [12, null, "骑士倒下"],
+        [88, false, "成功守仓"],
+        [100, true, "仓门无损"],
+      ]) {
+        const raid = { level: 0, door: { hp }, award: clean === null ? null : { clean } };
+        checkHeading(U, "#raidOrders", "raid", raid, raid.award ? "victory" : "defeat", Q.title, message);
+      }
+      for (const result of ["victory", "defeat"]) {
+        const won = result === "victory";
+        const delivery = { j: { zone: 1 }, paid: won };
+        const vigil = { chapter: 2, granted: won };
+        checkHeading(
+          FrostWaybill,
+          "#postHud",
+          "caravan",
+          delivery,
+          result,
+          FrostPostroad.districts[1].name,
+          won ? "签收" : "折返"
+        );
+        checkHeading(
+          FrostNightmap,
+          "#eveHud",
+          "vigil",
+          vigil,
+          result,
+          FrostNightfall.nights[2].name,
+          won ? "灯火长明" : "折返"
+        );
+      }
       window.fit = () => {
         FrostViewport.apply();
         const defects = [],

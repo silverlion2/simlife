@@ -511,12 +511,16 @@ const FrostRaidUI = (() => {
       <div class="pair">${btn("close", "继续战斗")}${btn("home", "返回霜港", "primary")}</div>`
     );
   }
+  function outcome(r) {
+    if (r.award) return r.award.clean ? "仓门无损" : "成功守仓";
+    return r.door.hp ? "骑士倒下" : "仓门被攻破";
+  }
   function result(g, { title, btn, prize }) {
     const r = g.raid,
       a = r.award,
       won = !!a,
       t = Q.tiers[r.level];
-    const reason = won ? (a.clean ? "仓门无损" : "成功守仓") : !r.door.hp ? "仓门被攻破" : "骑士倒下";
+    const reason = outcome(r);
     const hint =
       won && a.first
         ? "已解锁「" + Q.trophies[r.level + 1] + "」战徽。回到战书页可以佩戴。"
@@ -543,7 +547,10 @@ const FrostRaidUI = (() => {
     const box = $("#raidOrders"),
       r = g.raid;
     box.hidden = !r || !!g.result;
-    if (box.hidden) return null;
+    if (!r) return null;
+    // The order buttons disappear behind the report. Its heading still
+    // belongs to this warehouse, even after the last enemy is removed.
+    if (g.result) return { region: Q.title, info: Q.tiers[r.level].name + " · " + outcome(r) };
     const menu = Q.menu(g),
       p = R.preview(g);
     const set = r.cable ? D.distance(g.h, r.cable) <= 3.24 : false;

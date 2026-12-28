@@ -46,7 +46,8 @@ const FrostWaybill=(()=>{
   function hud(g,$,hot,boss,btn){
     const c=g.caravan,root=$("#postHud");
     root.hidden=!c||!!g.result;
-    if(root.hidden)return null;
+    if(!c)return null;
+    if(g.result)return {region:R.districts[c.j.zone].name,info:c.paid?"签收":"折返"};
     const q=c.cart,j=c.j,ratio=q.hp/q.max;
     const dangerous=c.salvo&&!c.salvo.parried;
     $("#postHp").textContent=q.hp+" / "+q.max;

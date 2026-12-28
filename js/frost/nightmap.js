@@ -94,7 +94,8 @@ const FrostNightmap=(()=>{
   function hud(g,$,hot,boss){
     const v=g.vigil,root=$("#eveHud");
     root.hidden=!v||!!g.result;
-    if(root.hidden)return null;
+    if(!v)return null;
+    if(g.result)return {region:D.nights[v.chapter].name,info:v.granted?"灯火长明":"折返"};
     const u=v.tie,p=W.ready(g),usable=p&&(p===W.bell||L.available(v,p));
     const danger=u&&dist(u.lamp,g.h)>u.lamp.maxLength-.91;
     const goals=W.aims(v);
