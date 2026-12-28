@@ -231,3 +231,38 @@ test("an actual three-wave defense uses all three roles, rewards are unchanged, 
   assert.equal(g.siege.muster.damage, 0);
   assert.equal(duel(g, true), "victory");
 });
+
+test("an issued side plate absorbs one actual cannon hit on an occupied gate, never a melee blow or drill", () => {
+  const S = require("../../js/frost/saddlery");
+  const deflections = [];
+  const g = city(6, (key, mark) => {
+    if (key === "braceGate" && mark.plate) deflections.push({ saved: mark.saved, wave: g.wave });
+  });
+  const s = g.s, order = S.quote(g);
+  assert(S.perform(g, "order", order.ticket));
+  g.advance(s.time + Math.ceil(g.period * 5000 * order.days));
+  assert(S.perform(g, "issue", S.quote(g).ticket));
+  const saved = reload(s);
+  assert(M.armed(s));
+  assert.equal(M.begin({ ...g, practice: {}, zone: 5 }, [], W.fronts[0]), null);
+  assert(M.armed(s));
+  const standDown = run(201, structuredClone(saved));
+  assert(C.edictApply(standDown, C.edictQuote(standDown, { ...O.policy(standDown.s), watch: 0 }).ticket));
+  assert.equal(field(standDown).siege.muster, null);
+  assert(M.armed(standDown.s));
+  const retreat = field(run(201, saved));
+  assert(retreat.siege.muster.plate);
+  retreat.home();
+  assert(!M.armed(retreat.s));
+  assert(!field(retreat).siege.muster.plate);
+  field(g);
+  const q = g.siege.muster;
+  assert(q.plate && !M.armed(s));
+  assert.equal(M.block(g, g.siege.gates[1], 21), 21);
+  assert(q.plate && !q.plateSaved);
+  advance(g, 144);
+  assert.equal(deflections.length, 1);
+  assert.equal(deflections[0].wave, 2);
+  assert.equal(q.plateSaved, deflections[0].saved);
+  assert(q.plateSaved > 0 && !q.plate);
+});

@@ -228,7 +228,9 @@ const FrostDefense = (() => {
     const options = M.roles.map((r, i) =>
       `<button data-act="wallRole:${i}" aria-pressed="${member.role === i}" style="--ink:${r.color}">${crest(i)}${r.name}</button>`,
     ).join("");
-    const pay = !oath?.watch
+    const pay = M.armed(s)
+      ? n ? "领到侧鳞披膊。本场守城用掉一件，为有人值守的闸门挡下首次炮击。" : "侧鳞披膊已入库。没有当值闸卫，本场不会领用。"
+      : !oath?.watch
       ? "在治城令中征调闸卫。每个市政日可用 1 匹布训练 1 人。"
       : n < oath.watch
         ? "每日用 1 布训练 1 人。每两人需 1 份粮、1 枚税金，短缺时按序补位。"
@@ -383,6 +385,10 @@ const FrostDefense = (() => {
       ).join("")}`;
       el.append(panel);
     }
+    const label = panel.firstElementChild.firstElementChild;
+    label.textContent = q.plate ? "催阵 · 甲" : "催阵";
+    label.title = q.plate ? "侧鳞披膊可为有人值守的闸门挡下首次炮击" :
+      q.plateSaved ? "侧鳞披膊已挡下 " + q.plateSaved + " 点炮击伤害" : "";
     panel.firstElementChild.lastElementChild.textContent = Math.floor(g.siege.signal) + " / " + M.cost + " 号令";
     for (const lane of q.lanes) {
       const { id, hp } = lane.gate, btn = panel.children[id + 1];
@@ -448,7 +454,7 @@ const FrostDefense = (() => {
       : "";
     const q = s.muster;
     const watch = q
-      ? `<small>闸卫 ${q.n} 人　催阵 ${q.orders} 次　伤害 ${q.damage}　短矢 ${q.hits}/${q.bolts}　滚木扫中 ${q.swept} 次　盾卫挡伤 ${q.saved}</small>`
+      ? `<small>闸卫 ${q.n} 人　催阵 ${q.orders} 次　伤害 ${q.damage}　短矢 ${q.hits}/${q.bolts}　滚木扫中 ${q.swept} 次　盾卫挡伤 ${q.saved}${q.plateSaved ? "　披膊挡炮 " + q.plateSaved : ""}</small>`
       : "";
     return `<div class="wall-recap">${score}${reward}${bolts}${watch}
       <small>守住 ${3 - s.broken} 闸　器械伤害 ${s.damage}　修复 ${s.repairs}　拦截 ${s.stops} 次　鸣钟 ${s.uses} 次</small></div>`;

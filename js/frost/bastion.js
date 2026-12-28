@@ -259,12 +259,12 @@ const FrostBastion = (() => {
     g.emit("rallyGate", s.gates);
     return true;
   }
-  function breach(g, target, n, claw = null) {
+  function breach(g, target, n, claw = null, round = false) {
     if (!target.hp || g.result) return;
     const old = target.hp;
     const lesson = g.practice?.sluice;
     const loss = Math.round(n * (lesson ? 1 : level(g).force));
-    const paid = g.siege?.muster ? muster.block(g, target, loss) : loss;
+    const paid = g.siege?.muster ? muster.block(g, target, loss, round) : loss;
     target.hp = Math.max(0, target.hp - paid);
     target.flash = 0.3;
     if (!target.hp) {
@@ -426,12 +426,13 @@ const FrostBastion = (() => {
   }
   const firepower = (gate, rank) =>
     Math.round(gate.power * (gate.kind === 3 ? 1 : Math.pow(fronts[rank - 1].hp, 0.547)));
+  const cannon = (g, target, n, mark = null) => breach(g, target, n, mark, true);
   function rounds(g, s, dt, prior) {
     s.flights = s.flights.filter(
       (p) =>
         !g.result &&
         (p.kind === 4
-          ? gunner().advance(g, p, dt, prior, breach)
+          ? gunner().advance(g, p, dt, prior, cannon)
           : p.kind === 0
             ? quarrel.advance(g, p, dt)
             : advance(g, p, dt)),

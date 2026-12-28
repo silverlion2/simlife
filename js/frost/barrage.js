@@ -674,7 +674,7 @@ FrostFX.barrage = (() => {
       const gate = p.gate;
       blaze(view, gate.x, 0.719, gate.z - 0.314, 1, 0.524, true);
       if (p.saved && !view.pc?.numbers)
-        view.text.push({ x: gate.x, z: gate.z + 0.629, t: 0, side: -17, s: "架板　挡 " + p.saved, c: "#9ee7ff" });
+        view.text.push({ x: gate.x, z: gate.z + 0.629, t: 0, side: -17, s: (p.plate ? "披膊拦炮　挡 " : "架板　挡 ") + p.saved, c: "#9ee7ff" });
     } else if (type === "launchGate") {
       const hostile = p.kind === 4,
         k = p.kind,

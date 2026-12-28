@@ -4,6 +4,8 @@
 // next company victory settles a new city day in the middle of a wave.
 const FrostGatewatch = (() => {
   const ordinance = () => typeof module !== "undefined" ? require("./ordinance") : FrostOrdinance;
+  const saddlery = () => typeof module !== "undefined" ? require("./saddlery") : FrostSaddlery;
+  const armed = (s) => !!s.civic?.saddlery && saddlery().issued(s);
   const dynamics = () => typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const bolts = () => typeof module !== "undefined" ? require("./quarrel") : FrostQuarrel;
   const { sin, cos, min, max, hypot, abs, atan2, PI } = Math;
@@ -81,6 +83,7 @@ const FrostGatewatch = (() => {
       return { gate, crew, flag: 0 };
     });
     return {
+      plate: armed(g.s) && saddlery().deploy(g), plateSaved: 0,
       n, lanes, flights: /** @type {any[]} */ ([]),
       orders: 0, damage: 0, bolts: 0, logs: 0, hits: 0, swept: 0, blocks: 0, saved: 0,
     };
@@ -130,9 +133,17 @@ const FrostGatewatch = (() => {
   // The player's parry and impact solver always go first. A single
   // brace catches one part of the load that actually reached a gate.
   // Relay guards alternate, never multiply resistance on one impact.
-  function block(g, gate, loss) {
+  function block(g, gate, loss, round = false) {
     const q = g.siege.muster, lane = q.lanes[gate.id];
     if (!loss || lane.gate !== gate) return loss;
+    // Only a shell that reached an occupied gate can spend the single
+    // crate issued by the town. A parry, miss, ram or claw never can.
+    if (round && q.plate && lane.crew.length && gate.hp) {
+      q.plate = false;
+      q.plateSaved = min(gate.hp, loss);
+      g.emit("braceGate", { gate, plate: true, saved: q.plateSaved });
+      return 0;
+    }
     const u = lane.crew.find((v) => v.role === 2 && v.action && v.lift >= 0.96);
     if (!u) return loss;
     const reduction = u.power + (lane.flag > 0 ? 20 : 0);
@@ -338,7 +349,7 @@ const FrostGatewatch = (() => {
     }
   }
   return {
-    initial, valid, roles, post, count, place, equip, power, begin, clear, available, urge,
+    initial, valid, roles, post, count, armed, place, equip, power, begin, clear, available, urge,
     cost, duration, step, block, at, platform, timber, gravity,
   };
 })();
