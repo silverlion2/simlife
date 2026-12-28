@@ -7,6 +7,7 @@ const FrostBastion = (() => {
   const quarrel = typeof module !== "undefined" ? require("./quarrel") : FrostQuarrel;
   const muster = typeof module !== "undefined" ? require("./gatewatch") : FrostGatewatch;
   const arms = typeof module !== "undefined" ? require("./heraldry") : FrostHeraldry;
+  const borough = () => (typeof module !== "undefined" ? require("./borough") : FrostBorough);
   const breakers = () => (typeof module !== "undefined" ? require("./breakwater") : FrostBreakwater);
   const gunner = () => (typeof module !== "undefined" ? require("./ordnance") : FrostOrdnance);
   const capture = (g) => gunner().capture(g);
@@ -188,9 +189,10 @@ const FrostBastion = (() => {
       watch = g.s.civic.watch;
     const boost = Math.min(6, g.count(6)) * 4;
     const patrol = watch?.active ? 4 + watch.crews[2].rank * 2 : 0;
-    const capacity = 157 + 37 * (tier - 1) + patrol + g.hall * 6;
+    const battery = borough().battery(g.s.civic.south?.tiles, id);
+    const capacity = 157 + 37 * (tier - 1) + patrol + g.hall * 6 + battery.hp;
     const power = Math.round(works.power * (1 + boost / 100) * (1 + 0.42 * (tier - 1)));
-    return { kind, tier, boost, patrol, max: capacity, power };
+    return { kind, tier, boost, patrol, max: capacity, power, battery };
   }
   function begin(g) {
     const gates = lanes.map((x, id) => {
@@ -201,6 +203,7 @@ const FrostBastion = (() => {
         x,
         z: line,
         hp: spec.max,
+        remainder: 0,
         clock: 0.26 + id * 0.21,
         ammo: g.s.bastion.rack.load[id],
         pitch: 0,
@@ -424,8 +427,20 @@ const FrostBastion = (() => {
       )[0];
     return pool.sort((a, b) => gap(origin, a) - gap(origin, b))[0];
   }
-  const firepower = (gate, rank) =>
-    Math.round(gate.power * (gate.kind === 3 ? 1 : Math.pow(fronts[rank - 1].hp, 0.547)));
+  // A beacon multiplies the existing, rounded shot. Keep hundredths
+  // between releases so that even an 8-point repair engine gets its 5%.
+  // A preview has no side effects and a shot on the rack matches shot one.
+  function output(gate, rank) {
+    const base = Math.round(gate.power * (gate.kind === 3 ? 1 : Math.pow(fronts[rank - 1].hp, 0.547)));
+    return base * (100 + (gate.battery?.power || 0)) / 100;
+  }
+  const firepower = (gate, rank) => Math.round(output(gate, rank));
+  function discharge(gate, rank) {
+    const due = Math.round(100 * output(gate, rank)) + gate.remainder;
+    const shot = Math.round(due / 100);
+    gate.remainder = due - shot * 100;
+    return shot;
+  }
   const cannon = (g, target, n, mark = null) => breach(g, target, n, mark, true);
   function rounds(g, s, dt, prior) {
     s.flights = s.flights.filter(
@@ -468,7 +483,7 @@ const FrostBastion = (() => {
       gate.clock = engines[k].period;
       gate.kick = 0.28;
       s.shots++;
-      const power = firepower(gate, g.rank);
+      const power = discharge(gate, g.rank);
       if (aim) {
         const flight = quarrel.loose(s, gate, victim, power, aim, engines[k].reach);
         s.flights.push(flight);
@@ -658,6 +673,7 @@ const FrostBastion = (() => {
     quote,
     upgrade,
     hardware,
+    output,
     firepower,
     begin,
     call,

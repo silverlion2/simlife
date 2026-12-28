@@ -48,7 +48,7 @@ const FrostDefense = (() => {
           spec = W.hardware(g, id);
         return btn(
           "wallSlot:" + id,
-          `<i style="--tone:${eng.color}">${mark(k)}</i><span><b>${W.names[id]}　${eng.name}${k === 0 ? " · " + W.winch.heads[o.rack.load[id]].name : ""} <em>Lv.${spec.tier}</em></b><small>耐久 ${spec.max}　${k === 3 ? "修补" : "威力"} ${W.firepower(spec, r)}　/ ${eng.period} 秒</small></span><strong>改装 ›</strong>`,
+          `<i style="--tone:${eng.color}">${mark(k)}</i><span><b>${W.names[id]}　${eng.name}${k === 0 ? " · " + W.winch.heads[o.rack.load[id]].name : ""} <em>Lv.${spec.tier}</em></b><small>耐久 ${spec.max}　${k === 3 ? "修补" : "威力"} ${W.output(spec, r)}　/ ${eng.period} 秒</small></span><strong>改装 ›</strong>`,
         );
       })
       .join("");
@@ -77,7 +77,7 @@ const FrostDefense = (() => {
       <div class="wall-halves">${stage}
         <section><div class="wall-line"><h3>三闸布防</h3>${currency(o.shells)}</div>
           <div class="wall-lanes">${lanes}</div>
-          <small>后方军营与巡务署能增强防线。点选闸门调整器械。</small>
+          <small>F6 南堤筑墙增耐久，烽塔提升同区器械。点闸门改装。</small>
         </section>
       </div>
       <div class="wall-waves">${forces}</div>
@@ -139,10 +139,10 @@ const FrostDefense = (() => {
         <article><div class="wall-engines">${options}</div>
           <div class="wall-line"><h3>${eng.name}　<em>${equipped ? "使用中" : "预览"}</em></h3>${currency(o.shells)}</div>
           <div class="wall-values"><div>闸门耐久 ${compare(spec.max, next?.max)}</div>
-          <div>${r} 阶${k === 3 ? "修补" : "威力"} ${compare(W.firepower(spec, r), next ? W.firepower(next, r) : 0)}</div>
+          <div>${r} 阶${k === 3 ? "修补" : "威力"} ${compare(W.output(spec, r), next ? W.output(next, r) : 0)}</div>
           <div>射程 <b>${eng.reach} 米</b></div><div>间隔 <b>${eng.period} 秒</b></div></div>
           ${k === 0 ? `<div class="proof-shortcut"><span><b>${W.winch.heads[o.rack.load[id]].name}</b>　${["追踪", "贯穿", "牵制"][o.rack.load[id]]}</span>${btn("wallRack", "换箭与试射　›")}</div>` : `<p>${eng.note}</p>`}
-          <small>军营增效 +${spec.boost}%　巡务耐久 +${spec.patrol}　议事厅耐久 +${g.hall * 6}</small>
+          <small title="接通桥头的南堤城门供给相连的墙与烽塔。每段墙耐久 +4，每塔平均效力 +5%，零头随下次发射结算。">军营 +${spec.boost}%　巡务 +${spec.patrol}　厅 +${g.hall * 6}　${["西","中","东"][id]}墙 +${spec.battery.hp}　烽塔 +${spec.battery.power}%</small>
           ${update()}
         </article></div></div>`,
       true,
