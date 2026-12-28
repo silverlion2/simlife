@@ -6,6 +6,8 @@ const F = require("../../js/frost/model");
 const { assemble } = require("./levies-rigs");
 const desktop = require("./pc-fixture");
 const large = process.argv.includes("--large"), small = process.argv.includes("--small");
+const maul = process.argv.includes("--maul");
+const contact = maul || process.argv.includes("--contact");
 const light = process.argv.includes("--dusk");
 const photos = light || process.argv.includes("--photos");
 const width = large ? 1536 : small ? 960 : 1280, height = small ? 540 : width * .625;
@@ -42,7 +44,7 @@ async function run({ context, origin, key, open, ready, saved, shot, check }) {
         });
         const beach = [0,1].map(i=>FrostSallyMarks.pt(d,FrostBorough.point(FrostBorough.index(i,6))));
         return {
-          beach, mood:d.view.mood, used:pick?.used, repaired:r.restored, stunned:r.foes.filter(e=>e.hp>0 && e.stun>0).length,
+          swing:pick?.action?.kind, impact:pick?.action?.fired, beach, mood:d.view.mood, used:pick?.used, repaired:r.restored, stunned:r.foes.filter(e=>e.hp>0 && e.stun>0).length,
           selected, at: pick?.at, role:pick?.role, actors, calls, tris, phase:r.phase,
           live:!!d.sally, paused:r.paused, hidden:d.sally?.clean, followed:d.sally?.follow?.id,
           h:d.pose.h, t:r.time,
@@ -71,6 +73,36 @@ async function run({ context, origin, key, open, ready, saved, shot, check }) {
   await p.locator('[data-sq="garrison:1"]:visible').first().click();
   await p.waitForFunction(() => window.levyState?.().actors === 6);
   assert.equal((await read()).phase,"plan");
+  if (contact) {
+    await press("Home");
+    const key = maul ? "5" : "1";
+    await press(key);
+    const pos = (await read()).beach[0];
+    await p.mouse.click(pos.x,pos.y);
+    assert.equal((await read()).at,102);
+    await press("c");
+    await press("q");
+    await press("=");
+    await press("=");
+    await press("h");
+    await press("t");
+    await press("t");
+    await sun(0);
+    await press("Space");
+    await p.waitForFunction(()=>window.levyState().impact);
+    await press("Space");
+    const edge = await expose("edge");
+    assert(edge.paused && edge.hidden && edge.impact && edge.t < .56);
+    assert.equal(edge.role,maul ? 1 : 2);
+    assert.equal(edge.swing,"strike");
+    await press("e");
+    await press("e");
+    await sun(1);
+    const opposite = await expose("broadside");
+    assert.equal(edge.t,opposite.t);
+    await press("h");
+    return leave();
+  }
   await press("3");
   await press("c");
   for (let i=0;i<4;i++) await press("=");
@@ -160,14 +192,17 @@ async function run({ context, origin, key, open, ready, saved, shot, check }) {
   assert(post.paused && post.t > 0);
   const same = await read();
   assert.equal(same.t,post.t);
-  await press("Escape");
-  await p.locator('[data-sally="return"]:visible').first().click();
-  await p.waitForFunction(() => !window.levyState().live);
-  assert.equal((await read()).actors,0);
-  assert.deepEqual((await saved(p)).bastion.muster,s.bastion.muster);
-  check();
+  await leave();
+  async function leave() {
+    await press("Escape");
+    await p.locator('[data-sally="return"]:visible').first().click();
+    await p.waitForFunction(() => !window.levyState().live);
+    assert.equal((await read()).actors,0);
+    assert.deepEqual((await saved(p)).bastion.muster,s.bastion.muster);
+    check();
+  }
 }
-desktop((light ? "levies-dusk-" : "levies-pc-") + width,run,{width,height,timeout:138000}).catch(err=>{
+desktop((maul ? "levies-maul-" : contact ? "levies-hit-" : light ? "levies-dusk-" : "levies-pc-") + width,run,{width,height,timeout:138000}).catch(err=>{
   console.error(err);
   process.exitCode=1;
 });
