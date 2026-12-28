@@ -67,12 +67,14 @@ async function inspect(s) {
     check(Sally.start(g,r) && Sally.assign(r,0,25), "could not dispatch arbalester");
     let worst = 0, releases = 0, frames = 0, arrived = false, cpu = 0, walking = 0;
     let span = 0, worstFoot = 0, maxCalls = 0;
+    const latches = { steps:0, grasp:0, toe:0, hand:0, arm:0 };
     const climb = new Set(), actions = new Set(), steps = new Set();
     const local = new T.Vector3(), world = new T.Vector3(), q = new T.Quaternion();
     const thigh = new T.Vector3(), pelvis = new T.Vector3();
     let seam = 0;
     const joint = (body) => {
       const [legs, coat] = body.children;
+      for (const i of [3,4,7,8]) latches.arm = Math.max(latches.arm, body.children[i].scale.y);
       const point = (i) => thigh.set(i ? .093 : -.093, .934, 0).applyMatrix4(legs.children[i * 3].matrix);
       pelvis.copy(point(0)).add(point(1)).multiplyScalar(.5);
       const gap = pelvis.distanceTo(thigh.set(0,.934,0).applyMatrix4(coat.matrix));
@@ -108,6 +110,30 @@ async function inspect(s) {
         deck.worldToLocal(local);
         check(Math.abs(local.x)<1e-5 && Math.abs(local.z - (site.k === 16 ? 1.324 : .89)) < 1e-5,
           "ladder and climber disagree");
+        // Inspect actual bind points against the ladder. Above the
+        // final rung the hands swap from crossbars to the upright.
+        const front = site.k === 16 ? .969 : .535;
+        if (u.y < site.post.y - .576 && u.y > .388) {
+          let toe = Infinity, palm = Infinity;
+          for (let k = 0; k < 2; k++) {
+            const side = k ? 1 : -1;
+            const touch = (mesh, point, offset) => {
+              point.applyMatrix4(mesh.matrixWorld);
+              deck.worldToLocal(point);
+              const j = Math.round((point.y - .1 - offset) / .288);
+              return Math.hypot(point.y - .1 - offset - j*.288, point.z - front);
+            };
+            toe = Math.min(toe, touch(sole(0,k), local.set(side*.137,0,.188-side*.071), .0315));
+            const glove = actor(0).children[5 + k * 4];
+            palm = Math.min(palm, touch(glove, local.set(0,0,0),0));
+          }
+          latches.toe = Math.max(latches.toe, toe);
+          latches.steps++;
+          if (u.y < site.post.y - 1.84) {
+            latches.grasp++;
+            latches.hand = Math.max(latches.hand, palm);
+          }
+        }
         check(!row(u.id).children[1].visible, "climbing shadow left on air");
       }
       if (u.speed > .01 && u.y < .3) {
@@ -135,6 +161,8 @@ async function inspect(s) {
       }
     }
     check(arrived && u.at === 23 && climb.size === 6, "return route did not use all three ladders");
+    check(latches.steps > 38 && latches.toe < .006, "both boots missed the rungs");
+    check(latches.grasp > 18 && latches.hand < .00001, "both hands left the ladder");
     check(walking > 3 && span > .41 && steps.size > 4 && worstFoot > -.035, "sliding or submerged foot");
     check(releases >= 2 && worst < .00001, "crossbow and first flight sample disagree by " + worst);
     check(maxCalls <= 26, "post allocation grew without bounds");
@@ -211,9 +239,10 @@ async function inspect(s) {
     }
     check(actions.size === 3 && bruises > 1 && orders === 1, "repair, shield reaction or bolt action not sampled");
     check(blows.get("strike").travel > .327 && blows.get("repair").swing > 1.31, "unreadable melee action");
+    check(latches.arm <= 1.002, "over-extended wrist");
     L.drop(d);
     Sally.dispose(beach);
-    results.push({ fast, start, maxCalls, frames, walking, worstFoot, span, bruises, orders, seam,
+    results.push({ fast, start, maxCalls, frames, walking, worstFoot, span, bruises, orders, seam, latches,
       shield:blows.get("strike").travel, hammer:blows.get("repair").swing,
       climb:[...climb], releases, worst, actions:[...actions], radius, averageMs:cpu / frames });
   }
