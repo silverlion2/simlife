@@ -83,6 +83,7 @@ const FrostPromenade = (() => {
       inspect: null,
       visiting: null,
       station: false,
+      laurels: null,
       granary: false,
       fov: 61,
       frontage: null,
@@ -104,6 +105,8 @@ const FrostPromenade = (() => {
     const points = P.lookouts.slice();
     const bell = Art.carillon.lookout(view);
     if (bell) points.splice(2, 0, bell);
+    const laurels = Art.laurels?.selected(view.game.s) && Art.laurels.lookout;
+    if (laurels) points.splice(1, 0, laurels);
     if (view.posthouse) points.push(Art.posthouse.lookout);
     if (view.harborlife) points.push(Art.harborlife.lookout(view));
     const picket = Art.picket?.lookout(view);
@@ -113,6 +116,10 @@ const FrostPromenade = (() => {
     w.place = (w.place + step + points.length) % points.length;
     const [, x, z, yaw, pitch] = points[w.place];
     aim(view, x, 1.816, z, yaw, pitch);
+    if (points[w.place] === laurels) {
+      w.fov = laurels[5];
+      w.laurels = { x: w.x, z: w.z };
+    }
     if (points[w.place] === bell) w.fov = bell[5];
     if (points[w.place] === wheel) w.fov = wheel[5];
     if (points[w.place] === picket) {
@@ -497,6 +504,8 @@ const FrostPromenade = (() => {
     return best;
   }
   const streets = (w) => {
+    if (w.laurels && Math.hypot(w.laurels.x - w.x, w.laurels.z - w.z) < 1.1)
+      return Art.laurels.lookout[0];
     if (w.interest?.bread) return "广场粮摊";
     if (w.interest?.bell != null) return "东港归铃";
     if (w.interest?.posthouse) return "北境驿亭";

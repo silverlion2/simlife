@@ -571,7 +571,9 @@ Art.picket = (() => {
   }
   function scenery(view) {
     const key = view.game.town && books.get(view.houses)?.code;
-    return key ? view.planSignature + "/picket/" + key : view.planSignature;
+    const base = key ? view.planSignature + "/picket/" + key : view.planSignature;
+    const winter = view.game.town && Art.laurels?.selected(view.game.s);
+    return winter ? base + "/winter/" + winter : base;
   }
 
   function spot(row, u = 0, distance = 0) {
