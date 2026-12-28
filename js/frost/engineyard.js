@@ -415,6 +415,30 @@ Art.engineyard = (() => {
     kit.append(f, rear, 0, 0, -3.012, 2);
   }
 
+  const stackX = -2.944,
+    stackZ = -2.928;
+  const capHeight = (tier) => 4.017 + (tier - 1) * 0.259;
+  const cowl = (x) => 0.672 + (x < 0 ? 0.224 : 0);
+  const mouths = (tier) =>
+    tier === 1
+      ? [[0, 0, 0.427]]
+      : tier === 2
+        ? [
+            [-0.302, -0.123, 0.269],
+            [0.298, 0.133, 0.269],
+          ]
+        : [
+            [-0.301, -0.301, 0.258],
+            [0.301, -0.301, 0.258],
+            [-0.301, 0.301, 0.258],
+            [0.301, 0.301, 0.258],
+          ];
+  function vent(tier) {
+    // The chimney faces the back of the lot. Use its highest cowl
+    // for the hearth draft, just below the inside of the copper ring.
+    const [x, z] = mouths(tier)[0];
+    return [stackX - x, capHeight(tier) + cowl(x) + 0.145, stackZ - z];
+  }
   function flue(f, tier) {
     // The masonry flue narrows above the armour belt, then fans out
     // into separate copper-lined cowls as the foundry is enlarged.
@@ -429,26 +453,12 @@ Art.engineyard = (() => {
       }
     }
     for (const h of [0.528, 2.18, 3.358, 3.694]) f.box(iron, 0, h, 0, 1.372, 0.096, 1.355);
-    const cap = 4.017 + (tier - 1) * 0.259;
+    const cap = capHeight(tier);
     f.box(clinker, 0, 0.5 * (cap + 3.732), 0, 1.123, cap - 3.732, 1.134);
     f.box(iron, 0, cap - 0.142, 0, 1.182, 0.11, 1.198);
     f.box(tier > 1 ? green : sill, 0, cap + 0.023, 0, 1.308, 0.183, 1.286);
-    const mouths =
-      tier === 1
-        ? [[0, 0, 0.427]]
-        : tier === 2
-          ? [
-              [-0.302, -0.123, 0.269],
-              [0.298, 0.133, 0.269],
-            ]
-          : [
-              [-0.301, -0.301, 0.258],
-              [0.301, -0.301, 0.258],
-              [-0.301, 0.301, 0.258],
-              [0.301, 0.301, 0.258],
-            ];
-    for (const [x, z, r] of mouths) {
-      const h = 0.672 + (x < 0 ? 0.224 : 0);
+    for (const [x, z, r] of mouths(tier)) {
+      const h = cowl(x);
       f.turn(
         metal,
         x,
@@ -565,7 +575,7 @@ Art.engineyard = (() => {
     turntable(f, tier, alloy(B.colors[t.c]));
     const flume = new Form();
     flue(flume, tier);
-    kit.append(f, flume, -2.944, 0, -2.928, 2);
+    kit.append(f, flume, stackX, 0, stackZ, 2);
     const magazine = new Form();
     corner(magazine, t, kit);
     kit.append(f, magazine, 2.906, 0, -2.928, 2);
@@ -584,5 +594,5 @@ Art.engineyard = (() => {
       }
     }
   }
-  return { build, deck };
+  return { build, deck, vent };
 })();

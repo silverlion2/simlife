@@ -49,6 +49,8 @@ for (const script of [
     "trebuchet",
     "engineyard",
     "parcels",
+    "effects",
+    "procession",
     "survey",
     "quaywalk",
     "promenade",
@@ -281,4 +283,59 @@ test("street notice distinguishes a paid order, idle shift, suspension and a fir
   assert.equal(label(), "已停工");
   t.risk = 100;
   assert.equal(label(), "火情停用");
+});
+
+test("draft comes out of the highest cowl in every orientation and stops when idle", () => {
+  const life = A.procession.newLife(),
+    tiles = tracks(),
+    t = lot();
+  const net = B.network(tiles.concat(t));
+  const work = B.crew(net, 7),
+    row = work.by.get(at);
+  const mark = P.center(t),
+    update = (veil = null) => life.userData.update(net, work, at, veil);
+  const camera = new T.PerspectiveCamera();
+  for (let level = 1; level <= 3; level++) {
+    t.l = level;
+    const shell = P.fitting(t);
+    shell.updateMatrixWorld();
+    const [x, y, z] = Y.vent(level);
+    const rim = level === 1 ? 0.34 : 0.215;
+    const top = new T.Raycaster(new T.Vector3(x + rim, 9, z), new T.Vector3(0, -1, 0)).intersectObject(
+      shell,
+      true,
+    )[0].point.y;
+    assert(top >= y && top - y < 0.06, [level, y, top]);
+    A.release(shell);
+    for (let turn = 0; turn < 4; turn++) {
+      t.r = turn;
+      const a = (turn * Math.PI) / 2;
+      row.workshop = null;
+      update();
+      assert.equal(life.children.length, 0);
+      row.workshop = { kind: 1 };
+      update(new Set([at]));
+      assert.equal(life.children.length, 0);
+      update();
+      assert.equal(life.children.length, 1);
+      const plume = life.children[0].children[0];
+      life.userData.advance(0.05, 0.48, camera, { userData: { mills: new Map() } });
+      life.updateMatrixWorld();
+      assert(plume.geometry.attributes.position.array.every(Number.isFinite));
+      const pos = plume.getWorldPosition(new T.Vector3());
+      near(pos.x, mark.x + x * Math.cos(a) + z * Math.sin(a));
+      near(pos.z, mark.z + z * Math.cos(a) - x * Math.sin(a));
+      near(pos.y, P.worldY + 0.012 + y);
+      row.open = false;
+      t.risk = 102;
+      update();
+      assert.equal(life.children[0].children.length, 2);
+      assert(life.children[0].children.every((o) => o.position.distanceTo(plume.position) < 1e-5));
+      t.risk = 0;
+      update();
+      assert.equal(life.children.length, 0);
+      row.open = true;
+    }
+  }
+  A.release(life);
 });

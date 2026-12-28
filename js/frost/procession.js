@@ -226,7 +226,8 @@ Art.procession = (() => {
     };
     return obj;
   }
-  function flue(t, fire) {
+  function flue(t, fire, working) {
+    if (t.k === 19) return fire || working ? Art.engineyard.vent(t.l) : null;
     if (fire)
       return [
         0,
@@ -676,7 +677,7 @@ Art.procession = (() => {
         const t = l.t,
           fire = B.danger(t);
         if (!fire && (!l.open || veil?.has(t.at))) continue;
-        const source = flue(t, fire);
+        const source = flue(t, fire, l.team > 0 && !!l.workshop);
         if (source)
           keep(["s", t.at, t.k, t.r, ...source, Number(fire)].join("/"), () => chimney(t, source, fire));
       }
