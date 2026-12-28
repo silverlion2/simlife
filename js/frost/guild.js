@@ -298,7 +298,7 @@ const FrostGuild = (() => {
       .join("");
     return `<div class="port-body port-works">
      <section class="port-ledger"><div class="port-headline"><h3>市政议案</h3>${btn("portTab:7", "治城令 ›", "edict-entry")}${group(btn, "portTax", C.taxes, c.tax)}</div>
-     <small>${["轻税 · 税额减半，安居每日增加 2。", "常税 · 住户按标准缴税，安居每日增加 1。", "重税 · 多收 75%，安居每三天增加 1。"][c.tax]}</small>
+     <small>${["轻税 · 税额减半，安居每日增加 2。", "常税 · 住户按标准缴税，安居每日增加 1。", "重税 · 老城加 75%，南堤加 50%。"][c.tax]}</small>
      ${works}
      ${FrostLockyard.entry(s, btn, "cta")}
      <div class="port-work"><div><h3>海港庆典</h3>${btn("portFeast", c.festival ? "还剩 " + c.festival + " 天" : "举办庆典", "", !!c.festival || !C.fits(c.goods, C.festivalCost))}</div>

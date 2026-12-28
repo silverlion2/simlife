@@ -23,10 +23,10 @@ const FrostOrdinanceUI = (() => {
   </svg>`;
   function explanation(chosen, p, team, e) {
     if (chosen === 0)
-      return ["轻税让民心每天增加 2，税额减半。", "常税按标准收取，对民心没有影响。", "重税多收 75%，民心每天减少 4。"][p.tax] +
-        "民心低于 35 时，每户税额再减半。";
+      return ["轻税让民心每天增加 2，税额减半。", "常税按标准收取，对民心没有影响。", "重税让老城多缴 75%、南堤多缴 50%，民心减 4。"][p.tax] +
+        "民心低于 35 时，老城税再减半。";
     if (chosen === 1)
-      return ["半粮节省粮食，民心减少 4。剩余的半份留到下一日。", "每户领足应得份数。先供居民，余粮再给闸卫。", "粮水齐备时，双粮使民心增加 3。先供住户，余粮再给闸卫。"][p.ration];
+      return ["半粮节省粮食，民心减少 4。剩余的半份留到下一日。", "每户按常量领餐。要让南堤先于闸卫领餐，可选合饷并接通城门。", "粮水齐备时，双粮使民心增加 3。两岸同粮时每岸分两轮发。"][p.ration];
     if (chosen === 2)
       return "首选见底时自动补发另一种。居民同日吃到两种食物，民心增加 1。";
     if (chosen === 3)
@@ -40,7 +40,7 @@ const FrostOrdinanceUI = (() => {
     if (chosen === 4)
       return team.watch < p.watch ? "每间开工的工坊保留两人。人手不足时可停工或扩建民居。"
         : "每天用 1 匹布训练一人。每两名闸卫需 1 份粮和 1 金税款。";
-    return e ? "新令签发后可随时修改。民心达到 80 时，每户多缴 1 金。"
+    return e ? "新令签发后可随时修改。民心达到 80 时，老城纳税户多缴 1 金。"
       : "签发后开始计算民心、迁入和驻防。每胜五场结算一日，可随时改令。";
   }
   function mandate(ui, edict, q, actual, current, { btn }) {
@@ -142,7 +142,14 @@ const FrostOrdinanceUI = (() => {
     const badges = Array.from({ length: 6 }, (_, i) =>
       `<i class="${i < r.duty ? "on" : i < r.trained ? "drilled" : i < r.watch ? "called" : ""}"></i>`,
     ).join("");
-    const trend = r.favor >= 65 ? "安居" : r.favor < 35 ? "离散" : "平稳";
+    const leaving = r.settlers < r.settlersBefore;
+    const movingIn = r.settlers > r.settlersBefore;
+    const trend = leaving ? "迁出" : movingIn ? "迁入" :
+      r.favor >= 65 ? "安居" : r.favor < 35 ? "离散" : "平稳";
+    const cause = r.favor >= 65 ? (leaving ? "床位减少，迁出一人" : "民心 65 起可招来新居民") :
+      r.favor < 35 ? (movingIn ? "床位减少，迁居名额调整" : "民心低于 35，居民逐日离开") :
+      r.favor < 50 ? (leaving ? "低于 50，新来者逐日离开" : "民心 35 至 49，难留新住户") :
+      movingIn ? "民心回到 50，原居民回迁" : "民心 50 至 64，留住新居民";
     const growth = `净迁入 ${number(r.settlersBefore)} → ${number(r.settlers)}`;
     return `<section class="edict-people">
       <div class="edict-favor">
@@ -150,7 +157,7 @@ const FrostOrdinanceUI = (() => {
         <div class="edict-meter" role="meter" aria-label="民心" aria-valuenow="${r.favor}" aria-valuemin="0" aria-valuemax="100"><i style="left:${r.favor}%"></i></div>
       </div>
       <div class="edict-causes">${causes}</div>
-      <div class="edict-homes"><span>${growth}${actual ? "" : "　上限 " + q.team.billets}<small>民心 65 起迁入，低于 35 迁出</small></span>
+      <div class="edict-homes"><span>${growth}${actual ? "" : "　上限 " + q.team.billets}<small>${cause}</small></span>
         ${btn(target, label + " ›")}</div>
       <div class="edict-need ${r.hungry || r.thirsty || trouble ? "ember" : "river"}">${note}</div>
       <div class="edict-watch">
@@ -237,7 +244,7 @@ const FrostOrdinanceUI = (() => {
       : t.hungry ? "粮食不足。可补充麦田与面包坊，或派小队去月沉海峡运鱼。"
       : t.duty < t.watch ? guards(t)
       : t.favor < 35 ? "民心低迷。减税、增粮或开席有助留住居民。"
-      : t.favor >= 80 ? "民心旺盛。下一日，每户可多缴 1 金。"
+      : t.favor >= 80 ? "民心旺盛。下一日老城纳税户可多缴 1 金。"
       : t.favor >= 65 ? "城里有空床时，每日多迁入一人。"
       : "这一天餐食和供水充足。留好余粮，预备冬日麦田减产。";
     return `<section class="edict-comparison">

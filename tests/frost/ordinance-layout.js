@@ -119,6 +119,18 @@ async function inspect({ context, open, check, shot }) {
     act("portEdictBack");
     panel(g, ui);
     verify(ui.edict.draft.ration === 0 && ui.edict.ticket && cold === JSON.stringify(g.s), "lost draft");
+    const migration = make(save), log = {...G.state(), tab:7};
+    const food = C.edictQuote(migration, {...FrostOrdinance.policy(migration.s), ration:2, menu:2});
+    verify(C.edictApply(migration,food.ticket), "service test could not sign");
+    for(let d=1;d<=10;d++){
+      C.advance(migration.s,Frost.route(migration.s),C.pace);
+      if (d !== 3 && d !== 10) continue;
+      panel(migration,log);
+      G.act(migration,log,"portEdictDate","1",api);
+      panel(migration,log);
+      verify($(".edict-favor h3").textContent.includes(d===3?"迁入":"迁出"),"wrong migration on day "+d);
+      verify($(".edict-homes small").textContent.includes(d===3?"65":"50"),"wrong threshold on day "+d);
+    }
     const first = make(Frost.initial(0));
     C.found(first);
     const joint = make(Frost.initial(0)), town = FrostBorough;
