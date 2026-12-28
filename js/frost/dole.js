@@ -1,0 +1,226 @@
+"use strict";
+// Re-enact the last signed docket at the granary. The street must never
+// take inventory or advance a second day to make an animation happen.
+Art.dole = (() => {
+  const { T, Form, alloy, pi } = Art;
+  const O = FrostOrdinance;
+  const next = ["看麦酒", "看军衣", "看军饷", "回今夜"];
+  const day = (s) => s.civic.edict?.last ?? null;
+  const first = (s) => s.bastion?.muster?.order[0];
+  const rate = (n) => n < 1 ? 0 : n < 2 ? 1 : 2;
+  function closing(s) {
+    const o = s.civic.edict, r = day(s);
+    if (!r || r.day !== s.civic.day) return { signed: !!o, r: null, pages: [], key: "-" };
+    // civil counts whole items withdrawn. Add yesterday's half ration
+    // before subtracting the half which is still on the counter.
+    const food = r.civil.map((amount, i) =>
+      amount + (Number(r.halfBefore === i + 1) - Number(r.half === i + 1)) / 2);
+    const active = O.muster(s), id = first(s);
+    const post = active && id != null ? FrostGatewatch.post(s, id, active) : null;
+    const duty = post ? ["西闸", "中闸", "东闸"][post.lane] + FrostGatewatch.roles[post.role].name : "";
+    const issues = (items, pay) => items.flatMap((amount, i) => amount ?
+      [(pay ? "pay" : "meal") + i + rate(amount)] : []);
+    const list = [
+      issues(food, false),
+      r.served ? ["ale"] : r.brewed ? ["cask"] : [],
+      r.stitched && active ? ["cloth"] : [],
+      active ? issues(r.army, true) : [],
+    ];
+    const stock = r.reserve ?? r.start[0] + r.start[1] + r.baked - r.civil[0] - r.civil[1];
+    const shortage = !r.watch ? "未征卫 · E 签令征卫" :
+      !r.hands ? "无人应征 · O 调整排班" :
+      !r.gross && !r.grant ? r.joint && !r.bridge ? "合饷未通 · F6 接通城门" : "税金不足 · E 调整军饷" :
+      !stock ? "没有余粮 · O 港口贸易补面包或鱼" :
+      r.hands > r.trained && !r.stitched ? "缺布 · O 港口贸易采购布匹" :
+      r.hands < r.watch ? "人手不足 · O 调整排班" :
+      r.duty < Math.min(r.trained, r.hands) ? "余粮或税金不足 · E 查军饷" :
+      r.trained >= r.hands ? "应征者已训毕" : "每日最多新训一人";
+    const split = "面包 " + food[0] + " · 鲜鱼 " + food[1];
+    const need = !r.houses ? "尚无住户 · B 规划民居" :
+      r.cut ? "断路 " + r.cut + " 户 · B 修通市集" :
+      r.hungry ? "缺粮 " + r.hungry + " 户 · O 港口贸易补粮" : r.houses + " 户粮足";
+    const beer = r.served ? "开席 1 桶" : !r.tap ? "留存不开席" :
+      r.brewed ? "入窖待开席" : r.brew > 10 ? "酒窖将满" : "需小麦 2、陶器 1 · O 港口贸易";
+    const drill = r.stitched ? "领布 1 匹 · 新训 1 人" : shortage;
+    const wage = r.wage ? "军粮 " + r.wage + " · 军饷 " + r.wage + " 金" + (r.aid ? " · 南堤代饷 " + r.aid : "") : shortage;
+    const pages = [
+      ["家户领粮 · " + O.rations[r.ration], split + "　" + need],
+      ["麦酒 · " + O.taps[r.tap], "新酿 " + r.brewed + " · 余 " + r.brew + "/12 桶　" + beer],
+      ["裁制军衣 · 已训 " + r.trained + " 人", drill + (active < r.duty ? " · 已减征" : "")],
+      ["闸卫领饷 · 现当值 " + active + " 人", wage + (duty ? "　首岗 " + duty : r.duty ? " · 已撤岗" : "")],
+    ].map(([title, detail]) => ["上夜交班 · " + title, detail, "治城令"]);
+    return { r, active, duty, post, food, list, pages, key: list.join("/") };
+  }
+  function changed(s, last) {
+    if (!last || last.r !== day(s)) return true;
+    if (!last.r) return false;
+    if (last.active !== O.muster(s)) return true;
+    return !!last.post && (last.post.id !== first(s) || last.post.role !== s.bastion.muster.roles[last.post.id]);
+  }
+  function describe(data, page) {
+    return data.pages[page] || ["上夜交班 · 暂无账单",
+      data.signed ? "治城令已签，等待首次日结" : "E 签发治城令，首次日结后可看交班", "治城令"];
+  }
+  function label(data, page) {
+    return page == null ? "上夜交班" : data.pages.length ? next[page] : "回今夜";
+  }
+  const { oak, bronze, iron, trim, canvas } = Art.townKit;
+  const band = alloy(0xe0af50), hide = Art.hide(0x773e1b);
+  const wool = canvas(0x38697d), selvage = Art.pelt(0xffda9a);
+  const both = [-1, 1];
+  function mount(parent, form, name, x = 0, y = 0, z = 0) {
+    const g = form.bake();
+    g.position.set(x, y, z);
+    g.name = name;
+    parent.add(g);
+    return g;
+  }
+  function tray() {
+    const f = new Form();
+    f.turn(oak, 0, -0.027, 0, [[0, 0.144], [0.018, 0.193], [0.04, 0.193], [0.049, 0.188],
+      [0.047, 0.174], [0.032, 0.157], [0.031, 0]], 0.746, 13);
+    for (const d of both) {
+      f.rock(hide, d * 0.16, -0.004, 0, 0.074, 0.043, 0.116);
+      for (const p of both) f.rock(band, d * 0.181, 0.009, 0.034 * p, 0.011, 0.011, 0.011);
+    }
+    return f;
+  }
+  function cloth(parent) {
+    const f = tray();
+    // Waxed dispatch tag, contrast selvedge and a continuous spiral on
+    // the cut ends, readable from either side of the counter.
+    const y = 0.106;
+    f.turn(wool, 0, y, 0, [[-0.169, 0], [-0.169, 0.083], [-0.153, 0.093], [0, 0.098],
+      [0.153, 0.093], [0.169, 0.083], [0.169, 0]], 1, 14, 0, 0, -pi / 2);
+    for (const d of both) {
+      f.rod(hide, d * 0.099, y, 0, 0.201, 0.026, 0.199, 0, 0, pi / 2);
+      f.rod(selvage, d * 0.151, y, 0, 0.194, 0.009, 0.194, 0, 0, pi / 2);
+      f.box(band, d * 0.099, y + 0.098, 0, 0.028, 0.008, 0.037);
+      f.box(hide, d * 0.099, y + 0.102, 0, 0.018, 0.006, 0.025);
+      const ends = [];
+      for (let i = 0; i <= 33; i++) {
+        const r = 0.011 + 0.071 * i / 33;
+        ends.push([d * 0.17, y + r * Math.cos(i * 0.571), r * Math.sin(i * 0.571), 0.0031]);
+      }
+      f.sweep(selvage, ends, 4);
+    }
+    f.box(selvage, -0.02, 0.198, 0.054, 0.113, 0.008, 0.089, 0.518, 0.136);
+    f.rod(0xc03e23, -0.017, 0.207, 0.054, 0.056, 0.013, 0.054, 0.518);
+    f.box(band, -0.017, 0.214, 0.058, 0.019, 0.006, 0.022, 0.518, 0, 0.785);
+    return { plate: mount(parent, f, "军衣布卷") };
+  }
+  function barrel(f, x, y, z, u) {
+    f.turn(oak, x, y, z, [[0, 0.733], [0, 0.899], [0.214, 0.945], [1.197, 1.013],
+      [2.124, 0.945], [2.329, 0.899], [2.329, 0.795], [2.286, 0]].map(([h, r]) => [h * u, r * u]), 1, 14);
+    for (const [h, r] of [[0.127, 1.907], [0.527, 2.006], [1.802, 2.006], [2.202, 1.907]]) {
+      f.rod(iron, x, y + h * u, z, r * u, 0.126 * u, r * u);
+      f.rock(bronze, x, y + h * u, z + r * u / 2, 0.096 * u, 0.096 * u, 0.061 * u);
+    }
+    f.rod(hide, x + 0.296 * u, y + 2.344 * u, z, 0.471 * u, 0.139 * u, 0.429 * u);
+    f.hoop(band, x, y + 1.179 * u, z + 1.009 * u, 0.367 * u, 0.049 * u);
+    for (const d of both) f.beam(band, [x - 0.247 * d * u, y + u, z + 1.009 * u],
+      [x + 0.247 * d * u, y + 1.358 * u, z + 1.009 * u], u * 0.071);
+  }
+  function cask(parent) {
+    const f = tray();
+    barrel(f, 0, 0.006, 0, 0.122);
+    return { plate: mount(parent, f, "封桶入窖") };
+  }
+  const clamp = (x) => Math.min(1, Math.max(0, x));
+  function ale(parent) {
+    const f = tray(), tap = new Form(), handle = new Form(), tapFlow = new Form(), beer = new Form();
+    f.turn(trim, 0, 0.006, 0, [[0, 0.083], [0.02, 0.089], [0.135, 0.083], [0.168, 0.081],
+      [0.173, 0.073], [0.159, 0.068], [0.018, 0.067], [0.018, 0]], 1, 12);
+    for (const h of [0.035, 0.153]) {
+      f.hoop(band, 0, h, 0, h < 0.08 ? 0.09 : 0.084, 0.007, pi / 2, 0, 0, 12);
+    }
+    f.hoop(bronze, 0.091, 0.091, 0, 0.051, 0.011);
+    const plate = mount(parent, f, "开席酒杯");
+    barrel(tap, 0.396, 0.877, 0.138, 0.19);
+    tap.sweep(bronze, [[0.24, 1.186, 0.138, 0.027], [0.079, 1.186, 0.138, 0.022],
+      [0.054, 1.18, 0.138, 0.018], [0.053, 1.15, 0.138, 0.019]], 9);
+    tap.rod(band, 0.111, 1.186, 0.138, 0.062, 0.073, 0.065);
+    handle.rod(bronze, 0, 0.046, 0, 0.018, 0.086, 0.023);
+    handle.rod(hide, 0, 0.089, 0, 0.023, 0.102, 0.023, 0, 0, pi / 2);
+    const source = mount(parent, tap, "开席酒桶");
+    const valve = mount(source, handle, "酒栓", 0.111, 1.193, 0.138);
+    tapFlow.rod(0xffb33e, 0, -0.5, 0, 0.02, 1, 0.013);
+    const flow = mount(source, tapFlow, "酒液", 0.053, 1.15, 0.138);
+    beer.rod(0xd98713, 0, -0.006, 0, 0.135, 0.012, 0.135);
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2 * pi / 9;
+      beer.rock(0xf9edcc, Math.sin(a) * 0.046, 0.003, Math.cos(a) * 0.046, 0.049, 0.028, 0.05);
+    }
+    beer.rock(0xffffda, 0, 0.011, 0, 0.109, 0.032, 0.107);
+    const foam = mount(plate, beer, "麦酒沫");
+    return { plate, source, animate(t) {
+      // The cask stops pouring before the clerk lifts the cup. Scale the
+      // jet to the foam surface throughout, never down through the tray.
+      const level = clamp((t - 0.451) / 0.547);
+      foam.position.y = 0.033 + level * 0.146;
+      foam.visible = level > 0;
+      valve.rotation.y = -pi * 0.442 * clamp(Math.min(t - 0.312, 1.054 - t) * 7.16);
+      flow.visible = level > 0 && level < 1;
+      flow.scale.y = 1.15 - 0.883 - foam.position.y;
+      flow.scale.x = flow.scale.z = 0.862 + 0.143 * Math.sin(42 * t);
+    } };
+  }
+  function parcel(parent, packet, kind) {
+    if (kind === "ale") return ale(parent);
+    if (kind === "cask") return cask(parent);
+    if (kind === "cloth") return cloth(parent);
+    const pay = kind.startsWith("pay");
+    const plate = packet(parent, kind.at(-2) === "0" ? 1 : 6, +kind.at(-1));
+    plate.name = pay ? "军粮和饷袋" : "上夜家户口粮";
+    if (pay) {
+      const f = new Form();
+      f.turn(hide, 0.08, 0.033, 0.105, [[0, 0.031], [0.022, 0.052], [0.069, 0.049], [0.09, 0.029],
+        [0.126, 0.042], [0.114, 0]], 0.74, 9);
+      f.rod(band, 0.08, 0.124, 0.105, 0.066, 0.011, 0.062);
+      for (const d of both) {
+        f.beam(trim, [0.08, 0.123, 0.127], [0.08 + d * 0.016, 0.097, 0.158], 0.007);
+        f.rod(band, 0.08 + d * 0.019, 0.091, 0.159, 0.031, 0.01, 0.031, pi / 2);
+      }
+      mount(plate, f, "系钱袋");
+    }
+    return { plate };
+  }
+  function make(parent, packet) {
+    let data, idle = [], page, began = 0, item;
+    const cache = new Map();
+    const pose = { t: 0, plate: null, guard: false };
+    function restock(closing) {
+      if (closing?.key !== data?.key) {
+        idle = closing?.list?.flat() || [];
+        page = null;
+      }
+      data = closing;
+    }
+    function frame(time, visitor, forecast) {
+      const pick = visitor?.granary ? visitor.dole ?? -1 : data?.r ? -2 : -1;
+      if (pick !== page) {
+        page = pick;
+        began = page >= 0 ? time : 0;
+      }
+      const clock = Math.max(0, time - began) + (pick >= 0 ? 0.41 : 1.41);
+      const list = pick === -2 ? idle : data?.list?.[pick];
+      const kind = list?.length ? list[Math.floor(clock / 7.41) % list.length] : null;
+      if (kind && !cache.has(kind)) cache.set(kind, parcel(parent, packet, kind));
+      const current = cache.get(kind);
+      if (item !== current) {
+        if (item?.source) item.source.visible = false;
+        if (item) item.plate.visible = false;
+        item = current;
+        if (item?.source) item.source.visible = true;
+      }
+      if (forecast && pick !== -1) forecast.visible = false;
+      pose.t = clock % 7.41;
+      pose.plate = pick === -1 ? forecast : item?.plate;
+      pose.guard = kind === "cloth" || !!kind?.startsWith("pay");
+      item?.animate?.(pose.t);
+      return pose;
+    }
+    return { frame, restock };
+  }
+  return { closing, changed, describe, label, make };
+})();

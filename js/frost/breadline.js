@@ -70,11 +70,12 @@ Art.breadline = (() => {
     const receipt = next.civic.edict?.last;
     const stack = stock.map((n) => !n ? 0 : n < 2 ? 1 : n < 6 ? 2 : 3);
     const stamp = [ration, ...stack, dish, +!!short, +!!tap, +!!receipt?.served].join("");
-    const snapshot = stamp + "/" + carts.map(({ cargo: a }) =>
+    const closing = Art.dole?.closing(s);
+    const snapshot = stamp + "/" + (closing?.key || "") + "/" + carts.map(({ cargo: a }) =>
       a?.kind ? a.kind + a.total + ":" + a.fish : "").join("/");
     return {
       carts, served, need, short, cut, stock, stack, dish, ration, tap, receipt, stamp, snapshot,
-      day: c.day, tick: c.tick, route, goods: c.goods.slice(),
+      day: c.day, tick: c.tick, route, goods: c.goods.slice(), closing,
       order: s.company?.itinerary, edict: c.edict, policy: O.policy(s), festival: c.festival,
     };
   }
@@ -87,8 +88,8 @@ Art.breadline = (() => {
     if (!last || c.day !== last.day || c.tick !== last.tick || Frost.route(s) !== last.route ||
         s.company?.itinerary !== last.order || o !== last.edict || c.tax !== last.policy.tax ||
         (o && (o.menu !== last.policy.menu || o.tap !== last.policy.tap ||
-          o.watch !== last.policy.watch || o.ration !== last.policy.ration)) ||
-        c.festival !== last.festival) return true;
+          o.watch !== last.policy.watch || o.ration !== last.policy.ration || (o.joint ?? 0) !== last.policy.joint)) ||
+        c.festival !== last.festival || Art.dole?.changed(s, last.closing)) return true;
     for (let i = 0; i < c.goods.length; i++) if (c.goods[i] !== last.goods[i]) return true;
     return false;
   }
@@ -341,36 +342,59 @@ Art.breadline = (() => {
     const clerk = Art.neighbor(1, [
       Art.complexion(0xb97247), 0x31231f, 0x835334, 0x1e5b57, 0xd39e52, 0x452d1f, 0x392517, 0.976, 0.971,
     ], close, close);
-    const local = Art.neighbor(2, [
+    const resident = Art.neighbor(2, [
       Art.complexion(0xd79864), 0x562611, 0xa88661, 0x6a382a, 0xcca254, 0x38221a, 0x54352b, 0.951, 0.989,
     ], close, close);
     clerk.name = "司粮员";
-    local.name = "领粮人";
-    const give = hands(clerk, false), take = hands(local, true);
-    stand.add(clerk, local);
+    resident.name = "领粮人";
+    const give = hands(clerk, false), civil = hands(resident, true);
+    stand.add(clerk, resident);
     clerk.position.set(0.106, 0.01, -0.241);
     clerk.rotation.y = -0.253;
-    local.rotation.y = pi - 0.343;
+    resident.rotation.y = pi - 0.343;
+    let watch, enlist;
     let last = -1;
-    const pose = (time, visitor, plate, hero) => {
+    const hide = () => {
+      clerk.visible = resident.visible = false;
+      if (watch) watch.visible = false;
+      last = -1;
+    };
+    const pose = (time, visitor, plate, hero, service) => {
       const target = visitor ?? hero;
       const far = !visitor || Math.hypot(visitor.x - x, visitor.z - z) > 7.1;
-      if (far && time > last && time - last < (Art.software ? 0.095 : 0.041)) return;
+      if (far && give.plate === plate?.position && time > last && time - last < (Art.software ? 0.095 : 0.041)) return;
       last = time;
-      const t = (time + 1.41) % 7.41;
+      if (service?.guard && !watch) {
+        watch = Art.neighbor(3, [
+          Art.complexion(0xb57653), 0x362419, 0x876647, 0x214c61, 0xdebc65, 0x353031, 0x44392c, 0.991, 0.972,
+        ], close, close);
+        watch.name = "当值闸卫";
+        watch.rotation.y = resident.rotation.y;
+        enlist = hands(watch, true);
+        stand.add(watch);
+      }
+      const local = service?.guard ? watch : resident;
+      const take = service?.guard ? enlist : civil;
+      resident.visible = false;
+      if (watch) watch.visible = false;
+      clerk.visible = true;
+      const t = service?.t ?? (time + 1.41) % 7.41;
       const counter = smooth(t / 1.591) - smooth((t - 4.083) / 1.783);
       const step = sin(pi * counter);
-      local.position.set(-0.763 + 0.411 * counter, 0.011, 1.819 - 0.916 * counter);
+      // Step in far enough to receive the far handle without stretching
+      // an elbow through the last few centimetres of a transfer.
+      const reach = 0.058 * counter;
+      local.position.set(-0.763 + 0.411 * counter + 0.39 * reach, 0.011, 1.819 - 0.916 * counter - reach);
       const near = Math.hypot(x + local.position.x - target.x, z + local.position.z - target.z) < 0.521;
-      local.visible = !near;
-      const handing = !!plate && !near;
+      local.visible = !!plate && !near;
+      const handing = local.visible;
       const lift = smooth((t - 1.081) / 0.716);
       const pass = smooth((t - 1.521) / 0.918);
       const carry = smooth((t - 2.993) / 1.012);
       const stow = smooth((t - 5.904) / 0.673);
       const pickup = smooth((t - 0.173) / 0.862);
       const recipient = smooth((t - 1.867) / 0.672);
-      give.bow = pickup * (1 - carry);
+      give.bow = plate ? pickup * (1 - carry) : 0;
       take.bow = counter + stow * (1 - counter);
       give.grip = handing ? pickup * (1 - smooth((t - 2.581) / 0.512)) : 0;
       take.grip = handing ? recipient * (1 - stow) : 0;
@@ -385,10 +409,10 @@ Art.breadline = (() => {
       }
       clerk.userData.stride(time, 0, 0, -0.253 * counter,
         !handing ? 0.478 * give.bow : 0, 0.291 * give.grip);
-      local.userData.stride(time, 1.571 + counter * 7.042, step * 0.786, -0.073,
+      if (local.visible) local.userData.stride(time, 1.571 + counter * 7.042, step * 0.786, -0.073,
         0, handing ? 0.239 * take.grip : 0.892 * counter);
     };
-    return { clerk, local, pose };
+    return { hide, pose };
   }
   function make(game) {
     const stand = new T.Group();
@@ -397,6 +421,7 @@ Art.breadline = (() => {
     stand.add(cabinet(), Art.shadow(3.414, 2.939, 0.881));
     let stamp, rack, dish, plate;
     const street = stallholders(stand, false);
+    const station = Art.dole?.make(stand, packet);
     let study = null;
     // Higher detail is paid for only once, on an intentional close
     // visit. Carts, overview and adjacent doorways use the street rig.
@@ -404,15 +429,14 @@ Art.breadline = (() => {
       const close = visitor && !visitor.inspect && !visitor.visiting &&
         (visitor.granary || ((!visitor.pace || study) && Math.hypot(visitor.x - x, visitor.z - z) < 3.715));
       if (close && !study) study = stallholders(stand, true);
-      if (study) {
-        study.clerk.visible = study.local.visible = !!close;
-        street.clerk.visible = street.local.visible = !close;
-      }
-      (close ? study : street).pose(t, visitor, plate, game.h);
+      if (study) (close ? street : study).hide();
+      const service = station?.frame(t, visitor, plate);
+      (close ? study : street).pose(t, visitor, service ? service.plate : plate, game.h, service);
     };
     stand.userData.restock = (report) => {
       // The oblique software panorama includes the stationary traffic.
       // Give it a new key only on a visible change of carts or shelves.
+      station?.restock(report.closing);
       stand.userData.route = "granary/" + report.snapshot;
       if (report.stamp === stamp) return;
       const key = report.dish * 3 + report.ration;

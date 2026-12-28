@@ -85,6 +85,7 @@ const FrostPromenade = (() => {
       station: false,
       laurels: null,
       granary: false,
+      dole: null,
       fov: 61,
       frontage: null,
     });
@@ -206,11 +207,27 @@ const FrostPromenade = (() => {
       if (haul.returning || haul.depot > 0) inspection()(haul.departure - haul.tick);
       return observe(view, cart);
     }
-    const { x, z } = C.granary;
-    aim(view, x + 0.771, 1.816, z + 3.132, 0, 0);
-    w.yaw = Math.atan2(w.x - x, w.z - z);
-    w.pitch = Math.atan2(1.23 - w.camera.position.y, Math.hypot(w.x - x, w.z - z));
-    w.fov = 54;
+    return counter(view, null);
+  }
+  function dole(view) {
+    const w = view.stroll, people = view.people;
+    if (!w || !people?.userData.counter || !Art.dole) return false;
+    if (Art.breadline.changed(view.game.s, people.userData.report)) people.userData.refresh();
+    const record = people.userData.report.closing;
+    const page = w.dole == null ? 0 : w.dole + 1;
+    return counter(view, page < Math.max(1, record.pages.length) ? page : null);
+  }
+  function counter(view, page) {
+    const { x, z } = C.granary, w = view.stroll;
+    const close = page != null;
+    const tx = x - (close ? 0.13 : 0), tz = z + (close ? 0.316 : 0);
+    if (close) aim(view, x + 1.442, 1.816, z + 2.152, 0, 0);
+    else aim(view, x + 0.771, 1.816, z + 3.132, 0, 0);
+    w.yaw = Math.atan2(w.x - tx, w.z - tz);
+    w.pitch = Math.atan2(1.23 - w.camera.position.y, Math.hypot(w.x - tx, w.z - tz));
+    w.fov = close ? 43 : 54;
+    w.hidden = false;
+    w.dole = page;
     w.granary = true;
     return true;
   }
@@ -427,6 +444,7 @@ const FrostPromenade = (() => {
   function rotate(w, dx, dy) {
     w.station = false;
     w.granary = false;
+    w.dole = null;
     w.inspect = null;
     w.visiting = null;
     w.frontage = null;
@@ -541,7 +559,8 @@ const FrostPromenade = (() => {
       detail = !s.civic.open ? "初访霜港 · 开市后可接委托" : (job ? job[0] + "　" : "") + FrostFolk.hint(s, i);
       button = s.civic.open ? "看委托" : "看开市令";
     } else if (p.bread) {
-      [label, detail, button] = Art.breadline.describe(view.people.userData.report);
+      const report = view.people.userData.report;
+      [label, detail, button] = w.dole == null ? Art.breadline.describe(report) : Art.dole.describe(report.closing, w.dole);
     } else if (p.delivery?.cargo?.kind) {
       [label, detail, button] = Art.breadline.ticket(p.delivery);
     } else if (p.delivery) {
@@ -725,8 +744,17 @@ const FrostPromenade = (() => {
       const near = $("strollNear"), hail = $("strollHail"), i = w.interest?.neighbor;
       const focused = document.activeElement === hail;
       near.innerHTML = focusText;
-      hail.hidden = i == null;
-      if (i != null) {
+      const service = w.interest?.bread && Art.dole;
+      hail.hidden = i == null && !service;
+      if (service) {
+        const next = service.label(view.people.userData.report.closing, w.dole);
+        hail.dataset.act = "street:dole";
+        hail.setAttribute("aria-keyshortcuts", "V");
+        hail.setAttribute("aria-label", next);
+        hail.innerHTML = "<kbd>V</kbd> " + next;
+      } else if (i != null) {
+        hail.innerHTML = "<kbd>Z</kbd> 交谈";
+        hail.setAttribute("aria-keyshortcuts", "Z");
         hail.dataset.act = "hail:" + i;
         hail.setAttribute("aria-label", "与" + N.residents[i].name + "交谈");
       } else {
@@ -780,6 +808,7 @@ const FrostPromenade = (() => {
     if (run) {
       w.station = false;
       w.granary = false;
+      w.dole = null;
       w.frontage = null;
       w.inspect = null;
       w.visiting = null;
@@ -950,6 +979,7 @@ const FrostPromenade = (() => {
     visit,
     watch,
     bread,
+    dole,
     quay,
     streets,
     zoom,

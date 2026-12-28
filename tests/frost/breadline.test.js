@@ -11,6 +11,7 @@ const F = require("../../js/frost/model"),
   O = require("../../js/frost/ordinance");
 const ctx = vm.createContext({
   AbortController, Frost: F, FrostCivic: C, FrostFootways: P, FrostOrdinance: O,
+  FrostGatewatch: require("../../js/frost/gatewatch"),
   FrostBorough: require("../../js/frost/borough"),
   FrostWatch: require("../../js/frost/watch"),
   FrostNeighbors: require("../../js/frost/neighbors"),
@@ -28,7 +29,7 @@ const ctx = vm.createContext({
 for (const script of [
   "vendor/three-180.min",
   ...["daylight", "art", "contours", "smith", "townsfolk", "visage", "patina", "town",
-    "workshop", "patrol", "traffic", "handcarts", "streetcraft", "breadline",
+    "workshop", "patrol", "traffic", "handcarts", "streetcraft", "dole", "breadline",
     "citizens", "seasonal", "promenade"].map((name) => "js/frost/" + name),
 ]) {
   const file = path.resolve(__dirname, "../..", script + ".js");
@@ -280,4 +281,162 @@ test("opposing grain carts leave physical clearance between both wheels on the l
   const hub = (cart) => new T.Vector3(0, 0, 0.5885).applyAxisAngle(new T.Vector3(0, 1, 0), cart.rotation.y).add(cart.position);
   assert(hub(carts[0]).distanceTo(hub(carts[1])) > 1);
   for (const cart of carts) A.release(cart);
+});
+const D = A.dole;
+function closeDay(g) {
+  const s = g.s;
+  const estimate = C.outlook(s, F.route(s));
+  C.advance(s, F.route(s), C.pace);
+  assert.deepEqual(s.civic.edict.last, estimate.next.civic.edict.last);
+  return estimate.result.ledger;
+}
+test("the last signed meal matches every actual house including the split left on the counter", () => {
+  for (const ration of [0, 1, 2]) for (const menu of [0, 1, 2]) {
+    const g = market(), s = g.s;
+    assert.match(D.describe(D.closing(s), 0)[1], /签发治城令/);
+    sign(g, { menu, ration, watch: 2 });
+    const fresh = report(s);
+    assert(!B.changed(s, fresh));
+    assert.match(D.describe(fresh.closing, 0)[1], /等待首次日结/);
+    for (let i = 0; i < 7; i++) {
+      const { ledgers } = closeDay(g);
+      const before = structuredClone(s), r = D.closing(s);
+      assert.deepEqual([...r.food], ["bread", "fish"].map((k) =>
+        ledgers.reduce((sum, h) => sum + h[k], 0)));
+      assert.equal(r.list[0].length, r.food.filter(Boolean).length);
+      assert.equal(r.list[2].length, r.r.stitched);
+      assert.equal(!!r.list[3].length, !!r.r.wage);
+      assert(B.changed(s, fresh));
+      assert.deepEqual(s, before);
+    }
+  }
+});
+test("a paid watchman changes post immediately, leaves when dismissed and never charges twice", () => {
+  const g = market(), s = g.s, G = ctx.FrostGatewatch;
+  sign(g, { watch: 2, tap: 2 });
+  closeDay(g);
+  const before = structuredClone(s.civic.edict.last);
+  let r = report(s);
+  assert.equal(r.closing.duty, "中闸弩卫");
+  assert(G.place(g, 0, 0));
+  assert(B.changed(s, r));
+  r = report(s);
+  assert.equal(r.closing.duty, "西闸盾卫");
+  assert(G.equip(g, 0, 1));
+  assert(B.changed(s, r));
+  r = report(s);
+  assert.equal(r.closing.duty, "西闸木工");
+  sign(g, { joint: 1 });
+  assert(B.changed(s, r));
+  r = report(s);
+  sign(g, { watch: 0 });
+  assert(B.changed(s, r));
+  const cleared = report(s);
+  assert.notEqual(cleared.snapshot, r.snapshot);
+  assert.equal(cleared.closing.active, 0);
+  assert(!cleared.closing.list[2].length && !cleared.closing.list[3].length);
+  assert.match(D.describe(cleared.closing, 3)[1], /已撤岗/);
+  assert.deepEqual(s.civic.edict.last, before);
+});
+test("only an actual brew, meal, or issue calls a receiver to the square", () => {
+  const g = market(false), s = g.s;
+  s.civic.goods.fill(0);
+  sign(g, { watch: 2, tap: 2 });
+  closeDay(g);
+  const r = report(s), before = structuredClone(s);
+  assert(!r.closing.list.flat().length);
+  assert.match(D.describe(r.closing, 0)[1], /O 港口贸易补粮/);
+  assert.match(D.describe(r.closing, 1)[1], /小麦 2、陶器 1/);
+  const stand = B.make(g);
+  stand.userData.restock(r);
+  for (let page = 0; page < 4; page++) {
+    const eye = { ...C.granary, z: 0, granary: true, dole: page };
+    stand.userData.walk(page, eye);
+    assert(!stand.children.some((o) => o.visible && ["当值闸卫", "领粮人"].includes(o.name)));
+  }
+  assert.deepEqual(s, before);
+  A.release(stand);
+  const stores = market(false);
+  sign(stores, { tap: 1 });
+  closeDay(stores);
+  const barrel = D.closing(stores.s);
+  assert.deepEqual([...barrel.list[1]], ["cask"]);
+  sign(stores, { tap: 0 });
+  closeDay(stores);
+  assert(!D.closing(stores.s).list[1].length);
+  assert.equal(stores.s.civic.edict.brew, barrel.r.brew);
+});
+test("V keeps the cup below the tap until full and uses one pair of arms for each parcel", () => {
+  const g = market(), s = g.s;
+  sign(g, { watch: 2, tap: 2, ration: 0 });
+  closeDay(g);
+  const before = structuredClone(s), stand = B.make(g);
+  const eye = { x: -2.75, z: -0.34, granary: true, dole: 0 };
+  stand.userData.restock(report(s));
+  const find = (name) => stand.children.find((o) => o.visible && o.name === name);
+  const errors = [];
+  const names = ["上夜家户口粮", "开席酒杯", "军衣布卷", "军粮和饷袋"];
+  for (let i = 0; i < 4; i++) {
+    eye.dole = i;
+    stand.userData.walk(i * 10, eye);
+    for (let k = 0; k < 58; k++) {
+      const t = 0.41 + k / 11;
+      stand.userData.walk(i * 10 + k / 11, eye);
+      stand.updateMatrixWorld(true);
+      const plate = find(names[i]);
+      assert(plate && names.filter((n) => find(n)).length === 1);
+      assert.equal(!!find("开席酒桶"), i === 1);
+      if (i === 1) {
+        const jet = find("开席酒桶").getObjectByName("酒液");
+        assert.equal(jet.visible, t > 0.451 && t < 0.998);
+        if (jet.visible) {
+          const tip = jet.localToWorld(new T.Vector3(0, -1, 0));
+          const foam = plate.getObjectByName("麦酒沫").getWorldPosition(new T.Vector3());
+          assert(tip.distanceTo(foam) < 0.0001);
+        }
+      }
+      assert.equal(!!find("领粮人"), i < 2);
+      assert.equal(!!find("当值闸卫"), i >= 2);
+      const clerk = find("司粮员"), customer = find(i < 2 ? "领粮人" : "当值闸卫");
+      for (const [person, direction] of [[clerk, 1], [customer, -1]]) {
+        if (person === clerk ? t < 1.06 || t > 2.58 : t < 2.54) continue;
+        for (const d of [-1, 1]) {
+          const palm = person.getObjectByName((d < 0 ? "left" : "right") + "-bracer")
+            .localToWorld(new T.Vector3(0, -0.327, 0));
+          const handle = plate.localToWorld(new T.Vector3(0.151 * d * direction, -0.021, -0.083 * direction));
+          const gap = palm.distanceTo(handle);
+          if (!(gap < 0.024)) errors.push([i, t, direction, d, gap]);
+        }
+      }
+    }
+  }
+  assert.deepEqual(errors.sort((a, b) => b[4] - a[4]).slice(0, 3), []);
+  const high = stand.children.length;
+  for (let i = 0; i < 10; i++) {
+    eye.dole = i % 4;
+    stand.userData.walk(40 + i, eye);
+    assert.equal(stand.children.length, high);
+  }
+  assert.deepEqual(s, before);
+  A.release(stand);
+});
+test("V frames the real counter on a dry, unobstructed path and K still follows freight", (t) => {
+  const game = market(), s = game.s;
+  sign(game, { watch: 2, tap: 2, ration: 0 });
+  closeDay(game);
+  const before = structuredClone(s);
+  const read = t.mock.method(C, "outlook");
+  const people = A.residents(game), view = { game, people, landscape: new T.Group(), gate: new T.Group(), trees: new T.Group() };
+  const w = view.stroll = { grid: street.survey(view), camera: new T.PerspectiveCamera() };
+  for (let i = 0; i < 6; i++) {
+    assert(street.dole(view));
+    assert(w.granary && P.clear(w.grid, w.x, w.z));
+    assert.equal(w.dole, [0, 1, 2, 3, null, 0][i]);
+    people.userData.walk(i, w, 0.04);
+  }
+  assert(street.bread(view));
+  assert(w.inspect && !w.granary && w.dole == null);
+  assert.equal(read.mock.callCount(), 1);
+  assert.deepEqual(s, before);
+  A.release(people);
 });
