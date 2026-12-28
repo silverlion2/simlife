@@ -1,6 +1,6 @@
 # 烬誓 · 霜港　南堤营造与黑帆劫粮
 
-**[下载 v2.2.0 电脑离线版 · 128 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.2.0.zip)**　·　[Windows 和 Linux](https://github.com/silverlion2/simlife/releases/tag/v2.2.0)　·　[建造与升级](#先盖一栋房子)　·　[守仓实录](https://raw.githubusercontent.com/silverlion2/simlife/54db32828fa8bf571367dae3366cd67e8f74d966/docs/screenshots/black-sails.mp4)
+**[下载 v2.2.0 电脑离线版 · 128 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.2.0.zip)**　·　[Windows 和 Linux](https://github.com/silverlion2/simlife/releases/tag/v2.2.0)　·　[建造与升级](#先盖一栋房子)　·　[16 秒扩建实录](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/manor-street.mp4)　·　[守仓实录](https://raw.githubusercontent.com/silverlion2/simlife/54db32828fa8bf571367dae3366cd67e8f74d966/docs/screenshots/black-sails.mp4)
 
 三十天前，七艘船消失在雾里。今夜，霜港的守灯人回来了。
 
@@ -105,9 +105,13 @@ git -C FrostHarbor-PC-210 lfs pull
 
 ### 先盖一栋房子
 
-**[下载四页《南堤五宅营造图》](docs/quay-five-houses.pdf)**　第二页是带坐标的施工图，第三页对照同一条街升楼前后，第四页列有分批用料和每户配餐实测。[五栋房子的布置和开销](docs/district-guide.md#南堤五宅的施工顺序)
+**[下载四页《南堤五宅营造图》](docs/quay-five-houses.pdf)**　第二页是带坐标的施工图，第三页对照同一条街扩建前后，第四页列有分批用料和配餐实测。[五栋房子的布置和开销](docs/district-guide.md#南堤五宅的施工顺序)
 
 进港按 **F6**，选「试铺桥头聚落」，按两次 **Enter** 核价和施工。点选一栋民居按 **N** 打开营造所，改屋型、梁架、窗格、门廊和屋脊。按 **R** 转动正门，按 **Enter** 列入图纸。回到街区再按两次 **Enter** 核价和施工。选中建好的房屋按 **J** 到门前走走，按 **E** 回到这块地。
+
+[![从花门看向泉池和新宅，点击观看扩建实录](docs/screenshots/manor-street.webp)](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/manor-street.mp4)
+
+[观看 16 秒实机短片](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/manor-street.mp4)。先看同一条街从小屋扩到三级，再走到商户与工匠的门前，穿过西侧花市，沿着东池看街灯亮起。片中是游戏引擎逐帧渲染的画面，无声。
 
 想从空地开始，可以先按 **N** 自选铺装，从 I1 桥头拖出街道，沿街盖房。在庭院里铺出相连的水池，冬天结冰后可以走上去。
 
