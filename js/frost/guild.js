@@ -16,6 +16,7 @@ const FrostGuild = (() => {
     wheel: -1,
     chronicle: false,
     edict: null,
+    rivets: null,
   });
   const titles = ["街道与居民", "工坊与仓库", "港口贸易", "议事与备战"];
   const layers = ["送货路线", "供水", "市集", "宜居度"];
@@ -174,7 +175,9 @@ const FrostGuild = (() => {
      ${btn("wardOpen", `四季推演<small>${b?.type === 2 && (!water || !m) ? "请街坊画图，接通水粮" : "试建、换位与供需"}</small>`, "ward-entry")}</div>
      </section>`;
   }
-  function production(g, ui, ctx, { btn }) {
+  function production(g, ui, ctx, api) {
+    if (ui.rivets) return FrostSaddleryUI.panel(g, ui, { ...api, art });
+    const { btn } = api;
     const { s } = g,
       c = s.civic,
       { team, prediction } = ctx;
@@ -207,7 +210,7 @@ const FrostGuild = (() => {
      <small>${gone ? tint("满仓无法收下 " + gone + " 件。", false) : ""}${duty ? tint(duty + "。", true) : ""}商栈出口超出仓容 65% 的余货，每班最多五件。</small>
      <div class="port-headline">${c.last ? "昨日账册 " + receipt(c.last) : "首日结算后将记入账册"}</div></section>
      <section class="port-ledger port-factory">
-       <div><div class="port-headline"><h3>排班表</h3><span>专职 ${team.trades}　住户帮工 ${team.guests}</span></div>
+       <div><div class="port-headline"><h3>排班表</h3><span>专职 ${team.trades}　住户帮工 ${team.guests}</span>${FrostSaddleryUI.entry(s, btn)}</div>
        <small>两人开工。升级后每多一名工人就多开一班。停工可以释放人手去别处加班。</small></div>
        <div class="port-shifts" data-scroll>${jobs || `<p>街区还没有生产设施。先建市集和引水塔，再用风车麦田和面包坊供应餐食。</p>${btn("portTab:0", "选择地块", "cta")}`}</div>
        <div><small>${C.seasons[C.season(c)]}麦田每班收获 ${C.harvest[C.season(c)]} 袋，${C.quarter - (c.day % C.quarter)} 天后换季。${s.paused ? "小队正在休整，换班暂停。" : "用远征小队补充原料。"}</small>
@@ -333,6 +336,7 @@ const FrostGuild = (() => {
     };
     if (["portAsk", "portHand", "portCaptain", "portMeet"].includes(cmd))
       return FrostFolk.act(g, ui, cmd, n, val, confirm);
+    if (cmd.startsWith("portRivet")) return FrostSaddleryUI.act(g, ui, cmd, confirm);
     if (cmd.startsWith("portEdict"))
       return FrostOrdinanceUI.act(g, ui, cmd, n, val, confirm);
     if (cmd.startsWith("portWheel"))
@@ -346,6 +350,7 @@ const FrostGuild = (() => {
         if (n === 6 && ui.wheel < 0) ui.wheel = c.wheel?.active ?? 0;
         if (n === 5 && C.plots[ui.site]?.need > g.hall) ui.site = g.s.buildings[0].site;
         ui.chronicle = false;
+        ui.rivets = null;
         ui.tab = n;
         break;
       case "portLayer":

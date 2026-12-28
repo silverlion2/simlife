@@ -1797,13 +1797,13 @@ Art.warrior = (() => {
           );
         }
     }
-    f.rock(steel, 0, -0.423, 0, 0.231, 0.231, 0.238);
     if (stand === 5) {
-      // The medallion and portrait stop at the pauldron. No need
-      // to forge two discarded grips and a full shield beneath it.
+      // The elbow belongs to the arm, not to the detached shoulder.
+      Art.attire.sleeveEnd(f, p);
       Art.attire.shoulders(f, p, d);
       return f.bake();
     }
+    f.rock(steel, 0, -0.423, 0, 0.231, 0.231, 0.238);
     fore.turn(
       hero && palm.skin === 2 ? palm.mail : palm.steel,
       0,

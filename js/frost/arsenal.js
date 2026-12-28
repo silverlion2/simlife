@@ -8,6 +8,7 @@ const FrostArsenal = (() => {
   const edging = typeof module !== "undefined" ? require("./edging") : FrostEdging;
   const lining = typeof module !== "undefined" ? require("./lining") : FrostLining;
   const spring = typeof module !== "undefined" ? require("./mainspring") : FrostMainspring;
+  const saddlery = typeof module !== "undefined" ? require("./saddlery") : FrostSaddlery;
   const traction = typeof module !== "undefined" ? require("./traction") : FrostTraction;
   const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const clamp = (n, l, h) => Math.max(l, Math.min(h, n));
@@ -425,6 +426,7 @@ const FrostArsenal = (() => {
       (m.edging === undefined || (g.slot === 9 && m.forged === true && edging.valid(m.edging))) &&
       (m.lining === undefined || (g.slot === 1 && m.forged === true && lining.valid(m.lining))) &&
       (m.spring === undefined || (g.slot === 6 && m.forged === true && spring.valid(m.spring))) &&
+      (m.rivet === undefined || (g.slot === 5 && m.forged === true && m.rivet === true)) &&
       (m.sole === undefined || (g.slot === 3 && m.forged === true && traction.valid(m.sole))) &&
       (m.weight === undefined || (g.slot === 0 && m.forged === true && ok(m.weight, stations.length - 1))) &&
       ok(m.family, sets.length - 1) &&
@@ -640,6 +642,7 @@ const FrostArsenal = (() => {
       edging: equipment[9]?.imprint?.edging ?? 0,
       lining: equipment[1]?.imprint?.lining ?? 0,
       spring: equipment[6]?.imprint?.spring ?? 0,
+      rivet: equipment[5]?.imprint?.rivet === true,
       sole: equipment[3]?.imprint?.sole ?? 0,
       balance: balance(equipment[0].imprint?.skin || 0, equipment[0].imprint?.weight),
       relic,
@@ -1086,6 +1089,7 @@ const FrostArsenal = (() => {
       effect("护衬 · " + lining.patterns[base.lining ?? 0].name, false, true);
       effect("护衬 · " + lining.patterns[next.lining ?? 0].name, true, false);
     }
+    if (base.rivet !== next.rivet) effect(saddlery.title + " · 侧向飞弹卸力", next.rivet, base.rivet);
     if (base.spring !== next.spring) {
       effect("腕簧 · " + spring.patterns[base.spring ?? 0].name, false, true);
       effect("腕簧 · " + spring.patterns[next.spring ?? 0].name, true, false);
@@ -1139,6 +1143,7 @@ const FrostArsenal = (() => {
     edging,
     lining,
     spring,
+    saddlery,
     traction,
     fittingCost,
     relics,

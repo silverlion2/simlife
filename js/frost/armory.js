@@ -384,6 +384,7 @@ const FrostArmory = (() => {
       (m.edging === undefined ? "" : " · " + A.edging.patterns[m.edging].name) +
       (m.lining === undefined ? "" : " · " + A.lining.patterns[m.lining].name) +
       (m.spring === undefined ? "" : " · 腕簧 " + A.spring.patterns[m.spring].name) +
+      (m.rivet ? " · " + A.saddlery.title + " · 侧向飞弹卸力 16–32%" : "") +
       (m.sole === undefined ? "" : " · " + A.traction.plates[m.sole].name) +
       (item.soul ? " · " + FrostSoulbook.itemTitle(item) : "") +
       (m.hallmark ? " · 追猎战徽" : "") +
@@ -432,7 +433,7 @@ const FrostArmory = (() => {
     const word = A.words[A.word(m)],
       family = A.sets[m.family];
     return `<article class="dossier quality-${piece.tier}">
-     <div class="gear-heading">${icon(piece, tide)}<div><b class="t${piece.tier}">${gearName(piece)}</b><small>${tiers[piece.tier]} · ${slots[piece.slot]}　物等 ${m.level}${m.polish ? " · " + A.surface(piece.slot)[m.polish][0] : ""}${m.weight === undefined ? "" : " · " + A.stations[m.weight] + "配重"}${m.sole === undefined ? "" : " · " + A.traction.plates[m.sole].name}${m.spring === undefined ? "" : " · 腕簧 " + A.spring.patterns[m.spring].name}</small></div></div>
+     <div class="gear-heading">${icon(piece, tide)}<div><b class="t${piece.tier}">${gearName(piece)}</b><small>${tiers[piece.tier]} · ${slots[piece.slot]}　物等 ${m.level}${m.polish ? " · " + A.surface(piece.slot)[m.polish][0] : ""}${m.weight === undefined ? "" : " · " + A.stations[m.weight] + "配重"}${m.sole === undefined ? "" : " · " + A.traction.plates[m.sole].name}${m.spring === undefined ? "" : " · 腕簧 " + A.spring.patterns[m.spring].name}${m.rivet ? " · " + A.saddlery.title : ""}</small></div></div>
      ${actions}
      <p class="main-line" title="${breakdown}">${first || mainStats(piece)}</p>
      ${FrostHallmarkUI.itemLine(piece)}
@@ -699,6 +700,7 @@ const FrostArmory = (() => {
              ["咬合净耗", FrostFencing.cost - A.spring.patterns[a.spring].on.refund + " 战意"],
            ]
          : []),
+       ...(a.rivet ? [["肩甲缀片", A.saddlery.title], ["侧向飞弹卸力", "16–32%"]] : []),
        ...(a.lining
          ? [
              ["胸甲护衬", A.lining.patterns[a.lining].name],

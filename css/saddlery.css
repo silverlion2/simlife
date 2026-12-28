@@ -1,0 +1,202 @@
+/* The smith's single work order. Under the harbor headings the
+   materials, wearable piece and two destinations share one open book. */
+.rivet-desk {
+  display: grid;
+  grid-template-columns: 1.04fr .96fr 1fr;
+  background: linear-gradient(125deg, #252122, #111921 58%, #1d252a);
+  border: 1px solid #ad874f;
+  box-shadow: inset 0 0 0 2px #101114, 0 5px 11px #04050888;
+  color: #ecddbd;
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.rivet-desk section {
+  padding: 17px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.rivet-desk h3 {
+  font-size: 19px;
+  color: #ffdda0;
+  letter-spacing: .1em;
+  margin: 0;
+}
+#content .port .rivet-desk button,
+#content .port-factory .rivet-entry {
+  font-size: 14px;
+  line-height: 1.45;
+  padding: 5px 10px;
+}
+#content .port .rivet-head button {
+  padding: 3px 7px;
+  font-size: 13px;
+}
+#content .port .rivet-desk small {
+  line-height: 1.5;
+  font-size: 13px;
+  color: #bfc4c4;
+}
+.rivet-head,
+.rivet-bill span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.rivet-head {
+  justify-content: space-between;
+}
+.rivet-head b {
+  color: #edc892;
+  font-size: 16px;
+}
+.rivet-sheet {
+  background:
+    radial-gradient(ellipse at 6% 0, #9c542533, transparent 55%),
+    repeating-linear-gradient(100deg, #2a191305 0 1px, #92582a0c 2px 3px);
+}
+.rivet-bill {
+  border-block: 1px solid #a8834e80;
+}
+.rivet-bill > div {
+  display: grid;
+  grid-template-columns: .86fr .82fr 1fr;
+  align-items: center;
+  gap: 4px;
+  min-height: 39px;
+  padding-inline: 5px;
+}
+.rivet-bill > div:first-child {
+  color: #d9bc86;
+  background: #080e1455;
+  min-height: 28px;
+}
+.rivet-bill > div + div {
+  border-top: 1px solid #b99b6236;
+}
+.rivet-bill > div > :last-child {
+  justify-content: end;
+  text-align: right;
+}
+.rivet-bill b {
+  color: #ffe3b6;
+}
+.rivet-bill .ember b {
+  color: inherit;
+}
+.rivet-bill .ware-art,
+#content .rivet-bill .resource {
+  width: 27px;
+  height: 27px;
+}
+.rivet-progress {
+  display: flex;
+  gap: 3px;
+}
+.rivet-progress i {
+  flex: 1;
+  background: #0a131b;
+  border: 1px solid #86653a;
+  height: 7px;
+}
+.rivet-progress i.done {
+  background: linear-gradient(#bef4d1, #437f7b);
+}
+.rivet-pattern {
+  background:
+    radial-gradient(ellipse at 45% 45%, #21455291, #0a141d6b 74%),
+    repeating-linear-gradient(#aca68510 0 1px, transparent 1px 15px),
+    repeating-linear-gradient(90deg, #aca68510 0 1px, transparent 1px 15px),
+    #121e28;
+  border-inline: 1px solid #96765177;
+  box-shadow: inset 0 0 23px #05050890;
+}
+.rivet-pattern h3 {
+  text-align: center;
+}
+.rivet-drawing {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  margin: auto;
+  max-height: 255px;
+  filter: drop-shadow(1px 7px 4px #02050ac7);
+}
+.rivet-delivery article {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-top: 10px;
+  border-top: 1px solid #d9a75d5e;
+}
+.rivet-delivery article > button {
+  margin-top: auto;
+}
+@media (max-height: 820px), (max-width: 1150px) {
+  .rivet-desk section {
+    gap: 7px;
+    padding: 12px;
+  }
+  .rivet-desk h3 {
+    font-size: 17px;
+  }
+  .rivet-desk,
+  .rivet-head b {
+    font-size: 14px;
+  }
+  .rivet-delivery article {
+    padding-top: 7px;
+    gap: 5px;
+  }
+  .rivet-drawing {
+    max-height: 198px;
+  }
+  .rivet-bill > div {
+    min-height: 34px;
+  }
+}
+@media (max-height: 670px), (max-width: 1020px) {
+  .rivet-desk section {
+    gap: 4px;
+    padding: 7px 9px;
+  }
+  .rivet-bill > div {
+    min-height: 26px;
+    padding-inline: 2px;
+  }
+  .rivet-bill > div:first-child,
+  .rivet-bill .ware-art,
+  #content .rivet-bill .resource {
+    min-height: 20px;
+    height: 20px;
+  }
+  .rivet-bill .ware-art,
+  #content .rivet-bill .resource {
+    width: 20px;
+  }
+  .rivet-desk h3 {
+    font-size: 16px;
+  }
+  #content .port .rivet-desk small {
+    line-height: 1.32;
+    font-size: 12px;
+  }
+  #content .port .rivet-desk button,
+  #content .port-factory .rivet-entry {
+    padding: 3px 6px;
+    font-size: 13px;
+  }
+  .rivet-drawing {
+    max-height: 158px;
+  }
+  .rivet-delivery article {
+    gap: 4px;
+    padding-top: 5px;
+  }
+}

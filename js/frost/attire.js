@@ -90,6 +90,7 @@ Art.attire = (() => {
         edging: i === 9 ? m?.edging : undefined,
         lining: i === 1 ? m?.lining : undefined,
         spring: i === 6 ? m?.spring : undefined,
+        rivet: i === 5 && m?.rivet === true,
         sole: i === 3 ? m?.sole : undefined,
         balance: i === 0 ? A.balance(skin, m?.weight) : null,
         dye: dye || drape,
@@ -2389,7 +2390,27 @@ Art.attire = (() => {
     f.rock(panel, x, -0.125, 0.249, 0.156, 0.072, 0.158);
     ridge(edge, 0.005, [x, -0.151, 0.217], [x, -0.119, 0.32], [x, -0.113, 0.326]);
   }
+  // The removable mail sleeve closes on the inside of the arm. Turn
+  // its leather edge back over the last links and stitch below the pins.
+  function sleeveEnd(f, p) {
+    f.turn(p.hide, 0, 0, 0, [
+      [-0.256, 0.079], [-0.391, 0.078], [-0.405, 0.08], [-0.413, 0.089],
+      [-0.414, 0.099], [-0.411, 0.105], [-0.404, 0.108], [-0.363, 0.114],
+      [-0.358, 0.11], [-0.361, 0.099],
+    ], 1, 24);
+    for (const [y, r] of [[-0.407, 0.108], [-0.368, 0.114]])
+      f.turn(p.welt, 0, y, 0, [[-0.004, r - 0.004], [-0.002, r + 0.002],
+        [0.002, r + 0.003], [0.005, r - 0.003]], 1, 24);
+    for (let k = 0; k < 24; k++) {
+      const a = (k * tau) / 24;
+      const hole = (t) => [Math.sin(t) * 0.111, -0.393, Math.cos(t) * 0.111];
+      f.beam(p.welt, hole(a), hole(a + 0.168), 0.0036);
+      if (k % 3 === 0)
+        stud(f, p.edge, Math.sin(a) * 0.114, -0.38, Math.cos(a) * 0.114, 0.008, a);
+    }
+  }
   function shoulders(f, p, d) {
+    const rivet = p.rivet ? Art.saddlery.fit(f, p, d) : null;
     seal(f, p, d * 0.171, 0.019, p.honor ? 0.308 : 0.267, 0.077, 0.173);
     if (p.honor) {
       const fan = new Form();
@@ -2397,10 +2418,10 @@ Art.attire = (() => {
       const wing = mount(f.group, fan);
       wing.scale.set(0.463, 0.776, 0.838);
       wing.position.x = 0.011 * d;
-      return;
+      return rivet;
     }
     const { edge, steel, skin, panel, gem } = p;
-    if (skin === 0) return;
+    if (skin === 0) return rivet;
     if (skin === 1) {
       wolfHead(f, p, d);
     } else {
@@ -2430,6 +2451,7 @@ Art.attire = (() => {
       }
       crest(f, panel, edge, gem, d * 0.111, -0.029, 0.236, 0.141, 6);
     }
+    return rivet;
   }
   // The flanged cuff and its two tie bands close on the inside of the
   // wrist. Keep the hand and all load bearing points on their own bone.
@@ -3340,7 +3362,7 @@ Art.attire = (() => {
     torso.add(bridge);
     const pendantObject = pendant(bridge, parts[10], false, studio, parts[1]);
     const swing = chainMotion(bridge, pendantObject, parts[10], studio);
-    const springs = [];
+    const springs = [], scales = [];
     for (let j = 0; j < 2; j++) {
       const d = j ? 1 : -1;
       const a = arms[j];
@@ -3348,7 +3370,8 @@ Art.attire = (() => {
         forearm = new Form(),
         greaves = new Form(),
         boot = new Form();
-      shoulders(shoulder, parts[5], d);
+      const rivet = shoulders(shoulder, parts[5], d);
+      if (rivet) scales.push(rivet);
       hands(forearm, parts[6]);
       if (!j) {
         const seal = new Form();
@@ -3366,6 +3389,7 @@ Art.attire = (() => {
     return (unit, t) => {
       compress?.(unit.padding);
       for (const draw of springs) draw(unit);
+      for (const draw of scales) draw(unit, t);
       swing(unit, t);
     };
   }
@@ -3397,6 +3421,7 @@ Art.attire = (() => {
     pendant,
     chest,
     pauldron,
+    sleeveEnd,
     shoulders,
     hands,
     bracer,
