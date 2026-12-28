@@ -192,7 +192,7 @@ Art.parcels = (() => {
       p = B.point(t.at);
     return { x: p.x + half * (w - 1), z: p.z + half * (d - 1) };
   };
-  function append(f, lot, x, y, z, turn = 0, scale = 1) {
+  function append(f, lot, x, y, z, turn = 0, scale = 1, address = -1) {
     const angle = (turn * pi) / 2,
       co = Math.cos(angle),
       si = Math.sin(angle);
@@ -213,6 +213,12 @@ Art.parcels = (() => {
         for (let j = 0; j < b.polish.length; j++) if (b.polish[j]) tags[start + j] = b.polish[j];
       }
       for (const n of b.uv) target.uv.push(n);
+      // The upper storeys share materials with the foundation and
+      // neighbouring addresses. Record only their contiguous index span
+      // so a breach can leave the original street paving in place.
+      const ground = b.paving || 0;
+      if (address >= 0 && b.idx.length > ground)
+        (target.structures ??= []).push(address, target.idx.length + ground, target.idx.length + b.idx.length);
       for (const n of b.idx) target.idx.push(start + n);
     }
   }
@@ -3137,6 +3143,17 @@ Art.parcels = (() => {
   // moving parts separately. Road colors also change after a remote cut.
   const keyOf = (t) => [t.at, t.k, t.c, t.r, t.l, B.grade(t.h), +(t.h > 0)].join(".");
   const fortification = Art.curtain({ append, arch, flag, lantern, slates });
+  // A gate next to a wall has masonry in place of an arch on that side.
+  // A temporary loss of the adjoining wall must expose the real crossing,
+  // without replacing the other 24 parcels in its construction block.
+  function gatehouse(t, joins, supplied) {
+    const f = new Form();
+    fortification(f, t, {
+      joins: { [t.at]: joins },
+      source: { [t.at]: supplied ? t.at : -1 },
+    });
+    return finish(f);
+  }
   function fixture(f, t, season, stage = 0, fort = null) {
     if (B.curtain.fort(t)) return fortification(f, t, fort);
     const build = [
@@ -3224,14 +3241,18 @@ Art.parcels = (() => {
       for (const i of b.list) {
         const t = cells[i],
           piece = new Form();
+        const built = t?.k && !veil?.has(t.at);
         if (!t) lawn(piece, i, season);
         else {
           if (B.curtain.road(t)) street(piece, t, net);
           else pad(piece, t);
-          if (t.k && !veil?.has(t.at)) fixture(piece, t, season, keels, net.fort);
+          if (built) {
+            for (const part of piece.parts.values()) part.paving = part.idx.length;
+            fixture(piece, t, season, keels, net.fort);
+          }
         }
         const p = t ? center(t) : B.point(i);
-        append(f, piece, p.x, 0, p.z, t?.r || 0);
+        append(f, piece, p.x, 0, p.z, t?.r || 0, 1, built ? i : -1);
         // Keep an owner per vertex for accurate ray picks on a projecting
         // roof, even though scores of frontage pieces share one draw call.
         for (const part of f.parts.values()) {
@@ -3244,10 +3265,10 @@ Art.parcels = (() => {
       // original material cannot serve as an owner key after baking.
       const owners = Array.from(f.parts.values())
         .filter((p) => p.p.length)
-        .map((p) => Uint8Array.from(p.ids));
+        .map((p) => ({ owners: Uint8Array.from(p.ids), structures: p.structures }));
       const group = finish(f, season);
       let cursor = 0;
-      for (const mesh of group.children) if (mesh.isMesh) mesh.userData.owners = owners[cursor++];
+      for (const mesh of group.children) if (mesh.isMesh) Object.assign(mesh.userData, owners[cursor++]);
       group.position.y = worldY;
       root.add(group);
       if (prev) Art.release(prev.group);
@@ -3282,5 +3303,5 @@ Art.parcels = (() => {
     u.network = net;
     return root;
   }
-  return { assemble, center, worldY, fitting, breeze };
+  return { assemble, center, worldY, fitting, breeze, gatehouse };
 })();
