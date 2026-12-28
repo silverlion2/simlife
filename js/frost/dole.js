@@ -24,13 +24,31 @@ Art.dole = (() => {
     const mate = active > 1 && post ? FrostGatewatch.post(s, gate(s, 1), active) : null;
     const duty = post ? detail(post) + (mate ? "、" + detail(mate) : "") : "";
     const issues = (items, pay) => items.flatMap((amount, i) => amount ?
-      [(pay ? "pay" : "meal") + i + rate(amount)] : []);
+      [pay ? "pay" + i + amount : "meal" + i + rate(amount)] : []);
     const list = [
       issues(food, false),
       r.served ? ["ale"] : r.brewed ? ["cask"] : [],
       r.stitched && active ? ["cloth"] : [],
       active ? issues(r.army, true) : [],
     ];
+    // The receipt records a total per staple, not household identities.
+    // Display it in trays of at most two meals, retaining both split ends.
+    let bread = Math.max(0, food[0] * 2), fish = Math.max(0, food[1] * 2);
+    const trays = [];
+    // Even a full four-portion home takes at most two trays. The
+    // inventory fields of a legacy receipt can be much larger.
+    while (bread + fish > 0 && trays.length < 2 * r.houses) {
+      // Fill spare slots before starting another tray: three halves
+      // of bread and a cut fish still fit together on one platter.
+      const b = Math.min(bread, Math.max(2, 4 - fish)), f = Math.min(fish, 4 - b);
+      trays.push("table" + b + f);
+      bread -= b;
+      fish -= f;
+    }
+    const move = Math.sign(r.settlers - r.settlersBefore);
+    const feeling = move || Math.sign(r.favor - r.favorBefore);
+    const census = (move > 0 ? "迁入 1 · " : move < 0 ? "迁出 1 · " : "") +
+      "民心 " + r.favorBefore + "→" + r.favor;
     const stock = r.reserve ?? r.start[0] + r.start[1] + r.baked - r.civil[0] - r.civil[1];
     const shortage = !r.watch ? "未征卫 · E 签令征卫" :
       !r.hands ? "无人应征 · O 调整排班" :
@@ -49,12 +67,13 @@ Art.dole = (() => {
     const drill = r.stitched ? "领布 1 匹 · 新训 1 人" : shortage;
     const wage = r.wage ? "军粮 " + r.wage + " · 军饷 " + r.wage + " 金" + (r.aid ? " · 南堤代饷 " + r.aid : "") : shortage;
     const pages = [
-      ["家户领粮 · " + O.rations[r.ration], split + "　" + need],
+      ["家户领粮 · " + O.rations[r.ration] + " · " + census, split + "　" + need],
       ["麦酒 · " + O.taps[r.tap], "新酿 " + r.brewed + " · 余 " + r.brew + "/12 桶　" + beer],
       ["裁制军衣 · 已训 " + r.trained + " 人", drill + (active < r.duty ? " · 已减征" : "")],
       ["闸卫领饷 · 现当值 " + active + " 人", wage + (duty ? (mate ? "　首队 " : "　首岗 ") + duty : r.duty ? " · 已撤岗" : "")],
     ].map(([title, detail]) => ["上夜交班 · " + title, detail, "治城令"]);
-    return { r, active, duty, post, mate, food, list, pages, key: list.join("/") };
+    return { r, active, duty, post, mate, food, list, pages, trays, move, feeling,
+      key: list.join("/") + "/" + trays + "/" + move + "/" + feeling };
   }
   function changed(s, last) {
     if (!last || last.r !== day(s)) return true;
@@ -175,7 +194,8 @@ Art.dole = (() => {
     if (kind === "cask") return cask(parent);
     if (kind === "cloth") return cloth(parent);
     const pay = kind.startsWith("pay");
-    const plate = packet(parent, kind.at(-2) === "0" ? 1 : 6, +kind.at(-1));
+    const a = +kind.at(-2), b = +kind.at(-1);
+    const plate = pay ? packet(parent, a ? 0 : b, a ? b : 0) : packet(parent, a / 2, b / 2);
     plate.name = pay ? "军粮和饷袋" : "上夜家户口粮";
     if (pay) {
       const f = new Form();
@@ -263,13 +283,56 @@ Art.dole = (() => {
     for (let i = 0; i < packs.length; i++) if (packs[i]) packs[i].visible = i === role;
   }
 
+  // A change in the census is known only at closing. Tie a traveller's
+  // blanket onto the actual coat joint so its two bands follow every bow.
+  function bundle(person, movement) {
+    const bags = (person.userData.luggage ||= {});
+    for (const bag of Object.values(bags)) bag.visible = false;
+    if (!movement) return;
+    if (bags[movement]) {
+      bags[movement].visible = true;
+      return;
+    }
+    const f = new Form(), arrives = movement > 0;
+    const weave = canvas(arrives ? 0x287274 : 0x84372c);
+    f.turn(weave, 0, 0, 0, [[-0.211, 0], [-0.213, 0.063], [-0.201, 0.074], [-0.167, 0.079],
+      [-0.112, 0.068], [0, 0.081], [0.112, 0.068], [0.167, 0.079], [0.206, 0.071], [0.211, 0]],
+      1.072, 13, 0, 0, pi / 2);
+    for (const d of both) {
+      const x = 0.108 * d;
+      f.beam(hide, [x, 0.031, -0.061], [x, 0.202, 0.038], 0.024, 0.011);
+      f.rod(hide, x, 0, 0, 0.151, 0.031, 0.161, 0, 0, pi / 2);
+      f.box(band, x, 0.02, -0.077, 0.036, 0.034, 0.008);
+      f.box(hide, x, 0.02, -0.083, 0.024, 0.017, 0.006);
+      f.hoop(selvage, 0.183 * d, 0, 0, 0.078, 0.004, 0, pi / 2, 0, 14);
+      const roll = [];
+      for (let i = 0; i <= 26; i++) {
+        const r = 0.064 - 0.0022 * i;
+        roll.push([0.213 * d, r * Math.cos(i * 0.574), r * Math.sin(i * 0.574), 0.003]);
+      }
+      f.sweep(selvage, roll, 4);
+    }
+    const hanger = arrives ? 0.039 : 0;
+    f.sweep(hide, [[0.108, 0.174, 0.023, 0.011], [hanger, 0.241, 0.022, 0.008],
+      [hanger, 0.237, -0.017, 0.009], [hanger, 0.209, -0.014, 0.007]], 7);
+    f.rock(band, 0.108, 0.174, 0.022, 0.024, 0.024, 0.022);
+    if (arrives) {
+      f.hoop(band, 0.039, 0.229, -0.008, 0.029, 0.008);
+      f.beam(band, [0.042, 0.205, -0.008], [0.061, 0.114, -0.018], 0.016);
+      for (const y of [0.125, 0.144]) f.box(band, 0.047, y, -0.018, 0.032, 0.012, 0.011);
+    } else {
+      f.box(selvage, 0, 0.167, -0.016, 0.095, 0.102, 0.008, 0, 0, -0.17);
+      f.rod(Art.lacquer(0xa22c1e), 0, 0.154, -0.024, 0.034, 0.011, 0.038, pi / 2);
+    }
+    bags[movement] = mount(person.userData.coat, f, arrives ? "新居钥匙与铺盖" : "迁居路引与铺盖", 0, 0.889, -0.355);
+  }
   function make(parent, packet) {
     let data, idle = [], page, began = 0, item;
     const cache = new Map();
-    const pose = { t: 0, plate: null, guard: false };
+    const pose = { t: 0, plate: null, guard: false, forecast: false, feeling: 0, move: 0, out: false };
     function restock(closing) {
       if (closing?.key !== data?.key) {
-        idle = closing?.list?.flat() || [];
+        idle = closing?.r ? [...closing.trays, ...closing.list.slice(1).flat()] : [];
         page = null;
       }
       data = closing;
@@ -281,7 +344,7 @@ Art.dole = (() => {
         began = page >= 0 ? time : 0;
       }
       const clock = Math.max(0, time - began) + (pick >= 0 ? 0.41 : 1.41);
-      const list = pick === -2 ? idle : data?.list?.[pick];
+      const list = pick === -2 ? idle : pick === 0 ? data?.trays : data?.list?.[pick];
       const kind = list?.length ? list[Math.floor(clock / 7.41) % list.length] : null;
       if (kind && !cache.has(kind)) cache.set(kind, parcel(parent, packet, kind));
       const current = cache.get(kind);
@@ -292,6 +355,11 @@ Art.dole = (() => {
         if (item?.source) item.source.visible = true;
       }
       if (forecast && pick !== -1) forecast.visible = false;
+      const household = !!kind?.startsWith("table");
+      pose.forecast = pick === -1;
+      pose.feeling = household ? data.feeling : 0;
+      pose.out = (pick === 0 || (pick === -2 && !kind)) && !!data?.r?.hungry && !household;
+      pose.move = household || pose.out ? data.move : 0;
       pose.t = clock % 7.41;
       pose.plate = pick === -1 ? forecast : item?.plate;
       pose.guard = kind === "cloth" || !!kind?.startsWith("pay");
@@ -302,5 +370,5 @@ Art.dole = (() => {
     }
     return { frame, restock };
   }
-  return { closing, changed, describe, label, make, kit };
+  return { closing, changed, describe, label, make, kit, bundle };
 })();

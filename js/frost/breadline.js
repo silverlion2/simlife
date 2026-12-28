@@ -64,6 +64,10 @@ Art.breadline = (() => {
     const half = c.edict?.half;
     const stock = [c.goods[0], c.goods[1] + (half === 1 ? 0.5 : 0), c.goods[6] + (half === 2 ? 0.5 : 0)];
     const ration = c.edict?.ration ?? 1, tap = c.edict?.brew || 0;
+    const meals = ledgers.map(({ site, bread, fish, food, need }) => ({
+      site, bread, fish, food, need, recipe: bread + "+" + fish,
+    }));
+    const line = meals.map((m) => m.site + ":" + m.recipe + ":" + m.need).join(",");
     const meal = ledgers.find((h) => h.food);
     const dish = meal ? (meal.fish > meal.bread ? 6 : 1) : 0;
     const short = need - served;
@@ -71,10 +75,10 @@ Art.breadline = (() => {
     const stack = stock.map((n) => !n ? 0 : n < 2 ? 1 : n < 6 ? 2 : 3);
     const stamp = [ration, ...stack, dish, +!!short, +!!tap, +!!receipt?.served].join("");
     const closing = Art.dole?.closing(s);
-    const snapshot = stamp + "/" + (closing?.key || "") + "/" + carts.map(({ cargo: a }) =>
+    const snapshot = stamp + "/" + line + "/" + (closing?.key || "") + "/" + carts.map(({ cargo: a }) =>
       a?.kind ? a.kind + a.total + ":" + a.fish : "").join("/");
     return {
-      carts, served, need, short, cut, stock, stack, dish, ration, tap, receipt, stamp, snapshot,
+      meals, serving: meals[0], half, carts, served, need, short, cut, stock, stack, dish, ration, tap, receipt, stamp, snapshot,
       day: c.day, tick: c.tick, route, goods: c.goods.slice(), closing,
       order: s.company?.itinerary, edict: c.edict, policy: O.policy(s), festival: c.festival,
     };
@@ -85,10 +89,11 @@ Art.breadline = (() => {
     const c = s.civic;
     if (!c.open) return false;
     const o = c.edict;
-    if (!last || c.day !== last.day || c.tick !== last.tick || Frost.route(s) !== last.route ||
+    if (!last || o?.half !== last.half || c.day !== last.day || c.tick !== last.tick || Frost.route(s) !== last.route ||
         s.company?.itinerary !== last.order || o !== last.edict || c.tax !== last.policy.tax ||
         (o && (o.menu !== last.policy.menu || o.tap !== last.policy.tap ||
-          o.watch !== last.policy.watch || o.ration !== last.policy.ration || (o.joint ?? 0) !== last.policy.joint)) ||
+          o.watch !== last.policy.watch || o.ration !== last.policy.ration || (o.joint ?? 0) !== last.policy.joint ||
+          (o.quay ?? 0) !== (last.policy.quay ?? 0))) ||
         c.festival !== last.festival || Art.dole?.changed(s, last.closing)) return true;
     for (let i = 0; i < c.goods.length; i++) if (c.goods[i] !== last.goods[i]) return true;
     return false;
@@ -96,7 +101,9 @@ Art.breadline = (() => {
   function describe(report) {
     const warning = report.cut ? "断路 " + report.cut + " 户" :
       report.short ? "缺 " + report.short + " 份" : report.need ? "粮足" : "待开宅";
-    const label = "广场粮摊 · " + O.rations[report.ration] + " · " + warning;
+    const m = report.serving;
+    const label = "广场粮摊 · " + O.rations[report.ration] + " · " + warning +
+      (m ? " · " + C.key(m.site) + " 拟配 " + m.food + "/" + m.need : "");
     const detail = "架上 麦 " + report.stock[0] + " · 面包 " + report.stock[1] + " · 鱼 " + report.stock[2] +
       "　今夜 " + report.served + "/" + report.need;
     return [label, detail, "治城令"];
@@ -262,40 +269,91 @@ Art.breadline = (() => {
     }
     return g;
   }
-  function packet(stand, kind, ration) {
-    const f = new Form();
-    // A split loaf or a half fish is carried in a smaller linen wrapper.
-    const size = [0.71, 0.931, 1.076][ration];
-    f.turn(Art.pelt(0xd7b883), 0, -0.028, 0, [[0, 0.109], [0.052, 0.159], [0.068, 0.164],
-      [0.078, 0.157], [0.053, 0.112], [0.041, 0]], 0.821, 12);
-    for (const d of both) f.rock(leather, d * 0.163, 0.004, 0, 0.062, 0.042, 0.109);
-    const count = ration + 1;
-    for (let i = 0; i < count; i++) {
-      const z = i > 1 ? 0 : (i ? 1 : -1) * 0.066 * (count > 1);
-      const y = i > 1 ? 0.143 : 0.083;
-      if (kind === 1) {
-        f.turn(tile(2, i ? 0xc76b32 : 0xdc8d36), 0, y, z, [
-          [-0.149 * size, 0], [-0.126 * size, 0.039], [-0.074 * size, 0.053],
-          [0, 0.061], [0.079 * size, 0.057], [0.129 * size, 0.037], [0.148 * size, 0],
-        ], 1.012, 12, 0, 0, -pi / 2);
-        for (let j = -1; j <= 1; j++) {
-          const x = j * size * 0.062;
-          const shell = (k, d) => [x + k * 0.008 + d * 0.008,
-            y + 0.064 - j * j * 0.006 - 0.005 * k * k, z + k * 0.021];
-          for (let k = -2; k < 2; k++) {
-            f.face(0xfde0a2, [shell(k, -1), shell(k + 1, -1), shell(k + 1, 1), shell(k, 1)]);
-            f.beam(0x753b1c, shell(k, 1.12), shell(k + 1, 1.12), 0.004);
-          }
-        }
-      } else {
-        f.rock(alloy(0x8ea6b4), -0.014, y, z, 0.293 * size, 0.088, 0.116);
-        f.beam(alloy(0x496472), [-0.071, y + 0.033, z], [0.108, y + 0.023, z], 0.032);
-        f.rock(iron, -0.1 * size, y + 0.032, z + 0.023, 0.014, 0.014, 0.014);
-        for (const d of both) f.face(alloy(0x576e82),
-          [[0.081, y, z], [0.182, y + 0.029, z + d * 0.046], [0.157, y, z]]);
+  // Axes are tray-local. The sawn ends point towards the visitor on
+  // the right of the counter. A split portion keeps the original radius.
+  function loaf(f, x, y, z, half) {
+    const at = (u) => x + u + (half ? 0.069 : 0);
+    const profile = [[-0.143, 0], [-0.131, 0.032], [-0.088, 0.051], [-0.031, 0.059], [0, 0.06]];
+    if (!half) profile.push([0.031, 0.059], [0.088, 0.051], [0.131, 0.032], [0.143, 0]);
+    else profile.push([0.001, 0]);
+    f.turn(tile(2, 0xd78b34), at(0), y, z, profile, 0.934, 14, 0, 0, -pi / 2);
+    if (half) {
+      f.turn(tile(2, 0xffdb91), at(0), y, z, [[0.001, 0.053], [0.003, 0]], 0.934, 14, 0, 0, -pi / 2);
+      for (let j = 0; j < 9; j++) {
+        const r = 0.013 + (j % 4) * 0.009;
+        f.rock(0x986132, at(0.003), y + sin(j * 2.324) * r, z + cos(j * 2.324) * r, 0.003, 0.006, 0.006);
       }
     }
-    return mount(stand, f, "入户口粮");
+    for (const u of half ? [-0.081, -0.031] : [-0.079, -0.024, 0.031, 0.086]) {
+      function cut(k, edge) {
+        const p = u + k * 0.01 + edge * (0.01 - 0.0014 * k * k);
+        return [at(p), y + 0.0618 - 1.24 * p * p - k * k * 0.004, z + k * 0.018];
+      }
+      for (let k = -2; k < 2; k++) {
+        f.face(0xffdea2, [cut(k, -1), cut(k + 1, -1), cut(k + 1, 1), cut(k, 1)]);
+        f.beam(0x92451b, cut(k, 1.28), cut(k + 1, 1.28), 0.0039);
+      }
+    }
+  }
+  function herring(f, x, y, z, half) {
+    const at = (u) => x + u + (half ? 0.073 : 0);
+    const back = alloy(0x203f59), belly = tile(0, 0x88b8c4);
+    const profile = [[-0.149, 0], [-0.132, 0.023], [-0.096, 0.04], [-0.042, 0.052], [0, 0.049]];
+    if (half) profile.push([0.001, 0]);
+    else profile.push([0.052, 0.035], [0.111, 0.013], [0.135, 0.009], [0.14, 0]);
+    f.turn(belly, at(0), y, z, profile, 1.073, 12, 0, 0, -pi / 2);
+    if (half) {
+      f.turn(0xe88958, at(0), y, z, [[0.001, 0.044], [0.003, 0]], 1.073, 12, 0, 0, -pi / 2);
+      f.rock(0xffdea2, at(0.004), y, z, 0.008, 0.018, 0.018);
+    } else {
+      for (const d of both) {
+        const fin = [[x + 0.106, y, z], [x + 0.171, y + 0.027, z + d * 0.053], [x + 0.156, y, z]];
+        f.face(back, d > 0 ? fin : fin.reverse());
+      }
+    }
+    const ridge = [[at(-0.122), y + 0.018, z, 0.009], [at(-0.081), y + 0.035, z, 0.015],
+      [at(-0.044), y + 0.042, z, 0.017], [at(0), y + 0.041, z, 0.015]];
+    if (!half) ridge.push([x + 0.052, y + 0.027, z, 0.012], [x + 0.127, y + 0.002, z, 0.008]);
+    f.sweep(back, ridge, 7);
+    for (const d of both) {
+      f.rock(gold, at(-0.115), y + 0.017, z + d * 0.024, 0.021, 0.019, 0.017);
+      f.rock(iron, at(-0.116), y + 0.02, z + d * 0.03, 0.013, 0.014, 0.012);
+      f.beam(back, [at(-0.087), y, z + d * 0.047], [at(-0.098), y + 0.033, z + d * 0.024], 0.005);
+      for (let i = 0; i < 5; i++) {
+        f.beam(0x6e98a4, [at(-0.068 + i * 0.013), y + 0.031, z + d * 0.037],
+          [at(-0.06 + i * 0.013), y + 0.021, z + d * 0.049], 0.003);
+      }
+    }
+  }
+  function packet(stand, bread, fish) {
+    const f = new Form();
+    f.turn(Art.pelt(0xb4834a), 0, -0.028, 0, [[0, 0.109], [0.052, 0.159], [0.063, 0.168],
+      [0.072, 0.157], [0.053, 0.112], [0.041, 0]], 0.883, 16);
+    for (const d of both) {
+      f.rock(leather, d * 0.163, 0.004, 0, 0.062, 0.042, 0.109);
+      f.rod(gold, d * 0.173, 0.023, 0, 0.013, 0.009, 0.013);
+    }
+    for (let i = 0; i < 28; i++) {
+      const at = (k) => [0.165 * cos(k * pi / 14), 0.035 + 0.005 * (-1) ** k, 0.145 * sin(k * pi / 14)];
+      f.beam(i % 2 ? flax : leather, at(i), at(i + 1), 0.009);
+    }
+    const rows = Math.ceil(bread + fish);
+    function piece(shape, row, half, x) {
+      const single = rows % 2 && row === rows - 1;
+      const back = !(row % 2) && !single;
+      const z = single ? 0 : back ? -0.054 : 0.055;
+      const y = 0.082 + Math.floor(row / 2) * 0.103 + (back ? 0.022 : 0);
+      shape(f, x + (back ? 0.011 : single ? 0 : -0.012), y, z, half);
+    }
+    let row = 0;
+    for (const [shape, count] of [[loaf, bread], [herring, fish]])
+      for (let j = 1; j <= count; j++) piece(shape, row++, false, 0);
+    const pair = bread % 1 && fish % 1;
+    if (bread % 1) piece(loaf, row, true, pair ? -0.076 : 0);
+    if (fish % 1) piece(herring, row, true, pair ? 0.076 : 0);
+    const dish = mount(stand, f, "入户口粮");
+    dish.userData.meal = { bread, fish, food: bread + fish };
+    return dish;
   }
   // Solve each pair of existing sleeves in coat space, keeping the
   // elbows low and the fingers on opposite sides of the platter. The
@@ -304,10 +362,15 @@ Art.breadline = (() => {
     const V = T.Vector3, inverse = new T.Matrix4();
     const axis = new V(), bend = new V(), aim = new V(), end = new V(), delta = new V();
     const tangent = new V(), q = new T.Quaternion(), rotation = new T.Quaternion();
-    const reach = { plate: null, grip: 0, bow: 0 };
+    const reach = { plate: null, grip: 0, bow: 0, shake: 0, listen: 0, empty: 0 };
     const palm = new V(0, -1, 0), elbow = new V();
     person.userData.serve = (arms, body, head) => {
       head.rotation.x += 0.211 * reach.bow;
+      head.rotation.y += reach.shake;
+      head.rotation.z += reach.listen;
+      const brows = person.userData.expression.brows;
+      brows.position.y += (receive ? -0.0031 : 0.0046) * reach.empty;
+      brows.rotation.z += 0.049 * reach.listen;
       if (!reach.grip) return;
       person.updateMatrix();
       body.parent.updateMatrix();
@@ -318,7 +381,7 @@ Art.breadline = (() => {
         const { arm, hand } = arms[i];
         const direction = receive ? -1 : 1;
         const target = reach.plate;
-        end.set(target.x + d * 0.151 * direction, target.y - 0.021,
+        end.set(target.x + d * (0.151 + reach.empty * 0.117) * direction, target.y - 0.021,
           target.z - 0.083 * direction).applyMatrix4(inverse);
         axis.subVectors(end, arm.position);
         const a = hand.position.length(), b = 0.327, span = max(0.05, axis.length());
@@ -334,9 +397,29 @@ Art.breadline = (() => {
         rotation.setFromUnitVectors(palm, tangent);
         rotation.premultiply(q.invert());
         hand.quaternion.slerp(rotation, reach.grip);
+        if (reach.empty) hand.rotateY(d * reach.empty * (receive ? 1.164 : -0.794));
       }
     };
     return reach;
+  }
+  // The parcel goes into a leather-lined pocket on the actual belt.
+  // Keep it in front of the skirt and clear of the two glass phials.
+  function provisionBag(person) {
+    const f = new Form(), leather = Art.hide(0x4e2b1d);
+    f.turn(canvas(0x5f6340), 0, 0, 0, [[0.708, 0], [0.718, 0.113], [0.768, 0.154],
+      [0.855, 0.161], [0.928, 0.149], [0.943, 0.163], [0.946, 0.148],
+      [0.921, 0.138], [0.768, 0.131], [0.737, 0]], 0.546, 14);
+    f.turn(leather, 0, 0, 0, [[0.91, 0.153], [0.936, 0.167], [0.948, 0.165],
+      [0.95, 0.149], [0.942, 0.145]], 0.554, 14);
+    for (const d of both) {
+      const x = d * 0.097;
+      f.sweep(leather, [[x, 0.889, -0.121, 0.016], [x, 0.97, -0.116, 0.017],
+        [x, 0.963, -0.071, 0.017], [x, 0.917, -0.056, 0.014]], 6);
+      f.rock(gold, x, 0.928, 0.071, 0.018, 0.021, 0.015);
+    }
+    f.box(leather, 0, 0.851, 0.087, 0.084, 0.078, 0.013, 0, 0, pi / 4);
+    f.rock(gold, 0, 0.851, 0.094, 0.037, 0.038, 0.013);
+    mount(person.userData.coat, f, "束口粮袋", 0, 0, 0.235);
   }
   function stallholders(stand, close) {
     const clerk = Art.neighbor(1, [
@@ -347,24 +430,30 @@ Art.breadline = (() => {
     ], close, close);
     clerk.name = "司粮员";
     resident.name = "领粮人";
+    provisionBag(resident);
     const give = hands(clerk, false), civil = hands(resident, true);
     stand.add(clerk, resident);
     clerk.position.set(0.106, 0.01, -0.241);
     clerk.rotation.y = -0.253;
     resident.rotation.y = pi - 0.343;
     let watch, enlist, mate;
-    let last = -1;
+    const ask = new T.Vector3(), reply = new T.Vector3();
+    let last = -1, lastPlate, lastMove;
     const hide = () => {
       clerk.visible = resident.visible = false;
       if (watch) watch.visible = false;
       if (mate) mate.visible = false;
       last = -1;
     };
-    const pose = (time, visitor, plate, hero, service) => {
+    const pose = (time, visitor, plate, hero, service, serving) => {
       const target = visitor ?? hero;
       const far = !visitor || Math.hypot(visitor.x - x, visitor.z - z) > 7.1;
-      if (far && give.plate === plate?.position && time > last && time - last < (Art.software ? 0.095 : 0.041)) return;
+      const move = service?.move || 0;
+      if (far && lastPlate === plate && lastMove === move && time > last &&
+          time - last < (Art.software ? 0.095 : 0.041)) return;
       last = time;
+      lastPlate = plate;
+      lastMove = move;
       if (service?.guard && !watch) {
         watch = Art.neighbor(3, [
           Art.complexion(0xb57653), 0x362419, 0x876647, 0x214c61, 0xdebc65, 0x353031, 0x44392c, 0.991, 0.972,
@@ -389,26 +478,70 @@ Art.breadline = (() => {
       const reach = 0.058 * counter;
       local.position.set(-0.763 + 0.411 * counter + 0.39 * reach, 0.011, 1.819 - 0.916 * counter - reach);
       const near = Math.hypot(x + local.position.x - target.x, z + local.position.z - target.z) < 0.521;
-      local.visible = !!plate && !near;
-      const handing = local.visible;
+      const passing = move && !plate;
+      const waiting = (!!serving?.need || passing || (!visitor?.granary && service?.out)) && !plate;
+      local.visible = (!!plate || waiting) && !near;
+      if (move !== (resident.userData.movement || 0)) {
+        Art.dole.bundle(resident, move);
+        resident.userData.movement = move;
+      }
+      resident.name = passing ? "迁居者" : "领粮人";
+      const handing = local.visible && !!plate;
       const lift = smooth((t - 1.081) / 0.716);
       const pass = smooth((t - 1.521) / 0.918);
       const carry = smooth((t - 2.993) / 1.012);
       const stow = smooth((t - 5.904) / 0.673);
+      const pack = plate?.userData.meal && !service?.guard;
+      const leaving = smooth((t - 3.537) / 1.021) * (1 - smooth((t - 6.383) / 0.817));
+      const glance = move ? leaving * (move > 0 ? 0.931 : -1.152) : 0;
+      local.rotation.y = pi - 0.343 + glance * (handing ? 0.087 : 0.292);
       const pickup = smooth((t - 0.173) / 0.862);
       const recipient = smooth((t - 1.867) / 0.672);
       give.bow = plate ? pickup * (1 - carry) : 0;
       take.bow = counter + stow * (1 - counter);
       give.grip = handing ? pickup * (1 - smooth((t - 2.581) / 0.512)) : 0;
-      take.grip = handing ? recipient * (1 - stow) : 0;
+      take.grip = handing ? recipient * (1 - (pack ? smooth((stow - 0.28) / 0.629) : stow)) : 0;
+      const unfilled = !!serving && serving.food < serving.need;
+      const feeling = service?.feeling || 0;
+      const pause = smooth((t - 1.576) / 0.631) * (1 - smooth((t - 3.448) / 0.552));
+      const refusing = waiting || service?.out;
+      give.empty = refusing ? pause : 0;
+      take.empty = waiting && local.visible ? pause : 0;
+      give.shake = refusing ? 0.305 * sin((t - 1.72) * 6.16) * pause : 0;
+      give.listen = refusing ? 0.102 * pause : 0;
+      take.shake = (unfilled || feeling < 0) ? 0.178 * sin((t - 2.61) * 2.633) * pause : 0;
+      take.listen = (unfilled || feeling < 0 ? -0.151 : 0.057 * feeling) * pause;
+      if (refusing) {
+        give.bow = 0.762 * pause;
+        give.grip = pause;
+        give.plate = reply.set(0.076, 1.252 + 0.048 * sin(t * 5.4), 0.228);
+      }
+      if (waiting && local.visible) {
+        // Ask with two empty palms. The clerk opens both hands in reply.
+        take.grip = smooth((t - 0.985) / 0.788) * (1 - smooth((t - 2.922) / 0.697));
+        take.plate = ask.set(-0.209, 1.173 - 0.089 * sin(t * 3.4), 0.451);
+        take.bow = 1.104 * pause + 0.721 * step;
+      } else if (feeling > 0) take.bow += 0.734 * pause * sin(t * 6.23);
       if (plate) {
         plate.visible = !near && t <= 6.572;
         const away = carry * (1 - counter);
         plate.position.set(0.053 - 0.158 * pass - 0.112 * carry - 0.411 * away,
           0.883 + 0.263 * lift - 0.07 * carry - 0.126 * stow,
           0.138 + 0.182 * pass + 0.228 * carry + 0.916 * away + 0.13 * stow);
-        plate.scale.setScalar(max(0.001, (1 - stow) * smooth(t * 2.121)));
-        take.plate = give.plate = plate.position;
+        let fold = stow;
+        if (pack && stow) {
+          // Bring the handles above the mouth before tucking the packet
+          // inside. Release both wrists at the rim, not under the belt.
+          const turn = smooth(stow / 0.715);
+          const yaw = local.rotation.y;
+          plate.position.x += (local.position.x + 0.217 * sin(yaw) - plate.position.x) * turn;
+          plate.position.z += (local.position.z + 0.217 * cos(yaw) - plate.position.z) * turn;
+          plate.position.y = 1.076 - 0.314 * stow;
+          fold = smooth((stow - 0.219) / 0.833);
+        }
+        plate.scale.setScalar(max(0.001, (1 - fold) * smooth(t * 2.121)));
+        give.plate = plate.position;
+        take.plate = pack && stow ? ask.set(plate.position.x, max(0.952, plate.position.y), plate.position.z) : plate.position;
       }
       clerk.userData.stride(time, 0, 0, -0.253 * counter,
         !handing ? 0.478 * give.bow : 0, 0.291 * give.grip);
@@ -429,8 +562,10 @@ Art.breadline = (() => {
         mate.position.set(-1.644 + 0.498 * follow, 0.011, 1.807 - 0.593 * follow);
         mate.userData.stride(time, follow * 6.37, 0.711 * sin(pi * follow), 0.119 * counter, 0, 0.64 * follow);
       }
-      if (local.visible) local.userData.stride(time, 1.571 + counter * 7.042, step * 0.786, -0.073,
-        0, handing ? 0.239 * take.grip : 0.892 * counter);
+      if (local.visible) {
+        local.userData.stride(time, 1.571 + counter * 7.042, step * 0.786, -0.073 + glance,
+          0, handing ? 0.239 * take.grip : 0.702 * counter + 0.376 * leaving);
+      }
     };
     return { hide, pose };
   }
@@ -439,7 +574,22 @@ Art.breadline = (() => {
     stand.position.set(x, 0, z);
     stand.name = "广场粮摊";
     stand.add(cabinet(), Art.shadow(3.414, 2.939, 0.881));
-    let stamp, rack, dish, plate;
+    let stamp, rack, plate, report;
+    const packets = new Map();
+    function choose(meal) {
+      const key = meal?.recipe;
+      if (meal?.food && !packets.has(key)) packets.set(key, packet(stand, meal.bread, meal.fish));
+      const target = packets.get(key);
+      if (target !== plate) {
+        if (plate) {
+          plate.visible = false;
+          plate.name = "待取口粮";
+        }
+        plate = target;
+        if (plate) plate.name = "入户口粮";
+      }
+      return plate;
+    }
     const street = stallholders(stand, false);
     const station = Art.dole?.make(stand, packet);
     let study = null;
@@ -450,21 +600,25 @@ Art.breadline = (() => {
         (visitor.granary || ((!visitor.pace || study) && Math.hypot(visitor.x - x, visitor.z - z) < 3.715));
       if (close && !study) study = stallholders(stand, true);
       if (study) (close ? street : study).hide();
-      const service = station?.frame(t, visitor, plate);
-      (close ? study : street).pose(t, visitor, service ? service.plate : plate, game.h, service);
+      const meals = report?.meals;
+      const meal = meals?.length ? meals[Math.floor((t + 1.41) / 7.41) % meals.length] : null;
+      if (report) report.serving = meal;
+      const tray = choose(meal), service = station?.frame(t, visitor, tray);
+      (close ? study : street).pose(t, visitor, service ? service.plate : tray, game.h, service,
+        !service || service.forecast ? meal : null);
     };
-    stand.userData.restock = (report) => {
+    stand.userData.restock = (next) => {
+      report = next;
+      for (const [recipe, meal] of packets) if (!report.meals.some((m) => m.recipe === recipe)) {
+        Art.release(meal);
+        packets.delete(recipe);
+      }
+      choose(report.serving);
       // The oblique software panorama includes the stationary traffic.
       // Give it a new key only on a visible change of carts or shelves.
       station?.restock(report.closing);
       stand.userData.route = "granary/" + report.snapshot;
       if (report.stamp === stamp) return;
-      const key = report.dish * 3 + report.ration;
-      if (dish !== key) {
-        if (plate) Art.release(plate);
-        plate = report.dish ? packet(stand, report.dish, report.ration) : null;
-        dish = key;
-      }
       if (rack) Art.release(rack);
       rack = goods(report);
       stand.add(rack);
