@@ -9,6 +9,8 @@ const FrostArmory = (() => {
   const state = () => ({
     ...L.state(),
     grip: null,
+    springTest: null,
+    springHold: false,
     board: null,
     soul: null,
     slot: 0,
@@ -381,6 +383,7 @@ const FrostArmory = (() => {
       (m.skin !== 3 || m.head === undefined ? "" : " · " + A.fletching.styles[m.head].name) +
       (m.edging === undefined ? "" : " · " + A.edging.patterns[m.edging].name) +
       (m.lining === undefined ? "" : " · " + A.lining.patterns[m.lining].name) +
+      (m.spring === undefined ? "" : " · 腕簧 " + A.spring.patterns[m.spring].name) +
       (m.sole === undefined ? "" : " · " + A.traction.plates[m.sole].name) +
       (item.soul ? " · " + FrostSoulbook.itemTitle(item) : "") +
       (m.hallmark ? " · 追猎战徽" : "") +
@@ -429,7 +432,7 @@ const FrostArmory = (() => {
     const word = A.words[A.word(m)],
       family = A.sets[m.family];
     return `<article class="dossier quality-${piece.tier}">
-     <div class="gear-heading">${icon(piece, tide)}<div><b class="t${piece.tier}">${gearName(piece)}</b><small>${tiers[piece.tier]} · ${slots[piece.slot]}　物等 ${m.level}${m.polish ? " · " + A.surface(piece.slot)[m.polish][0] : ""}${m.weight === undefined ? "" : " · " + A.stations[m.weight] + "配重"}${m.sole === undefined ? "" : " · " + A.traction.plates[m.sole].name}</small></div></div>
+     <div class="gear-heading">${icon(piece, tide)}<div><b class="t${piece.tier}">${gearName(piece)}</b><small>${tiers[piece.tier]} · ${slots[piece.slot]}　物等 ${m.level}${m.polish ? " · " + A.surface(piece.slot)[m.polish][0] : ""}${m.weight === undefined ? "" : " · " + A.stations[m.weight] + "配重"}${m.sole === undefined ? "" : " · " + A.traction.plates[m.sole].name}${m.spring === undefined ? "" : " · 腕簧 " + A.spring.patterns[m.spring].name}</small></div></div>
      ${actions}
      <p class="main-line" title="${breakdown}">${first || mainStats(piece)}</p>
      ${FrostHallmarkUI.itemLine(piece)}
@@ -687,6 +690,13 @@ const FrostArmory = (() => {
                  "%",
              ],
              ["持盾耗力 / 转向", FrostBrace.plate(g).drain + " / " + FrostBrace.plate(g).turn + "° 每秒"],
+           ]
+         : []),
+       ...(a.spring
+         ? [
+             ["护手腕簧", A.spring.patterns[a.spring].name],
+             ["蓄力咬合", FrostMainspringUI.range(a.spring)],
+             ["咬合净耗", FrostFencing.cost - A.spring.patterns[a.spring].on.refund + " 战意"],
            ]
          : []),
        ...(a.lining
@@ -970,7 +980,7 @@ const FrostArmory = (() => {
       <small class="weight-help">以原装箭为 100%，只比较箭镞修正。0° 为垂直命中。</small>
     </section>`;
   }
-  const recipes = ["镶嵌", "铭文", "重铸", "配重", "靴底", "护衬", "盾缘", "箭镞"];
+  const recipes = ["镶嵌", "铭文", "重铸", "配重", "靴底", "护衬", "盾缘", "箭镞", "腕簧"];
   const recipeTabs = (btn, current) =>
     '<div class="tabs bench-tabs">' +
     recipes.map((s, i) => btn("recipe:" + i, s, active(i, current))).join("") +
@@ -1268,6 +1278,9 @@ const FrostArmory = (() => {
         ordinal: state.headShot ?? 0,
       };
     }
+    const spring = tab === 3 && slot === 6 && state.recipe === 8;
+    const springPlan = spring && state.operation?.act === "spring" && A.quote(g, 6, "spring", state.operation.n);
+    if (springPlan) worn[6] = { ...worn[6], imprint: springPlan.next };
     const edging = tab === 3 && slot === 9 && state.recipe === 6;
     const rimPlan = edging && state.operation?.act === "edging" && A.quote(g, 9, "edging", state.operation.n);
     if (rimPlan) worn[9] = { ...worn[9], imprint: rimPlan.next };
@@ -1318,7 +1331,9 @@ const FrostArmory = (() => {
                     ? (solePlan ? "预览 · " : "战靴 · ") + A.traction.plates[stat.sole].name
                     : weighing
                       ? (proposal ? "配重预览 · " : "武器配重 · ") + A.stations[stat.balance.band]
-                      : A.names[slot][visible[slot].imprint?.skin || 0];
+                      : spring
+                        ? (springPlan ? "预览 · " : "腕簧 · ") + A.spring.patterns[stat.spring].name
+                        : A.names[slot][visible[slot].imprint?.skin || 0];
     const nav = [
       "穿戴中",
       "战利品 " + s.bag.length + "/36",
@@ -1359,7 +1374,9 @@ const FrostArmory = (() => {
                       ? bootBench(g, state, stat, btn, pay, solePlan)
                       : weighing
                         ? counterweights(g, state, stat, btn, pay)
-                        : workbench(g, state, btn, pay)
+                        : spring
+                          ? FrostMainspringUI.panel(g, state, stat, springPlan, { btn, pay, icon, recipeTabs })
+                          : workbench(g, state, btn, pay)
               : tab === 4
                 ? collections(g, state, btn, pay)
                 : wardrobe(g, state, proposalGear, btn, before);
@@ -1371,7 +1388,7 @@ const FrostArmory = (() => {
       chip(foe?.target ? "首领秒伤" : bagItem || tab === 5 ? "近卫秒伤" : "普攻秒伤", skill.dps);
     const focused = hunt
       ? hunt.inspect
-      : (tab === 0 || weighing || boot || lining || edging || heads) && state.focus;
+      : (tab === 0 || weighing || boot || lining || edging || heads || spring) && state.focus;
     const frame = focused
       ? "part:" + slot + ":" + (boot && state.underside ? "sole" : "face")
       : "body:" + A.profile(visible[0]).skin;
@@ -1389,6 +1406,7 @@ const FrostArmory = (() => {
         (weighing && view.inspection?.weighing) ||
         (edging && view.inspection?.edging) ||
         (lining && view.inspection?.lining != null) ||
+        (spring && view.inspection?.spring != null) ||
         (boot && view.inspection?.boot && view.inspection.underside === state.underside)) &&
       view.inspection.focused === focused
         ? view.inspection.angle()
@@ -1398,6 +1416,7 @@ const FrostArmory = (() => {
     if (capeBack !== !!previous?.capeBack && !focused) {
       angle = (angle ?? facing(A.profile(visible[0]).skin)) + (capeBack ? Math.PI : -Math.PI);
     }
+    if (spring && focused && angle == null) angle = 1.04;
     title(
       "骑士行装",
       `<div class="display-case armory${hunt ? " hunting" : ""}">${paperdoll(s, slot, visible, detailTools, label + (mask && !editing ? FrostLiveryUI.compare(state) : ""), kit?.tide || s.tide)}
@@ -1451,6 +1470,7 @@ const FrostArmory = (() => {
       view.inspection.boot = boot;
       view.inspection.edging = edging;
       view.inspection.lining = lining ? stat.lining : null;
+      view.inspection.spring = spring ? stat.spring : null;
       view.inspection.underside = state.underside;
       view.inspection.focused = focused;
       view.inspection.trial = {
@@ -1459,6 +1479,7 @@ const FrostArmory = (() => {
         wide: (kit?.discipline || s.discipline).path[0] === 2,
         beat: stat.balance.beat,
       };
+      if (spring) FrostMainspringUI.hold(view.inspection, state);
     }
     if (boot) FrostFX.treads.sample(document.querySelector("#proofPrint"), stat.sole);
     const query = document.querySelector("#lootQuery");

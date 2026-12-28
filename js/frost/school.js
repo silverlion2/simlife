@@ -10,9 +10,20 @@ const FrostSchool = (() => {
   const colors = ["#ffbf63", "#88e4ff", "#ff9755", "#d2a4fc"];
   function raid(g) {
     const f = D.forms[D.weapon(g.s)];
+    const id = FrostMainspring.worn(g), spring = FrostMainspring.patterns[id];
+    const wait = f.cool * g.attributes.cooldown;
+    const seconds = (tune) => fmt(wait * (1 + tune.recovery / 100));
+    let timing = `消耗 ${D.cost} 战意，冷却 ${fmt(wait)} 秒。`;
+    if (id) {
+      const { on, off } = spring;
+      const refund = on.refund ? `，返 ${on.refund} 战意` : "";
+      const force = on.force ? `，冲击 ${on.force > 0 ? "+" : "−"}${Math.abs(on.force)}%` : "";
+      const miss = on.recovery === off.recovery ? "" : `，错过时 ${seconds(off)} 秒`;
+      timing = `需 ${D.cost} 战意。<span class="spring-window">${spring.name} ${FrostMainspringUI.range(id)}</span> 咬合，威力 +${on.harm}%${force}${refund}，冷却 ${seconds(on)} 秒${miss}。`;
+    }
     return `<div class="maneuvers" style="--hue:${f.color}">
        <div><kbd data-keycap="7">L</kbd><span><b>${f.name}　·　蓄力 ${fmt(f.wind)} 秒</b>
-       <small>${f.detail}消耗 ${D.cost} 战意，冷却 ${fmt(f.cool * g.attributes.cooldown)} 秒。</small></span></div>
+       <small>${f.detail}${timing}</small></span></div>
        <div><kbd data-keycap="6">Shift</kbd><span><b>架挡　·　精准窗口 ${D.perfect} 秒</b><small>反击正面刀斧与飞弹，迟挡减伤 68%。${FrostShieldRush.freeHand(D.weapon(g.s)) ? "长按举盾，松手恢复臂力。" : "用疾步躲开背袭和地面攻击。"} </small></span></div>
     </div>`;
   }
@@ -1115,7 +1126,7 @@ const FrostSchool = (() => {
     if (g.town) return;
     const w = D.weapon(g.s),
       f = D.forms[w],
-      power = Math.floor(D.amount(g) * 100);
+      power = FrostMainspring.percent(D.amount(g));
     const flash = a.guard > D.brace - D.perfect;
     const guard = $("#brace"),
       weapon = $("#wind");
@@ -1177,6 +1188,7 @@ const FrostSchool = (() => {
       ? `臂力 ${Math.ceil(left)} / ${limit}`
       : `战意 ${a.valor}${a.barrier ? " · 冰甲 " + a.barrier : ""}`;
     $("#fervor i").style.width = (sustaining ? remaining : a.held ? power : a.valor) + "%";
+    FrostMainspringUI.meter(a, FrostMainspring.worn(g), power, $("#fervor"), weapon, sustaining);
     if (!g.practice) return;
     if (g.practice.sequence) return FrostSequenceUI.guide(g, drill, hot);
     const r = D.score(g);

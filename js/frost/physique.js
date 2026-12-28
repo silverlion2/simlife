@@ -95,7 +95,9 @@ Art.physique = (() => {
     root.updateWorldMatrix(true, true);
     inv.copy(root.matrixWorld).invert();
     function visit(mesh) {
-      if (omit.includes(mesh) || mesh.userData.chainRig) return;
+      // Pendants and the spring carriage are already sized to the finished
+      // joint. A second taper would turn their rotating wheels into ovals.
+      if (omit.includes(mesh) || mesh.userData.chainRig || mesh.userData.springRig) return;
       if (mesh.isSprite) {
         // Glows are children of the metal setting. Move the light and
         // reduce its falloff together with the gem that casts it.

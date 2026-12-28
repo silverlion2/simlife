@@ -7,6 +7,7 @@ const FrostFencing = (() => {
   const crates = typeof module !== "undefined" ? require("./crates") : FrostCrates;
   const channel = typeof module !== "undefined" ? require("./channel") : FrostChannel;
   const H = typeof module !== "undefined" ? require("./heritage") : FrostHeritage;
+  const spring = typeof module !== "undefined" ? require("./mainspring") : FrostMainspring;
   const B = typeof module !== "undefined" ? require("./ballistics") : FrostBallistics;
   const T = typeof module !== "undefined" ? require("./techniques") : FrostTechniques;
   const physics = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
@@ -225,6 +226,7 @@ const FrostFencing = (() => {
     serial: 0,
     elapsed: 0,
     wait: 0,
+    spring: /** @type {ReturnType<typeof spring.resolve>|null} */ (null),
     released: 0,
     strikes: 0,
     barrier: 0,
@@ -258,11 +260,13 @@ const FrostFencing = (() => {
     return !(g.town || g.result || a.defense > 0 || g.h.dash > 0 || a.held || a.released > 0.21);
   }
   const incoming = (g) =>
-    g.prism
-      ? (typeof module !== "undefined" ? require("./prism") : FrostPrism).cue(g)?.source
-      : g.boarding
-      ? (typeof module !== "undefined" ? require("./boarding") : FrostBoarding).incoming(g)
-      : regalia.incomingWheel(g);
+    g.abbey
+      ? (typeof module !== "undefined" ? require("./abbey") : FrostAbbey).cue(g)?.source
+      : g.prism
+        ? (typeof module !== "undefined" ? require("./prism") : FrostPrism).cue(g)?.source
+        : g.boarding
+          ? (typeof module !== "undefined" ? require("./boarding") : FrostBoarding).incoming(g)
+          : regalia.incomingWheel(g);
   function faces(g, e, point) {
     const facing = g.art.guard ? g.h.angle : direction(g, point ?? incoming(g));
     return cover.covers(g, angle(g.h, e) - facing);
@@ -498,10 +502,12 @@ const FrostFencing = (() => {
     const a = g.art;
     if (!a.held || g.result || g.town || a.valor < cost) return false;
     const p = shape(g),
-      style = forms[p.id];
+      style = forms[p.id],
+      stroke = spring.resolve(spring.worn(g), p.charge, style, g.attributes, strength(g.s, 0));
     cancel(g);
-    a.valor -= cost;
-    a.wait = style.cool * g.attributes.cooldown;
+    a.valor -= cost - stroke.refund;
+    a.wait = stroke.wait;
+    a.spring = stroke.id ? stroke : null;
     const back = p.id < 3 && g.h.grip;
     releasedLoad.set(a, { charge: p.charge, fading: null });
     a.released = 0.425;
@@ -514,18 +520,18 @@ const FrostFencing = (() => {
     g.combo = 0;
     g.emit("warArt", p);
     g.echo.full = p.charge >= 0.999 && H.equipped(g.s, 1) ? 2.8 : 0;
-    const dmg = g.attributes.attack * style.power * (0.532 + 0.815 * p.charge) * strength(g.s, 0);
+    const { damage: dmg, force } = stroke;
     if (T.uses(p.id)) {
-      T.begin(g, p, dmg, style.force * (0.73 + 1.24 * p.charge));
+      T.begin(g, p, dmg, force);
       return true;
     }
     if (B.ranged(p.id)) {
-      B.unleash(g, p, dmg, style.force * (0.73 + 1.24 * p.charge));
+      B.unleash(g, p, dmg, force);
       return true;
     }
     for (const e of g.enemies)
       if (e.hp > 0 && !e.shield && covers(p, e)) {
-        g.hit(e, dmg, "art", h, style.force * (0.73 + 1.24 * p.charge));
+        g.hit(e, dmg, "art", h, force);
       }
     // The wave can replace a kick which has barely reached the wrist.
     // Copy its six scalar parameters only when a fresh impact took over.

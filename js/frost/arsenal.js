@@ -7,6 +7,7 @@ const FrostArsenal = (() => {
   const fletching = typeof module !== "undefined" ? require("./fletching") : FrostFletching;
   const edging = typeof module !== "undefined" ? require("./edging") : FrostEdging;
   const lining = typeof module !== "undefined" ? require("./lining") : FrostLining;
+  const spring = typeof module !== "undefined" ? require("./mainspring") : FrostMainspring;
   const traction = typeof module !== "undefined" ? require("./traction") : FrostTraction;
   const conditions = typeof module !== "undefined" ? require("./conditions") : FrostConditions;
   const clamp = (n, l, h) => Math.max(l, Math.min(h, n));
@@ -423,6 +424,7 @@ const FrostArsenal = (() => {
       (m.head === undefined || (g.slot === 0 && m.forged === true && fletching.valid(m.head))) &&
       (m.edging === undefined || (g.slot === 9 && m.forged === true && edging.valid(m.edging))) &&
       (m.lining === undefined || (g.slot === 1 && m.forged === true && lining.valid(m.lining))) &&
+      (m.spring === undefined || (g.slot === 6 && m.forged === true && spring.valid(m.spring))) &&
       (m.sole === undefined || (g.slot === 3 && m.forged === true && traction.valid(m.sole))) &&
       (m.weight === undefined || (g.slot === 0 && m.forged === true && ok(m.weight, stations.length - 1))) &&
       ok(m.family, sets.length - 1) &&
@@ -637,6 +639,7 @@ const FrostArsenal = (() => {
       head: fletching.read(equipment[0].imprint),
       edging: equipment[9]?.imprint?.edging ?? 0,
       lining: equipment[1]?.imprint?.lining ?? 0,
+      spring: equipment[6]?.imprint?.spring ?? 0,
       sole: equipment[3]?.imprint?.sole ?? 0,
       balance: balance(equipment[0].imprint?.skin || 0, equipment[0].imprint?.weight),
       relic,
@@ -773,6 +776,15 @@ const FrostArsenal = (() => {
         if (next.lining === undefined) cost = lining.cost.slice();
         summary = lining.patterns[current].name + " → " + lining.patterns[n].name;
         next.lining = n;
+        next.forged = true;
+        break;
+      }
+      case "spring": {
+        const current = next.spring ?? 0;
+        if (slot !== 6 || !spring.valid(n) || current === n) return null;
+        if (next.spring === undefined) cost = spring.cost.slice();
+        summary = spring.patterns[current].name + " → " + spring.patterns[n].name;
+        next.spring = n;
         next.forged = true;
         break;
       }
@@ -1074,6 +1086,10 @@ const FrostArsenal = (() => {
       effect("护衬 · " + lining.patterns[base.lining ?? 0].name, false, true);
       effect("护衬 · " + lining.patterns[next.lining ?? 0].name, true, false);
     }
+    if (base.spring !== next.spring) {
+      effect("腕簧 · " + spring.patterns[base.spring ?? 0].name, false, true);
+      effect("腕簧 · " + spring.patterns[next.spring ?? 0].name, true, false);
+    }
     if (base.sole !== next.sole) {
       effect("战靴 · " + traction.plates[base.sole ?? 0].name, false, true);
       effect("战靴 · " + traction.plates[next.sole ?? 0].name, true, false);
@@ -1122,6 +1138,7 @@ const FrostArsenal = (() => {
     fletching,
     edging,
     lining,
+    spring,
     traction,
     fittingCost,
     relics,

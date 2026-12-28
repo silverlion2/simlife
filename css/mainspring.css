@@ -1,0 +1,112 @@
+/* Nine two-character tabs have to fit beside the test controls and
+   in the narrower split pane used for inscriptions and refitting. */
+#content .armory .bench-tabs {
+  gap: 3px;
+}
+#content .armory .bench-tabs button {
+  padding-inline: 4px;
+}
+@container (width < 390px) {
+  #content .armory .locker .bench-tabs {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    row-gap: 8px;
+  }
+}
+@media (max-width: 1100px) {
+  #content .armory .weight-bench .bench-tabs button {
+    font-size: 13px;
+    padding-inline: 2px;
+  }
+}
+.spring-bench {
+  --gauge: 1.26fr 1.19fr 0.74fr 0.84fr 1.09fr 0.68fr;
+}
+.spring-bench .balance-readout {
+  justify-content: flex-start;
+}
+#content .spring-bench .balance-readout small {
+  color: #cbd0ca;
+}
+.spring-bench [data-engaged="true"] strong,
+.spring-bench [data-caught="true"] .spring-range {
+  color: #a3ebda;
+}
+.spring-bench [data-engaged="false"] strong {
+  color: #efb18a;
+}
+#content .spring-bench .sole-floor {
+  gap: 6px;
+}
+#content .spring-bench .sole-floor b {
+  font-weight: 500;
+  color: var(--metal);
+}
+#content .spring-bench .sole-floor button {
+  padding: 5px 12px;
+  white-space: nowrap;
+}
+.spring-bench .sole-floor span {
+  margin-left: auto;
+  color: var(--lit);
+  white-space: nowrap;
+}
+.spring-range {
+  position: relative;
+  margin: 0 5px;
+  padding-bottom: 7px;
+}
+.spring-range::before,
+.spring-range::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+}
+.spring-range::before {
+  background: linear-gradient(to right, #0c1216 var(--spring-start), #d7ad67 var(--spring-start) var(--spring-end), #0c1216 var(--spring-end));
+  box-shadow: 0 0 0 1px #ddbb783d;
+}
+[data-spring="0"] .spring-range::before { background: #5f6157; }
+.spring-range::after {
+  bottom: -2px;
+  height: 7px;
+  width: 2px;
+  left: calc(var(--spring-draw) - 1px);
+  box-shadow: 0 0 1px 1px #191009;
+  background: #fff9df;
+}
+#content .spring-bench .weight-choice { padding-block: 6px; }
+.maneuvers .spring-window { white-space: nowrap; }
+#fervor.spring-drawing::after {
+  left: var(--spring-start);
+  width: calc(var(--spring-end) - var(--spring-start));
+  box-sizing: border-box;
+  border: 1px solid #ffe5a4;
+  border-inline-width: 2px;
+  background: #ffcb5c44;
+  box-shadow: 0 0 4px #ffdd7760;
+}
+#fervor.spring-caught {
+  color: #a3ffdf;
+  --hue: #70ffdb;
+}
+#fervor.spring-caught::after {
+  border-color: #e7ffee;
+  background: #90eeda72;
+}
+@media (max-height: 790px) {
+  #content .armory:has(.spring-bench) .quick-stats { display: none; }
+  #content .spring-bench .weight-choice { padding-block: 4px; }
+}
+@media (max-height: 685px), (max-width: 1100px) {
+  #content .spring-bench .balance-readout { padding-block: 3px; margin: 5px 0; }
+  #content .spring-bench .sole-floor { margin: 5px 0; gap: 4px; }
+  #content .spring-bench .sole-floor button { padding: 3px 7px; font-size: 13px; }
+  #content .spring-bench .weight-choice { padding: 3px 4px; }
+  #content .spring-bench .weight-result { padding-block: 5px; font-size: 13px; }
+  #content .spring-bench .weight-label,
+  #content .spring-bench .weight-help { font-size: 12px; margin-top: 4px; }
+}

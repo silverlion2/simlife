@@ -49,6 +49,7 @@ const FrostKits = (() => {
     ],
     1: [{ key: "lining", name: "护衬", labels: A.lining.patterns.map((q) => q.name) }],
     3: [{ key: "sole", name: "靴底", labels: A.traction.plates.map((q) => q.name) }],
+    6: [{ key: "spring", name: "腕簧", labels: A.spring.patterns.map((q) => q.name) }],
     9: [{ key: "edging", name: "盾缘", labels: A.edging.patterns.map((q) => q.name) }],
   };
   const adjustable = Object.keys(fittings).map(Number);
@@ -976,6 +977,7 @@ const FrostKits = (() => {
       q.skin !== 3 || q.head === undefined ? "" : "箭镞 " + A.fletching.styles[q.head].name,
       q.edging === undefined ? "" : "盾缘 " + A.edging.patterns[q.edging].name,
       q.lining === undefined ? "" : "护衬 " + A.lining.patterns[q.lining].name,
+      q.spring === undefined ? "" : "腕簧 " + A.spring.patterns[q.spring].name,
       q.sole === undefined ? "" : "靴底 " + A.traction.plates[q.sole].name,
       q.weight === undefined ? "" : "配重 " + A.stations[q.weight],
       item.locked ? "锁定" : "",

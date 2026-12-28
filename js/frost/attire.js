@@ -89,6 +89,7 @@ Art.attire = (() => {
         headType: i === 0 ? A.fletching.read(m) : 0,
         edging: i === 9 ? m?.edging : undefined,
         lining: i === 1 ? m?.lining : undefined,
+        spring: i === 6 ? m?.spring : undefined,
         sole: i === 3 ? m?.sole : undefined,
         balance: i === 0 ? A.balance(skin, m?.weight) : null,
         dye: dye || drape,
@@ -3272,6 +3273,7 @@ Art.attire = (() => {
     torso.add(bridge);
     const pendantObject = pendant(bridge, parts[10], false, studio, parts[1]);
     const swing = chainMotion(bridge, pendantObject, parts[10], studio);
+    const springs = [];
     for (let j = 0; j < 2; j++) {
       const d = j ? 1 : -1;
       const a = arms[j];
@@ -3290,11 +3292,13 @@ Art.attire = (() => {
       stride(boot, parts[3], d, true);
       mount(a.upper, shoulder);
       mount(a.lower, forearm);
+      if (parts[6].spring) springs.push(Art.mainspring.fit(a.lower, parts[6], d));
       mount(legs[j].shin, greaves);
       mount(legs[j].shin, boot);
     }
     return (unit, t) => {
       compress?.(unit.padding);
+      for (const draw of springs) draw(unit);
       swing(unit, t);
     };
   }
