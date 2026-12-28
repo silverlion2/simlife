@@ -705,5 +705,5 @@ Art.parapet = (() => {
     update(0);
     return update;
   }
-  return { preview, install, shot };
+  return { preview, install, shot, shaft };
 })();
