@@ -57,7 +57,10 @@ test("a first-day pay slip separates two wards, spare labour and actual gate pay
   const forecast = C.outlook(s, F.route(s)), work = forecast.result.ledger.south;
   const first = structuredClone(ticket(forecast));
   assert.deepEqual(first.old, { need: 1, bread: 0, fish: 0, cut: 1, short: 1, tax: 0 });
-  assert.deepEqual(first.south, { need: 2, bread: 2, fish: 0, tax: 4 });
+  assert.deepEqual(first.south, {
+    need: 2, bread: 2, fish: 0, tax: 4,
+    tray: { quay: 0, units: 2, homes: 2, hungry: 0, dry: 0, cut: 0, loaves: 4, fish: 0, aid: 0, before: 0, half: 0 },
+  });
   assert.deepEqual([work.workers, work.regulars, work.residents, work.spare], [13, 7, 0, 6]);
   const before = structuredClone(s);
   const decree = C.edictQuote(g, { ...O.policy(s), watch: 2, joint: 1 });

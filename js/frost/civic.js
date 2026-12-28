@@ -229,6 +229,7 @@ const FrostCivic = (() => {
       !watch.valid(s, plots) ||
       !borough.valid(c.south, s.buildings[0].level, c.open) ||
       !larder.history(c) ||
+      !borough.supper.history(c) ||
       !convoy.valid(c, s.buildings[0].level) ||
       !ok(c.day) ||
       !ok(c.tick, pace - 1) ||
@@ -474,12 +475,13 @@ const FrostCivic = (() => {
     }
     const housing = team.housing.sort((a, b) => a.site - b.site);
     const start = c.day % Math.max(1, housing.length);
+    const courses = edict.courses(c, receipt, take, housing, market, start);
     for (let j = 0; j < housing.length; j++) {
       const home = housing[(start + j) % housing.length];
       const site = home.site,
         tier = band(home),
         source = market[site];
-      const { need, bread, fish, food } = edict.dine(c, receipt, take, Math.ceil(home.level / 2), !!source, j);
+      const { need, bread, fish, food } = courses?.[j] ?? edict.dine(c, receipt, take, Math.ceil(home.level / 2), !!source, j);
       const basic = !!water[site] && food === need;
       const missing = /** @type {string[]} */ ([]);
       if (!water[site]) {
@@ -557,6 +559,7 @@ const FrostCivic = (() => {
       edict.levy(c, receipt, take, out, gross, levy);
     }
     if(stores.length&&south)larder.close(c,stores,team,receipt,south.homes.length);
+    edict.opinion(c, receipt, out);
     const oldTax = Math.max(0, gross - (receipt?.wage || 0));
     let exports = team.level(14) * 5;
     const reserve = Math.floor(0.65 * team.capacity);
@@ -730,7 +733,7 @@ const FrostCivic = (() => {
     const s = g.s, c = s.civic;
     if (!g.town || g.result || !c.open || !edict.legal(draft)) return null;
     const old = edict.policy(s), q = Object.freeze({
-      tax: draft.tax, ration: draft.ration, menu: draft.menu, tap: draft.tap, watch: draft.watch, joint: draft.joint ?? 0,
+      tax: draft.tax, ration: draft.ration, menu: draft.menu, tap: draft.tap, watch: draft.watch, joint: draft.joint ?? 0, quay: draft.quay ?? 0,
     });
     const changed = !c.edict || Object.keys(q).some((k) => q[k] !== old[k]);
     const copy = { ...s, civic: { ...c, edict: edict.clone(c.edict) } };

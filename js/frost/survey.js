@@ -593,7 +593,7 @@ Art.survey = (() => {
       if (map === "fire") return l.t.risk >= 78 ? coral : l.warded || (l.t.k === 7 && l.open) ? jade : copper;
       if (map === "labor") return !B.staffed(l.t) ? "" : l.open ? jade : !l.t.priority ? copper : coral;
       if (map === "home")
-        return l.t.k === 1 ? (l.need.length > 0 ? (l.from[2] && l.meal >= 0 ? copper : coral) : jade) : "";
+        return l.t.k === 1 ? (l.need.length > 0 ? (l.from[2] && !B.supper.short(l) ? copper : coral) : jade) : "";
       const k = Number(map);
       if (k===3 && l.t.k===20) return tones[20];
       if (k===3 && l.t.k===1) return l.meal>=0 ? jade : coral;

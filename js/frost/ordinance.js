@@ -14,13 +14,15 @@ const FrostOrdinance = (() => {
   const watches = [0, 2, 4, 6];
   const causes = ["口粮", "税率", "断供", "换口味", "麦酒", "节庆", "满愿", "征调"];
   const funding = ["旧城独支", "两岸合饷"];
-  const specific = (q) => ({ ration: q.ration, menu: q.menu, tap: q.tap, watch: q.watch, joint: q.joint ?? 0 });
+  const scopes = ["南堤定粮", "两岸同粮"];
+  const specific = (q) => ({ ration: q.ration, menu: q.menu, tap: q.tap, watch: q.watch, joint: q.joint ?? 0, quay: q.quay ?? 0 });
   const policy = (s) => ({
     tax: s.civic.tax,
     ...specific(s.civic.edict || { ration: 1, menu: 0, tap: 0, watch: 0 }),
   });
   const legal = (q) => !!q && int(q.tax, 2) && int(q.ration, 2) && int(q.menu, 2) &&
-    int(q.tap, 2) && watches.includes(q.watch) && (q.joint === undefined || int(q.joint, 1));
+    int(q.tap, 2) && watches.includes(q.watch) && (q.joint === undefined || int(q.joint, 1)) &&
+    (q.quay === undefined || int(q.quay, 1));
   function sign(c, q) {
     c.tax = q.tax;
     if (!c.edict) {
@@ -161,6 +163,28 @@ const FrostOrdinance = (() => {
     }
     return { need, bread: used[0] / 2, fish: used[1] / 2, food: need - remaining / 2 };
   }
+  // When both communities sign up for a double portion, complete the
+  // first service in each district before opening the second. Nobody
+  // with a closed street is counted twice as a missed delivery.
+  function courses(c, r, take, housing, market, start) {
+    if (!r?.quay || r.ration !== 2) return null;
+    const queue = housing.map((_, j) => housing[(j + start) % housing.length]);
+    const meals = queue.map((h,j) => {
+      const usual = ceil(h.level / 2);
+      const row = dine(c, r, take, usual / 2, !!market[h.site], j);
+      row.need = usual * 2;
+      return row;
+    });
+    for (const [j,h] of queue.entries()) {
+      if (!market[h.site]) continue;
+      const row = meals[j], usual = row.need / 2;
+      const next = dine(c, r, take, usual / 2, true, j + usual);
+      row.bread += next.bread;
+      row.fish += next.fish;
+      row.food += next.food;
+    }
+    return meals;
+  }
   function levy(c, r, take, out, oldTown = out.tax, relief = 0) {
     if (!r) return;
     const o = c.edict;
@@ -186,19 +210,27 @@ const FrostOrdinance = (() => {
     r.thirsty = out.thirsty;
     r.hungry = out.hungry;
     r.half = o.half;
-    r.both = Number(r.civil[0] + Number(r.halfBefore === 1) > 0 &&
-      r.civil[1] + Number(r.halfBefore === 2) > 0);
-    const housed = r.houses > 0;
-    const lost = r.hungry + r.thirsty;
+  }
+  // The watch is paid before the southern meal unless a supplied gate
+  // contributes. Calculate sentiment once both wards have eaten.
+  function opinion(c, r, out) {
+    if (!r) return;
+    const south = r.quay ? c.south?.last?.supper : null;
+    const houses = r.houses + (south?.homes || 0);
+    const housed = houses > 0;
+    const lost = r.hungry + r.thirsty + (south ? south.hungry + south.dry : 0);
+    const happy = out.happy + (south ? c.south.last.served : 0);
+    const eaten = i => 2 * r.civil[i - 1] + Number(r.halfBefore === i) - Number(r.half === i);
+    r.both = Number(eaten(1) + (south?.loaves || 0) > 0 && eaten(2) + (south?.fish || 0) > 0);
     r.changes = [
       housed && (!lost || r.ration === 0) ? [-4, 0, 3][r.ration] : 0,
       housed ? [2, 0, -4][r.tax] : 0,
-      lost ? -ceil(6 * lost / r.houses) : 0,
+      lost ? -ceil(6 * lost / houses) : 0,
       r.both, r.served * 2, c.festival ? 2 : 0,
-      !housed ? 0 : r.houses === out.happy ? 2 : out.happy * 2 >= r.houses ? 1 : 0,
+      !housed ? 0 : houses === happy ? 2 : happy * 2 >= houses ? 1 : 0,
       r.hands ? -ceil(r.hands / 3) : 0,
     ];
-    o.favor = r.favor = favor(r);
+    c.edict.favor = r.favor = favor(r);
   }
   function close(c, r, out, team) {
     if (!r) return;
@@ -214,7 +246,7 @@ const FrostOrdinance = (() => {
     delete o.casks;
     o.last = r;
   }
-  return { rations, menus, taps, watches, funding, causes, policy, legal, sign, valid, clone, jobs,
-    muster, assess, open, bake, dine, levy, close };
+  return { rations, menus, taps, watches, funding, scopes, causes, policy, legal, sign, valid, clone, jobs,
+    muster, assess, open, bake, dine, courses, levy, opinion, close };
 })();
 if (typeof module !== "undefined") module.exports = FrostOrdinance;

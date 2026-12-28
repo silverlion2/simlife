@@ -2,6 +2,7 @@
 // South Embankment is part of Frost Harbor. Its workers, shared warehouses,
 // dues and patrols advance only at the old city's settlement boundary.
 const FrostBorough = (() => {
+  const supper = typeof module !== "undefined" ? require("./supper") : FrostSupper;
   const larder = typeof module !== "undefined" ? require("./larder") : FrostLarder;
   const engine = typeof module !== "undefined" ? require("./engineworks") : FrostEngineWorks;
   const curtain = typeof module !== "undefined" ? require("./curtain") : FrostCurtain;
@@ -154,7 +155,7 @@ const FrostBorough = (() => {
     tiles: [tile(gate, 0)],
     last: emptyNight(),
   });
-  const clone = (b) => b && { ...b, tiles: b.tiles.map((t) => ({ ...t })), last: { ...b.last } };
+  const clone = (b) => b && { ...b, tiles: b.tiles.map((t) => ({ ...t })), last: { ...b.last, ...(b.last.supper && {supper:{...b.last.supper}}) } };
   const sizeOf = (k, r) => {
     const f = types[k];
     return r % 2 ? [f.d, f.w] : [f.w, f.d];
@@ -199,6 +200,7 @@ const FrostBorough = (() => {
       !ok(b.ticks) ||
       !b.last ||
       !Object.keys(emptyNight()).every((k) => ok(b.last[k])) ||
+      !supper.valid(b.last, ground.length) ||
       !Array.isArray(b.tiles) ||
       !b.tiles.length ||
       b.tiles.length > ground.length
@@ -672,6 +674,7 @@ const FrostBorough = (() => {
       score: 0,
       warded: false,
       meal: -1,
+      plate: supper.plate(),
     }));
     const by = new Map(stages.map((l) => [l.at, l]));
     const homes = stages.filter((l) => l.t.k === 1);
@@ -807,6 +810,7 @@ const FrostBorough = (() => {
       else night.trade |= input === 2 ? 2 : 4;
     }
     const homes = work.homes;
+    const counter = supper.deliver(c,work,stores,night,free,remove);
     for (let i = 0; i < homes.length; i++) {
       const l = homes[(i + c.day) % homes.length],
         t = l.t,
@@ -814,24 +818,12 @@ const FrostBorough = (() => {
       let missingCloth = false;
       const add = (s) => l.need.push(s);
       if (!l.from[2]) add("未送水");
-      const food = free(1) > 0 ? 1 : free(6) > 0 ? 6 : -1;
-      if (l.open && l.from[3] && food >= 0) {
-        remove(food, 1);
-        l.meal = food;
-        night.used++;
-      } else if (l.open && stores.length && larder.assist(c, stores, l)) {
-        // The post has already spent its dispatch slot. Drop the empty
-        // market visit so a relief customer never sees two meal carts.
-        if (l.from[3]) {
-          l.from[3].targets = l.from[3].targets.filter((at) => at !== l.at);
-          l.from[3] = null;
-          work.walks = work.walks.filter((leg) => leg.k !== 3 || leg.to !== l.at);
-        }
-        night.used++;
+      if (supper.short(l)) {
+        if (l.plate.food) add("缺餐 " + (l.plate.need - l.plate.food) + " 份");
+        else if (!l.from[3]) add("未配送");
+        else if (l.open) add(stock[1] || stock[6] ? "口粮已预留" : "面包或鱼");
       }
-      else if (!l.from[3]) add("未配送");
-      else if (l.open) add(stock[1] || stock[6] ? "口粮已预留" : "面包或鱼");
-      const basic = l.open && l.meal >= 0 && !!l.from[2];
+      const basic = l.open && !supper.short(l) && !!l.from[2];
       if (basic) {
         night.served++;
         if (l.warded) night.watched++;
@@ -865,7 +857,8 @@ const FrostBorough = (() => {
         l.levy += [1, 2, 3][c.tax] * (1 + tier);
       }
       if (!basic) night.unhealthy++;
-      const gain = c.festival ? 3 : c.tax === 0 ? 2 : c.tax === 2 && c.day % 2 ? 0 : 1;
+      const normal = c.tax === 0 ? 2 : c.tax === 2 && c.day % 2 ? 0 : 1;
+      const gain = c.festival ? 3 : Math.max(0, normal + (counter.units === 4 ? 1 : counter.units === 1 ? -1 : 0));
       // Starting households can always move in. Lower tiers are sustainable
       // without schools and baths. They cap progression instead of depopulating.
       if (!basic) t.h = Math.max(0, t.h - 2);
@@ -939,6 +932,7 @@ const FrostBorough = (() => {
     curtain,
     engine,
     larder,
+    supper,
     battery,
     height,
     size,

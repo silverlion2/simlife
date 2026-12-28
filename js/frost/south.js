@@ -35,10 +35,12 @@ const FrostSouth = (() => {
       need: Math.ceil((r?.hands || 0) / 2), trained: r?.trained || 0, reserve: r?.reserve || 0,
       joint: !!r?.joint, bridge: !!r?.bridge, grant: r?.grant || 0, aid: r?.aid || 0,
     };
-    const south = { need: work.homes.length, bread: 0, fish: 0, tax: 0 };
+    const tray=night.supper;
+    const south = { need: 0, bread: 0, fish: 0, tax: 0, tray };
     for (const l of work.homes) {
-      if (l.meal === 1) south.bread++;
-      if (l.meal === 6) south.fish++;
+      south.bread+=l.plate.bread;
+      south.fish+=l.plate.fish;
+      south.need+=l.plate.need;
       south.tax += l.levy;
     }
     // Ship launches are also credited to night.coin, but cannot fund a watch.
@@ -380,8 +382,10 @@ const FrostSouth = (() => {
     }
     d.dialog = "";
     d.estimate = null;
-    const store = d.grainDraft && d.history.includes(d.grainDraft) ? d.grainDraft.at(-1).at : -1;
+    const market=d.marketStore;
+    const store = d.grainDraft && d.history.includes(d.grainDraft) ? (market ?? d.grainDraft.at(-1).at) : -1;
     d.grainDraft = null;
+    d.marketStore = null;
     const opening = d.yardDraft && d.history.includes(d.yardDraft);
     d.yardDraft = null;
     const enlist = d.sallyDraft && d.history.includes(d.sallyDraft);
@@ -396,7 +400,7 @@ const FrostSouth = (() => {
     if (d.destination) done(d);
     else if (d.net.cells[store]?.k===20) {
       select(d,store,true);
-      FrostGrainDesk.choose(d,store,saved?"常平仓已落成 · 可调入公粮":"");
+      FrostGrainDesk.choose(d,store,saved?(market!=null?"图纸已施工 · 请核对送餐":"常平仓已落成 · 可调入公粮"):"");
       dialog(d,"larder");
     }
     else if (opening) dialog(d, "yard");
@@ -456,19 +460,26 @@ const FrostSouth = (() => {
         if (d.dialog !== "larder" || d.q.changed) return;
         d.wardStore=d.grain?.at;
         return dialog(d,"swapWard");
+      case "grainMarket":
       case "grainFarm":
       case "grainPlan": {
         if(d.q.changed||d.dialog!=="larder") return;
-        const ops=cmd==="grainFarm"?FrostGrainbook.homestead(g.s):FrostGrainbook.site(g.s);
-        if(!ops.length)return;
+        const market=cmd==="grainMarket"?d.grain?.at:null;
+        if(cmd==="grainMarket"&&market==null)return;
+        const ops=market!=null?FrostGrainbook.market(g.s):cmd==="grainFarm"?FrostGrainbook.homestead(g.s):FrostGrainbook.site(g.s);
+        if(!ops.length){
+          d.api.say("送餐条件已变化，请复核粮路");
+          return dialog(d,"larder");
+        }
         clear(d);
         d.tab=1;
         dialog(d,"");
         if(stage(d,ops,ops.at(-1).at)){
           d.grainDraft=d.history.at(-1);
+          d.marketStore=market;
           if(ops.length===1) S.focus(d,d.selected,true);
           else S.fit(d,"plan");
-          d.api.say("已放入图纸 · 可调整仓址，按 Enter 核对费用");
+          d.api.say(market!=null?"街市已试铺 · 按 Enter 核对送餐和费用":"已放入图纸 · 可调整仓址，按 Enter 核对费用");
         }
         return;
       }
@@ -710,7 +721,7 @@ const FrostSouth = (() => {
                 ? l.t.risk >= 85
                 : id === "labor"
                   ? B.staffed(l.t) && !l.open
-                  : l.t.k === 1 && (!l.from[2] || l.meal < 0),
+                  : l.t.k === 1 && (!l.from[2] || B.supper.short(l)),
           );
           if (item) {
             d.selected = item.at;

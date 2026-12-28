@@ -123,7 +123,9 @@ async function inspect({ context, open, check, shot }) {
     C.found(first);
     const joint = make(Frost.initial(0)), town = FrostBorough;
     verify(C.develop(joint, town.quote(joint.s,[...town.settlement(), town.place(town.index(8,1),17)])), "bridgehead");
-    const copies = [first, make(save), make(g.s), make(g.s), make(g.s), joint];
+    const ration = make(save);
+    verify(C.develop(ration, town.quote(ration.s, FrostGrainbook.site(ration.s))), "no market street");
+    const copies = [first, make(save), make(g.s), make(g.s), make(g.s), joint, ration];
     C.advance(copies[4].s, 0, 545);
     copies[4].s.paused = true;
     const desks = copies.map(() => ({ ...G.state(), tab: 7 }));
@@ -131,22 +133,24 @@ async function inspect({ context, open, check, shot }) {
     desks[1].edict.draft = draft;
     desks[2].edict.actual = true;
     desks[3].edict.draft = { ...draft, tax: 2, watch: 6, ration: 0, joint: 1 };
-    desks[5].edict.draft = { ...draft, watch: 2, joint: 1 };
+    desks[5].edict.draft = { ...draft, watch: 2, joint: 1, quay: 1 };
+    desks[6].edict.draft = { ...draft, ration: 0, watch: 2, joint: 1, quay: 1 };
     window.ordinanceLayout = (i, k, winter = false) => {
       FrostViewport.apply();
       const editor = desks[i].edict;
       editor.focus = k;
       editor.year = winter;
       editor.actual = !winter && i === 2;
-      editor.day = [0, 2, 5, 9, 13, 15, 19][k + 1];
+      editor.day = [0, 2, 5, 9, 13, 15, 18, 19][k + 1];
       panel(copies[i], desks[i]);
       if (winter && !copies[i].s.civic.edict)
         verify(document.querySelectorAll(".edict-plot .prior").length === 1, "invented an unsigned morale forecast");
+      if(winter&&i===6)verify($(".edict-comparison").textContent.includes("南堤") && $(".edict-warnings").textContent.includes("缺粮"),"missing southern alert");
       if (winter && i === 4)
         verify($(".edict-days button span").textContent === "+1", "late-year label clipped");
       const bounds = area.getBoundingClientRect();
       const errors = [];
-      const nodes = area.querySelectorAll("button,.edict-sheet>section,.edict-sign,.edict-day,.edict-favor,.edict-coins,.edict-brew,.edict-lever,.edict-causes>span,.edict-plot,.edict-days,.edict-year-totals,.edict-annual,.edict-warnings,.edict-comparison");
+      const nodes = area.querySelectorAll("button,.edict-sheet>section,.edict-need,.edict-sign,.edict-day,.edict-favor,.edict-coins,.edict-brew,.edict-lever,.edict-causes>span,.edict-plot,.edict-days,.edict-year-totals,.edict-annual,.edict-warnings,.edict-comparison");
       for (const el of [area, ...nodes]) {
         const r = el.getBoundingClientRect();
         const extra = el.matches(".port-nav button.active") ? 7 : 2;
@@ -165,7 +169,7 @@ async function inspect({ context, open, check, shot }) {
     await p.setViewportSize({ width, height });
     const issues = await p.evaluate(() => {
       const errors = [];
-      for (let i = 0; i < 6; i++) for (let j = -1; j < 6; j++) {
+      for (let i = 0; i < 7; i++) for (let j = -1; j < 7; j++) {
         errors.push(...window.ordinanceLayout(i, j));
         errors.push(...window.ordinanceLayout(i, j, true));
       }
@@ -173,16 +177,16 @@ async function inspect({ context, open, check, shot }) {
     });
     if (issues.length) errors.push({ width, height, defects: issues.slice(0, 4) });
     if (process.argv.includes("--capture") && [960, 1280, 1440].includes(width)) {
-      for (const index of [0, 1, 2, 4, 5]) {
+      for (const index of [0, 1, 2, 4, 5, 6]) {
         await p.evaluate((id) => window.ordinanceLayout(id, -1), index);
         await shot(p, "ledger-" + width + "-" + height + "-" + index);
       }
-      for (const id of [1, 3]) {
+      for (const id of [1, 3, 5, 6]) {
         await p.evaluate((index) => window.ordinanceLayout(index, 1, true), id);
         await shot(p, "winter-" + width + "-" + height + "-" + id);
       }
     }
-    count += 84;
+    count += 112;
   }
   check();
   assert.deepEqual(errors, []);

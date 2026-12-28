@@ -518,3 +518,32 @@
   .edict-comparison small { min-height: 4.2em; }
   .edict-trial { font-size: 12px; margin-top: 0; }
 }
+
+.edict-tray {
+  text-align:center;
+  color:#f0d69e;
+}
+.edict-need {text-wrap:balance}
+#content .port .edict-days .edict-short span{
+  color:#ffac82;
+  text-decoration:underline dotted;
+  text-underline-offset:2px;
+}
+#content .port .edict-days [aria-pressed="true"] span{color:#ffdf92}
+@media (max-height: 790px) {
+  .edict-comparison th, .edict-comparison td {padding-block:2px}
+  .edict-comparison small {min-height:3em}
+}
+@media (max-height: 700px) {
+  .edict-comparison table {font-size:13px;line-height:1.32}
+  .edict-comparison th, .edict-comparison td {padding-block:1px}
+  .edict-timeline {height:188px}
+  .edict-need {font-size:12px}
+}
+@media (max-height: 590px) {
+  #window[data-page="civic"]:has(.edict-open) #wallet {display:none}
+  .edict-sheet > section {padding-block:6px}
+  .edict-levers {padding-block:3px;gap:2px}
+  #content .port .edict-lever button {font-size:13px}
+  .edict-ledger table {font-size:13px}
+}

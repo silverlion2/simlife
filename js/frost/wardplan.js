@@ -406,16 +406,16 @@ const FrostWardplan = (() => {
     const current = !!c.edict;
     const projectDays = (base) => {
       const { history } = simulate(s, base, -1, days);
-      return history.map(({ day, season, profit, goods, decree, out }) => {
+      return history.map(({ day, season, profit, goods, decree, out, south }) => {
         const fields = decree || {
           day, net: out.tax, sales: out.sales, bread: goods[1], fish: goods[6],
           hungry: out.hungry, thirsty: out.thirsty,
         };
-        return { ...fields, season, profit };
+        return { ...fields, season, profit, ...(south?.supper && { supper: { ...south.supper } }) };
       });
     };
     const chart = live?.key === key ? live : { key, old: projectDays(s) };
-    const stamp = JSON.stringify([draft.tax, draft.ration, draft.menu, draft.tap, draft.watch, draft.joint ?? 0]);
+    const stamp = JSON.stringify([draft.tax, draft.ration, draft.menu, draft.tap, draft.watch, draft.joint ?? 0, draft.quay ?? 0]);
     if (chart.stamp !== stamp) {
       const copy = { ...s, civic: { ...c, edict: O.clone(c.edict) } };
       O.sign(copy.civic, draft);

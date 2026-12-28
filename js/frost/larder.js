@@ -194,7 +194,12 @@ const FrostLarder = (() => {
     const trained = r.trained + Number(c.goods[3] > 0);
     release(c, rows, min(income, ceil(min(r.hands, trained) / 2)), 3);
   }
-  function assist(c, rows, home) {
+  // A cut portion has already left stock. A neighbour can walk to an
+  // open serving counter without reserving another cart or issuing a box.
+  function counter(rows, home) {
+    return rows.some(l=>l.open&&l.t.plan&&assists(l,1)&&l.visits.some(v=>v.at===home.at));
+  }
+  function assist(c, rows, home, preferred = menu(c)) {
     let selected = /** @type {{l:any,route:number[]}|null} */ (null),
       cost = Infinity;
     for (const l of rows) {
@@ -206,12 +211,11 @@ const FrostLarder = (() => {
     }
     if (!selected) return false;
     const { l, route } = selected;
-    const first = menu(c),
-      i = amount(l.t, first) ? first : 1 - first;
+    const i = amount(l.t, preferred) ? preferred : 1 - preferred;
     entry(l, i, 1, "home", home.at, route);
     home.from[type] = l;
     home.meal = kinds[i];
-    l.targets.push(home.at);
+    if (!l.targets.includes(home.at)) l.targets.push(home.at);
     return true;
   }
   function rations(team, c) {
@@ -219,7 +223,8 @@ const FrostLarder = (() => {
     return meals * [0.5, 1, 2][c.edict?.ration ?? 1];
   }
   function close(c, rows, team, r, homes) {
-    const base = ceil(rations(team, c)) + ceil(team.watch / 2) + homes;
+    const portions=homes*(c.edict?.quay?[.5,1,2][c.edict.ration]:1);
+    const base = ceil(rations(team, c)) + ceil(team.watch / 2) + ceil(portions);
     for (const l of rows) {
       const t = l.t,
         w = l.granary;
@@ -282,6 +287,7 @@ const FrostLarder = (() => {
     release,
     troops,
     assist,
+    counter,
     rations,
     close,
   };

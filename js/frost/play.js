@@ -2973,6 +2973,11 @@
       refreshLedger(["wallSlot", "wallRack", "wallWorkshop", "wallBack", "wallHonors"].includes(cmd));
       return;
     }
+    if (cmd === "edictDoor" && game.town && screen==="civic" && guild.tab===7 &&
+        s.civic.south?.tiles.some(t=>t.at===n&&t.k===1)) {
+      close();
+      return southPlan(n);
+    }
     if (cmd === "wardOpen" && game.town) {
       if (screen === "civic") return show("district", -2);
       if (screen === "district" && !FrostDistrict.active(game)) {

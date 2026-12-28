@@ -242,9 +242,7 @@ const FrostQuayside = (() => {
     const stop = d.work.by.get(run.to);
     const job =
       run.k === 3
-        ? stop.meal < 0
-          ? "空载"
-          : B.provisions[stop.meal]
+        ? ({ 2:"面包", 64:"鲜鱼",66:"面包与鱼" }[stop.plate.market] || "空载")
         : { 2: stop.open ? "清水" : "空载", 7: "巡防", 8: "洗浴", 9: "授课", 14: "巡演" }[run.k];
     const address = B.address(run.to);
     return btn(
@@ -352,7 +350,8 @@ const FrostQuayside = (() => {
       home =
         stat("安居", t.h + " → " + next.h + " / 19") +
         `<div class="sq-bar"><i style="width:${(100 * t.h) / 19}%"></i></div>` +
-        stat("今晚口粮", l.meal < 0 ? "未分配" : (l.from[20]?"常平仓 · ":"")+B.provisions[l.meal], l.meal < 0 ? "short" : "good") +
+        stat("今晚口粮", l.plate.food + " / " + l.plate.need + " 份", B.supper.short(l) ? "short" : "good") +
+        (l.plate.food ? caption(B.supper.label(l),"muted") : "") +
         `<div class="sq-paths">${routes.join("")}</div>`;
       const src = l.from[d.path],
         route = src && (d.path===20?src.visits.find(v=>v.at===l.at):d.work.walks.find((w) => w.from === src.at && w.to === l.at));
@@ -456,7 +455,7 @@ const FrostQuayside = (() => {
   const lesson = `<div class="sq-lessons">
     <section><h3>一条街养活两户人家</h3>
     <p>从 I1 桥头向南拖出街道。住宅与服务建筑只要一边临街即可。泥土路每格消耗 1 脚程，石板路只消耗 0.5。道路绕得越远，送餐越难到达。</p>
-    <p>井亭供水、街市分餐。谷田供小麦，面包窑用两袋小麦做三份面包。临水渔栈能补鲜鱼。邻居每晚吃一份口粮。</p>
+    <p>井亭供水、街市分餐。谷田供小麦，面包窑用两袋小麦做三份面包。临水渔栈能补鲜鱼。南堤每户默认一份。治城令可改两岸同粮。</p>
     <h3>晋升与消防</h3>
     <p>安居达到 5、10、15 时民居改建。安排浴场、授课、巡防和花园，留意布、陶器和香料。窑炉紧邻住宅会影响安居。</p>
     <p>给望火楼留人手。火险达到 100 会停工，巡防优先赶往危险地块。可在图层中查看断路与空缺。</p>
@@ -488,7 +487,8 @@ const FrostQuayside = (() => {
       .join("")}</dl></section></div>`;
   function ticket(d) {
     const { old, army, south, half } = d.ticket, w = d.work;
-    const remaining = half ? "柜台留有半份" + (half === 1 ? "面包" : "鱼") + "，下次先分。" : "";
+    const remnant=(name,n)=>n?name+"柜台留有半份"+(n===1?"面包":"鱼")+"。":"";
+    const remaining=remnant("老城",half)+remnant("南堤",south.tray?.half);
     const row = (label, r, need, tax) => `<tr><td>${label}</td><td>${r.bread}</td><td>${r.fish}</td>
       <td class="${r.bread + r.fish < need ? "short" : "good"}">${r.bread + r.fish} / ${need}</td><td>${signed(tax)}</td></tr>`;
     const homes = row("老城", old, old.need, old.tax), quay = row("南堤", south, south.need, south.tax);
@@ -498,6 +498,8 @@ const FrostQuayside = (() => {
       old.short ? old.short + " 户老城住户缺粮。查看余粮或安排小队运鱼。" :
       w.vacancies ? "有 " + w.vacancies + " 个岗位缺人。调整优先级，或让更多住户安家。" :
       south.bread + south.fish < south.need ? "南堤缺餐。查看街市的配送范围和仓库预留。" :
+      south.tray?.dry ? "南堤有 "+south.tray.dry+" 户未接水，检查井亭的覆盖范围和用工。" :
+      south.tray?.quay ? "两岸同粮 · 南堤每户 "+(south.tray.units/2)+" 份。缺水和缺粮都会影响民心。" :
       "南堤每户用一份口粮。老城居民依照治城令领粮。";
     const fund = joint ? "两岸合饷 · 南堤代付 " + army.aid + " / " + army.grant + " 金" :
       army.joint ? "城门未通桥头 · 今夜仍由老城发饷" : "老城独支军饷";
