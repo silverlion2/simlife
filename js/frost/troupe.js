@@ -22,7 +22,8 @@ const FrostTroupe = (() => {
       ? mode(id, "run")[Math.floor(phase * timeline.run)]
       : mode(id, "idle")[Math.round((1 - Math.abs(phase * 2 - 1)) * (timeline.idle - 1))];
   }
-  const cast = (id, dt) => frame(id, "attack", dt * (dt < 0 ? 0.38 / 0.26 : 0.425 / 0.346));
+  const castAge = (dt) => dt * (dt < 0 ? 0.38 / 0.26 : 0.425 / 0.346);
+  const cast = (id, dt) => frame(id, "attack", castAge(dt));
   function lead(id, t, shotAge, counterAge, defended) {
     if (counterAge >= 0 && counterAge < 0.243 && Math.abs(shotAge) > 0.122)
       return frame(id, defended ? "brace" : "recoil", counterAge);
@@ -48,26 +49,159 @@ const FrostTroupe = (() => {
   const strike = (id) => mode(id, "attack")[contact];
   const portrait = (id, pose) =>
     pose === 3
-      ? mode(id, "attack")[[2, 8, 5, 4, 6, 5][id]]
+      ? frame(id, "attack", [-0.221, -0.019, -0.09, -0.124, -0.064, -0.09][id])
       : pose === 4
         ? strike(id)
         : pose === 0 || pose === 1
-          ? mode(id, "run")[pose * 5 + 2]
+          ? mode(id, "run")[pose * 10 + 4]
           : mode(id, "idle")[2];
   // Match the sampled armor, weapon or coat to the same exposed frame
   // used by the silhouette solver. Hosts face left on the stage.
-  const facets = new WeakMap();
+  const poses = new WeakMap();
   for (const actor of actors) {
-    if (!actor.surfaces) continue;
-    for (const [mode, rows] of Object.entries(actor.surfaces))
-      rows.forEach((marks, i) => {
-        facets.set(actor.clips[mode][i], { marks, guide: actor.guides[mode][i] });
+    for (const [key, rows] of Object.entries(actor.clips))
+      rows.forEach((row, i) => {
+        poses.set(row, {
+          key, i, rows, marks: actor.surfaces?.[key]?.[i], guide: actor.guides[key][i],
+        });
       });
   }
+  const guide = (row) => poses.get(row).guide;
   function profile(frame, height) {
     const band = Math.max(0, Math.min(12, Math.round((height - 68) / 2)));
-    const { marks, guide } = facets.get(frame);
+    const { marks, guide } = poses.get(frame);
     return { inset: Math.max(0, guide[4 + band] - 1), face: marks[band] };
+  }
+  // Distances are in the rig's own side plane, looking toward +X, Y up.
+  // Pose, metalwork, soles and emitters all use this one rigid transform.
+  function point(body, x, h) {
+    return [body.x + x * body.c + h * body.s, body.h + h * body.c - x * body.s];
+  }
+  function planted(pins, x, angle) {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const near = pins[1] * c - pins[0] * s;
+    const far = pins[3] * c - pins[2] * s;
+    // The lower foot carries the load. Keep the authored clearance of a
+    // raised heel even when the weight switches to the opposite boot.
+    const h = Math.min(pins[1], pins[3]) - Math.min(near, far);
+    return { x, h, c, s };
+  }
+  // Between two baked strides, pin the actual loaded boot in the room.
+  // Pay the travel back at shoulder height, letting the chest lead the
+  // free leg through the passing pose. A retreat reverses the heel roll.
+  function stride(id, pace, back) {
+    const { index, delta, fraction } = pace;
+    const rows = mode(id, "run"), row = rows[index];
+    const next = rows[(index + (fraction < 0 ? rows.length - 1 : 1)) % rows.length];
+    const pins = guide(row), foot = index < rows.length / 2 ? 0 : 2;
+    const turn = ((index + fraction) / rows.length) * 2 * Math.PI;
+    const mass = id === 3 ? 0.8 : 1 / build[id];
+    const lean = mass * (
+      (back ? -0.032 : 0.047) + 0.018 * Math.sin(turn * 2 - 0.94) + 0.012 * Math.sin(turn)
+    );
+    // Between toe-off and heel strike there is no loaded foot. Let
+    // the centre coast through the airborne pose in either direction.
+    const travel = pins[foot + 1] > 1 ? 0 : delta;
+    const through = travel + (next[6] - row[6]) * Math.abs(fraction);
+    // Limit the transfer at the two longest passing steps. An unbounded
+    // pitch would whip the end of a sword up as the next leg takes over.
+    const angle = lean + 0.078 * Math.tanh(through / (0.078 * row[7]));
+    const x = -travel + pins[foot] * (1 - Math.cos(angle)) - pins[foot + 1] * Math.sin(angle);
+    return { ...planted(pins, x, angle), phase: index + fraction };
+  }
+  function smooth(t) {
+    const x = Math.max(0, Math.min(1, t));
+    return x * x * (3 - 2 * x);
+  }
+  function pulse(t, begin, peak, end) {
+    return smooth((t - begin) / (peak - begin)) * smooth((end - t) / (end - peak));
+  }
+  // The shoulder recoils before the hips. A shield catches the blow
+  // sooner; tension in a bent knee returns the weight toward the front.
+  // Nothing moves through the held contact sample (<= .0034 beat).
+  function recoil(age, guard, finish = false) {
+    if (finish && age > 0.066) {
+      // There is no bracing step to catch a fatal blow. Conserve the
+      // horizontal motion until the body meets the ground.
+      const start = recoil(0.066, false);
+      return start + 0.64 * (1 - (1 - Math.min((age - 0.066) / 0.22, 1)) ** 3);
+    }
+    const drive = pulse(age, 0.008, guard ? 0.055 : 0.081, guard ? 0.161 : 0.193);
+    return drive - (guard ? 0.12 : 0.17) * pulse(age, 0.133, 0.191, 0.24);
+  }
+  // Interpolate shoulder travel over unevenly spaced exposures. Rotation
+  // compensates the difference from the selected row, never its scale.
+  function carry(row, clock) {
+    const { rows, key, i } = poses.get(row);
+    const beats = timeline[key], j = i + (clock < beats[i] ? -1 : 1);
+    if (!rows[j]) return 0;
+    const u = Math.min(1, (clock - beats[i]) / (beats[j] - beats[i]));
+    return ((rows[j][6] - row[6]) * u) / row[7];
+  }
+  function swing(id, row, d, pose, feedback) {
+    const casting = id > 0 && id < 6 && id !== 3;
+    const wind = pulse(pose, -0.38, id === 3 ? -0.181 : -0.153, -0.056);
+    const ease = pulse(pose, 0.135, 0.249, 0.425);
+    const follow = pulse(pose, 0.009, 0.101, 0.227);
+    let lean;
+    if (casting) {
+      // Shoulder the gun before it kicks. The bow relaxes; the two
+      // casters follow through in the direction of fire.
+      const release = id === 4 ? -0.128 : id === 1 ? -0.058 : 0.069;
+      lean = (id === 4 ? 0.055 : -0.052) * wind + release * (follow - 0.25 * ease);
+    } else {
+      const heft = id === 3 ? 1.17 : 1 / build[id];
+      lean = heft * (-0.083 * wind + 0.077 * follow - 0.026 * ease);
+    }
+    // A low strike can meet the target on a later row. Protect the real
+    // contact beat, independent of which exposure the cut selected.
+    const offset = Math.abs(d) - 0.012;
+    return (feedback ? 1 : 0.45) * lean * smooth(offset / 0.052) + carry(row, pose) * smooth(offset / 0.014);
+  }
+  function collapse(id, row, down, force) {
+    const { rows, i, guide: pins } = poses.get(row);
+    const beats = timeline.fall;
+    const j = i + (down < beats[i] ? -1 : 1);
+    if (!rows[j]) return planted(pins, 0, 0);
+    const u = (down - beats[i]) / (beats[j] - beats[i]);
+    // Carry the shoulder from the last recoil into the fall. Later the
+    // vertical component takes over as the torso turns towards the road.
+    const handoff = smooth(down / beats[2]);
+    const previous = mode(id, "recoil")[2][6] - 8.8 * force;
+    const dx = (previous - row[6]) * (1 - handoff) + (rows[j][6] - row[6]) * u * handoff;
+    const dy = (rows[j][7] - row[7]) * u;
+    const damping = 1 - smooth((down - beats[4]) / (beats[6] - beats[4]));
+    const pitch = (dx * row[7] - dy * row[6]) / (row[6] ** 2 + row[7] ** 2);
+    const body = planted(pins, 0, Math.max(-0.26, Math.min(0.15, pitch)) * damping);
+    // Only slide once the knees buckle; ease the shoulder to rest as
+    // the last fall exposures roll from the hip to the shoulder blade.
+    const slide = row[6] + dx - point(body, row[6], row[7])[0];
+    body.x = slide * smooth(down / 0.34) * damping;
+    return body;
+  }
+  // All terms use the sampled encounter clock, including the recoil
+  // during a collapse. No integrator or per-canvas animation history.
+  function balance(id, row, { t = 0, d = 1, pose = d, hurt = -1, force = 1, feedback = 1, dead = 0 }) {
+    const { key, guide: pins } = poses.get(row);
+    const quiet = feedback ? 1 : 0.45;
+    let angle = 0;
+    if (key === "attack") {
+      angle = swing(id, row, d, pose, feedback);
+      if (hurt >= 0) angle *= smooth((hurt - 0.004) / 0.055);
+    } else if (key === "recoil" || key === "brace") {
+      const guard = key === "brace";
+      const shock = pulse(hurt, 0.004, guard ? 0.033 : 0.047, guard ? 0.124 : 0.156);
+      const returnWeight = pulse(hurt, 0.108, 0.168, 0.232);
+      angle =
+        carry(row, hurt) * smooth((hurt - 0.004) / 0.015) +
+        quiet * force * (0.034 * returnWeight - (guard ? 0.052 : 0.099) * shock);
+    } else if (key === "fall") {
+      return collapse(id, row, dead, quiet * force);
+    } else if (key === "idle") {
+      const breath = (t * 0.476 + id * 0.187) * Math.PI * 2;
+      angle = quiet * (0.013 * Math.sin(breath) + 0.004 * Math.sin(2 * breath - 0.74));
+    }
+    return planted(pins, 0, angle);
   }
   function material(route, plan, hit, face) {
     if (hit.absorbed) return "plate";
@@ -120,6 +254,12 @@ const FrostTroupe = (() => {
     frame,
     travel,
     cast,
+    castAge,
+    guide,
+    point,
+    stride,
+    balance,
+    recoil,
     lead,
     foe,
     build,

@@ -65,7 +65,7 @@ The remaining local PNGs in `assets/frost` are original artwork generated for th
 | `armory.png` | 1448 × 1086 | Generic illustrations for manufacturing plans and empty categories |
 | `icons.png` | 1254 × 1254 | Portrait, skills, gear and interface icons |
 | `path.png`, `mine.png`, `stars.png` | 1983 × 793 each | Woodland pass, foundry and observatory backgrounds |
-| `troupe0.webp` through `troupe3.webp` | 4 sheets, up to 4096 × 4096 | Original fitted 3D characters rendered as 526 alpha poses, including the squad and six land opponents |
+| `troupe0.webp` through `troupe3.webp` | 4 sheets, up to 4096 × 4096 | Original fitted 3D characters rendered as 826 alpha poses, including all 526 prior samples, with 24 run poses and 30 attack poses per rig |
 | `colors.png` | 1774 × 887 | The four company banners and four route materials |
 | `masonry.png` | 1536 × 1024 | Wood, stucco, stone, tile, rock and metal |
 | `biomes.png` | 1254 × 1254 | Paving, woodland, lava and ice |

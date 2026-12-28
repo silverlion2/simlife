@@ -1,6 +1,7 @@
 "use strict";
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const { createHash } = require("node:crypto");
 const path = require("node:path"),
   sharp = require("sharp");
 const Crew = require("../../js/frost/troupe");
@@ -61,7 +62,33 @@ test("the complete troupe fits four packed sheets, including the fringes of fall
       }
     }
   }
-  assert.equal(total, 526);
+  assert.equal(total, 826);
+});
+test("all 526 existing crops, equipment anchors, sole pressures and strike surfaces survive the rebake", () => {
+  assert.equal(timeline.run, 24);
+  assert.equal(timeline.attack.length, 30);
+  const times = [
+    -0.38, -0.292, -0.221, -0.161, -0.124, -0.09, -0.064, -0.039, -0.019,
+    0, 0.033, 0.068, 0.121, 0.196, 0.275, 0.37, 0.425,
+  ];
+  const before = [];
+  for (const actor of actors) {
+    for (const [mode, rows] of Object.entries(actor.clips)) {
+      const indices = mode === "attack"
+        ? times.map((t) => timeline.attack.indexOf(t))
+        : [...rows.keys()].filter((k) => mode !== "run" || k % 2 === 0);
+      for (const k of indices) {
+        assert(k >= 0);
+        // Only the atlas number and packing origin are allowed to move.
+        before.push([actor.scale, mode, rows[k].slice(2), actor.guides[mode][k], actor.surfaces?.[mode]?.[k]]);
+      }
+    }
+  }
+  assert.equal(before.length, 526);
+  assert.equal(
+    createHash("sha256").update(JSON.stringify(before)).digest("hex"),
+    "16f264b3682927fcbe8f7676e9f08a7a96041ce968dce3045657b5f11ea79266",
+  );
 });
 test("a grounded thrust lands at the tip and braces meet each of the six counter weapons", () => {
   for (const id of [0, 3]) {
@@ -164,7 +191,7 @@ test("every land impact has a sampled material and an outward unit normal for th
       }
     }
   }
-  assert.equal(samples, 1404);
+  assert.equal(samples, 2418);
   assert.deepEqual(tally, new Set(["wood", "plate", "bronze", "crystal", "leather", "cloth"]));
   const scout = Crew.foe(0, false);
   const frame = Crew.enemy(scout, 0, false, 1, 0, 0);

@@ -1151,13 +1151,25 @@ const FrostScenic = (() => {
   // vertices. The heel rolls slowly, the full foot passes quickly, and
   // after 60 units the other leg leads. Signed distance also works for
   // a measured backstep, without reversing the fighter's facing.
-  const contactAt = [0, 5.98, 16.4, 30.41, 37.51, 48.16, 60];
+  // The interval from toe-off to the next heel includes a brief flight.
+  const contactAt = [0, 3.41, 5.98, 9.56, 16.4, 24.13, 30.41, 32.87, 37.51, 45.3, 48.16, 54.08, 60];
+  const half = contactAt.length - 1;
   function march(distance) {
     const d = wrap(distance / 120) * 120;
     const x = d % 60;
     let k = 0;
-    while (k < 6 && x * 2 >= contactAt[k] + contactAt[k + 1]) k++;
-    return (k + (d >= 60 ? 6 : 0)) % 12;
+    while (k < half && x * 2 >= contactAt[k] + contactAt[k + 1]) k++;
+    return (k + (d >= 60 ? half : 0)) % (2 * half);
+  }
+  // The same heel rolls have unequal lengths. Return the signed travel
+  // since the selected exposure, including just before the loop wraps.
+  function pace(distance) {
+    const index = march(distance);
+    const centre = contactAt[index % half] + (index >= half ? 60 : 0);
+    const delta = wrap((distance - centre) / 120 + 0.5) * 120 - 60;
+    const step = (index + (delta < 0 ? half - 1 : 0)) % half;
+    const fraction = delta / (contactAt[step + 1] - contactAt[step]);
+    return { index, delta, fraction };
   }
   function footfall(c, route, pins, phase, toes, force, back) {
     const [low, mid, high] = roadDust[route],
@@ -1712,6 +1724,7 @@ const FrostScenic = (() => {
     counterStep,
     horizon,
     march,
+    pace,
     footfall,
     heel,
     standard,

@@ -149,8 +149,17 @@ async function pack() {
   const A = kit();
   const sheets = [],
     actors = [];
-  for (let atlas = 0; atlas < 4; atlas++) {
-    const group = all.slice(atlas * 3, atlas * 3 + 3);
+  // Distribute the longer weapons across sheets. Keep the group lookup
+  // independent of actor IDs used by saved formations and replay plans.
+  const groups = [
+    [0, 1, 5],
+    [2, 3, 4],
+    [6, 7, 9],
+    [8, 10, 11],
+  ];
+  assert.deepEqual(groups.flat().sort((a, b) => a - b), all.map((m) => m.id));
+  for (const [atlas, ids] of groups.entries()) {
+    const group = ids.map((id) => all[id]);
     for (const member of group) {
       if (member.id < 6) continue;
       for (const entry of member.clips) entry.enemyScale = member.scale;
@@ -198,7 +207,7 @@ async function pack() {
         assert.equal(sequence.length, k);
         sequence.push(box);
       }
-      actors.push({ atlas, scale: member.scale, clips, ...guides(A, member) });
+      actors[member.id] = { atlas, scale: member.scale, clips, ...guides(A, member) };
     }
   }
   // One line per frame keeps regenerated changes readable in version control.

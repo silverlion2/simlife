@@ -71,7 +71,10 @@ function solve(A, id) {
     assert(Math.min(pair[0].low, pair[1].low) < 0.31, "unplanned lift in the rig");
     poses.push(pair);
   }
-  assert(poses[4][0].low > 6 && poses[12][1].low > 3, "legs no longer take turns");
+  assert(
+    poses[attack.indexOf(-0.124)][0].low > 6 && poses[attack.indexOf(0.121)][1].low > 3,
+    "legs no longer take turns",
+  );
   return poses;
 }
 
@@ -155,11 +158,13 @@ test("stride length follows projected contact points in both directions for the 
         return foot;
       });
     });
+    // Recheck all original material points. Then measure the new
+    // half-steps separately, including toe-off and the airborne sample.
     for (const leg of [0, 1]) {
       let x = 0,
         previous = new Map();
       for (let i = 0; i < 6; i++) {
-        const k = leg * 6 + i;
+        const k = leg * 12 + 2 * i;
         const points = steps[k][leg].near;
         // Measure translation from common points rather than moving
         // centres. A rolling heel changes the loaded part of the sole.
@@ -183,6 +188,24 @@ test("stride length follows projected contact points in both directions for the 
         for (const turn of [-1, 0, 1]) assert.equal(Scenic.march(60 * leg + x + 120 * turn), k);
         previous = new Map(points.map((v) => [v.key, v.x]));
       }
+      const stride = [0, 3.41, 5.98, 9.56, 16.4, 24.13, 30.41, 32.87, 37.51, 45.3, 48.16, 54.08];
+      for (let i = 1; i < 12; i++) {
+        const k = leg * 12 + i;
+        const d = 60 * leg + stride[i];
+        assert.equal(Scenic.march(d), k);
+        almost(Scenic.pace(d).delta, 0, 1e-7);
+        if (i === 11) {
+          for (const foot of steps[k]) assert(foot.low > 1.5 && foot.low < 4);
+          continue;
+        }
+        const last = new Map(steps[k - 1][leg].near.map((v) => [v.key, v.x]));
+        const common = steps[k][leg].near.filter((v) => last.has(v.key));
+        if (!common.length) {
+          assert.equal(id, 8);
+          assert.equal(i, 2);
+        }
+        for (const v of common) almost(last.get(v.key) - v.x, (stride[i] - stride[i - 1]) * scale, 0.15);
+      }
     }
   }
   // Marching backwards visits the same exposures in reverse order.
@@ -192,11 +215,11 @@ test("stride length follows projected contact points in both directions for the 
     for (let i = 1; i <= 960; i++) {
       const next = Scenic.march((dir * i) / 4);
       if (next === prior) continue;
-      assert.equal(next, (prior + 12 + dir) % 12);
+      assert.equal(next, (prior + 24 + dir) % 24);
       prior = next;
       changes++;
     }
-    assert.equal(changes, 24);
+    assert.equal(changes, 48);
   }
 });
 
