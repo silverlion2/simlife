@@ -117,6 +117,7 @@ Art.muster=(()=>{
   function dress(g,source){
     return Art.warrior(-1,-1,source.worn,true,g.s.tide,{
       ornament:source.mantle??g.s.prism?.mantle,
+      raidBadge:Art.raidBadge?.worn(g.s),
       pier:true,poise,rest,likeness:source.portrait,regalia:g.s.bastion,talisman:FrostTalismans.outfit(g.s),
       gadget:FrostGadgets.equipped(g.s)
     });
@@ -251,7 +252,7 @@ Art.muster=(()=>{
       source=p;
       const shape=FrostArsenal.profile(p.gear[0]).skin;
       if(form!==shape){fit=0;if(!head)yaw=angle(shape);form=shape;}
-      const next=JSON.stringify([p.portrait,p.worn[0],p.worn[4],p.worn[8],p.page,p.mantle]);
+      const next=JSON.stringify([p.portrait,p.worn[0],p.worn[4],p.worn[8],p.page,p.mantle,Art.raidBadge?.worn(g.s)]);
       if(next!==signature){
         const model=dress(g,p);
         model.userData.pose(idle(),t);

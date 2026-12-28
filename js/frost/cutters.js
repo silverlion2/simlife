@@ -284,6 +284,7 @@ Art.cutters=(()=>{
     const actor={...g.h,x:0,z:0,angle:0,walk:0,flash:0,swing:0,cast:0,combo:0,dash:0,reaction:null};
     const knight=Art.warrior(-1,-1,FrostLivery.wear(g.s,g.s.equip),false,g.s.tide,{
       ornament:g.s.prism?.mantle,
+      raidBadge:Art.raidBadge?.worn(g.s),
       likeness:FrostLikeness.read(g.s),regalia:g.s.bastion,talisman:FrostTalismans.outfit(g.s)
     });
     stage.add(knight);lead.add(stage);

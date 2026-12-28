@@ -53,6 +53,7 @@ const FrostHomewater=(()=>{
     dock.add(f.bake());
     const knight=Art.warrior(-1,-1,FrostLivery.wear(g.s,g.s.equip),false,g.s.tide,{
       ornament:g.s.prism?.mantle,
+      raidBadge:Art.raidBadge?.worn(g.s),
       likeness:FrostLikeness.read(g.s),
       regalia:g.s.bastion, talisman:FrostTalismans.outfit(g.s)
     });

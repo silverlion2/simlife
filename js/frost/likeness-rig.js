@@ -3617,12 +3617,13 @@ Art.likeness = (() => {
 
   // The same head and pauldrons at portrait range. Omit the weapons so
   // the bow string and tower shield can never obstruct the eye line.
-  function bust(kit, look, helm, breastplate, arm, audition = false, badgeFast = false) {
+  function bust(kit, look, helm, breastplate, arm, audition = false, badgeFast = false, raidBadge = 0) {
     const actor = new T.Group(),
       upper = breastplate(kit[1], false, !!look?.helm),
       hat = new Art.Form();
     Art.attire.chest(upper, kit[1]);
     Art.physique.chest(upper);
+    if (raidBadge) Art.raidBadge?.pin(upper,raidBadge);
     for (const d of sides) {
       const shoulder = arm(kit[5], d, kit[6], kit[5], 5);
       Art.physique.shoulder(shoulder,d);
@@ -3714,6 +3715,7 @@ Art.likeness = (() => {
       s.tide.style,
       s.bastion.badges,
       s.bastion.patina,
+      Art.raidBadge?.worn(s),
       finish(gear[1]), finish(gear[2]), look.helm === 2 ? null : finish(gear[4]), finish(gear[5]),
     ]);
     const stamp = impressions.get(key);
@@ -3732,6 +3734,7 @@ Art.likeness = (() => {
     const model = Art.warrior(-1, -1, gear, true, s.tide, {
       regalia: s.bastion,
       portrait: true,
+      raidBadge: Art.raidBadge?.worn(s),
       badgeFast,
       likeness: look,
     });

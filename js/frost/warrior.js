@@ -2099,7 +2099,7 @@ Art.warrior = (() => {
       kit[9].device = H.worn(variant.regalia.device, H.shield);
     }
     if (kit && studio && variant.portrait)
-      return Art.likeness.bust(kit, variant.likeness, helm, breastplate, arm, variant.audition, variant.badgeFast);
+      return Art.likeness.bust(kit, variant.likeness, helm, breastplate, arm, variant.audition, variant.badgeFast, variant.raidBadge);
     if (kit && studio && Number.isInteger(variant.part))
       return fitting(kit, variant.part, variant.deviceFlag, variant.underside, variant.field);
     const actor = new T.Group(),
@@ -2133,6 +2133,7 @@ Art.warrior = (() => {
           ? Art.nightmask.dress(p, head, upper, arms)
           : Art.bestiary.dress(p, head, upper, arms, legs);
     if (hero) Art.physique.fit(upper,arms,legs,head,actor.userData.appearance);
+    if (hero && variant.raidBadge) Art.raidBadge?.pin(upper,variant.raidBadge);
     if (variant.pier) actor.userData.pierHead = head;
     const cape = mantle(
       kit?.[8].cloth ?? cloth,
