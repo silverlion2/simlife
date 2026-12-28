@@ -667,11 +667,32 @@ Object.assign(
       ring(iron, h + 2.048, 1.21, 0.247);
       turretRoof(f, 0, h + 2.184, 0, 1.46, 2.053, style, true);
       const blaze = f.glow(0, light, 0.03, style.light, 7.838, 0.941);
-      blaze.material.depthTest = false;
-      blaze.renderOrder = 3;
       const lens = f.glow(0, light, 0.05, 0xffefbf, 3.618, 0.913);
-      lens.material.depthTest = false;
-      lens.renderOrder = 3;
+      for (const sprite of [blaze,lens]) {
+        sprite.renderOrder = 3;
+        if (studio) sprite.material.depthTest = false;
+        else {
+          // The beacon is under glass. In street perspective put the
+          // halo on the *near* face of the lantern, keeping its screen
+          // centre and size. A nearby worker or wall now writes nearer
+          // depth. Orthographic town views keep the old overlay exactly.
+          // Both sprites own their materials. No camera transition
+          // mutates a shared blend state or leaves a depth override.
+          sprite.material.onBeforeCompile = (shader) => {
+            shader.vertexShader = shader.vertexShader.replace("#include <logdepthbuf_vertex>",`
+              if (abs(gl_Position.z) <= gl_Position.w) {
+                if (isPerspectiveMatrix(projectionMatrix)) {
+                  vec4 pane = projectionMatrix * vec4(0.,0.,min(-.07,mvPosition.z + 1.13),1.);
+                  gl_Position.z = gl_Position.w * pane.z / pane.w;
+                } else {
+                  gl_Position.z = -.99999 * gl_Position.w;
+                }
+              }
+              #include <logdepthbuf_vertex>
+            `);
+          };
+        }
+      }
       // An astrolabe around the lamp rather than a plain conical cap.
       for (let i = 0; i < level; i++)
         f.hoop(gold, 0, light, 0, 1.368 + i * 0.179, 0.039, 0.64 + i * 0.59, 0.41 * i, 0.56, 48);
