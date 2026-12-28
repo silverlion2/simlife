@@ -56,6 +56,16 @@ git -C FrostHarbor-PC lfs pull
 
 进度保存在本机。换电脑前按 Esc → 存档管理 → 导出存档。把 JSON 文件复制到新电脑，在东码头右上角选「导入存档」。已经入城可以从「存档管理」选文件。详见[存档与换设备](#存档与换设备)。
 
+### 从锻台到城墙
+
+在电脑分支进港按 **F6**，再按 **F5** 选择「潮线之围」。先核对粮仓防线，征两名闸卫，在自己建的街道上迎战。议事厅达到二级，按 **F6 → P** 筹建军械坊，选择要预付的工单。[看操作和弹药配方](docs/desktop-guide.md#南堤守城与军械坊)
+
+| 当班锻工 | 屋顶投射 |
+| --- | --- |
+| ![铁匠举锤，助手拉动风箱](docs/screenshots/sally-forge.webp) | ![火油罐脱离索袋](docs/screenshots/sally-sling.webp) |
+
+[战术暂停和瞄准](docs/screenshots/sally-aim.webp)　·　[石弹扬尘](docs/screenshots/sally-crush.webp)　·　[火油延烧](docs/screenshots/sally-oil.webp)　·　[绳网缚敌](docs/screenshots/sally-net.webp)
+
 ### 同一位骑士归港前后
 
 | 上一版 · v2.0.0-frost.1 | 归航之夜 · v2.0.0 |
