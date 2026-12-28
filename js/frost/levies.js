@@ -52,6 +52,11 @@ Art.levies = (() => {
       const height = mix(run * sole * (.236 + .078 * push), toe, climb);
       ankle.set(d * (.137 - .046 * run + .061 * brace), c.y + lift + height,
         mix(mix(z - d * .16 * force, stride, run), .199, climb));
+      if (m.drive) {
+        const step = d > 0 ? .359 : .071 - min(.472,m.advance);
+        ankle.z = mix(ankle.z, step, m.drive);
+        ankle.y += sin(pi*m.drive) * (d>0 ? .116 : .051 * ease(m.advance));
+      }
       hip.set(a.x + tilt, a.y + bend, m.lean - d * .037 * m.swing);
       // Lower the pelvis, never stretch the bone to meet a steep step.
       const side = (hip.x - ankle.x) ** 2 + (hip.z - ankle.z) ** 2;
@@ -73,6 +78,86 @@ Art.levies = (() => {
     return { prepare, solve };
   }
 
+  // The tactical range is a permission to swing, not a model-space
+  // contact. Find a visible patch of the chosen shell in the weapon's
+  // lane. Read the posed enemy in the same draw, before any recoil from
+  // a later tick. Never write positions, targets or damage to the model.
+  const inverse = new T.Matrix4(), joint = new T.Matrix4();
+  function bearing(d, r, row, u, order) {
+    const a = u.action;
+    const melee = a?.kind === "strike" && a.target?.side === "foe";
+    const thrust = u.role === 2 && order > 0;
+    if (!u.hp || (!melee && !thrust)) return row.touch = null;
+    let foe = melee ? a.target : null;
+    const c = cos(u.yaw), s = sin(u.yaw);
+    const key = melee ? a : u.used;
+    if (key === row.touch?.key && row.touch.locked) return row.touch;
+    if (!foe) {
+      let nearest = 2.963;
+      for (const e of r.foes || []) {
+        if (!e.stun && !e.hit) continue;
+        const x = e.x - u.x, z = e.z - u.z, depth = x * s + z * c;
+        if (depth < .85 || depth > nearest || abs(x*c-z*s) > .532) continue;
+        foe = e;
+        nearest = depth;
+      }
+      if (!foe) return row.touch = null;
+    }
+    const guard = u.role === 2;
+    const h = foe.y - u.y, profile = foe.kind;
+    const lane = guard ? .136 : -.134;
+    const bias = [1.012,1.117,1.673][profile];
+    const forward = (foe.x-u.x)*s + (foe.z-u.z)*c;
+    const height = min(.886, max(.301, h + (guard ? .42 : .538)));
+    const p = (row.touch ??= { x:0, y:0, z:0 });
+    const px = p.x, py = p.y, pz = p.z;
+    const fresh = p.key !== key;
+    p.x = lane;
+    p.y = height;
+    p.z = max(.619, forward - bias);
+    p.locked = !melee || a.fired || a.t >= a.wind;
+    p.key = key;
+    const rowFoe = d.invaders?.bodies.get(foe.id);
+    const mesh = rowFoe?.group.visible && rowFoe.mesh;
+    // Retain the inexpensive bounds solution for off-camera enemies
+    // and compute contact on the CPU, without a GPU readback.
+    if (mesh) {
+      mesh.updateWorldMatrix(true,false);
+      inverse.makeRotationY(-u.yaw).multiply(joint.makeTranslation(-u.x,-u.y-Art.parcels.worldY,-u.z));
+      const mat = joint.multiplyMatrices(inverse,mesh.matrixWorld).elements;
+      const positions = mesh.geometry.attributes.position.array;
+      let best = Infinity;
+      for (let i = 0; i < positions.length; i += 3) {
+        const l = positions[i], v = positions[i+1], n = positions[i+2];
+        const x = mat[0]*l + mat[4]*v + mat[8]*n + mat[12];
+        if (abs(x - lane) > .216) continue;
+        const y = mat[1]*l + mat[5]*v + mat[9]*n + mat[13];
+        if (y < .228 || y > .936) continue;
+        const z = mat[2]*l + mat[6]*v + mat[10]*n + mat[14];
+        if (z < .381 || z > forward + .089) continue;
+        const cost = z + 1.43*abs(x - lane) + .719*abs(y - height);
+        if (cost < best) {
+          best = cost;
+          p.x = x;
+          p.y = y;
+          p.z = z;
+        }
+      }
+    }
+    if (!p.locked) {
+      const dt = max(0,a.wind-a.t);
+      p.z += min(0, ((foe.vx || 0) * s + (foe.vz || 0) * c) * dt);
+      if (!fresh) {
+        const k = sat((a.t - p.t) / max(.013, min(.058,dt)));
+        p.x = mix(px,p.x,k);
+        p.y = mix(py,p.y,k);
+        p.z = mix(pz,p.z,k);
+      }
+      p.t = a.t;
+    }
+    return p;
+  }
+
   // Guard, strike, recoil and recovery all use the actual action release
   // time. A slow or paused render never invents an extra shot or hammer.
   function movement(role, model) {
@@ -81,7 +166,7 @@ Art.levies = (() => {
     const pivot = V(), offset = V(), raw = V();
     const handles = [-1, 1].map((d) => ({ quaternion: new T.Quaternion().setFromEuler(
       new T.Euler(-pi / 2, 0, d * pi / 2, "ZXY")) }));
-    function sample(u, post, impact, kneel = false, order = 0) {
+    function sample(u, post, impact, kneel = false, order = 0, touch = null) {
       const living = u.hp > 0, a = living && u.action;
       const before = a ? sat(a.t / a.wind) : 0;
       const after = a ? sat((a.t - a.wind) / (a.span - a.wind)) : 0;
@@ -92,23 +177,29 @@ Art.levies = (() => {
       const stunned = living ? ease(u.stun * 6) : 0;
       const slump = kneel ? fall : 0;
       const shock = u.hit * (1 - fall);
-      const run = living && !a && !u.climb ? ease(u.speed / 4.1) : 0;
+      const drive = touch ? max(order, ease((before-.046)/.89)*(1-ease((after-.071)/.763))) : 0;
+      const seat = touch ? max(order,ease((before-.513)/.45)*(1-ease((after-.049)/.424))) : 0;
+      const low = touch ? sat((.844-touch.y)/.624) : 0;
+      const advance = touch ? drive * min(3.24,max(0,touch.z-1.081)) : 0;
+      const dash = sin(pi * drive) * ease((advance-.321)/.591);
+      const run = living && !a && !u.climb ? ease(u.speed / 4.1) : dash;
       const climb = living && u.climb && post ? 1 : 0;
-      const w = u.moved / 2.64;
+      const w = (u.moved + advance) / 2.64;
       const swing = cos(tau * (w + .084)) * run;
       const stride = sin(tau * (w + .197)) * run;
       const brace = sat(aim * (role === 0 ? .21 : .71) + wind * .344 + stunned * .57);
       const ladder = sin((u.y - foot) * pi / rung);
-      const lean = force * .097 - wind * .057 - shock * .061;
+      const lean = force * .097 - wind * .057 - shock * .061 + .096 * drive;
       const tilt = .046 * stride + .037 * climb * ladder + impact * .052 * shock;
       const bend = -.011 - .034 * brace - .076 * force - .157 * stunned - .044 * shock
         - climb * (.076 + .043 * ladder * ladder) - run * (.053 - .021 * cos(2 * tau * (w - .104)))
-        - (living ? 0 : .246 * sin(pi * fall)) - .396 * slump;
+        - (living ? 0 : .246 * sin(pi * fall)) - .396 * slump - drive*((role === 2 ? .022 : .091) + .153 * low);
       const released = !!(a && (a.fired || a.t >= a.wind));
       const recoil = released ? sin(pi * sat((a.t - a.wind - .024) / .185)) : 0;
       const repair = (a && a.kind === "repair") || (role === 1 && order > 0);
       const drop = a && role === 1 ? sat((1.32 - (a.y - u.y)) / .93) : 0;
       Object.assign(m, { u, run, climb, ladder, post, w, swing, wind, force, aim, brace,
+        drive, seat, advance, low, touch,
         lean, tilt, bend, shock, impact, stunned, fall, slump, recoil, repair, drop });
       model.lift = brace;
       model.pitch = role ? (-.127 * force - .256 * drop) : mix(-.233 - .149 * run, a?.pitch ?? 0, aim);
@@ -118,9 +209,10 @@ Art.levies = (() => {
       const { u, w, wind, aim, force, run, climb, swing, impact, shock, stunned, recoil, fall } = m;
       const bend = min(legs[0].prepare(m, w), legs[1].prepare(m, w));
       for (const leg of legs) leg.solve(bend);
-      const twist = role === 2 ? -.315 : .297;
+      const twist = role === 2 ? .323 : -.311;
       const pitch = .104 * run + climb * .172 + force * (.216 + m.drop * .116)
-        - .094 * wind + .378 * stunned - .191 * shock - .094 * recoil + .104 * fall + .769 * m.slump;
+        - .094 * wind + .378 * stunned - .191 * shock - .094 * recoil + .104 * fall + .769 * m.slump
+        + m.drive * (.116 + .155*m.low);
       const turn = .117 * swing + twist * (wind - force) - .215 * impact * shock;
       const roll = -.082 * swing + .093 * climb * m.ladder + .158 * impact * shock + .146 * stunned;
       spine.rotation.set(pitch, turn, roll, "YXZ");
@@ -169,6 +261,31 @@ Art.levies = (() => {
         tool.rotation.set(mix(.431 + .489 * swing - 1.056 * wind, hit, force), .272 * force,
           .18 + .287 * wind - .097 * force);
         board.rotation.set(-.44 - .209 * swing + .408 * force, 0, -.17);
+      }
+      if (m.seat) {
+        const k = m.seat, target = m.touch;
+        const grip = guard ? left : right;
+        const weapon = guard ? board : tool;
+        if (guard) {
+          board.rotation.set(mix(board.rotation.x,-.261,k), board.rotation.y*(1-k), 0);
+          tool.rotation.x = mix(tool.rotation.x,.524,k);
+          right.z = mix(right.z,.118,k);
+          offset.set(0,-.535,.169);
+        } else {
+          tool.rotation.set(mix(tool.rotation.x,1.967,k), .083*k, 0);
+          left.z = mix(left.z,.149,k);
+          offset.set(0,.391,.152);
+        }
+        // Seat the actual lower shield point or leading hammer edge.
+        // Translate the half step only after accounting for arm reach.
+        offset.applyQuaternion(weapon.quaternion);
+        pivot.set(guard ? .207 : -.207,1.348,0).applyQuaternion(spine.quaternion).add(spine.position);
+        const x = target.x-offset.x, y = target.y-offset.y;
+        const depth = sqrt(max(.017,.604**2 - (x-pivot.x)**2 - (y-pivot.y)**2));
+        const z = min(target.z-offset.z,pivot.z+depth);
+        m.advance = mix(m.advance, min(3.31,max(0,target.z-offset.z-z)),k);
+        raw.set(x,y,z);
+        grip.lerp(raw,k);
       }
       // Stay within both links' physical reach even when stunned.
       for (const d of [-1, 1]) {
@@ -287,7 +404,7 @@ Art.levies = (() => {
     shade.position.y = .012;
     return { frame, body, shade, motion, role: u.role, side: 1, tick: -1 };
   }
-  function follow(row, r, u, deck, close, reset) {
+  function follow(d, row, r, u, deck, close, reset) {
     const { frame, body, shade, motion } = row;
     const alive = u.hp > 0, climbing = !!(u.climb && deck && alive), a = u.action;
     const fall = alive ? 0 : ease(u.down / .64);
@@ -305,7 +422,7 @@ Art.levies = (() => {
     body.position.y = .263 * lying;
     shade.visible = !climbing;
     shade.scale.set(1 + lying * .326, 1 + lying, 1);
-    shade.position.z = -.733 * lying;
+    shade.position.z = body.position.z - .733 * lying;
 
     // A manual shield impact or field repair lands immediately, even
     // during a tactical pause. Read the receipt; do not replay a command.
@@ -329,7 +446,7 @@ Art.levies = (() => {
     // on the same rung between crowd animation ticks and around fractional
     // tick boundaries; the next pose is still free on paused frames.
     const changed = reset || a !== row.action || u.climb !== row.climb ||
-      (climbing && row.height !== u.y) ||
+      (climbing && row.height !== u.y) || (a?.kind === "strike" && a.t !== row.strikeAt) ||
       row.fired !== a?.fired || row.kneel !== kneel || row.alive !== alive || row.hz !== hz ||
       row.detail !== Art.detail || row.close !== close || row.stagger !== !!u.stun ||
       row.used !== u.used || u.hit > row.hit || u.mend > row.mend;
@@ -344,12 +461,15 @@ Art.levies = (() => {
       }
     }
     Object.assign(row, { action:a, climb:u.climb, height:u.y, fired:a?.fired, alive, close, kneel,
-      detail:Art.detail, tick, hz, fall, hit:u.hit, mend:u.mend, used:u.used, stagger:!!u.stun });
-    motion.sample(u, deck?.p, row.side, kneel, order);
+      detail:Art.detail, tick, hz, fall, strikeAt:a?.t, hit:u.hit, mend:u.mend, used:u.used, stagger:!!u.stun });
+    const touch = bearing(d,r,row,u,order);
+    motion.sample(u, deck?.p, row.side, kneel, order, touch);
     const aid = u.mend > u.hit;
     body.userData.flashHue = aid ? restored : wound;
     body.userData.lightPulse = aid ? u.mend * u.mend * .403 : u.hit * u.hit * .84;
     body.userData.pose(r.time);
+    body.position.z = motion.advance;
+    shade.position.z = motion.advance - .733 * lying;
     if (Art.software && !close) Art.contours.choose(body.userData.hitSurface.draw, "fast");
   }
   function drop(d) {
@@ -384,7 +504,7 @@ Art.levies = (() => {
         state.guards.set(u.id, row);
       }
       const close = d.pose?.h < 29 || d.sally?.focus === u.id;
-      follow(row, r, u, deck, close, reset);
+      follow(d, row, r, u, deck, close, reset);
       row.seen = state.seen;
     }
     for (const map of [state.guards, state.posts]) {
