@@ -252,6 +252,31 @@ const FrostHandbook = (() => {
           "粮食 调粮 赈济 面包 腌鱼 麦酒 粮仓 开仓",
         ],
         [
+          "第一场雪 · 开局",
+          "一级就能让三户人家吃饱二十夜。在 [P] 让小队休整，进 [F6] 南堤，按 [Y] 看图纸。任选庄园或储粮街，按 [Enter] 核价再施工。点「修通老城配送」，确认把铁匠铺和民居对调。",
+          "过冬 入门 第一天 新手 粮路",
+        ],
+        [
+          "第一场雪 · 庄园",
+          "想从种麦开始，留好 73 木、29 铁、54 金，暂缓训练小队。选麦田庄园，一次建好谷田、面包窑、街市和望火楼。J5 常平仓先封存，粮从公库直接上桌。",
+          "过冬 粮路 麦田庄园 J5",
+        ],
+        [
+          "第一场雪 · 储粮街",
+          "想省下木料先练兵，在 [P] 训练一次。选储粮街，在 I5 仓簿修通老城配送，再试铺 J3 街市。两次核价分别要 35 木和 8 木。签好令，再让小队上路。",
+          "过冬 粮路 储粮街 I5 J3",
+        ],
+        [
+          "第一场雪 · 试算",
+          "退出南堤，按 [O] 进治城令。选常税、足粮、轮换和两岸同粮，停酿、停征。签令后在 [P] 继续远征，留在松影哨道。庄园已能自给，选储粮街的记得补工坊。",
+          "过冬 粮路 配给 食谱",
+        ],
+        [
+          "第一场雪 · 补工坊",
+          "储粮街过完第一夜，按 [B] 在东内街4号建面包坊、西内街4号建风车麦田。到南堤 H1 建望火楼防火。回老城按 [O] 看逐户粮历，检查三户二十夜能否都亮青点。",
+          "过冬 粮路 H1 巡防 火情 工人",
+        ],
+        [
           "跟着粮车走",
           "在南堤选常平仓，按 [J] 到门前看货架和分粮。靠近粮车按 [E] 回查发货仓。断路、火情或没人值守都会停运。仓粮随建筑搬迁，拆除前在 [Y] 把余粮和麦酒调回公库。",
           "驴车 送粮 存粮 常平仓 住户 路线 交接",
@@ -518,11 +543,15 @@ const FrostHandbook = (() => {
   }
 
   function find(rows, search) {
-    const terms = norm(search)
+    const query = norm(search);
+    const terms = query
       .split(/\s+/)
       .filter(Boolean)
       .map((t) => (t === "space" ? "空格" : t === "escape" ? "esc" : t.replace(/^numpad(\d)$/, "n$1")));
     if (!terms.length) return [];
+    // Prefer the requested chapter in a series with a shared title.
+    const rank = (row) =>
+      row.heading === query ? terms.length + 1 : terms.filter((t) => row.heading.includes(t)).length;
     return rows
       .filter((row) =>
         terms.every(
@@ -531,10 +560,7 @@ const FrostHandbook = (() => {
             (!/^(?:f\d+|n\d|shift|tab|esc|[a-z0-9])$/.test(t) && row.text.includes(t)),
         ),
       )
-      .sort(
-        (a, b) =>
-          Number(terms.some((t) => b.heading.includes(t))) - Number(terms.some((t) => a.heading.includes(t))),
-      );
+      .sort((a, b) => rank(b) - rank(a));
   }
 
   function chapter(g) {

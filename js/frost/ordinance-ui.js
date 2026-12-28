@@ -236,12 +236,11 @@ const FrostOrdinanceUI = (() => {
     ].map(([name, at]) =>
       `<tr><th scope="row">${name}</th><td>${at(c) ?? "—"}</td><td>${at(t)}</td></tr>`,
     ).join("");
-    const advice = t.supper?.cut ? "南堤缺送餐。进入 F6 建街市，或按 Y 调粮入仓并启用周济。"
-      : t.supper?.hungry ? "南堤口粮不够。检查预留比例和仓粮，再考虑减量或增建面包窑。"
-      : t.supper?.dry ? "南堤缺水。检查井亭是否有人当班，或沿街补一座井亭。"
-      : t.cut ? "送餐路未通。进入四季推演，查找靠近市集的民居位置。"
-      : t.thirsty ? "缺水会降低民心。试着把住户搬近公井，或建引水塔。"
-      : t.hungry ? "粮食不足。可补充麦田与面包坊，或派小队去月沉海峡运鱼。"
+    // Use the address that opens in the roll. A closed home, an idle
+    // market and a city with no bread call for different interventions.
+    const first = plan.roll.find(row => row.days[index].issue);
+    const advice = first
+      ? first.name + " · " + FrostRationRoll.reason(first.days[index].meal, first.id >= 0)
       : t.duty < t.watch ? guards(t)
       : t.favor < 35 ? "民心低迷。减税、增粮或开席有助留住居民。"
       : t.favor >= 80 ? "民心旺盛。下一日老城纳税户可多缴 1 金。"

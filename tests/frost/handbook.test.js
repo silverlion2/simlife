@@ -30,6 +30,14 @@ test("every help topic resolves its own keys against this PC's current bindings"
   assert.match(H.find(rows, "逐户粮历 过冬")[0].body, /<kbd>Home<\/kbd>/);
   assert.match(H.find(rows, "两岸同粮 半粮")[0].body, /双粮分两轮发/);
   assert.match(H.find(rows, "缺餐 街市")[0].body, /门牌.*<kbd>Y<\/kbd>/);
+  const snow = H.find(rows, "第一场雪");
+  assert.equal(snow.length, 5);
+  assert.equal(H.find(rows, "第一场雪   庄园")[0].name, "第一场雪 · 庄园");
+  assert.equal(H.find(rows, "第一场雪   储粮街")[0].name, "第一场雪 · 储粮街");
+  assert.match(snow[0].body, /<kbd>P<\/kbd>.*休整.*<kbd>F6<\/kbd>/);
+  assert.match(H.find(rows, "过冬 J5")[0].body, /73 木、29 铁、54 金/);
+  assert.match(H.find(rows, "第一场雪 J3")[0].body, /试铺 J3 街市/);
+  assert.match(H.find(rows, "第一场雪 H1")[0].body, /望火楼.*逐户粮历/);
   assert.match(H.find(rows, "散货 贸易")[0].body, /每档每天前四船/);
   assert.equal(H.find(rows, "回看 F3 慢放")[0].name, "秘境回看");
   assert.match(H.find(rows, "秘境回看 End")[0].body, /记录当前波次/);
