@@ -3191,6 +3191,11 @@ Art.parcels = (() => {
       fixture(f, t, season, keels);
     }
     const obj = finish(f, season, isolated);
+    if (t.k === 19 && Art.trebuchet) {
+      const machine = Art.trebuchet.build(t.l, !!Art.software);
+      machine.position.y = Art.engineyard.deck;
+      obj.add(machine);
+    }
     if (t.k === 4) {
       const sail = rotor(isolated);
       sail.position.copy(rotorAt);
@@ -3216,6 +3221,7 @@ Art.parcels = (() => {
   }
   function fixture(f, t, season, stage = 0, fort = null) {
     if (B.curtain.fort(t)) return fortification(f, t, fort);
+    if (t.k === 19) return Art.engineyard.build(f, t, { append, slates });
     const build = [
       null,
       residence,
@@ -3246,6 +3252,7 @@ Art.parcels = (() => {
       u = root.userData;
     if (!u.blocks) {
       u.mills = new Map();
+      u.trebuchets = new Map();
       u.version = 0;
       u.blocks = new Map();
       // A stationary software camera retains the island in its depth
@@ -3376,6 +3383,32 @@ Art.parcels = (() => {
         obj.rotation.y = t.r * pi * 0.5;
         obj.visible = !veil?.has(t.at);
       }
+    // Retain the actual articulated engine across city inspections and
+    // defence rounds. A turn changes its bearing, not the rig or its aim.
+    for (const [at, rig] of u.trebuchets) {
+      const t = cells[at];
+      if (t?.k !== 19 || t.at !== at || rig.userData.grade !== t.l) {
+        Art.release(rig);
+        u.trebuchets.delete(at);
+      }
+    }
+    for (const t of tiles) {
+      if (t.k !== 19 || !Art.trebuchet) continue;
+      let rig = u.trebuchets.get(t.at);
+      if (!rig) {
+        rig = Art.trebuchet.build(t.l, !!Art.software);
+        rig.userData.grade = t.l;
+        rig.traverse((m) => {
+          if (m.isMesh) m.userData.lot = t.at;
+        });
+        root.add(rig);
+        u.trebuchets.set(t.at, rig);
+      }
+      const p = center(t);
+      rig.position.set(p.x, worldY + Art.engineyard.deck, p.z);
+      rig.rotation.y = rig.userData.yaw = t.r * pi * 0.5;
+      rig.visible = !veil?.has(t.at);
+    }
     u.network = net;
     return root;
   }

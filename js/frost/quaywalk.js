@@ -24,6 +24,7 @@ const FrostQuayWalk = (() => {
   function stop(view, w) {
     const u = w.quay;
     if (!u) return;
+    Art.hammers?.drop(u);
     Art.release(u.life);
     Art.release(u.docks);
     view.water.reflection.embankment.value = 0;
@@ -52,6 +53,7 @@ const FrostQuayWalk = (() => {
       u.festival === c.festival &&
       u.route === route &&
       u.order === s.company?.itinerary &&
+      u.engine === c.engine &&
       u.tick === c.tick &&
       stocked(u.goods, c.goods)
     )
@@ -73,6 +75,7 @@ const FrostQuayWalk = (() => {
     u.tiles = b.tiles;
     u.festival = c.festival;
     u.order = s.company?.itinerary;
+    u.engine = c.engine;
     u.tick = c.tick;
     u.goods = c.goods.slice();
     u.rules = b.rules;
@@ -113,6 +116,7 @@ const FrostQuayWalk = (() => {
     if (air) u.gateMotion = u.docks.userData.gateMotion;
     Art.watchfire?.step(view, u, true);
     u.life.userData.advance(dt, view.t, w.camera, u.docks, w);
+    Art.hammers?.step(u, dt, view);
     for (const person of u.life.children) {
       const v = person.userData.line;
       if (!v) continue;
@@ -138,6 +142,7 @@ const FrostQuayWalk = (() => {
     if (w.quay.net.cells[a]?.k === B.curtain.gate) return B.address(a) + " · 南堤城门";
     return B.address(a) + " · " + (w.quay.net.cells[a]?.k === 0 ? "南堤街巷" : "南堤街区");
   }
+  const plotRange = 6.535, plotMargin = 2.337;
   function find(w, trySpot) {
     const u = w.quay;
     if (!u || w.z < 31.59) return;
@@ -167,7 +172,7 @@ const FrostQuayWalk = (() => {
     for (const l of u.net.sites) {
       const p = P.center(l.t);
       if (Math.hypot(p.x - w.x, p.z - w.z) > 13) continue;
-      for (const i of l.taken) trySpot(B.point(i), { quay: l.at }, 6.535, prefer(l.at, 0.14), 2.337);
+      for (const i of l.taken) trySpot(B.point(i), { quay: l.at }, plotRange, prefer(l.at, 0.14), plotMargin);
     }
     if (w.z < B.shore + 0.36) trySpot(B.point(B.gate), { quay: B.gate }, 9.851, prefer(B.gate, 0.29), 1.049);
   }
@@ -218,6 +223,10 @@ const FrostQuayWalk = (() => {
     }
     const label = B.rankName(t) + " · " + B.address(t.at);
     const issue = B.danger(t) ? "火情停用" : !l.open ? l.need.join(" · ") : "";
+    if (t.k === 19) {
+      const order = l.workshop ? "今夜 " + l.made.join(" · ") : "暂无工单";
+      return [label, issue || order + "　·　当班 " + l.team + " 人", "管理"];
+    }
     if (B.curtain.fort(t)) {
       const lane = B.curtain.lane(B.xy(t.at)[0]);
       const row = w.quay.net.fort.lanes[lane];
@@ -302,6 +311,35 @@ const FrostQuayWalk = (() => {
       };
     }
     const place = P.center(site.t);
+    if (site.t.k === 19) {
+      // Face the working bay if the street is clear. Old layouts and
+      // waterfront lots can have the only access on another side.
+      const a = site.t.r * Math.PI * 0.5,
+        cos = Math.cos(a),
+        sin = Math.sin(a);
+      const local = (x, z) => ({ x: place.x + x * cos + z * sin, z: place.z + z * cos - x * sin });
+      const target = local(-0.093, 2.46);
+      for (const [x, z] of [[0.79, 6.45], [-0.87, 6.11], [1.21, 5.757], [-1.66, 5.298], [0, 4.867]]) {
+        const p = local(x, z);
+        if (!FrostFootways.clear(w.grid, p.x, p.z) || !FrostFootways.visible(w.grid, p, local(-0.27, 3.62))) continue;
+        // A narrow gap between two neighbouring houses can frame the
+        // forge perfectly but still leave E with no visible address.
+        if (!site.taken.some((i) => {
+          const point = B.point(i);
+          return Math.hypot(p.x - point.x, p.z - point.z) <= plotRange &&
+            FrostFootways.visible(w.grid, p, point, plotMargin);
+        })) continue;
+        const dx = p.x - target.x,
+          dz = p.z - target.z,
+          distance = Math.hypot(dx, dz);
+        return {
+          ...p,
+          yaw: Math.atan2(dx, dz),
+          pitch: Math.atan2(-0.193, distance),
+          fov: Math.min(66, Math.max(42, Math.ceil(360 / Math.PI * Math.atan2(1.657, distance)))),
+        };
+      }
+    }
     if (B.curtain.fort(site.t)) {
       const other = B.options[at].slice().sort((a, b) => {
         const preference = (i) => B.curtain.road(u.net.cells[i]) ? 2 : u.net.cells[i] ? 0 : 1;
