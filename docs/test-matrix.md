@@ -917,3 +917,9 @@ node tests/frost/previous-pc.js town "$OFFLINE_FOLDER" "$sample/harbor.json"
 
 - `node --test tests/frost/streetcraft.test.js` 检查两座喷泉之间的 58 种来路、交叉、掉头和单站巡守。遍历整趟往返，取车夫到载货点的线段测量与广场中心的距离。在车体坐标中用两轮、底板的包围框检验转弯时与喷泉最外圈石沿的间距。
 - 将交接时刻与原始路网比较，核对载货方向、折返点、总周期和路线本身。逐帧核对单站巡守走横街后仍能连续转身。开市后在主视角等运粮车经过，再切到街上按 J 看车轮和行进方向。
+
+### 潮线之围
+
+- `npm run test:frost:sally` 同时覆盖守城结算、倒塌和两个桌面尺寸。960×540 从初始库存预览粮仓防线，核对开市、免费对调、签征卫令与两夜付饷。1536×960 从定居城镇读档。两者均以键鼠部署、暂停、通过三波、进第二关、试闸、核对粮布、撤回图纸，再由正式读档器复核。
+- `npm run test:frost:sally-rigs` 检查墙梯手脚位置、弩箭和炮口、触地、桥头八种铺路情况、所有季节的实际地表、门洞和城防破口。测材质和极低帧率时，比较同一相机的首次与重新进入画面。
+- `node tests/frost/levies-pc.js --source --large --photos` 与 `node tests/frost/invaders-pc.js --source` 从已领饷的正常经营档开始，实际操作近景的调兵、换位和战术暂停。

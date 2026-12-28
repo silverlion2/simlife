@@ -38,6 +38,7 @@
     <link rel="stylesheet" href="css/battles.css" />
     <link rel="stylesheet" href="css/bastion.css" />
     <link rel="stylesheet" href="css/quayside.css" />
+    <link rel="stylesheet" href="css/sally.css" />
     <link rel="stylesheet" href="css/charter.css" />
     <link rel="stylesheet" href="css/lantern.css" />
     <link rel="stylesheet" href="css/rubbings.css" />
@@ -423,6 +424,7 @@
         </div>
       </div>
       <section id="southHud" aria-label="南堤街区建设" hidden></section>
+      <section id="sallyHud" aria-label="潮线之围 · 南堤指挥台" hidden></section>
       <aside id="strollHud" aria-label="步行巡城" hidden>
         <div class="street-caption"><strong id="streetTitle">灯市长街</strong><small id="streetDay"></small></div>
         <canvas id="harborRose" width="308" height="308" aria-label="港城位置图，金色箭头为你的位置，绿色圆点为街坊"></canvas>
@@ -591,6 +593,9 @@
     <script src="js/frost/watch.js"></script>
     <script src="js/frost/tidewheel.js"></script>
     <script src="js/frost/winter.js"></script>
+    <script src="js/frost/sally-ground.js"></script>
+    <script src="js/frost/sally-skirmish.js"></script>
+    <script src="js/frost/sally.js"></script>
     <script src="js/frost/civic.js"></script>
     <script src="js/frost/alleys.js"></script>
     <script src="js/frost/itinerary.js"></script>
@@ -721,6 +726,7 @@
     <script src="js/frost/watchfire.js"></script>
     <script src="js/frost/laurels.js"></script>
     <script src="js/frost/parcels.js"></script>
+    <script src="js/frost/breaches.js"></script>
     <script src="js/frost/traffic.js"></script>
     <script src="js/frost/lockspan.js"></script>
     <script src="js/frost/posthouse.js"></script>
@@ -790,6 +796,9 @@
     <script src="js/frost/rampart.js"></script>
     <script src="js/frost/adrift.js"></script>
     <script src="js/frost/parapet.js"></script>
+    <script src="js/frost/levies.js"></script>
+    <script src="js/frost/invaders.js"></script>
+    <script src="js/frost/pennon.js"></script>
     <script src="js/frost/batteries.js"></script>
     <script src="js/frost/fjord.js"></script>
     <script src="js/frost/vigil-city.js"></script>
@@ -824,6 +833,10 @@
     <script src="js/frost/survey.js"></script>
     <script src="js/frost/quaywalk.js"></script>
     <script src="js/frost/quayside.js"></script>
+    <script src="js/frost/sally-audio.js"></script>
+    <script src="js/frost/sally-ui.js"></script>
+    <script src="js/frost/sally-marks.js"></script>
+    <script src="js/frost/sally-desk.js"></script>
     <script src="js/frost/south.js"></script>
     <script src="js/frost/effects.js"></script>
     <script src="js/frost/phosphor.js"></script>
@@ -925,6 +938,7 @@
     <script src="js/frost/canalchart.js"></script>
     <script src="js/frost/rubbings.js"></script>
     <script src="js/frost/wardplan.js"></script>
+    <script src="js/frost/sally-charter.js"></script>
     <script src="js/frost/council.js"></script>
     <script src="js/frost/council-ui.js"></script>
     <script src="js/frost/district.js"></script>

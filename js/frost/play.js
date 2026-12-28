@@ -1684,6 +1684,7 @@
       chime,
       save,
       snap: photograph,
+      resonance: () => s.sound && audio && music ? { audio, bus: music.effects } : null,
       initialLot: at,
       dispatch,
       leave: (destination, viewingLot) => {
@@ -1695,6 +1696,7 @@
           return;
         }
         buildMode(destination ? false : original);
+        if (destination === "posts") return show("bastion", "muster");
         if (destination === "ward") return show("district", -2);
         if (destination === "edict") {
           guild.tab = 7;

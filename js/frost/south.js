@@ -196,6 +196,7 @@ const FrostSouth = (() => {
     return idx;
   }
   function release(d) {
+    if (d.sally) FrostSallyDesk.blur(d);
     const id = d.drag?.id,
       canvas = d.view.gl.domElement;
     if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
@@ -205,6 +206,7 @@ const FrostSouth = (() => {
   }
   function down(v, e) {
     const d = v.south;
+    if (d.sally) return FrostSallyDesk.down(d, e);
     if (d.dialog || d.drag) return;
     e.preventDefault();
     if (e.button === 2) {
@@ -226,6 +228,7 @@ const FrostSouth = (() => {
   function move(v, e) {
     const d = v.south,
       j = d.drag;
+    if (d.sally) return FrostSallyDesk.move(d, e);
     if (d.dialog) return;
     const x = e.clientX,
       y = e.clientY;
@@ -251,6 +254,7 @@ const FrostSouth = (() => {
   function up(v, e) {
     const d = v.south,
       j = d.drag;
+    if (d.sally) return FrostSallyDesk.up(d, e);
     if (!j || j.id !== e.pointerId) return;
     if (v.gl.domElement.hasPointerCapture(j.id)) v.gl.domElement.releasePointerCapture(j.id);
     v.gl.domElement.style.cursor = d.mode === "inspect" ? "grab" : "crosshair";
@@ -371,6 +375,8 @@ const FrostSouth = (() => {
     }
     d.dialog = "";
     d.estimate = null;
+    const enlist = d.sallyDraft && d.history.includes(d.sallyDraft);
+    d.sallyDraft = null;
     d.history.length = d.futureOps.length = 0;
     clear(d);
     const saved = d.api.save();
@@ -378,8 +384,10 @@ const FrostSouth = (() => {
     update(d, true);
     if (saved) d.api.say("南堤施工完成 · 已开市");
     if (d.destination) done(d);
+    else if (enlist) dialog(d, "sally");
   }
   function act(d, code) {
+    if (d.sally) return;
     const [cmd, id] = code.split(":"),
       n = Number(id);
     const t = d.net.cells[d.selected],
@@ -403,6 +411,60 @@ const FrostSouth = (() => {
         return requestExit(d, "civic");
       case "edict":
         return requestExit(d, "edict");
+      case "sally":
+        return dialog(d, "sally");
+      case "enlist":
+      case "swapWard":
+        if (d.dialog === "sally" && !d.q.changed) dialog(d,cmd);
+        return;
+      case "submitWard": {
+        if (!["enlist","swapWard"].includes(d.dialog)||d.q.changed||!d.offer) return;
+        const swap=d.dialog==="swapWard";
+        if(!FrostSallyCharter.apply(g,d.offer.token)){
+          d.api.say("班表或街区已变化，请重新核对");
+          return dialog(d,d.dialog);
+        }
+        d.offer=null;
+        d.api.save();
+        if(swap)v.city();
+        d.api.chime();
+        d.dialog="sally";
+        update(d,true);
+        d.api.say(swap?"民居和铁匠铺已对调":"新班表将在入夜时执行");
+        return;
+      }
+      case "posts":
+        return requestExit(d,"posts");
+      case "quarterPlan":
+      case "gatePlan": {
+        if (d.dialog !== "sally" || d.q.changed) return;
+        const ops = cmd === 'quarterPlan' ? FrostSally.ground.quarterPlan(g.s) : FrostSally.ground.gatePlan(g.s);
+        if (!ops.length) return;
+        clear(d);
+        d.tab = 4;
+        d.layer = "fort";
+        dialog(d, "");
+        if (stage(d, ops)) {
+          S.fit(d, "plan");
+          d.sallyDraft=d.history.at(-1);
+          d.api.say("防线已放入图纸 · 按 Enter 核对");
+        }
+        return;
+      }
+      case "garrison": {
+        if (d.dialog !== "sally" || d.q.changed) return;
+        const r = FrostSally.create(g, n);
+        if (!r) { d.api.say(FrostSally.need(g.s, n)); return dialog(d, "sally"); }
+        dialog(d, "");
+        clear(d);
+        d.tab = 4;
+        update(d, true);
+        return FrostSallyDesk.enter(d, r, (at, next) => {
+          update(d, true);
+          if (B.land(at)) select(d, at, true);
+          if (next) dialog(d, "sally");
+        });
+      }
       case "ward":
         return requestExit(d, "ward");
       case "bastion":
@@ -560,6 +622,7 @@ const FrostSouth = (() => {
     const d = v.south,
       k = e.code;
     if (e.altKey || e.metaKey || k === "F11") return;
+    if (d.sally) return FrostSallyDesk.key(d, e);
     if (e.ctrlKey && !["KeyY", "KeyZ"].includes(k)) return;
     if (k === "Tab" && d.dialog) return;
     if (k === "Space" && e.target.closest?.("button")) return;
@@ -593,6 +656,7 @@ const FrostSouth = (() => {
     const commands = {
       F6: "exit",
       F4: "bastion",
+      F5: "sally",
       KeyJ: "walk",
       Escape: "back",
       F1: "help",
@@ -625,6 +689,7 @@ const FrostSouth = (() => {
     const d = v.south;
     e.preventDefault();
     if (d.dialog) return;
+    if (d.sally) return FrostSallyDesk.zoom(d, e);
     S.zoom(d, Math.sign(e.deltaY), e.clientX, e.clientY);
     point(d, e.clientX, e.clientY);
   }
@@ -633,6 +698,7 @@ const FrostSouth = (() => {
       s = v.game.s,
       c = s.civic,
       h = d.keys;
+    if (d.sally) return FrostSallyDesk.draw(d, dt);
     if (d.day !== c.day || d.revision !== (c.south?.revision || 0)) {
       update(d, true);
     } else if (d.stockKey !== stockKey(s)) {
@@ -695,6 +761,7 @@ const FrostSouth = (() => {
   function stop(v) {
     const d = v.south;
     if (!d) return;
+    if (d.sally) FrostSallyDesk.leave(d, -1, false, true);
     release(d);
     d.root.onclick = d.root.onpointerover = null;
     d.root.hidden = true;

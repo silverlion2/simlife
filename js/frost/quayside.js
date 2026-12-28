@@ -86,6 +86,7 @@ const FrostQuayside = (() => {
       <div class="sq-stock">${g.s.stock.map((n, i) => (i === 3 ? "" : money(d, i, gap(n), q.payment[i] > n))).join("")}</div>
       <div class="sq-day" title="横版小队每胜五场推进一天">${time}</div>
       <div class="sq-manpower" title="街区人口 · 在岗人数 / 可用劳力">人口 <b>${occupants(d)}</b>　派工 <b class="${w.vacancies ? "short" : ""}">${w.workers - w.left}/${w.workers}</b></div>
+      ${btn("sally", "南堤守城 " + key("F5"), "sq-drums", "潮线之围 · 在自己的街区布防 (F5)")}
       ${c.south ? btn("walk", "步行巡城 " + key("J"), "sq-trek", "从当前地块步行巡城 (J)") : ""}
       ${btn("exit", "返回霜港 " + key("F6"), "sq-leave", "返回霜港 (F6)")}`;
   }
@@ -147,6 +148,7 @@ const FrostQuayside = (() => {
     return title("南堤城防", (fort?.live || 0) + " / " + (fort?.parts.length || 0) + " 处连通") +
       status +
       caption("先从桥头 I1 铺路。在路上架城门，从门边拖出城墙，墙边建烽塔。") +
+      btn("sally", "潮线之围　" + key("F5"), "wide sq-primary", "按现有街区迎战海兽") +
       btn("place:0", "铺街道　›", "wide") +
       batteries(d) + caption("墙加耐久，塔增器械威力与修补。断开补给，烽火熄灭。", "muted") +
       btn("bastion", "查看三闸布防　" + key("F4"), "wide") +
@@ -554,6 +556,73 @@ const FrostQuayside = (() => {
       buttons = "",
       heading = "";
     switch (d.dialog) {
+      case "swapWard":
+      case "enlist": {
+        const move = d.dialog === "swapWard";
+        const g = d.view.game;
+        const q = d.offer = FrostSallyCharter.review(g, move);
+        heading = move ? "打通老城送餐线" : "首班闸卫　·　两岸合饷";
+        buttons = btn("sally","返回守城");
+        if(!q){
+          text = caption("这项建议已不适用。可在老城四季推演里自行调换地块。");
+        }else if(move){
+          text = caption("把旧城民居移到桥西，把铁匠铺换到桥东。两栋建筑会一起搬迁，原有等级和外观保留。") +
+            stat("本次费用", "免费","good")+
+            stat("老城缺水", q.before.thirsty+" 户　→　"+q.after.thirsty+" 户","good")+
+            stat("老城缺餐", q.before.hungry+" 户　→　"+q.after.hungry+" 户","good")+
+            caption("确认后立即搬迁并存档。若有自己的规划，可以跳过这一步。","muted");
+          buttons += btn("submitWard","确认对调","sq-primary");
+        }else{
+          const {policy,change,first,second}=q;
+          const issue=FrostSallyCharter.cause(second);
+          text = caption("两岸先供住户，再用老城和南堤的税粮供养闸卫。每天最多用一匹布训练一人，每两人共领一份口粮和一金。") +
+            stat("征卫上限", policy.watch+" 人　→　"+change.watch+" 人")+
+            stat("军饷", FrostOrdinance.funding[policy.joint]+"　→　两岸合饷")+
+            stat("预计今晚", first.duty+" 人 · "+first.wage+" 金 · "+first.wage+" 粮")+
+            stat("预计明晚", second.duty+" 人 · "+second.wage+" 金 · "+second.wage+" 粮",issue?"short":"good")+
+            caption(issue || "横版小队每胜 5 场入夜。换班后再来布防。","gold")+
+            caption(q.changed?"其余税率、配给、食谱和麦酒政策都保持不变。":"已按这份班表当值。","muted");
+          if(q.changed)buttons+=btn("submitWard","签发治城令","sq-primary");
+          buttons+=btn("edict","自行调整");
+        }
+        break;
+      }
+      case "sally": {
+        heading = "潮线之围　·　南堤守城";
+        const s = d.view.game.s, count = FrostGatewatch.count(s);
+        const log = FrostSally.ledger(s), need = FrostSally.need(s);
+        const plan = d.q.changed ? [] : FrostSally.ground.gatePlan(s);
+        const food = !d.q.changed && FrostSally.ground.quarterPlan(s);
+        const sign = !d.q.changed && s.civic.open && count < 2;
+        const transfer = sign && FrostSallyCharter.review(d.view.game,true);
+        const paid = s.civic.edict?.last;
+        const roster = s.bastion.muster.order.slice(0, count).map(id => FrostGatewatch.roles[s.bastion.muster.roles[id]].name);
+        text = `<div class="sq-watch">${icon(18)}<section>${title("守住桥头 I1", "三波 · 战术暂停")}${caption("守军和烽塔自动迎敌。调人、开闸、抢修，让兽群绕进交叉火力。")}</section></div>` +
+          stat("本班 " + count + " 人", roster.join(" · ") || "未领饷", count >= 2 ? "good" : "short") +
+          (d.q.changed ? caption("先确认施工。布防只采用已经完工的街区。", "gold") :
+          food?.length&&!s.civic.open ? caption("预览粮仓防线并确认施工，同时开市。", "gold") :
+          need ? caption(need + "。", "gold") : caption("布防时锁定本班人手，下一次换班照常结算。", "muted")) +
+          (food?.length && need ? btn("quarterPlan", icon(5)+"预览粮仓防线　·　民居、面包窑与城防", "wide sq-plan sq-primary") : "") +
+          (sign ?
+            (transfer?btn("swapWard","老城缺水缺餐　·　查看对调建议","wide","核对旧城铁匠铺与民居的位置"):"") +
+            (paid ? stat("今晚还需 " + (C.pace-s.civic.tick) + " 次远征胜利", "已训 " + paid.trained + " 人") : "")+
+            btn("enlist",s.civic.edict?.watch>=2&&s.civic.edict?.joint?"核对两日粮饷":"试排首班闸卫　·　征两人，合饷","wide sq-primary") : "")+
+          (d.q.changed ? btn("confirm", "核对施工清单", "wide sq-primary") : need ? "" :
+          `<div class="sq-waves">${FrostSally.fronts.map((f, i) => {
+            const locked = FrostSally.need(s, i+1);
+            const entry = log.wins[i] ? (log.best[i]/1000).toFixed(1) +  " 秒 · 无破口 "  + log.intact[i] + " 次" :
+              (i && !log.wins[i-1] ? "先守住上一关" : "首胜可得 1 港印");
+            return btn("garrison:"+(i+1),`<b>${["Ⅰ","Ⅱ","Ⅲ"][i]}</b><section><strong>${f.name}</strong><small>${entry}</small></section><span>${locked ? "未解锁" : "布防 ›"}</span>`,
+              locked ? "" : "sq-trek",locked || f.hint,!!locked);
+          }).join("")}</div>`)+
+          caption("每关首胜和首次无建筑倒塌各奖 1 港印。战损仅留在本局，征用的粮布即时出库。", "muted");
+        buttons =
+          (plan.length && need ? btn("gatePlan", "只修城防", food?.length ? "" : "sq-primary", "只补空地，施工前可撤销") : "") +
+          (s.civic.open ? btn("edict", "治城令 · 征兵") : btn("office", "城政厅 · 开市")) +
+          (count ? btn("posts", "闸卫换岗") : "") +
+          btn("dismiss", "返回图纸");
+        break;
+      }
       case "help":
         heading = "南堤经营指南";
         text = lesson;

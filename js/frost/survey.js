@@ -401,7 +401,7 @@ Art.survey = (() => {
       }
     }
     const focus = d.mask + "/" + d.selected + "/" + d.path + "/" + (d.dispatch?.to ?? -1);
-    if (force || d.lifeKey !== focus) {
+    if (!d.sally && (force || d.lifeKey !== focus)) {
       d.lifeKey = focus;
       d.life.userData.update(
         d.net,
@@ -460,6 +460,7 @@ Art.survey = (() => {
     const v = d.view,
       ctx = v.ctx;
     ctx.clearRect(0, 0, v.w, v.h);
+    if (d.sally) return FrostSallyMarks.paint(d);
     if (d.clean || !d.net) return;
     ctx.save();
     ctx.lineJoin = "round";
@@ -802,14 +803,25 @@ Art.survey = (() => {
       v.software &&
       !force &&
       !d.dirty &&
-      now - d.lastPixels < (d.drag || d.dialog || d.preview ? 849 : 72)
+      now - d.lastPixels < (d.sally ? 42 : d.drag || d.dialog || d.preview ? 849 : 72)
     ) {
       marks(d);
       return;
     }
     ghost(d);
-    Art.watchfire?.step(v, d);
-    d.life.userData.advance(dt, v.t, d.camera, d.docks);
+    const battle = d.sally;
+    if (battle) {
+      const step = Math.max(0, battle.r.time - battle.paintTime);
+      battle.paintTime = battle.r.time;
+      Art.breaches.step(d, battle.r, step);
+      Art.watchfire?.step(v, d);
+      Art.pennon.step(d, battle.r, step);
+      Art.invaders.step(d, battle.r, step);
+      Art.levies.step(d, battle.r, step);
+    } else {
+      Art.watchfire?.step(v, d);
+      d.life.userData.advance(dt, v.t, d.camera, d.docks);
+    }
     v.seaTime.value = v.t;
     if (v.gate) v.gate.userData.spin(v.t);
     if (v.people?.visible && !v.software) v.people.userData.walk(v.t);

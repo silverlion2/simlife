@@ -9,6 +9,7 @@ const FrostCivic = (() => {
   const watch = typeof module !== "undefined" ? require("./watch") : FrostWatch;
   const wheel = typeof module !== "undefined" ? require("./tidewheel") : FrostTidewheel;
   const saddlery = typeof module !== "undefined" ? require("./saddlery") : FrostSaddlery;
+  const sally = typeof module !== "undefined" ? require("./sally") : FrostSally;
   const winter = typeof module !== "undefined" ? require("./winter") : FrostWinter;
   const edict = typeof module !== "undefined" ? require("./ordinance") : FrostOrdinance;
   const granary = { x: -4.2, z: -2.5 };
@@ -218,6 +219,7 @@ const FrostCivic = (() => {
       !wheel.valid(s) ||
       !edict.valid(s) ||
       !winter.valid(s) ||
+      !sally.valid(s) ||
       !saddlery.valid(s) ||
       !watch.valid(s, plots) ||
       !borough.valid(c.south, s.buildings[0].level, c.open) ||
@@ -621,6 +623,7 @@ const FrostCivic = (() => {
         goods: s.civic.goods.slice(),
         edict: edict.clone(s.civic.edict),
         ...(s.civic.winter && {winter: winter.clone(s.civic.winter)}),
+        ...(s.civic.sally && {sally: sally.clone(s.civic.sally)}),
         watch: watch.clone(s.civic.watch),
         south: borough.clone(s.civic.south),
         convoy: convoy.clone(s.civic.convoy),
