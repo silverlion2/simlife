@@ -88,7 +88,8 @@ async function inspect(s) {
         check(Sally.assign(r,0,23), "return to tower refused");
       }
       const bolts = r.events.filter(e => e.kind === "launch" && e.source === "bolt" && e.time === r.time);
-      if (!bolts.length && j % 4 !== 0) continue;
+      // Check every 60 Hz simulation frame, including consecutive
+      // vertical travel samples in the same 24 Hz crowd animation tick.
       const begin = performance.now();
       render(dt);
       cpu += performance.now() - begin;
@@ -161,9 +162,9 @@ async function inspect(s) {
       }
     }
     check(arrived && u.at === 23 && climb.size === 6, "return route did not use all three ladders");
-    check(latches.steps > 38 && latches.toe < .006, "both boots missed the rungs");
-    check(latches.grasp > 18 && latches.hand < .00001, "both hands left the ladder");
-    check(walking > 3 && span > .41 && steps.size > 4 && worstFoot > -.035, "sliding or submerged foot");
+    check(latches.steps > 190 && latches.toe < .006, "both boots missed the rungs");
+    check(latches.grasp > 87 && latches.hand < .00001, "both hands left the ladder");
+    check(walking > 120 && span > .41 && steps.size > 8 && worstFoot > -.035, "sliding or submerged foot");
     check(releases >= 2 && worst < .00001, "crossbow and first flight sample disagree by " + worst);
     check(maxCalls <= 26, "post allocation grew without bounds");
     // Force an isolated collapse/release boundary, independently of
@@ -196,7 +197,6 @@ async function inspect(s) {
     let bruises = 0, orders = 0;
     for (let i = 0; i < 360; i++) {
       const dt = Sally.tick(g,beach,1/60);
-      if (i % 2) continue;
       if (i === 128) {
         // The officer can still issue an instant shield order in the
         // frozen tactical view. It must not advance the simulation.

@@ -325,7 +325,11 @@ Art.levies = (() => {
     const fast = Art.software && Art.detail !== "fine";
     const hz = active ? close ? 60 : fast ? 24 : 36 : u.speed ? close ? 36 : fast ? 18 : 24 : close ? 16 : 8;
     const tick = floor(r.time * hz + u.id * .163);
+    // Travel is sampled on the simulation clock. Keep the planted boot
+    // on the same rung between crowd animation ticks and around fractional
+    // tick boundaries; the next pose is still free on paused frames.
     const changed = reset || a !== row.action || u.climb !== row.climb ||
+      (climbing && row.height !== u.y) ||
       row.fired !== a?.fired || row.kneel !== kneel || row.alive !== alive || row.hz !== hz ||
       row.detail !== Art.detail || row.close !== close || row.stagger !== !!u.stun ||
       row.used !== u.used || u.hit > row.hit || u.mend > row.mend;
@@ -339,7 +343,7 @@ Art.levies = (() => {
         break;
       }
     }
-    Object.assign(row, { action:a, climb:u.climb, fired:a?.fired, alive, close, kneel,
+    Object.assign(row, { action:a, climb:u.climb, height:u.y, fired:a?.fired, alive, close, kneel,
       detail:Art.detail, tick, hz, fall, hit:u.hit, mend:u.mend, used:u.used, stagger:!!u.stun });
     motion.sample(u, deck?.p, row.side, kneel, order);
     const aid = u.mend > u.hit;
