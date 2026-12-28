@@ -426,6 +426,9 @@ const FrostSouth = (() => {
         return requestExit(d, "civic");
       case "edict":
         return requestExit(d, "edict");
+      case "raid":
+        d.arrival = d.dialog==="larder"?d.grain?.at:at;
+        return requestExit(d,"raid");
       case "larder":
         FrostGrainDesk.choose(d);
         return dialog(d,"larder");
@@ -729,6 +732,7 @@ const FrostSouth = (() => {
     if (e.repeat) return;
     if (d.dialog) {
       if (k === "Escape" || k === "F6") act(d, "dismiss");
+      else if (k==="KeyB"&&["larder","sally"].includes(d.dialog)) act(d,"raid");
       else if (k==="KeyY"&&!e.ctrlKey&&d.dialog==="goods")act(d,"larder");
       else if (k==="KeyO"&&d.dialog==="larder")act(d,"goods");
       else if (k === "KeyP" && d.dialog === "sally") act(d,"yard");
@@ -762,6 +766,7 @@ const FrostSouth = (() => {
       F5: "sally",
       KeyP: "yard",
       KeyY: "larder",
+      KeyB: "raid",
       KeyJ: "walk",
       Escape: "back",
       F1: "help",

@@ -134,7 +134,7 @@ const FrostGleanUI = (() => {
     const label = G.labels[view.gleanMode] ?? G.labels[0];
     const total = g.drops.length;
     const spent = !u.source && !row && g.recycled > 0;
-    const empty = u.source ? "这一栏暂时没有装备" : spent ? "本场已无可试穿的装备" : "还没有发现战利品";
+    const empty = u.source ? "这一栏暂时没有装备" : spent ? "本场已无可试穿的装备" : g.raid?"守住三波后统一结算战利品":"还没有发现战利品";
     const content = row
       ? plate(row, g, u, btn, detailTools, pin, armory)
       : `<div class="gl-empty">

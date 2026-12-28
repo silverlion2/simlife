@@ -75,6 +75,7 @@ const FrostImpact = (() => {
     return part;
   }
   function armour(g, e) {
+    if (e.plunder != null) return e.plunder===2?(g.zone===0?"wood":"plate"):e.plunder===1?"leather":"plate";
     if (e.boarder != null) return e.boarder ? "leather" : "bronze";
     if (e.chainbearer) return "plate";
     if (e.marionette) return "bronze";

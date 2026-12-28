@@ -4,12 +4,13 @@
 const FrostBattles = (() => {
   const J = FrostJournal,
     A = FrostArsenal;
-  const scenes = ["秘境", "探索", "星潮远航", "守城", "救援", "沉城", "鲸歌", "驿路", "守夜", "登舰", "镜厅", "断链"];
+  const scenes = ["秘境", "探索", "星潮远航", "守城", "救援", "沉城", "鲸歌", "驿路", "守夜", "登舰", "镜厅", "断链", "巷战"];
   const outcomes = ["失利", "凯旋", "撤离"];
   const colors = ["#edc27b", "#fb996d", "#80d9ff", "#bfa0ff"];
   const mode = (r) => (r.wall?.winter ? "护送" : r.survey?.night ? "夜渡" : scenes[r.mode]) + " · " + r.tier + (r.mode === 2 ? " 层" : " 阶");
   const name = (r) =>
     r.wall?.winter ? FrostWinter.title :
+    r.mode === 12 ? FrostRaid.title + " · " + FrostRaid.tiers[r.zone].name :
     r.mode === 11 ? FrostAbbey.title + " · " + FrostAbbey.tiers[r.tier - 1].name :
     r.mode === 10 ? "逆光镜厅 · " + FrostPrism.tiers[r.tier - 1] :
     r.mode === 9 ? "沉锚号 · 霍岑" :
@@ -200,6 +201,18 @@ const FrostBattles = (() => {
       ...(r.bashes || r.shieldsBroken ? [["盾击 / 破盾", pair(r.bashes, r.shieldsBroken)]] : []),
       ...(r.walls || r.clashes ? [["撞人 / 撞墙", pair(r.clashes, r.walls)]] : []),
       ...(r.wall?.winter ? [["送达 / 港印",pair(FrostWinterLog.read(r.wall).saved,r.wall.winter[1])]] : []),
+      ...(r.raid ? [
+        ["仓门 · " + FrostBorough.address(r.raid[0]),pair(r.raid[1],r.raid[2])],
+        ["门损 / 绊车",pair(r.raid[3],r.raid[4])],
+        ["修门 · 面包 / 腌鱼",pair(r.raid[5],r.raid[6])],
+        ["架反 / 击退",pair(r.raid[7],r.raid[9])],
+        ["守仓定向", Frost.slots[FrostRaid.slots[r.raid[8]]]],
+        ...(r.raid.length===18&&r.raid.slice(10,13).some(Boolean)?[
+          ["弩 / 工 / 盾",r.raid.slice(10,13).join(" / ")],
+          ...(r.raid[10]?[["塔射命中 / 发射",pair(r.raid[14],r.raid[13])],["塔射伤害",number(r.raid[15])]]:[]),
+          ...(r.raid[12]?[["护门次数 / 卸力",pair(r.raid[16],r.raid[17])]]:[]),
+        ]:[]),
+      ] : []),
       ...(r.abbey ? [
         ["断盘 / 反掷", pair(FrostAbbey.bits(r.abbey[1]), r.abbey[4])],
         ["架反 / 闪过", pair(r.abbey[3], r.abbey[5])],

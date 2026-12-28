@@ -104,7 +104,7 @@ const FrostVitality = (() => {
   function foeBar(view, e) {
     const at = view.project(
       e,
-      e.knell
+      e.plunder != null ? [2.286,2.176,2.648][e.plunder] : e.knell
         ? 3.038
         : e.boarder === 1
           ? 2.332

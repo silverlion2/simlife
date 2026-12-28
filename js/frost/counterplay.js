@@ -34,6 +34,17 @@ const FrostCounterplay=(()=>{
   }
   function read(g,e,aim,hot){
     if(!e||e.hp<=0||g.town||g.result||g.practice||g.intro>.02)return null;
+    if(e.plunder!=null&&g.raid){
+      if(e.kind===2&&e.opening>0)return bar("后轴暴露","counter",e.opening,max(e.opening,e.plunderState.duration));
+      const raid=typeof module!=="undefined"?require("./raid-combat"):FrostRaidCombat;
+      const hit=raid.cue(g,e);
+      if(!hit)return null;
+      if(hit.clear)return bar("已避开"+hit.name,"clear",hit.eta,hit.span);
+      const guard=F.faces(g,hit.source,aim());
+      const info=blade(g,e,hit.eta,hit.span,guard,hot);
+      if(info.tone==="danger")info.text=(guard?"":"转身 · ")+hit.name+" "+time(hit.eta);
+      return info;
+    }
     if (e.chainbearer) {
       if (e.opening > 0) return bar(e.turned ? "回击 · 破绽" : "破绽", "counter", e.opening, e.turned ? 2 : 0.765);
       const cue = Abbey.cue(g);

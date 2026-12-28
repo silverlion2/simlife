@@ -10,6 +10,7 @@ const FrostStill = (() => {
     offset = new T.Vector3();
   function site(g) {
     if (g.siege?.relief) return FrostWinter.title + " · " + FrostBastion.fronts[g.rank-1].name;
+    if (g.raid) return FrostRaid.title + " · " + FrostRaid.tiers[g.raid.level].name;
     if (g.abbey) return FrostAbbey.title + " · " + g.abbey.q.name;
     if (g.prism) return FrostPrism.title+" · "+FrostPrism.tiers[g.prism.level];
     if (g.boarding) return FrostSeaway.routes[FrostSeaway.last].name + " · 沉锚号";
@@ -28,6 +29,7 @@ const FrostStill = (() => {
       return (decorated && e.elite ? FrostHollows.temper[e.elite] + "·" : "") + FrostHollows.names[e.hollow];
     if (e.roadborn != null) return FrostRoadborn.names[e.roadborn];
     if (g.caravan && e.raider) return "驿路持斧者";
+    if (e.plunder != null) return FrostRaid.names[e.plunder];
     if ((g.vigil || g.boarding || g.prism || g.abbey) && e.name) return e.name;
     if (g.vigil && e.kind === 2) return FrostNightfall.nights[g.vigil.chapter].boss;
     if (e.creature) return FrostWild.beasts[e.creature - 1].name;
@@ -426,6 +428,7 @@ const FrostStill = (() => {
     l.intensity = p.light ? 1.983 : 0;
     b.intensity = p.light ? 1.257 : 0;
     view.chase.trim.update({ x, z }, cam.position, view.roadSurface ? y : undefined);
+    view.raidCity?.mask(cam,p.all[p.index]||view.game.h,[],view.game.raid.door);
     view.vigilCity?.mask(cam, view.game.h, view.game.enemies, p.all[p.index]);
     view.boardDeck?.mask(cam, p.all[p.index]);
     beacons(view, p, cam, x, y, z);

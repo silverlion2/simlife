@@ -270,6 +270,10 @@ const FrostView = (() => {
       this.passage=null;
       this.boardDeck=null;
       this.court=this.duelLights=this.capstans=null;
+      this.raidFx?.dispose();
+      this.raidFx=null;
+      this.raidCity?.dispose();
+      this.raidCity=null;
       this.vigilCity?.dispose();
       this.vigilCity=null;
       this.watches=null;
@@ -396,7 +400,7 @@ const FrostView = (() => {
         this.scene.add(this.monuments);
       }
       if (this.game.wreck) this.planSignature = "distress/" + this.game.wreck.port;
-      const terrain = this.game.abbey ? Art.abbeyShore.scene(this.game) : this.game.prism ? Art.mirrorCourt.scene(this.game) : this.game.boarding ? Art.prizeDeck.scene(this.game) : this.game.vigil ? Art.vigilCity.scene(this.game) : this.game.caravan?Art.upland.scene(this.game):this.game.finale
+      const terrain = this.game.raid ? Art.raidCity.scene(this.game) : this.game.abbey ? Art.abbeyShore.scene(this.game) : this.game.prism ? Art.mirrorCourt.scene(this.game) : this.game.boarding ? Art.prizeDeck.scene(this.game) : this.game.vigil ? Art.vigilCity.scene(this.game) : this.game.caravan?Art.upland.scene(this.game):this.game.finale
         ? Art.aurora.shore()
         : this.game.delve
           ? Art.canals.scene(this.game)
@@ -416,7 +420,7 @@ const FrostView = (() => {
       if (this.game.delve && !this.software) this.monuments.userData.aperture(terrain);
       this.landscape.add(terrain);
       this.paving = terrain.userData.paving;
-      this.fire = this.paving && !this.game.prism ? Art.braziers(zone, terrain.userData.firepots, this.software && this.quality !== "fine") : null;
+      this.fire = this.paving && !this.game.raid && !this.game.prism ? Art.braziers(zone, terrain.userData.firepots, this.software && this.quality !== "fine") : null;
       if (this.fire) this.scene.add(this.fire);
       this.seaTime = terrain.userData.seaTime;
       this.roadSurface = terrain.userData.roadSurface;
@@ -451,6 +455,12 @@ const FrostView = (() => {
       } else if(this.game.boarding){
         Art.prizeDeck.light(this,light);
         this.boardDeck=Art.boarding.deck(this,terrain);
+      } else if(this.game.raid){
+        const {at,level,tiles,route,keels}=this.game.raid;
+        this.planSignature="raid/"+JSON.stringify([at,level,route,tiles,FrostCivic.season(this.game.s.civic),keels]);
+        this.raidCity=Art.raidCity.create(this,terrain);
+        this.raidCity.light(this,light);
+        this.raidFx=FrostFX.raid.create(this);
       } else if(this.game.vigil){
         const {chapter,festive}=this.game.vigil;
         this.planSignature="night/"+chapter+"/"+Number(festive)+"/"+JSON.stringify(this.game.s.buildings);
@@ -607,6 +617,7 @@ const FrostView = (() => {
       return Art.contours.actor(() =>
         Art.warrior(-1, -1, FrostLivery.wear(this.game.s, equip), false, this.game.s.tide, {
           likeness: FrostLikeness.read(this.game.s),
+          raidBadge: Art.raidBadge?.worn(this.game.s),
           ornament: this.game.s.prism?.mantle,
           regalia: this.game.s.bastion,
           talisman: FrostTalismans.outfit(this.game.s),
@@ -1136,7 +1147,8 @@ const FrostView = (() => {
       const trinket = blueprint?.trinket;
       const mechanism = blueprint?.gearwork;
       const ornament = blueprint?.ornament;
-      const medal = !!ornament || !!trinket || !!mechanism || blueprint?.sigil !== undefined;
+      const badge = blueprint?.raidBadge;
+      const medal = !!badge || !!ornament || !!trinket || !!mechanism || blueprint?.sigil !== undefined;
       const vessel = blueprint?.ship > 0;
       const pet = foe?.creature,
         wagon = Number.isInteger(blueprint?.relief),
@@ -1144,7 +1156,9 @@ const FrostView = (() => {
       const deep = foe?.deep,
         resident = foe?.hollow;
       const folio = foe?.folio;
-      const subject = wagon ? Art.relief.build(blueprint.relief,true) : foe?.abbey != null ? Art.penitent.create(foe.abbey, true) :
+      const subject = badge ? Art.raidBadge.model(badge) : foe?.plunder===2 ? Art.siegeRam.create(foe.level,true) :
+        foe?.plunder!=null ? Art.blackguard.create(foe.plunder,true) :
+        wagon ? Art.relief.build(blueprint.relief,true) : foe?.abbey != null ? Art.penitent.create(foe.abbey, true) :
         folio ? Art.tactics.create(folio) : mechanism ? FrostFX.gadgets.study(mechanism) : foe?.whale
         ? Art.skywhale.study()
         : blueprint?.arrowBench
@@ -1187,6 +1201,7 @@ const FrostView = (() => {
                                   : figure
                                     ? Art.warrior(-1, -1, equip, true, tide, {
                                         ...blueprint,
+                                        raidBadge: Art.raidBadge?.worn(this.game.s),
                                         likeness: tide?.previewFace ?? FrostLikeness.read(this.game.s),
                                         ornament: tide?.previewMantle ?? this.game.s.prism?.mantle,
                                         regalia,
@@ -1202,7 +1217,7 @@ const FrostView = (() => {
           displayPole: displayedPole ? 1 : 0,
         }, 0.76);
       subject.position.set(0, 0, 0);
-      if (ornament) subject.position.y = 1.546;
+      if (ornament || badge) subject.position.y = 1.546;
       if (mechanism) {
         subject.position.y = 1.546;
         subject.scale.setScalar(2.149);
@@ -1222,7 +1237,7 @@ const FrostView = (() => {
       let expanded = !!canvas.closest?.("#window.inspecting");
       const resolution = () => {
         let [w, h] = dimensions;
-        if (mannequin || expanded) {
+        if (mannequin || canvas.id === "raidModel" || expanded) {
           const box = canvas.getBoundingClientRect();
           if (box.width > 1 && box.height > 1) {
             // Match the CSS aspect even at fractional desktop scaling. Supersample
@@ -1243,14 +1258,14 @@ const FrostView = (() => {
       const scene = this.studioScene(
         canvas,
         subject,
-        ornament ? Art.mirrors.rim[ornament] : mechanism ? FrostFX.gadgets.tints[mechanism.id] : trinket ? Art.trinket.tint[trinket.id] : medal ? Frost.zones[blueprint.sigil].color : 0x82cfff,
+        badge ? [0, 0xcf8b59, 0x8bbaeb, 0xffb461][badge] : ornament ? Art.mirrors.rim[ornament] : mechanism ? FrostFX.gadgets.tints[mechanism.id] : trinket ? Art.trinket.tint[trinket.id] : medal ? Frost.zones[blueprint.sigil].color : 0x82cfff,
       );
       const frame = new T.Box3();
       subject.updateMatrixWorld(true);
       subject.traverse((o) => {
         if (o.isMesh && o.castShadow) frame.expandByObject(o, true);
       });
-      const radius = folio ? folio.radius :
+      const radius = foe?.plunder!=null ? [1.38,1.21,2.1][foe.kind] : folio ? folio.radius :
         resident != null
           ? [1.68, 1.426, 1.79, 2.528, 3.637, 2.724][resident]
           : deep != null
@@ -1314,7 +1329,7 @@ const FrostView = (() => {
                               ? 1.579
                               : 1.336
                             : frame.max.y * 0.35;
-      const height = folio ? folio.height : face ? face.height :
+      const height = badge ? 1.82 * Math.max(1, canvas.height/canvas.width) : foe?.plunder!=null ? Math.max([3.45,2.91,3.98][foe.kind], [2.02,1.93,3.54][foe.kind]*canvas.height/canvas.width) : folio ? folio.height : face ? face.height :
         resident != null
           ? [3.414, 3.41, 3.666, 5.413, 7.285, 7.47][resident]
           : deep != null
@@ -1400,6 +1415,7 @@ const FrostView = (() => {
                           0.224, -0.424, -0.519, -0.764, -0.441, 1.037, 0.602, -0.37, -0.264, -0.337, -0.253,
                           -0.277,
                         ][blueprint.part]
+                    : foe?.plunder!=null ? [-.34,.41,-.68][foe.kind]
                     : foe
                       ? -0.271
                       : vessel
@@ -1424,7 +1440,7 @@ const FrostView = (() => {
       let zoom = 1,
         offset = 0,
         dragging = null;
-      const maxZoom = figure || pier || foe?.whale || foe?.abbey != null || folio ? 5 : 2.5;
+      const maxZoom = figure || pier || foe?.whale || foe?.abbey != null || foe?.plunder != null || folio ? 5 : 2.5;
       if ((rack || face) && Number.isFinite(crop?.zoom) && Number.isFinite(crop.offset)) {
         zoom = Frost.clamp(crop.zoom, 1, maxZoom);
         offset = crop.offset;
@@ -1824,7 +1840,7 @@ const FrostView = (() => {
         paint(subject.rotation.y);
       };
       canvas.onwheel = (e) => {
-        if ((!expanded && !foe && !figure && !pier && !ornament) || e.ctrlKey) return;
+        if ((!expanded && !foe && !figure && !pier && !ornament && !badge) || e.ctrlKey) return;
         e.preventDefault();
         magnify(-Math.sign(e.deltaY));
       };
@@ -1835,7 +1851,7 @@ const FrostView = (() => {
         if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
           e.preventDefault();
           this.inspection.turn(e.key === "ArrowLeft" ? -0.34 : 0.34);
-        } else if (expanded || rack || ornament) {
+        } else if (expanded || rack || ornament || badge) {
           if (["ArrowUp", "ArrowDown"].includes(e.key)) {
             if (!expanded && zoom === 1) return;
             e.preventDefault();
@@ -1963,6 +1979,8 @@ const FrostView = (() => {
             ? Math.max(35.8, 41 / aspect)
             : angle === Art.vespers.gallery
               ? Math.max(Art.vespers.galleryHeight, Math.min(22, 13.6 / aspect)) / g.s.zoom
+            : g.raid
+              ? Math.max(15.3,20.62/aspect) / g.s.zoom
             : g.abbey
               ? Math.max(15.66, 22.04/aspect)/g.s.zoom
             : g.prism
@@ -1990,7 +2008,7 @@ const FrostView = (() => {
         tz = b ? 1 : g.h.z;
       const boss = g.enemies.find((e) => e.kind === 2);
       const limit = g.trail ? 23.04 : 10.7;
-      if (!g.town && !g.caravan && !g.vigil && !g.boarding && !boss && !g.delve) {
+      if (!g.town && !g.caravan && !g.raid && !g.vigil && !g.boarding && !boss && !g.delve) {
         // Give central enemies headroom under the wave announcement. Limit
         // the camera movement to keep the knight above the controls.
         const pad = this.w <= 550 ? 132 : this.h <= 520 ? 64 : this.w <= 760 ? 76 : 103;
@@ -2001,7 +2019,12 @@ const FrostView = (() => {
           tz = Math.max(-limit, Math.min(tz, g.h.z - shift / angle.floor));
         }
       }
-      if(g.abbey){
+      if(g.raid){
+        const p=g.lock||g.sight||g.nearest(g.h,9)||boss||g.raid.door;
+        const weight=(p===g.raid.door?.112:.346)*(1-Frost.clamp((g.s.zoom-1)*1.26,0,.86));
+        tx+=Frost.clamp((p.x-g.h.x)*weight,-w*.32,w*.32);
+        tz+=Frost.clamp((p.z-g.h.z)*weight-1.16,-h*.505,h*.265);
+      }else if(g.abbey){
         const p = boss || g.abbey.owner, a = g.abbey.action;
         const aim = 1 - Frost.clamp((g.s.zoom-1) * 1.42, 0, .883);
         const pin = a?.stop?.post;
@@ -2407,6 +2430,7 @@ const FrostView = (() => {
       if (type === "gearwork") FrostFX.gadgets.event(this, p);
       FrostFX.astral.event(this, type, p);
       if (this.game.siege || this.game.practice?.sluice) FrostFX.barrage.event(this, type, p);
+      if (type.startsWith("raid"))this.raidFx?.event(type,p);
       if (type === "relief" && this.game.siege?.relief) FrostFX.relief.event(this,p);
       if (this.game.wreck) FrostFX.undertow.event(this, type, p);
       if (this.song) this.song.event(type, p);
@@ -2584,6 +2608,13 @@ const FrostView = (() => {
               Art.boarding.surrender(this, o, e, remnant);
               continue;
             }
+            if(e.plunder!=null){
+              this.timed(o,e.kind===2?1.68:1.21,u=>{
+                remnant.fall=u;
+                o.userData.pose(remnant,this.t);
+              });
+              continue;
+            }
             const topple = FrostTopple.plan(g, e);
             if (topple) remnant.landing = { knee: new T.Vector3(), shoulder: new T.Vector3() };
             const fall = FrostPhysics.fall(g, e);
@@ -2606,6 +2637,8 @@ const FrostView = (() => {
       for (const e of g.enemies) {
         if (!this.units.has(e)) {
           const model = this.garrison?.take(e) ?? Art.contours.actor(() =>
+            e.plunder === 2 ? Art.siegeRam.create(g.raid.level) :
+            e.plunder != null ? Art.blackguard.create(e.plunder) :
             e.chainbearer ? Art.penitent.create(g.abbey.level) :
             e.lookingGlass ? Art.backlight.create(g.prism.level) :
             e.boarder != null ? Art.boarding.create(e.boarder) :
@@ -2890,7 +2923,7 @@ const FrostView = (() => {
         }
         this.fire.userData.time.value = t;
       }
-      this.weather.visible = !this.build && !this.seasonal && !g.vigil && !g.boarding && !g.prism && !g.abbey;
+      this.weather.visible = !this.build && !this.seasonal && !g.raid && !g.vigil && !g.boarding && !g.prism && !g.abbey;
       if (this.weather.visible) this.weather.userData.advance(t, this.feedback, this.quality);
       const rain = this.scene.userData.rain;
       if (rain) rain.set(+this.weather.visible, this.feedback && this.quality !== "fast" ? t : 0);
@@ -2909,6 +2942,11 @@ const FrostView = (() => {
       if (this.boardDeck) {
         this.boardDeck.update(t, dt);
         this.boardDeck.mask(this.camera);
+      }
+      if(this.raidCity){
+        this.raidCity.update(t,dt,this.camera);
+        this.raidFx?.update(dt);
+        this.raidCity.mask(this.camera,g.h,g.enemies,g.raid.door);
       }
       if(this.vigilCity){
         this.vigilCity.update(t,dt,this.camera);
@@ -2972,7 +3010,7 @@ const FrostView = (() => {
       const zoom = build ? this.lens.mag : this.game.s.zoom;
       const key = this.surfaceKey,
         design = Art.picket.scenery(this);
-      const sector=this.game.caravan&&FrostRidgeline.frame(this.game.caravan);
+      const sector=this.raidCity?.sector || (this.game.caravan&&FrostRidgeline.frame(this.game.caravan));
       // One bake covers all travel and wheel positions. Zoom no longer triggers a
       // multi-megapixel readback while holding the wheel during a fight.
       if (this.needsBackdrop) {
@@ -3063,7 +3101,7 @@ const FrostView = (() => {
             this.scene.fog.far = 212;
           }
         }
-        const city=this.vigilCity;
+        const city=this.raidCity || this.vigilCity;
         const rgba = new Uint8Array(w * h * 4);
         let cuts=null;
         this.gl.setRenderTarget(target);
@@ -3079,7 +3117,7 @@ const FrostView = (() => {
             this.gl.shadowMap.needsUpdate=true;
             this.gl.render(this.scene,large);
             this.gl.readRenderTargetPixels(target,0,0,w,h,base);
-            cuts=city.capture(rgba,base,w,h);
+            cuts=city.capture(rgba,base,w,h,large);
           }
         } finally {
           city?.setRoofs();
@@ -3087,7 +3125,7 @@ const FrostView = (() => {
           target.dispose();
         }
         const glints =
-          this.game.town || this.game.vigil || this.game.boarding || this.game.zone === 3 || this.game.siege || this.game.wreck || this.game.finale
+          this.game.town || this.game.raid || this.game.vigil || this.game.boarding || this.game.zone === 3 || this.game.siege || this.game.wreck || this.game.finale
             ? reflections(rgba, w, h)
             : [];
         for (let i = 3; i < rgba.length; i += 4) rgba[i] = 255;
@@ -3121,7 +3159,7 @@ const FrostView = (() => {
         }
       }
       const { c, width, height, glints, cuts } = this.surfaces.get(key);
-      if (cuts) this.vigilCity?.updateBackdrop(c,cuts,this.t);
+      if (cuts) (this.raidCity||this.vigilCity)?.updateBackdrop(c,cuts,this.t);
       if (c !== this.backdrop) {
         const entry = this.surfaces.get(key);
         this.surfaces.delete(key);
@@ -3292,6 +3330,7 @@ const FrostView = (() => {
       if (g.siege?.relief) FrostFX.relief.labels(this,label);
       if (g.wreck) FrostFX.undertow.labels(this, label);
       if (g.delve) FrostCanalChart.labels(this, label);
+      if(g.raid) this.raidFx?.labels(label);
       if(g.vigil) FrostNightmap.labels(this,label);
       if(g.caravan) FrostWaybill.labels(this,label);
       FrostFX.warband.labels(this, label);

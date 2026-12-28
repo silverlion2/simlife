@@ -53,6 +53,7 @@
     <link rel="stylesheet" href="css/crossroads.css" />
     <link rel="stylesheet" href="css/prism.css" />
     <link rel="stylesheet" href="css/abbey.css" />
+    <link rel="stylesheet" href="css/raid.css" />
     <link rel="stylesheet" href="css/relief.css" />
     <link rel="stylesheet" href="css/winter.css" />
     <link rel="stylesheet" href="css/knell.css" />
@@ -204,6 +205,12 @@
           </svg>
           <strong></strong><b></b><span></span><i></i>
         </button>
+        <aside id="raidOrders" aria-label="守仓号令" hidden>
+          <button data-go="raidField" title="查看战时街图"><kbd>M</kbd><span></span></button>
+          <button data-act="raidTie"><kbd>Z</kbd><span></span></button>
+          <button data-act="raidMend"><kbd>C</kbd><span></span></button>
+          <button data-act="raidIntercept" hidden><kbd>Home</kbd><span></span></button>
+        </aside>
         <button id="objective" data-go="quest">
           <strong></strong>
           <span></span>
@@ -603,6 +610,10 @@
     <script src="js/frost/bombard.js"></script>
     <script src="js/frost/sally-skirmish.js"></script>
     <script src="js/frost/sally.js"></script>
+    <script src="js/frost/raid-road.js"></script>
+    <script src="js/frost/raid-watch.js"></script>
+    <script src="js/frost/raid.js"></script>
+    <script src="js/frost/ram-pendulum.js"></script>
     <script src="js/frost/civic.js"></script>
     <script src="js/frost/alleys.js"></script>
     <script src="js/frost/itinerary.js"></script>
@@ -652,6 +663,8 @@
     <script src="js/frost/boarding-steel.js"></script>
     <script src="js/frost/boarding.js"></script>
     <script src="js/frost/curfew.js"></script>
+    <script src="js/frost/raid-arms.js"></script>
+    <script src="js/frost/raid-combat.js"></script>
     <script src="js/frost/wayline.js"></script>
     <script src="js/frost/teamster.js"></script>
     <script src="js/frost/postroad.js"></script>
@@ -763,6 +776,7 @@
     <script src="js/frost/diadem.js"></script>
     <script src="js/frost/foe-tailor.js"></script>
     <script src="js/frost/watchful.js"></script>
+    <script src="js/frost/raid-badge.js"></script>
     <script src="js/frost/warrior.js"></script>
     <script src="js/frost/nightmask.js"></script>
     <script src="js/frost/knell-art.js"></script>
@@ -896,6 +910,7 @@
     <script src="js/frost/amuletfx.js"></script>
     <script src="js/frost/barrage.js"></script>
     <script src="js/frost/relief-fx.js"></script>
+    <script src="js/frost/raid-fx.js"></script>
     <script src="js/frost/proving.js"></script>
     <script src="js/frost/soundings.js"></script>
     <script src="js/frost/quills.js"></script>
@@ -912,8 +927,14 @@
     <script src="js/frost/looking-cloth.js"></script>
     <script src="js/frost/looking-knight.js"></script>
     <script src="js/frost/penitent.js"></script>
+    <script src="js/frost/blackguard-kit.js"></script>
+    <script src="js/frost/blackguard.js"></script>
+    <script src="js/frost/raid-harbor.js"></script>
+    <script src="js/frost/raid-posts.js"></script>
+    <script src="js/frost/raid-city.js"></script>
     <script src="js/frost/crimson.js"></script>
     <script src="js/frost/marlinspike.js"></script>
+    <script src="js/frost/siege-ram.js"></script>
     <script src="js/frost/keelmark.js"></script>
     <script src="js/frost/capstans.js"></script>
     <script src="js/frost/aftercast.js"></script>
@@ -997,6 +1018,7 @@
     <script src="js/frost/mirror-audio.js"></script>
     <script src="js/frost/abbey-audio.js"></script>
     <script src="js/frost/relief-audio.js"></script>
+    <script src="js/frost/raid-audio.js"></script>
     <script src="js/frost/marionette-audio.js"></script>
     <script src="js/frost/coach-audio.js"></script>
     <script src="js/frost/night-audio.js"></script>
@@ -1019,6 +1041,7 @@
     <script src="js/frost/crossroads.js"></script>
     <script src="js/frost/prism-ui.js"></script>
     <script src="js/frost/abbey-ui.js"></script>
+    <script src="js/frost/raid-ui.js"></script>
     <script src="js/frost/winter-ui.js"></script>
     <script src="js/frost/rose.js"></script>
     <script src="js/frost/latitude.js"></script>

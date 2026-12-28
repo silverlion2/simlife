@@ -342,7 +342,7 @@ const FrostLoot = (() => {
     // Neither bag nor locker gets reordered when paging through acquisition.
     const pages = !!g.result && !g.town && !g.practice && retained.length > 1;
     const pin = typeof FrostGlean === "undefined" ? null : FrostGlean.get(g);
-    const at = pages ? Math.max(0, retained.indexOf(reviewing.get(g.trophies) || pin)) : 0;
+    const at = pages ? Math.max(0, retained.indexOf(reviewing.get(g.trophies) || pin || g.raid?.prize)) : 0;
     const best = retained[at];
     const stash = retained.filter((p) => chest.includes(p)).length;
     const location = !best ? "" : chest.includes(best) ? "私库" : equip.includes(best) ? "穿戴中" : "背包";

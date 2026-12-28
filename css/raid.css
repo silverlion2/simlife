@@ -1,0 +1,514 @@
+/* A single command sheet, backed by the actual rig or the signed streets. */
+#window.wide:is([data-page="raid"], [data-page="raidField"]):not(.inspecting) {
+  --writ-size: clamp(13px, min(1.94cqh, 1.27cqw), 18px);
+  width: min(94vw, 1250px);
+  height: min(93cqh, 845px);
+  max-height: 95cqh;
+  padding: 1.15em 1.65em 1.59em;
+  font-size: var(--writ-size);
+  display: grid;
+  grid-template: 2.2em minmax(0, 1fr) / minmax(0, 1fr);
+  row-gap: 0.81em;
+  background:
+    radial-gradient(ellipse at 20% 15%, #99493636, transparent 65%),
+    linear-gradient(145deg, #1e1b1b, #11151a 84%);
+}
+#window.wide:is([data-page="raid"], [data-page="raidField"]):not(.inspecting) header {
+  align-self: center;
+}
+#window.wide:is([data-page="raid"], [data-page="raidField"]):not(.inspecting) #content {
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  font: 1em/1.42 var(--sans);
+}
+#window.wide:is([data-page="raid"], [data-page="raidField"]):not(.inspecting) #title {
+  font-size: 1.52em;
+  line-height: 1.37;
+}
+#window:not(.inspecting) #content :is(.ra-writ, .ra-field) {
+  --ra-edge: #987b52a6;
+  --ra-parch: #f4dbaf;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  gap: clamp(12px, 1.45vw, 28px);
+  align-items: stretch;
+}
+#window:not(.inspecting) .ra-left {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  row-gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+.ra-right,
+.ra-field > div:last-child {
+  align-self: stretch;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.32vh, 15px);
+  overflow-y: auto;
+  padding-right: 3px;
+  scrollbar-width: thin;
+  scrollbar-color: #907556 #1a1817;
+}
+.ra-right > *,
+.ra-field > div:last-child > * {
+  flex-shrink: 0;
+}
+#window:not(.inspecting) #content .ra-writ .showpiece {
+  width: auto;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  align-self: stretch;
+  height: 100%;
+  isolation: isolate;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  padding: 0.65em;
+  border: 1px solid var(--ra-edge);
+  background:
+    radial-gradient(ellipse at 47% 39%, #bf95733d 7%, transparent 67%),
+    linear-gradient(168deg, #172435cf, #100e13d4 65%, #120d0f 94%),
+    var(--chain-art) center / cover;
+}
+#window:not(.inspecting) #raidModel {
+  display: block;
+  height: 100%;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  cursor: grab;
+  object-fit: contain;
+}
+#window.inspecting :is(.ra-left, .ra-writ) {
+  display: contents;
+}
+#window.inspecting .ra-writ :is(.ra-caption, .ra-right, nav),
+#window:not(.inspecting) .ra-writ .studio-tools {
+  display: none;
+}
+.ra-caption {
+  color: #e8d6ba;
+  line-height: 1.65;
+  pointer-events: none;
+  border-top: 1px solid var(--ra-edge);
+  padding: 0.59em 0.6em 0.19em;
+  font: 400 1em/1.6 var(--serif);
+}
+.ra-caption b {
+  display: block;
+  letter-spacing: 0.135em;
+  color: #ffcf8a;
+  font-size: 1.27em;
+}
+.ra-writ nav,
+.ra-gear,
+.ra-badges,
+.ra-issue {
+  display: flex;
+  gap: 0.38em;
+  align-items: stretch;
+}
+.ra-writ nav button,
+.ra-gear button,
+.ra-issue button,
+.ra-badges button {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+#content .ra-writ button:not(.loupe, .case-light, .studio-tools button),
+#content .ra-field button {
+  padding: 0.48em 0.4em;
+  min-height: 2.42em;
+  font-size: 1em;
+  line-height: 1.29;
+}
+#content .ra-writ :is(.ra-right, nav) button[aria-pressed="true"] {
+  border-color: #e9b66e;
+  color: #ffe0a1;
+  background: linear-gradient(136deg, #663523, #45261e 82%);
+  box-shadow: inset 0 0 0 3px #24191680;
+}
+#content .ra-writ .ra-issue button.primary {
+  letter-spacing: 0.1em;
+}
+.ra-tier i {
+  font:
+    500 0.98em Georgia,
+    serif;
+  margin-right: 0.37em;
+  color: #c99a69;
+}
+.ra-head {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+}
+.ra-crest {
+  height: 3.5em;
+  color: #e4b375;
+  filter: drop-shadow(1px 2px 1px #0008);
+}
+#content :is(.ra-writ, .ra-field) :is(h4, h3, p) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+#content :is(.ra-writ, .ra-field) h3 {
+  color: #f5d096;
+  letter-spacing: 0.132em;
+  font: 700 1.61em/1.31 var(--serif);
+}
+#content .ra-field h4 {
+  color: #ffda91;
+  font-size: 1.19em;
+  line-height: 1.3;
+}
+#content :is(.ra-writ, .ra-field) p {
+  color: #dfd6c7;
+  font-size: 1em;
+  line-height: 1.56;
+}
+#content .ra-right small {
+  color: #c5b8a3;
+  font-size: 0.91em;
+  line-height: 1.34;
+}
+.ra-head small {
+  letter-spacing: 0.12em;
+}
+.ra-address {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+}
+#content .ra-writ .ra-address .ra-step {
+  font: 700 1.5em/1 Georgia;
+  min-width: 1.87em;
+  min-height: 1.45em;
+  padding: 0;
+}
+.ra-address b {
+  font: 600 1.09em/1.34 var(--serif);
+  color: var(--ra-parch);
+}
+.ra-brief {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: #090d1085;
+  border-block: 1px solid var(--ra-edge);
+  padding: 0.69em 0;
+}
+.ra-brief div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.28em;
+}
+.ra-brief div + div {
+  border-left: 1px solid #c9b46f42;
+}
+.ra-brief b {
+  font:
+    600 1.21em/1.42 Georgia,
+    var(--serif);
+  color: #ffe0af;
+}
+.ra-gear,
+.ra-badges {
+  align-items: center;
+}
+.ra-gear small,
+.ra-badges small {
+  min-width: 4.98em;
+}
+.ra-defenses {
+  display: grid;
+  margin-block: auto;
+  color: var(--ra-parch);
+  border-block: 1px solid var(--ra-edge);
+  background: linear-gradient(104deg, #50372131, #22252836);
+  padding: 0.61em 0.7em;
+  row-gap: 0.36em;
+}
+.ra-defenses div {
+  display: grid;
+  grid-template-columns: 2.35em 1fr auto;
+  gap: 0.36em;
+  align-items: center;
+  font-size: 0.95em;
+}
+.ra-defenses i {
+  font-style: normal;
+  color: #c5d6cc;
+}
+.ra-gilt {
+  color: #f4c884;
+  font-size: 0.96em;
+}
+#content .ra-writ .ra-help {
+  margin-top: 0.06em;
+  font-size: 0.93em;
+  color: #bcdcd1;
+}
+#content .ra-writ .ra-help strong {
+  color: #f39c83;
+}
+.ra-chart {
+  background: #1b3138;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--ra-edge);
+}
+.ra-chart svg {
+  display: block;
+  min-height: 0;
+  flex: 1;
+  width: 100%;
+  font-family: var(--serif);
+}
+.ra-chart span {
+  padding: 0.86em 0.27em;
+  font-size: 0.94em;
+  text-align: center;
+  color: #f9d392;
+  background: #141216e8;
+  border-top: 1px solid var(--ra-edge);
+}
+.ra-last {
+  background: linear-gradient(120deg, #2a2421, #15171b);
+  padding: 0.63em 1em;
+  border-top: 1px solid #685739;
+  color: #d9c6a9;
+  text-align: center;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.ra-last b {
+  color: #f6ddb2;
+  font-size: 1.01em;
+}
+.ra-last small {
+  display: block;
+  font-size: 0.94em;
+}
+#content .ra-roll .ra-right .ra-help {
+  margin-top: auto;
+}
+.ra-field .ra-issue {
+  margin-top: auto;
+}
+.ra-end {
+  border: 1px solid #92754b9a;
+  background: linear-gradient(138deg, #522d1e4d, #261b15);
+  padding: 1em;
+}
+.ra-end p {
+  margin: 0.46em 0;
+}
+#hud #raidOrders {
+  position: absolute;
+  top: 136px;
+  left: 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: clamp(206px, 15vw, 260px);
+  border: 1px solid #b79a67cc;
+  padding: 3px;
+  background: #131216ea;
+  box-shadow: 0 4px 14px #0006;
+  color: #e6d8ba;
+  pointer-events: auto;
+  font-size: clamp(13px, 0.95vw, 17px);
+}
+#hud #raidOrders[hidden] {
+  display: none;
+}
+#hud #raidOrders button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.39em;
+  line-height: 1.38;
+  white-space: nowrap;
+  font-size: 1em;
+  min-height: 2.34em;
+  padding: 0.29em 0.33em;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: #ffe3a4;
+}
+#hud #raidOrders button[hidden] {
+  display: none;
+}
+#hud #raidOrders button[data-act="raidIntercept"] {
+  grid-column: 1/-1;
+  background: #683326b5;
+}
+#hud #raidOrders kbd {
+  font:
+    600 1em/1 Georgia,
+    serif;
+  color: #e9b87b;
+  border: 1px solid #967249;
+  padding: 0.17em 0.3em;
+}
+#hud #raidOrders button:not(:disabled):hover {
+  background-color: #b9802f33;
+  color: #fff;
+}
+#hud #raidOrders button:disabled {
+  color: #bfb9aa;
+  cursor: default;
+  opacity: 0.76;
+}
+#hud #raidOrders button:first-child {
+  grid-column: 1/-1;
+  position: relative;
+  font-weight: 600;
+  letter-spacing: 0.036em;
+  background: linear-gradient(90deg, #235449aa var(--raid-door), #2b191a var(--raid-door));
+}
+#hud #raidOrders button:first-child::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  background: #7bb59c;
+  width: var(--raid-door);
+}
+#hud #raidOrders.raid-alert button:first-child {
+  background: linear-gradient(90deg, #9d382a var(--raid-door), #321a1a var(--raid-door));
+}
+#hud #raidOrders.raid-alert button:first-child::after {
+  background: #fc9d6e;
+}
+#hud:has(#soulTrack:not([hidden])) #raidOrders {
+  margin-top: 36px;
+}
+#game:has(#raidOrders:not([hidden])) {
+  --order-space: 84px;
+}
+@media (max-height: 705px) {
+  .ra-defenses {
+    padding: 0.24em 0.39em;
+    row-gap: 0.23em;
+    font-size: 0.95em;
+  }
+}
+@media (max-height: 775px) {
+  .ra-right,
+  .ra-field > div:last-child {
+    gap: clamp(4px, 0.86vh, 9px);
+  }
+  #hud #raidOrders {
+    top: 116px;
+    left: 16px;
+  }
+  #content .ra-writ button:not(.loupe, .case-light, .studio-tools button),
+  #content .ra-field button {
+    padding: 0.35em 0.21em;
+    min-height: 2.04em;
+  }
+  .ra-brief {
+    padding: 0.42em 0;
+  }
+}
+@media (max-height: 620px), (max-width: 1100px) {
+  #window:not(.inspecting) #content :is(.ra-writ, .ra-field) {
+    font-size: 13px;
+  }
+  .ra-right,
+  .ra-field > div:last-child {
+    gap: 5px;
+  }
+  #hud #raidOrders {
+    top: 102px;
+    left: 12px;
+    width: 188px;
+    font-size: 12px;
+  }
+  #hud #raidOrders button {
+    min-height: 2em;
+  }
+  #content .ra-writ .ra-address .ra-step {
+    min-height: 1.31em;
+  }
+  .ra-crest {
+    height: 2.83em;
+  }
+  #window.wide:is([data-page="raid"], [data-page="raidField"]):not(.inspecting) {
+    padding: 1em 1.45em 1.17em;
+    row-gap: 0.65em;
+  }
+  #content .ra-writ .ra-caption {
+    font-size: 0.95em;
+    line-height: 1.39;
+  }
+  #content .ra-right .ra-issue button {
+    min-height: 2.43em;
+  }
+  #content :is(.ra-writ, .ra-field) h3 {
+    font-size: 1.36em;
+  }
+  .ra-tier i {
+    margin-right: 0.1em;
+  }
+}
+
+.ra-table {
+  display: grid;
+  gap: 0.35em;
+  min-height: 0;
+}
+.ra-post {
+  align-items: center;
+}
+.ra-post b,
+.ra-post i {
+  align-self: center;
+  text-align: center;
+  white-space: nowrap;
+}
+.ra-post b {
+  width: 5.9em;
+  color: #f4dbb5;
+}
+.ra-post i {
+  width: 4.1em;
+  font-size: 0.95em;
+  font-style: normal;
+  color: #87ddd1;
+}
+
+#content .outcome .ra-drop {
+  color: #f3c67b;
+  font-size: 0.94em;
+  margin: 0.2em 0 0.44em;
+}
+@media (max-height: 700px) {
+  .ra-roll .ra-right p {
+    font-size: 0.96em;
+  }
+  .ra-table {
+    gap: 3px;
+  }
+  #content .ra-roll nav button {
+    min-height: 1.9em;
+    padding: 0.28em 0.14em;
+  }
+}

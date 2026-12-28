@@ -32,6 +32,7 @@ const FrostGrainDesk = (() => {
     const runs = d.work.by.get(t.at)?.granary?.runs || [];
     return (
       btn("larder", "开仓调粮　<kbd>Y</kbd>", "wide sq-primary") +
+      btn("raid","亲守粮仓　<kbd>B</kbd>","wide","黑帆劫粮 · 查看敌军与街图") +
       stat("粮食 · 麦酒", L.food(t) + " / " + L.cap(t) + "　·　" + L.amount(t, 2) + " / " + L.slots(t)) +
       stat(
         L.plans[t.plan || 0],

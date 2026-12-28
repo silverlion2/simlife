@@ -260,6 +260,7 @@ const FrostFencing = (() => {
     return !(g.town || g.result || a.defense > 0 || g.h.dash > 0 || a.held || a.released > 0.21);
   }
   const incoming = (g) =>
+    g.raid ? (typeof module !== "undefined" ? require("./raid-combat") : FrostRaidCombat).incoming(g) :
     g.abbey
       ? (typeof module !== "undefined" ? require("./abbey") : FrostAbbey).cue(g)?.source
       : g.prism

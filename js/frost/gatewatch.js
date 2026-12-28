@@ -160,8 +160,8 @@ const FrostGatewatch = (() => {
   // Aim at the predicted shell centre before the trigger drops. Once
   // released a bolt cannot steer, and a nearer shell can intercept it.
   const gravity = 9.81, speed = 26.6;
-  function sight(g, u, e) {
-    const m = g.siege.motion.get(e);
+  function sight(g, u, e, motion=g.siege.motion) {
+    const m = motion.get(e);
     const [, , , h] = dynamics().profile(g, e);
     let dx = e.x - u.x, dz = e.z - u.z;
     const dy = h * 0.547 - u.y;
@@ -247,7 +247,11 @@ const FrostGatewatch = (() => {
     } else q.hits++;
     g.emit("watchStrike", { u: p.u, spot, e, log: p.log });
   }
-  function travel(g, p, dt) {
+  function towerBow(g,u,e,motion,release=true) {
+    sight(g,u,e,motion);
+    return release ? loose(null,u) : null;
+  }
+  function travel(g, p, dt, field=/** @type {any} */(null)) {
     if (!(dt > 0)) return true;
     const start = p.age, end = min(p.life, start + dt);
     const n = max(1, Math.ceil((end - start) * 120));
@@ -256,7 +260,7 @@ const FrostGatewatch = (() => {
     for (const e of g.enemies) {
       if (e.hp <= 0 || p.seen.has(e)) continue;
       const [width, , , top] = physics.profile(g, e);
-      const m = g.siege.motion.get(e) ?? { bx: e.x, bz: e.z, x: e.x, z: e.z };
+      const m = (field||g.siege).motion.get(e) ?? { bx: e.x, bz: e.z, x: e.x, z: e.z };
       const r = p.log ? timber.radius : 0.028;
       bodies.push({ e, m, r: width + r, cy: top * 0.513, ry: top * 0.493 + r });
     }
@@ -285,9 +289,11 @@ const FrostGatewatch = (() => {
           victim = e;
         }
       }
+      if(field && field.blocked(p,a,b,best))return false;
       if (victim) {
         p.age += (t - p.age) * best;
-        pay(g, p, victim, at(p));
+        if(field)field.hit(g,p,victim,at(p));
+        else pay(g, p, victim, at(p));
         return false;
       }
       p.age = t;
@@ -353,7 +359,7 @@ const FrostGatewatch = (() => {
   }
   return {
     initial, valid, roles, post, count, armed, place, equip, power, begin, clear, available, urge,
-    cost, duration, step, block, at, platform, timber, gravity,
+    cost, duration, step, block, at, platform, timber, gravity, towerBow, travel,
   };
 })();
 if (typeof module !== "undefined") module.exports = FrostGatewatch;

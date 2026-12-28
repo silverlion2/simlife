@@ -18,6 +18,7 @@ const FrostInterlude = (() => {
     if (g.boarding) return ["沉锚号", "deck"];
     if (g.wreck) return ["断潮海眼", "deck"];
     if (g.siege) return ["霜港外闸", "wall"];
+    if (g.raid) return [FrostRaid.title+" · "+FrostRaid.B.address(g.raid.at)+" 常平仓","vigil"];
     if (g.vigil) return ["霜港守夜", "vigil"];
     if (g.practice) return ["演武场", "wall"];
     if (g.delve) return ["灯下沉城", "delve"];
@@ -65,7 +66,7 @@ const FrostInterlude = (() => {
           ["civic", "城政厅", "O"],
         ]
       : [
-          ["fieldbook", "战场手记", "F1"],
+          g.raid?["raidField","战时街图","F1"]:["fieldbook", "战场手记", "F1"],
           ["bag", "骑士行装", "I"],
           ["book", "战技", "K"],
           ["leave", "返回霜港", "T"],

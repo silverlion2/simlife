@@ -4,6 +4,7 @@
 const FrostThreshold = (() => {
   const F = typeof module !== "undefined" ? require("./model") : Frost;
   const K = typeof module !== "undefined" ? require("./kindling") : FrostKindling;
+  const Raid=typeof module!=="undefined"?require("./raid"):FrostRaid;
   const Abbey = typeof module !== "undefined" ? require("./abbey") : FrostAbbey;
   const R = typeof module !== "undefined" ? require("./prism") : FrostPrism;
   const tips = [
@@ -36,6 +37,8 @@ const FrostThreshold = (() => {
           : q?.[1] || "打开守灯人手记，看看港里还需要什么。",
       ];
     }
+    if (g.raid) return ["night", Raid.title + "　·　" + Raid.tiers[g.raid.level].name,
+      Raid.B.address(g.raid.at)+" 常平仓","站在金色车道上，按左上角标出的键架索。冲车被绊住时绕到侧后方拆车。"];
     if (g.abbey) return [
       "sea", Abbey.title + "　·　" + g.abbey.q.name, Abbey.boss,
       "把绞盘留在你和锤头之间。先撞断哪一座，就拿那里的装备。锤头回拉时记得再躲一次。",

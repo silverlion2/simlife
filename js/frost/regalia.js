@@ -47,6 +47,7 @@ const FrostRegalia = (() => {
       g.finale ||
       g.vigil ||
       g.boarding ||
+      g.raid ||
       g.abbey ||
       g.prism ||
       !g.enemies.includes(e)
@@ -365,6 +366,7 @@ const FrostRegalia = (() => {
     !g.delve &&
     !g.caravan &&
     !g.boarding &&
+    !g.raid &&
     !g.abbey &&
     !g.prism &&
     !g.finale &&

@@ -131,6 +131,7 @@ const FrostPhysics = (() => {
     [1.012, 5.3, 1.371, 1.872, 0.935],
   ];
   const stay = [0.927, 9, 1.465, 1.89, 0.85];
+  const plunderers = [[.45,1.14,1.233,1.953,.42],[.415,1.06,1.226,1.891,.404],[1.03,12.3,1.257,2.32,.916]];
   const puppet = [1, 4.23, 1.526, 2.176, 0.873];
   const roadProfiles = [
     [1.11, 5.2, 1.58, 2.23, 0.802],
@@ -139,6 +140,7 @@ const FrostPhysics = (() => {
   ];
   function profile(g, u) {
     if (u === g.h) return knight;
+    if (u.plunder != null) return plunderers[u.plunder];
     if (u.chainbearer) return [0.64, 3.123, 1.586, 1.991, 0.597];
     if (u.lookingGlass) return [0.611, 2.67, 1.426, 1.772, 0.542];
     if (u.mooring != null) return stay;
@@ -189,6 +191,7 @@ const FrostPhysics = (() => {
     const exposed = armor.gone(e, armor.slot(side));
     if (!exposed) return outer;
     if (e.hollow != null) return core[e.hollow];
+    if (e.plunder === 2) return "wood";
     if (e.marionette) return "wood";
     if (e.deep != null || e.carapace || g.zone === 3) return "scale";
     if (e.creature) return e.creature === 2 ? "bronze" : "hide";
@@ -486,6 +489,7 @@ const FrostPhysics = (() => {
   const drills = (x, z, pad = 0.402, g = /** @type {any} */ (null)) =>
     posts(g).find((b) => abs(b.x - x) < b.w + pad && abs(b.z - z) < b.d + pad);
   function obstacle(g, a, b, pad = 0.029) {
+    if (g.raid) return (typeof module !== "undefined" ? require("./raid-road") : FrostRaidRoad).obstacle(g.raid.map, a, b, pad);
     if (g.boarding) return (typeof module !== "undefined" ? require("./boarding-course") : FrostBoardPath).sweep(a, b, pad);
     if (g.vigil) return (typeof module!=="undefined"?require("./alleys"):FrostAlleys).obstacle(g.vigil.map,a,b,pad);
     if (!training(g) && !g.delve) return null;
@@ -614,6 +618,7 @@ const FrostPhysics = (() => {
     }
   }
   function hardSurface(g, x, z) {
+    if (g.raid) return z < -1.86 ? "wood" : "stone";
     if (g.boarding) return (typeof module !== "undefined" ? require("./boarding-course") : FrostBoardPath).material(x,z);
     if (training(g))
       return drills(x, z, 0.492, g)?.material || crates.near(g, x, z, 0.188)?.material || "stone";
@@ -820,7 +825,7 @@ const FrostPhysics = (() => {
       let gap = hypot(nx, nz);
       // Use the circular wall normal even if an axis was accepted by
       // the sliding floor solver. On grids, use the blocked component.
-      if (!g.boarding && !g.vigil && !g.caravan && !g.trail && !g.siege && !g.delve && !g.wreck && g.zone !== 3 && hypot(x, z) > (g.prism?9.6:10.35)) {
+      if (!g.raid && !g.boarding && !g.vigil && !g.caravan && !g.trail && !g.siege && !g.delve && !g.wreck && g.zone !== 3 && hypot(x, z) > (g.prism?9.6:10.35)) {
         nx = x;
         nz = z;
         gap = hypot(x, z);
@@ -962,7 +967,26 @@ const FrostPhysics = (() => {
   // profile about its centre so the positive outer root is unique, even
   // when the knight started this tick inside the face. At the rim use
   // a round contact instead of extending the plate into an infinite wall.
+  // The idle die has a rounded face in front of the two front wheels.
+  // Resist a walk into the shaft while leaving both flanks free. The
+  // moving strike over this support is swept separately by raid-arms.
+  function dieContact(e, dx, dz, radius) {
+    if (e.hp <= 0) return null;
+    const sn = sin(e.angle), cs = cos(e.angle);
+    const s = dx * sn + dz * cs, lateral = dx * cs - dz * sn;
+    const center = 1.345;
+    if (s <= .65 || s > 1.665 + radius) return null;
+    const z = max(0, s - center), norm = hypot(lateral, z);
+    const depth = radius + .32 - norm;
+    if (depth <= 0 || norm < .0001) return null;
+    const nx = (lateral * cs + z * sn) / norm, nz = (-lateral * sn + z * cs) / norm;
+    return {
+      holder:e, nx,nz,depth,side:lateral,y:1.079,
+      x:e.x+dx-nx*(radius-depth), z:e.z+dz-nz*(radius-depth)
+    };
+  }
   function shieldContact(e, dx, dz, radius) {
+    if(e.plunder===2)return dieContact(e,dx,dz,radius);
     const a = e.buckler;
     if (!a || a.hp <= 0 || !(a.lift > 0.23) || e.hp <= 0 || e.stun > 0 || e.breach > 0 || e.opening > 0)
       return null;
@@ -1037,9 +1061,9 @@ const FrostPhysics = (() => {
       g.art?.assault ||
       !g.enemies.some(
         (e) =>
-          (e.buckler?.lift > 0.23 || (e.creature && (!e.hunt || heldCore(e)) && e.hp > 0)) &&
-          abs(e.x - h.x) < 2 + abs(dx) &&
-          abs(e.z - h.z) < 2 + abs(dz),
+          (e.plunder===2 || e.buckler?.lift > 0.23 || (e.creature && (!e.hunt || heldCore(e)) && e.hp > 0)) &&
+          abs(e.x - h.x) < 2.15 + abs(dx) &&
+          abs(e.z - h.z) < 2.15 + abs(dz),
       )
     )
       return g.moveBy(h, dx, dz);
@@ -1051,8 +1075,8 @@ const FrostPhysics = (() => {
         oz = h.z;
       g.moveBy(h, x, z);
       for (const e of g.enemies) {
-        if (!e.buckler && !e.creature) continue;
-        const hit = e.buckler
+        if (!e.buckler && !e.creature && e.plunder!==2) continue;
+        const hit = e.buckler || e.plunder===2
           ? shieldContact(e, h.x - e.x, h.z - e.z, knight[0])
           : animalContact(e, h.x - e.x, h.z - e.z, knight[0]);
         if (!hit) continue;
@@ -1127,7 +1151,7 @@ const FrostPhysics = (() => {
     // The live plate is only on the approach side. Passing the rim
     // or breaking the shield restores the ordinary capsule immediately.
     let plate = /** @type {ReturnType<typeof shieldContact>} */ (null);
-    if ((a.buckler || b.buckler) && d2 < (sum + 0.624) ** 2) {
+    if ((a.buckler || b.buckler || a.plunder===2 || b.plunder===2) && d2 < (sum + 0.647) ** 2) {
       const left = shieldContact(a, dx, dz, B[0]);
       const right = shieldContact(b, -dx, -dz, A[0]);
       if (left && (!right || left.depth >= right.depth)) plate = left;
@@ -1139,7 +1163,7 @@ const FrostPhysics = (() => {
     }
     const animal = !core && (a.creature || b.creature) ? closest(a, b, dx, dz) : null;
     const gap2 = animal?.r2 ?? d2;
-    if ((!plate && gap2 >= sum * sum) || ((g.delve || training(g)) && !g.clearSight(a, b))) return;
+    if ((!plate && gap2 >= sum * sum) || ((g.raid || g.delve || training(g)) && !g.clearSight(a, b))) return;
     const hero = a === g.h;
     const d = sqrt(gap2);
     if (plate && (plate.depth < sum - d || plate.nx * dx + plate.nz * dz < 0.035)) plate = null;

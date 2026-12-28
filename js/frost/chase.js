@@ -122,6 +122,7 @@ const FrostChase = (() => {
       (g.rank >= 2 || g.kindling) &&
       !g.trail &&
       !g.delve &&
+      !g.raid &&
       !g.vigil &&
       !g.boarding &&
       !g.abbey &&

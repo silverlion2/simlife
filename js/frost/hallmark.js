@@ -107,6 +107,7 @@ const FrostHallmark = (() => {
     !g.caravan &&
     !g.vigil &&
     !g.boarding &&
+    !g.raid &&
     !g.abbey &&
     !g.prism &&
     !g.finale;
@@ -225,7 +226,7 @@ const FrostHallmark = (() => {
   // stands now. Crossing another drop en route can change the next quote.
   function delivery(g, next) {
     const s = g.s;
-    const voyage = !!g.wreck && g.wreck.prize === next;
+    const voyage = g.wreck?.prize === next || g.raid?.prize === next;
     const locker = s.kits.chest.length < K.capacity;
     if (voyage && s.bag.length >= K.carry && locker)
       return { path:"rescue", index:-1, hold:false };
@@ -237,7 +238,7 @@ const FrostHallmark = (() => {
     // and upgraded items are subject to the live outrank rules.
     let index = -1;
     s.bag.forEach((piece, i) => {
-      if (g.wreck?.prize === piece || !A.outranks(next, piece)) return;
+      if (g.raid?.prize === piece || g.wreck?.prize === piece || !A.outranks(next, piece)) return;
       const old = s.bag[index];
       if (!old || old.tier > piece.tier || (old.tier === piece.tier && old.base > piece.base)) index = i;
     });
@@ -279,6 +280,7 @@ const FrostHallmark = (() => {
       kind: 2,
       hp: 1,
       max: 1,
+      ...(g.raid && zone===g.zone ? {plunder:2}:{}),
       ...(zone === 2 && g.boarding ? { boarder: 0 } : {}),
       ...(zone === 5 ? { carapace: true } : {}),
       ...(zone === 6 ? { deep: 4, armor: g.wreck?.port ?? 0 } : {}),
@@ -289,7 +291,7 @@ const FrostHallmark = (() => {
   function measure(g, zone, rank) {
     // Both the lantern bearer's echoes and the captain's hook use
     // physical contact. The deck guns still fire separate ice missiles.
-    const school = I.typeFor(zone === 2 && (g.prism || g.boarding) ? "claw" : "spell", zone),
+    const school = I.typeFor((g.raid && zone===g.zone) || (zone === 2 && (g.prism || g.boarding)) ? "claw" : "spell", zone),
       target = opponent(g, zone),
       stance = D.preview(g.s);
     const metrics = (a) => ({
