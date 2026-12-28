@@ -341,3 +341,177 @@
   #content .port .edict-caption h3 { font-size: 18px; }
   #content .port .edict-sign > button, #content .port button.edict-muster { min-height: 28px; }
 }
+
+/* Preview a full year. Both paths run across the same twenty columns.
+   Each column is also a keyboard-accessible button to read that day. */
+#content .port .edict-caption button {
+  margin-left: auto;
+  border-color: #977b50;
+  color: #e1d6b5;
+}
+.edict-year {
+  grid-template-columns: 2.05fr 1fr;
+}
+.edict-year-top,
+.edict-year-totals,
+.edict-warnings,
+.edict-key,
+.edict-timeline,
+.edict-bands,
+.edict-days {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.edict-key {
+  gap: 7px;
+  font-size: 13px;
+}
+.edict-key i {
+  width: 23px;
+  border-top: 2px solid #8de2d4;
+}
+.edict-key i:last-child {
+  border-top: 2px dashed #d9c9b5;
+  margin-left: 8px;
+}
+.edict-year-totals {
+  padding: 4px 0;
+  border-block: 1px solid var(--line);
+}
+.edict-year-totals > span + span {
+  color: #cfc5af;
+  font-size: 13px;
+}
+.edict-timeline {
+  --strip: 24px;
+  height: 290px;
+  align-items: stretch;
+}
+.edict-axis {
+  width: 60px;
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  padding-block: var(--strip);
+  text-align: center;
+  font-size: 13px;
+  color: #d4c8b0;
+}
+.edict-axis > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.edict-axis b {
+  display: block;
+  font: 700 21px Georgia;
+}
+#content .port .edict-axis small {
+  font-size: 11px;
+  color: #b6b3ab;
+}
+.edict-plot {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background: #111a21;
+  box-shadow: inset 0 0 14px #09090999;
+  outline: 1px solid var(--line);
+}
+.edict-bands {
+  height: var(--strip);
+  text-align: center;
+  font: 700 13px var(--serif);
+}
+.edict-bands > span {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+.edict-climate-0 { background: #2e4741; color: #abdfc6; }
+.edict-climate-1 { background: #594732; color: #f0d299; }
+.edict-climate-2 { background: #5c3424; color: #ffc295; }
+.edict-climate-3 { background: #263b53; color: #a8d1e8; }
+.edict-plot svg {
+  display: block;
+  width: 100%;
+  height: calc(100% - 2 * var(--strip));
+}
+.edict-plot g {
+  stroke: #81deca;
+  fill: none;
+}
+.edict-plot circle { fill: #122326; stroke-width: 1.5; }
+.edict-plot polyline { stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.edict-plot .floor { stroke: #b0cad336; }
+.edict-plot .levels { stroke: #b1c6c854; stroke-dasharray: 2 5; }
+.edict-plot .prior { stroke: #dccebb; stroke-dasharray: 4 6; stroke-width: 1.9; }
+.edict-plot .series-1 { stroke: #e1ae5a; }
+.edict-plot .series-2 { stroke: #84bce7; }
+#content .port .edict-axis div:nth-child(1) b { color: #81deca; }
+#content .port .edict-axis div:nth-child(2) b { color: #e1ae5a; }
+#content .port .edict-axis div:nth-child(3) b { color: #84bce7; }
+.edict-days {
+  position: absolute;
+  inset: var(--strip) 0 0;
+  align-items: stretch;
+}
+#content .port .edict-days button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-left: 1px solid #b1ccd212;
+  background: transparent;
+  box-shadow: none;
+  outline-offset: -2px;
+  display: grid;
+  align-items: end;
+  color: #c4c2b9;
+  font: 13px/var(--strip) Georgia;
+}
+#content .port .edict-days button[aria-pressed="true"] {
+  background: #f1c1702b;
+  box-shadow: inset 0 -2px #e2b774, inset 0 0 0 1px #e2b77470;
+  color: #ffe4a6;
+}
+#content .port .edict-days button:hover { background: #f2d5a51c; }
+#content .port .edict-warnings button {
+  background: linear-gradient(#4c3027, #302221);
+  border-color: #976244;
+  color: #ffc49a;
+}
+.edict-comparison table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: center;
+  table-layout: fixed;
+  font-size: 14px;
+}
+.edict-comparison th,
+.edict-comparison td { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.edict-comparison th { font-weight: 400; }
+.edict-comparison tr > :first-child { text-align: left; }
+.edict-comparison tr > :last-child { color: #ffdc98; background: #9863301a; }
+.edict-comparison small { min-height: 4.44em; }
+.edict-trial {
+  display: block;
+  color: #c8b797;
+  margin-top: 3px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+@media (max-height: 790px) {
+  .edict-timeline { height: 240px; }
+  .edict-comparison th, .edict-comparison td { padding-block: 4px; }
+}
+@media (max-height: 700px) {
+  .edict-timeline { height: 194px; --strip: 20px; }
+  .edict-axis { font-size: 12px; line-height: 1.1; }
+  .edict-axis b { font-size: 16px; }
+  .edict-year-totals { padding-block: 2px; }
+  .edict-comparison th, .edict-comparison td { padding-block: 2px; }
+  .edict-comparison small { min-height: 4.2em; }
+  .edict-trial { font-size: 12px; margin-top: 0; }
+}

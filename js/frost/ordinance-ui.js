@@ -64,7 +64,8 @@ const FrostOrdinanceUI = (() => {
       : btn("portEdictReset", "还原", "", same(draft, base) && !failed) +
         btn("portEdictSign", q.changed ? edict ? "签发新令" : "签发治城令" : "已签发", "primary", !q.changed);
     return `<section class="edict-mandate">
-      <div class="edict-caption">${seal}<div><h3>治城令</h3><small aria-live="polite">${status}</small></div></div>
+      <div class="edict-caption">${seal}<div><h3>治城令</h3><small aria-live="polite">${status}</small></div>
+        ${actual ? "" : btn("portEdictYear", "过冬推演 ›")}</div>
       <div class="edict-levers">${levers}</div>
       <small class="edict-hint">${tip}</small>
       <div class="edict-sign">${actions}</div>
@@ -140,12 +141,118 @@ const FrostOrdinanceUI = (() => {
       ${btn("muster", "驻闸轮值　·　当前可派 " + count + " 人 ›", "edict-muster")}
     </section>`;
   }
+  // Keep the time axis shared. Each series has its own labeled range, so
+  // a full granary cannot squeeze the six sentry positions into one pixel.
+  const provisions = (r) => r.end ? r.end[0] + r.end[1] + Number(!!r.half) / 2 : r.bread + r.fish;
+  function plots(plan, index) {
+    const days = plan.trial, other = plan.current || plan.unsigned;
+    const count = days.length, step = 600 / count;
+    const cap = Math.max(1, ...days.map(provisions), ...other.map(provisions));
+    const series = [
+      ["民心", 100, (r) => r.favor],
+      ["余粮", cap, provisions],
+      ["当值", 6, (r) => r.duty],
+    ];
+    const labels = series.map(([title, max, at]) =>
+      `<div>${title}<b>${at(days[index])}</b><small>0 – ${max}</small></div>`,
+    ).join("");
+    const numbered = days.at(-1).day < 100;
+    const buttons = days.map((r, j) => {
+      const hint = `第 ${r.day} 日 · 民心 ${r.favor} · 余粮 ${provisions(r)} · 闸卫 ${r.duty}`;
+      return `<button data-act="portEdictDay:${j}" aria-pressed="${j === index}" title="${hint}" aria-label="${hint}"><span>${numbered ? r.day : "+" + (j + 1)}</span></button>`;
+    }).join("");
+    // The city's year may start on the final day of a season.
+    const spans = [];
+    days.forEach((r) => {
+      if (spans.at(-1)?.season === r.season) spans.at(-1).size++;
+      else spans.push({ season: r.season, size: 1 });
+    });
+    const bands = spans.map(({ season, size }) => {
+      const label = size === 1 ? "春夏秋冬"[season] : FrostCivic.seasons[season];
+      return `<span class="edict-climate-${season}" style="flex:${size}">${label}</span>`;
+    }).join("");
+    const curves = series.map(([, max, read], row) => {
+      const x = (j) => (j + 0.5) * step;
+      const y = (r) => 68 - Math.round(read(r) / max * 600) / 10;
+      const line = (a) => a.map((r, j) => x(j) + "," + y(r)).join(" ");
+      const reference = plan.current || row === 1 ? `<polyline class="prior" points="${line(other)}"/>` : "";
+      const ticks = row === 0 ? '<path class="levels" d="M0 29H600 M0 47H600"/>' : "";
+      const marks = days.map((r, j) => `<circle cx="${x(j)}" cy="${y(r)}" r="${j === index ? 4.6 : 2}"/>`).join("");
+      return `<g transform="translate(0 ${row * 76})" class="series-${row}">
+        <path class="floor" d="M0 68H600"/>${ticks}${reference}
+        <polyline points="${line(days)}"/>${marks}</g>`;
+    }).join("");
+    return `<div class="edict-timeline"><div class="edict-axis">${labels}</div>
+       <div class="edict-plot"><div class="edict-bands">${bands}</div>
+        <svg viewBox="0 0 600 228" preserveAspectRatio="none" aria-hidden="true">${curves}</svg>
+        <div class="edict-days">${buttons}</div>
+       </div></div>`;
+  }
+  function comparison(plan, index, label) {
+    const t = plan.trial[index], c = (plan.current || plan.unsigned)[index];
+    const title = `${FrostCivic.seasons[t.season]} · 第 ${t.day} 日`;
+    const orders = policies().map((list, i) => list[i === 4 ? FrostOrdinance.watches.indexOf(t.watch) : t[fields[i]]]);
+    const rows = [
+      ["民心", (r) => r.favor],
+      ["余面包", (r) => r.end ? r.end[0] + Number(r.half === 1) / 2 : r.bread],
+      ["余鲜鱼", (r) => r.end ? r.end[1] + Number(r.half === 2) / 2 : r.fish],
+      ["缺餐户", (r) => r.hungry],
+      ["缺水户", (r) => r.thirsty],
+      ["当值闸卫", (r) => r.duty],
+      ["净税", (r) => r.net],
+      ["入库总额", (r) => r.profit],
+    ].map(([name, at]) =>
+      `<tr><th scope="row">${name}</th><td>${at(c) ?? "—"}</td><td>${at(t)}</td></tr>`,
+    ).join("");
+    const advice = t.cut ? "送餐路未通。进入四季推演，查找靠近市集的民居位置。"
+      : t.thirsty ? "缺水会降低民心。试着把住户搬近公井，或建引水塔。"
+      : t.hungry ? "粮食不足。可补充麦田与面包坊，或派小队去月沉海峡运鱼。"
+      : t.duty < t.watch ? guards(t)
+      : t.favor < 35 ? "民心低迷。减税、增粮或开席有助留住居民。"
+      : t.favor >= 80 ? "民心旺盛。下一日，每户可多缴 1 金。"
+      : t.favor >= 65 ? "城里有空床时，每日多迁入一人。"
+      : "这一天餐食和供水充足。留好余粮，预备冬日麦田减产。";
+    return `<section class="edict-comparison">
+      <div><h3 aria-live="polite">${title}</h3>
+        <span class="edict-trial">${orders.join(" · ")}</span></div>
+      <table><thead><tr><th>当日账</th><th>${label}</th><th>试行</th></tr></thead><tbody>${rows}</tbody></table>
+      <small>${advice}</small>
+    </section>`;
+  }
+  function winter(g, desk, { btn }) {
+    const plan = FrostWardplan.edictYear(g, desk.draft);
+    const back = btn("portEdictBack", "返回改令", "primary");
+    if (!plan) return `<div class="edict-missing">本次推演已失效。${back}</div>`;
+    const first = plan.current || plan.unsigned;
+    const trial = plan.trial, index = desk.day;
+    const tax = (receipts) => receipts.reduce((sum, r) => sum + r.net, 0);
+    const old = tax(first), proposed = tax(trial);
+    const shortage = trial.findIndex((r) => r.hungry);
+    const start = FrostOrdinance.muster(g.s);
+    const short = trial.findIndex((r, j) => r.duty < (j ? trial[j - 1].duty : start));
+    const full = trial.findIndex((r) => r.watch && r.duty < r.watch);
+    const stamp = plan.current ? "现令" : "未签";
+    const find = (n, clear, issue) => n < 0 ? `<span class="river">${clear}</span>`
+      : btn("portEdictJump:" + n, `${issue} · 第 ${trial[n].day} 日 ›`, "edict-jump");
+    return `<div class="edict-sheet edict-year"><section class="edict-annual">
+      <div class="edict-year-top"><h3>过冬推演</h3>
+        <span class="edict-key"><i></i>试行 <i></i>${stamp}</span>${back}</div>
+      <div class="edict-year-totals"><span>全年净税　${old} → <b>${proposed}</b>　${change(proposed - old)}</span>
+        <span>未来 ${trial.length} 日 · 点日期查账</span></div>
+      ${plots(plan, index)}
+      <div class="edict-warnings">${find(shortage, "全年口粮充足", "首次缺粮")}
+        ${short >= 0 ? find(short, "", "闸卫减员") : find(full, desk.draft.watch ? "闸卫足额" : "本令停征", "闸卫缺编")}</div>
+      <small>${plan.current ? "按小队行程推演，余粮含半份。民心参考线为 35 和 65。" : "未签发时不计算民心或驻防。虚线仅比较余粮。"}
+        ${g.s.paused ? "小队休整中，按复工后推演。" : "不扣资源或推进日期。"}</small>
+      </section>${comparison(plan, index, stamp)}</div>`;
+  }
   function panel(g, ui, ctx, api) {
     const c = g.s.civic, edict = c.edict, live = FrostOrdinance.policy(g.s);
     if (!ui.edict || !same(ui.edict.base, live)) {
       ui.edict = { draft: { ...live }, base: live, focus: -1, actual: false, failed: false };
     }
     const desk = ui.edict;
+    if (desk.year) return winter(g, desk, api);
     const q = FrostCivic.edictQuote(g, desk.draft);
     desk.ticket = q?.changed && !desk.actual ? q.ticket : null;
     if (!q)
@@ -157,6 +264,19 @@ const FrostOrdinanceUI = (() => {
   function act(g, ui, cmd, n, val, confirm) {
     if (ui.tab !== 7 || !g.town || !g.s.civic.open || !ui.edict) return false;
     const desk = ui.edict;
+    if (desk.year) {
+      if (cmd === "portEdictBack") desk.year = false;
+      if ((cmd === "portEdictDay" || cmd === "portEdictJump") &&
+        Number.isInteger(n) && n >= 0 && n < FrostCivic.quarter * 4)
+        desk.day = n;
+      return false;
+    }
+    if (cmd === "portEdictYear" && !desk.actual) {
+      desk.year = true;
+      desk.day = 0;
+      desk.ticket = null;
+      return false;
+    }
     if (cmd === "portEdictSign") {
       if (desk.actual || !desk.ticket) return false;
       const ok = FrostCivic.edictApply(g, desk.ticket);
