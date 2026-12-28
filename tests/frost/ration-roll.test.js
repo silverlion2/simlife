@@ -2,6 +2,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { city, build } = require("./sally-run");
+const { run } = require("./homecoming");
 const { market, sign } = require("./breadline-run");
 const G = require("../../js/frost/grainbook"),
   C = require("../../js/frost/civic"),
@@ -139,4 +140,121 @@ test("A long roll keeps the cursor on a real door, pages, wraps to the next shor
   assert.equal(desk.day, first.first);
   R.turn(roll, desk, "portEdictGraph");
   assert(!R.navigate(desk, "Home"));
+});
+
+const at = B.index;
+const stop = (x, y) => ({ op: "priority", at: at(x, y), priority: 0 });
+function street(extra = [], shop = true) {
+  const g = run();
+  build(g, G.site(g.s));
+  if (shop) build(g, G.market(g.s));
+  if (extra.length) build(g, extra);
+  return g;
+}
+const southern = (s) => R.snapshot(night(s)).filter((m) => m.id >= 0);
+function advice(m) {
+  const message = R.reason(m, m.id >= 0);
+  assert(!/[<>]|undefined|NaN/.test(message) && message.length <= 30, message);
+  return message;
+}
+test("The two H homes stop on fire nights 16–18 only, including a meter that has dropped at closing", () => {
+  for (const tower of [false, true]) {
+    const g = run(),
+      s = g.s;
+    build(g, G.homestead(s).filter((op) => tower || op.k !== 7));
+    if (tower) build(g, [stop(7, 0)]);
+    sign(g, { quay: 1, ration: 1 });
+    const saved = structuredClone(s),
+      plan = W.edictYear(g, O.policy(s), 20, true);
+    const homes = plan.roll.filter((row) => row.id >= 0);
+    assert.deepEqual(homes.map((row) => row.name), ["H2", "H3"]);
+    assert.deepEqual(s, saved);
+    for (let day = 1; day <= 19; day++) {
+      const ledger = night(s),
+        actual = R.snapshot(ledger);
+      for (const row of homes) {
+        const { meal, issue } = row.days[day - 1];
+        assert.deepEqual(meal, actual.find((h) => h.id === row.id));
+        const meter = ledger.south.by.get(row.id).t.risk;
+        if (day === 15) assert(meter >= 100);
+        if (day === 18) assert(meter < 100);
+        if (day >= 16 && day <= 18) {
+          assert.equal(issue, 3);
+          assert.equal(meal.route, "火情停用");
+          const hint = advice(meal);
+          assert.match(hint, tower ? /给 H1 望火楼派工，恢复巡防/ : /加设望火楼，安排巡防/);
+          assert.doesNotMatch(hint, /街市|公库|预留/);
+        } else {
+          assert.equal(issue, 0);
+          assert.match(advice(meal), /粮水齐备/);
+        }
+      }
+    }
+    const html = R.calendar(plan, { house: homes[0].id, day: 15 }, "现令", () => "");
+    assert(html.includes("<small>" + advice(homes[0].days[15].meal) + "</small>"));
+    assert.deepEqual(reload(s), s);
+  }
+});
+test("A broken street, an uncovered door, an idle well and a full market have different remedies", () => {
+  const broken = street([{ op: "remove", at: at(8, 1) }]);
+  const unserved = street([], false);
+  const water = street([stop(9, 1)]), both = street([stop(9, 1), stop(9, 2)]);
+  for (const h of southern(broken.s)) {
+    assert.equal(h.route, "断路");
+    assert.match(advice(h), /补铺街道接通 I1 桥头/);
+  }
+  for (const h of southern(unserved.s)) {
+    assert.equal(h.route, "未配送");
+    assert.match(advice(h), /街市未覆盖.*开仓周济/);
+  }
+  for (const h of southern(water.s)) {
+    assert(h.food === h.need && h.dry);
+    assert.match(advice(h), /餐已送足，J2 井亭停工。恢复派工/);
+  }
+  for (const h of southern(both.s)) {
+    assert(h.food === 0 && h.dry);
+    assert.match(advice(h), /J3 街市停工.*J2 井亭停工.*恢复派工/);
+  }
+  const crowded = street([[7, 0], [9, 0], [7, 3], [9, 3]].map(([x, y]) => B.place(at(x, y), 1)));
+  const missed = southern(crowded.s).filter((m) => !m.food);
+  assert.equal(missed.length, 1);
+  assert.match(advice(missed[0]), /街市名额已满.*增设或升级街市/);
+});
+test("Public stock, protected loaves and partial warehouse relief stay distinct", () => {
+  const move = (g, kind, n) => assert(L.sign(g, L.quote(g, at(8, 4), "transfer", kind, n)));
+  const held = street(), relief = street([], false), empty = street();
+  move(held, 0, 5);
+  move(held, 0, 1);
+  for (let i = 0; i < 4; i++) move(held, 1, 1);
+  move(held, 0, -1);
+  move(held, 0, -1);
+  assert(B.regulate(held, 2));
+  const short = southern(held.s).find((h) => !h.food);
+  assert.match(advice(short), /口粮已预留.*调低老城储备/);
+  assert.equal(held.s.civic.goods[1], 1);
+  move(relief, 0, 5);
+  assert(L.sign(relief, L.quote(relief, at(8, 4), "plan", 1)));
+  sign(relief, { quay: 1, ration: 2 });
+  for (const h of southern(relief.s)) {
+    assert.equal(h.route, "常平仓");
+    assert.match(advice(h), /分餐后缺1份.*仓粮/);
+  }
+  for (let i = 0; i < 5; i++) night(empty.s);
+  for (const h of southern(empty.s)) {
+    assert.equal(h.route, "J3 街市");
+    assert.match(advice(h), /公库口粮耗尽.*补充面包或鱼/);
+  }
+});
+test("Reopening the patrol puts a fire out after the missed delivery and restores service the next night", () => {
+  const g = run();
+  build(g, G.homestead(g.s));
+  build(g, [stop(7, 0)]);
+  sign(g, { quay: 1, ration: 1 });
+  for (let day = 0; day < 15; day++) night(g.s);
+  build(g, [{ op: "priority", at: at(7, 0), priority: 1 }]);
+  const last = southern(g.s), next = southern(g.s);
+  assert.equal(last.length, 2);
+  assert.equal(next.length, 2);
+  for (const h of last) assert.match(advice(h), /巡防已在当夜灭火/);
+  for (const h of next) assert.match(advice(h), /粮水齐备/);
 });

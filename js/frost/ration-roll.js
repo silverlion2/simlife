@@ -6,6 +6,70 @@ const FrostRationRoll = (() => {
   const B = typeof module !== "undefined" ? require("./borough") : FrostBorough;
   const pageSize = 5;
   const risk = (m) => Number(m.food < m.need) + 2 * Number(m.dry);
+  // The hazard meter is updated *after* deliveries. Read the frozen
+  // shift and its route assignments, never tomorrow's risk on the tile.
+  function cause(stage) {
+    if (!stage.linked) return "断路";
+    if (stage.need.includes("火情停用")) return "火情停用";
+    if (stage.need.includes("已停工")) return "停工";
+    if (stage.need.some((s) => s.startsWith("缺工 "))) return "缺工";
+    return "停用";
+  }
+  function coverage(stages, home, kind) {
+    const name = B.types[kind].name;
+    const sources = stages.filter((s) => s.t.k === kind);
+    const linked = sources.filter((s) => s.linked);
+    if (sources.length && !linked.length) return [name + "断路", "铺路接通桥头"];
+    const nearby = linked.filter((s) => s.visits.some((v) => v.at === home.at));
+    const active = nearby.filter((s) => s.open);
+    if (active.length) {
+      if (active.every((s) => s.targets.length >= B.capacity(s.t)))
+        return [name + "名额已满", "增设或升级" + name];
+      return [name + "未送达", "查当班名额"];
+    }
+    if (nearby.length) {
+      const source = nearby[0],
+        stop = cause(source),
+        place = B.address(source.at) + " " + name;
+      if (stop === "火情停用") return [place + "失火", "加设望火楼"];
+      if (stop === "停工") return [place + stop, "恢复派工"];
+      if (stop === "缺工") return [place + stop, "优先派工"];
+    }
+    return [name + "未覆盖", "沿街增设" + name];
+  }
+  function shortage(stages, h) {
+    // Relief may replace a scheduled cart. In that case the simulator
+    // clears from[3], which alone is not proof of a missing market.
+    if (!h.from[3] && !h.plate.food) return coverage(stages, h, 3);
+    if (h.need.includes("口粮已预留")) return ["口粮已预留", "调低老城储备"];
+    if (h.need.includes("面包或鱼")) return ["公库口粮耗尽", "补充面包或鱼"];
+    const gap = h.plate.need - h.plate.food + "份";
+    if (h.plate.aid || h.plate.pickup) return ["分餐后缺" + gap, "查仓粮配额"];
+    return ["街市少送" + gap, "查公库预留"];
+  }
+  function southAdvice(stages, h) {
+    if (!h.open) {
+      if (!h.linked) return "住户断路，粮水送不到。补铺街道接通 I1 桥头。";
+      if (!h.need.includes("火情停用")) return "住户停用。查看门牌核对住户状态。";
+      if (h.warded) return "火情停用。巡防已在当夜灭火，查看次日供给。";
+      const post = stages.find((s) => s.t.k === 7 && !s.open && s.visits.some((v) => v.at === h.at));
+      if (post) return "火情停用。给 " + B.address(post.at) + " 望火楼派工，恢复巡防。";
+      return "火情停用，粮水中断。沿街加设望火楼，安排巡防。";
+    }
+    const meal = h.plate.food < h.plate.need && shortage(stages, h);
+    const water = !h.from[2] && coverage(stages, h, 2);
+    if (meal && water) {
+      if (meal[1] === water[1]) return meal[0] + "、" + water[0] + "。" + meal[1] + "。";
+      return meal.join("，") + "。" + water.join("，") + "。";
+    }
+    if (meal) {
+      if (meal[0] === "街市未覆盖" && stages.some((s) => s.t.k === 20 && s.open))
+        return "街市未覆盖。沿街增设街市，或开仓周济。";
+      return meal.join("。") + "。";
+    }
+    if (water) return "餐已送足，" + water.join("。") + "。";
+    return "";
+  }
   // The two banks may have the same plot number. Keep both in one list
   // using a negative address for each old town lot (including lot zero).
   function snapshot(ledger) {
@@ -22,7 +86,7 @@ const FrostRationRoll = (() => {
     for (const h of ledger.south?.homes || []) {
       const { food, need, bread, fish, market, pickup, aid } = h.plate;
       const route = !h.open
-        ? "住户停用"
+        ? cause(h)
         : aid || pickup
           ? market
             ? "联合送餐"
@@ -32,7 +96,8 @@ const FrostRationRoll = (() => {
           : h.from[3]
             ? B.address(h.from[3].at) + " 街市"
             : "未配送";
-      entries.push({ id: h.at, food, need, bread, fish, tax: h.levy, dry: !h.from[2], route });
+      const advice = southAdvice(ledger.south.stages, h);
+      entries.push({ id: h.at, food, need, bread, fish, tax: h.levy, dry: !h.from[2], route, advice });
     }
     return entries;
   }
@@ -63,14 +128,16 @@ const FrostRationRoll = (() => {
   const labels = ["粮水齐备", "缺餐", "缺水", "缺餐且缺水"];
   const values = (m) => m.food + "/" + m.need;
   function reason(meal, south) {
-    if (meal.route === "住户停用") return "这户没有在街区领餐。查街道与火情，再看仓令。";
+    if (south && meal.advice) return meal.advice;
     if (meal.route === "未配送")
-      return south
-        ? "街市没送到。按 Y 试铺街市，或给邻里开仓周济。"
-        : "配餐点未覆盖。到街道查配送，把住户迁近市集。";
+      return meal.dry
+        ? "配餐与供水都未覆盖。将住户迁近议事厅或增设市集、引水塔。"
+        : "配餐点未覆盖。将住户迁近议事厅或市集。";
     if (meal.food < meal.need)
-      return south ? "先查预留与仓粮，再安排周济。双粮要留足第二轮。" : "补充面包和鲜鱼，或试算较小份量。";
-    if (meal.dry) return south ? "查井亭、道路与当班人手。" : "把住户搬近公井，或补建引水塔。";
+      return meal.dry
+        ? "配餐时公库口粮耗尽，另缺水。补充面包或鱼，增设引水塔。"
+        : "配餐时公库口粮耗尽。补充面包或鱼，或试算较小份量。";
+    if (meal.dry) return "餐已送足，供水未覆盖。迁近公井或补建引水塔。";
     return "当天粮水齐备。点另一格可以比较其他住户和日期。";
   }
   function account(row, day, stamp, btn) {
@@ -214,6 +281,6 @@ const FrostRationRoll = (() => {
     const day = Math.max(0, Math.min(peak, date[key] ?? desk.day));
     return "portEdictHouse:" + ids[row] + "," + day;
   }
-  return { snapshot, compare, calendar, turn, navigate };
+  return { snapshot, compare, calendar, turn, navigate, reason };
 })();
 if (typeof module !== "undefined") module.exports = FrostRationRoll;
