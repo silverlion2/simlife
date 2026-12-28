@@ -9,7 +9,7 @@ const FrostDeeds = (() => {
   const production = [4, 5, 6, 11, 12, 13];
   const building = (t) => (t.k === 1 ? Math.max(t.l - 1, Math.floor(t.h / 5)) : t.l - 1);
   const supported = (k) => k === 1 || outlets.includes(k) || production.includes(k);
-  const hallFor = (t, level) => (t.k === 1 ? Math.max(1, level - 1) : level);
+  const hallFor = (t, level) => (t.k === 1 ? Math.max(1, level - 1) : t.k === 21 ? 1 : level);
   const roof = (t) => (t.k === 1 ? homes[t.l - 1] : "");
   const labor = (t) => (t.k === 1 && t.permit === 1 && !!t.h ? t.l - 1 : 0);
   const income = (t) => (t.k === 1 && t.permit === 2 ? 2 * (t.l - 1) : 0);

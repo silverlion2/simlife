@@ -5,6 +5,7 @@ const FrostQuayPatterns = (() => {
   const B = typeof module !== "undefined" ? require("./borough") : FrostBorough;
   const A = B.architect;
   const families = Object.keys(A.families);
+  const editable = (k) => (k === 10 ? "court" : A.family(k));
   const slots = 4;
   const shelf = "frost.quay.patterns.v1";
   const prime = (id, n = 0) => {
@@ -41,12 +42,12 @@ const FrostQuayPatterns = (() => {
   function begin(d) {
     const tile = d.net.cells[d.selected],
       brush = d.mode === "stamp";
-    const id = brush ? d.brush : A.family(tile?.k) || (d.mode === "place" && A.family(d.k)) || "house";
+    const id = brush ? d.brush : editable(tile?.k) || (d.mode === "place" && A.family(d.k)) || "house";
     const pages = (d.patterns ??= Object.fromEntries(families.map((g) => [g, prime(g)])));
     if (brush) pages[id] = { craft: d.craft, c: d.color, r: d.r };
-    else if (tile && A.family(tile.k))
+    else if (tile && editable(tile.k))
       pages[id] = {
-        craft: tile.craft || (id === "court" ? A.empty : id === "house" ? prime(id).craft : A.empty),
+        craft: tile.craft || (id === "house" || tile.k === 10 ? prime(id).craft : A.empty),
         c: tile.c,
         r: ["house", "court"].includes(id) ? tile.r : 0,
       };
@@ -76,7 +77,7 @@ const FrostQuayPatterns = (() => {
   function target(d) {
     const s = d.studio,
       t = d.net.cells[s.target];
-    return t && A.family(t.k) === s.id ? t : null;
+    return t && editable(t.k) === s.id ? t : null;
   }
   function finish(t, page, reset = false) {
     return {
@@ -85,7 +86,7 @@ const FrostQuayPatterns = (() => {
       k: t.k,
       c: reset ? B.types[t.k].dye : page.c,
       craft: reset ? null : page.craft,
-      r: !reset && [1, 21].includes(t.k) ? page.r : t.r,
+      r: !reset && [1, 10, 21].includes(t.k) ? page.r : t.r,
     };
   }
   function lot(d) {
@@ -103,6 +104,7 @@ const FrostQuayPatterns = (() => {
       ...t,
       ...s.pages[s.id],
       ...(t?.k === B.curtain.gate && { k: 0 }),
+      ...(t?.k === 10 && { k: 21, l: 2 }),
     };
   }
   function stamp(d, at) {
@@ -139,7 +141,7 @@ const FrostQuayPatterns = (() => {
         marks.push(pos);
         created++;
         if (pos === at) subject = { ...action, l: 1, h: 0, risk: 0, priority: 1 };
-      } else if (tile && A.family(tile.k) === id) {
+      } else if (tile && (A.family(tile.k) === id || (id === "court" && tile.k === 10 && from === at))) {
         if (seen.has(tile.at)) continue;
         seen.add(tile.at);
         const action = finish(tile, page);

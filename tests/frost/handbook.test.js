@@ -50,6 +50,10 @@ test("every help topic resolves its own keys against this PC's current bindings"
   assert.deepEqual(H.find(rows, "      "), []);
   assert.deepEqual(H.find(rows, "<input>"), []);
   assert.equal(H.find(rows, "换电脑")[0].name, "换电脑");
+  assert.match(H.find(rows,"营造所 住宅")[0].body,/<kbd>N<\/kbd>/);
+  assert.match(H.find(rows,"定业 行会府邸")[0].body,/<kbd>U<\/kbd>/);
+  assert.match(H.find(rows,"公共庭园 绿化")[0].body,/住户景观加一/);
+  assert.match(H.find(rows,"生存 难度")[0].body,/最多补两份/);
   const refit = H.find(rows, "披风 原装 对照")[0];
   assert.equal(refit.name, "原装和试穿");
   assert.match(refit.body, /<kbd>C<\/kbd>.*保存造型/);

@@ -129,7 +129,7 @@ const FrostStudio = (() => {
         ${btn("take", (id === "yard" ? "刷门前" : id === "street" ? "刷街道" : id === "court" ? "铺庭院" : "建同款") + (existing ? "" : " " + key("Enter")), existing ? "" : "sq-primary")}
       </footer></section>`;
   }
-  const stageNames = ["地基", "扩建", "增建", "封顶"];
+  const stageNames = ["初建", "扩建", "精建"];
   function stats(t, season) {
     const k = t.k,
       l = t.l,
@@ -323,7 +323,8 @@ const FrostStudio = (() => {
       P.edit(s, id, { ...page, craft: A.set(page.craft, n, value) });
     } else if (cmd === "load" && n >= 0 && n < P.slots) {
       const record = d.drawers[id][n];
-      s.slot = s.slot === n ? -1 : n;
+      const active = record && record.r === page.r && record.c === page.c && record.craft === page.craft;
+      s.slot = s.slot === n && active ? -1 : n;
       if (s.slot !== -1) {
         if (record) P.edit(s, id, record);
         s.message = record ? "已取用样式 " + numerals[n] : "空栏 " + numerals[n] + " · 可存入当前样式";

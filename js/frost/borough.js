@@ -87,7 +87,7 @@ const FrostBorough = (() => {
     ...curtain.rules,
     ["军械坊", "临街建造，生产石弹、火油罐和绳网弹。守城时可操作屋顶的抛石机。", 2, 2, 2, 2, 3, 1, 24, 15, 1, 22, 0, 4],
     ["常平仓", "临街储备面包、腌鱼和麦酒。开仓可为缺餐住户和闸卫送粮。", 2, 1, 1, 1, 3, 4, 14, 6, 0, 10, 8, 1],
-    ["庭院", "自选池面、亭台、树篱和街边摆设。不用临街，不占工人。", 1, 1, 1, 0, 1, 5, 1, 0, 0, 1, 0, -1],
+    ["庭院", "自选池面、亭台、树篱和街边摆设。不用临街，不占工人。", 1, 1, 1, 0, 2, 5, 1, 0, 0, 1, 0, -1],
   ];
   const types = ruleset.map(
     ([name, tip, w, d, hall, jobs, top, dye, timber, iron, runes, gold, radius, group], k) => ({
@@ -238,6 +238,9 @@ const FrostBorough = (() => {
   const value = (t) => {
     const cost = types[t.k].cost;
     if (!t.k) return pavement(t);
+    // Opening a designed courtyard to the public costs exactly the same
+    // as building the standard public garden, including the initial bed.
+    if (t.k === 21 && t.l === 2) return types[10].cost;
     if (t.k === curtain.gate) return pavement(t).map((n, i) => n + cost[i]);
     return cost.map((n) => (n * t.l * (t.l + 1)) / 2);
   };
@@ -266,7 +269,7 @@ const FrostBorough = (() => {
       if (o.k === curtain.gate) {
         if (o.at === gate) return "给老城桥头留出空位";
         if (t?.k !== 0) return "请在已有街道上架设城门";
-        Object.assign(t, { k: o.k, r: 0, c: o.c, ...(o.craft !== undefined && { craft: o.craft }) });
+        Object.assign(t, { k: o.k, r: 0, c: t.craft && !o.craft ? t.c : o.c, ...(o.craft !== undefined && { craft: o.craft }) });
         return "";
       }
       const issue = check(o.k, o.r);
@@ -291,10 +294,15 @@ const FrostBorough = (() => {
     if (o.op === "finish") {
       // A restyle must never replace the simulated household, an occupied
       // warehouse or a paved road. Recheck its identity and all dimensions.
-      if (t.at !== o.at || o.k !== t.k || !architect.family(t.k)) return "请核对营造地块";
-      if (o.craft !== null && (o.craft === undefined || !architect.valid(t.k, o.craft))) return "营造样式无效";
+      const kind = t.k === 10 ? 21 : t.k;
+      if (t.at !== o.at || o.k !== t.k || !architect.family(kind)) return "请核对营造地块";
+      if (o.craft !== null && (o.craft === undefined || !architect.valid(kind, o.craft))) return "营造样式无效";
       if (!ok(o.r, 3) || !ok(o.c, paint.length - 1)) return "请核对配色和方向";
-      if (o.r !== t.r && t.k !== 1 && t.k !== 21) return "请用迁址工具旋转建筑";
+      if (o.r !== t.r && t.k !== 1 && kind !== 21) return "请用迁址工具旋转建筑";
+      // Both public gardens have equal footprints, service and resale
+      // value. Restoring either design keeps its public status.
+      if (t.k === 10 && o.craft !== null) Object.assign(t,{ k:21,l:2 });
+      else if (t.k === 21 && t.l === 2 && o.craft === null) Object.assign(t,{ k:10,l:1 });
       t.r = o.r;
       t.c = o.c;
       if (o.craft === null) delete t.craft;
@@ -304,7 +312,7 @@ const FrostBorough = (() => {
     if (o.op === "remove") {
       if (t.k === 20 && larder.total(t)) return "常平仓还有储备 · 按 Y 先调出余粮和麦酒";
       if (t.at === gate) return "保留通往老城的桥头";
-      if (t.k === curtain.gate) Object.assign(t, { k: 0, r: 0, c: types[0].dye });
+      if (t.k === curtain.gate) Object.assign(t, { k: 0, r: 0, c: t.craft ? t.c : types[0].dye });
       else tiles.splice(tiles.indexOf(t), 1);
     } else if (o.op === "permit") {
       if (t.permit || o.permit === undefined || t.l === 1 || o.k !== t.k || t.at !== o.at)
@@ -620,7 +628,7 @@ const FrostBorough = (() => {
       const design = t.craft ? { craft: t.craft } : {};
       if (t.k === curtain.gate) ops.push({ ...place(t.at), ...design });
       ops.push({ ...place(t.at, t.k, t.r, t.c), ...design });
-      for (let l = 1; l < Math.min(curtain.road(t) ? 2 : hall, t.l); l++)
+      for (let l = 1; l < Math.min(curtain.road(t) || t.k === 21 ? 2 : hall, t.l); l++)
         ops.push({ op: "rise", at: t.at, ...(l === 1 && t.permit && { permit: t.permit }) });
       if (t.priority !== 1) ops.push({ op: "priority", at: t.at, priority: t.priority });
     }
@@ -654,7 +662,7 @@ const FrostBorough = (() => {
           doors,
           entry,
           taken,
-          linked: t.k === 21 || entry >= 0,
+          linked: (t.k === 21 && t.l === 1) || entry >= 0,
           walk: path(bridge, entry),
           surroundings: /** @type {number[]} */ ([]),
           visits: /** @type {Array<{at:number,cost:number,route:number[]}>} */ ([]),
@@ -668,7 +676,7 @@ const FrostBorough = (() => {
       if (t.k === 1) {
         const [x, y] = xy(t.at);
         for (const spot of sites) {
-          if (spot.t.k !== 5 && spot.t.k !== 10 && spot.t.k !== 12 && spot.t.k !== 19) continue;
+          if (![5, 10, 12, 19].includes(spot.t.k) && !(spot.t.k === 21 && spot.t.l === 2)) continue;
           if (spot.taken.some((i) => Math.abs(x - (i % width)) + Math.abs(y - Math.floor(i / width)) <= 2))
             source.surroundings.push(spot.at);
         }
@@ -774,7 +782,7 @@ const FrostBorough = (() => {
     for (const home of homes) {
       for (const i of home.surroundings) {
         const t = by.get(i);
-        if (t.t.k === 10 && t.linked) home.score++;
+        if ((t.t.k === 10 || t.t.k === 21) && t.linked) home.score++;
         else if (t.open) home.score--;
       }
     }

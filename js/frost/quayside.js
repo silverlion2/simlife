@@ -284,20 +284,20 @@ const FrostQuayside = (() => {
       address = B.address(t.at);
     const protectedGate = t.at === B.gate;
     const titleline = heading(t.k, protectedGate ? "桥头街" : plotName(t), address + " · " + levelText(t));
-    const family=B.architect.family(k);
+    const family=k===10?"court":B.architect.family(k);
     const style=family?btn("studio",sigil("paper")+(t.craft?B.architect.label(t):"自选"+B.architect.families[family].name+"样式")+" "+key("N"),"wide sq-custom"):"";
     const branch=B.deeds.supported(k);
     const deed=t.permit?B.deeds.branches(t,t.l)[t.permit-1][0]:"";
     const tree=branch?btn("advance",sigil("rise")+(t.l<spec.top?"建筑升级":"查看等级")+
       " · "+t.l+"/"+spec.top+(deed?"　"+deed:" "+key("U")),"wide sq-improve"):"";
     const canRise = !branch && t.l < spec.top;
-    const needHall = !F.road(t) && t.l >= d.view.game.hall;
-    const extra = canRise ? (F.road(t) ? [0, 1, 0, 0, 1] : spec.cost.map((n) => n * (t.l + 1))) : [];
+    const needHall = !F.road(t) && B.deeds.hallFor(t,t.l+1) > d.view.game.hall;
+    const extra = canRise ? (F.road(t) ? [0, 1, 0, 0, 1] : k===21 ? B.types[10].cost.map((n,i)=>n-spec.cost[i]) : spec.cost.map((n) => n * (t.l + 1))) : [];
     const rise = canRise
       ? btn(
           "improve",
           sigil("rise") +
-            (F.road(t) ? "铺石" : "升级") +
+            (F.road(t) ? "铺石" : k===21 ? "开放庭园" : "升级") +
             (needHall ? "　需议事厅 " + (t.l + 1) + " 级" : moneyList(d, extra)),
           "wide sq-improve",
           "将升级费用加入图纸",
@@ -311,7 +311,13 @@ const FrostQuayside = (() => {
       (!protectedGate
         ? `<div class="sq-picks">${move}${rotate}${btn("demolish", k === F.gate ? "拆门保留街道" : "拆除", "short")}</div>`
         : "");
-    if (k===21) return titleline+style+caption(spec.tip)+caption("守城时收起摆件，保留铺地。","muted")+dots(d,t.c)+actions;
+    if(k===21) {
+      const park=t.l===2, open=park&&l.linked;
+      const neighbors=d.work.homes.filter(home=>home.surroundings.includes(t.at)).length;
+      return titleline+style+caption(park?"公共庭园 · 道路通到桥头时，为两格内的住户各添一处景观。":"私人庭院 · 不用临街，不占工人。付费开放并接通桥头，可为两格内的住户增加景观。")+
+        (park ? stat("服务住户",open?neighbors+" 户":"未接通桥头",open?"good":"short"):"")+
+        caption("守城时收起摆件，保留铺地。","muted")+dots(d,t.c)+actions;
+    }
     if (F.fort(t)) {
       const fort = d.net.fort, src = fort.source[t.at];
       const sub = k === F.gate ? t.l === 2 ? "石板路" : "泥土路" : F.names[F.lane(B.xy(t.at)[0])];
@@ -374,6 +380,7 @@ const FrostQuayside = (() => {
       home =
         stat("安居", t.h + " → " + next.h + " / 19") +
         `<div class="sq-bar"><i style="width:${(100 * t.h) / 19}%"></i></div>` +
+        stat("景观减去噪声",signed(l.score),l.score>0?"good":l.score<0?"short":"")+
         stat("今晚口粮", l.plate.food + " / " + l.plate.need + " 份", B.supper.short(l) ? "short" : "good") +
         (l.plate.food ? caption(B.supper.label(l),"muted") : "") +
         `<div class="sq-paths">${routes.join("")}</div>`;
@@ -408,7 +415,7 @@ const FrostQuayside = (() => {
     const label=B.architect.label({k:d.k,craft:d.craft});
     const methods={
       house:"左键新建，点已有民居只改外观。",
-      court:"左键拖出一片庭院。相邻浅水池可连成一片。自动避开其他建筑。",
+      court:"左键拖出一片庭院。相邻浅水池可连成一片。选中后可升级为公共庭园。",
       street:"沿街拖动，空地铺路，旧路换装。保留原来的铺石等级。",
       yard:"在已有的工坊或公共建筑上拖动，统一装修门前。"
     };

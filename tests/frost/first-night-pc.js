@@ -95,6 +95,7 @@ fs.mkdirSync(out, { recursive: true });
       assert.equal(first.party, 1);
       assert(first.equip.every((x) => !x.plus && !x.tier));
       assert(!first.civic.open);
+      assert.equal(first.civic.comfort,true);
       console.log("Clean start", first.stock, first.laps);
       await p.locator("#expedition").click();
       await act("recruit");

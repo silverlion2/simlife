@@ -137,6 +137,8 @@ def build(platform, destination, stage):
         guide.splitlines()[0].lstrip("# ") + "　v" + json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"] + "\n\n" + intro
         + "\n使用键盘、鼠标与支持 WebGL 2 的显卡。本压缩包中的程序未签名。"
         + "\n\n首次进港　按 1 至 7 选兵器，空格试招，按 Enter 确认。按 F1 查看接下来的任务。"
+        + "\n营造与扩建　按 F6 进南堤，按 N 自绘房屋与庭院。点一座民居或工坊按 U 查看升级。"
+        + "\n经营难度　南堤左上可选安居或标准。安居模式减慢火险增长，施工时暂缓入夜。"
         + "\n亲自守仓　按 F6 进南堤，按 Y 建常平仓，再回街区按 B。"
         + "\n逐户粮历　按 O 进城政厅，在治城令里选过冬推演，查看两岸每户的粮水和税收。"
         + "\n换机续玩　先在旧电脑回到霜港，按 Esc → 存档管理 → 导出存档。"

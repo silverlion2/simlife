@@ -131,7 +131,7 @@ const FrostArchitect = (() => {
     const a = t.craft || empty;
     let y = Math.max(0.12, centerTop[+a[1]], fenceTop[+a[2]]);
     for (let i = 3; i < 9; i++) y = Math.max(y, plantTop[+a[i]]);
-    return y;
+    return t.l === 2 ? Math.max(y, 0.228) : y;
   }
   return { empty, families, family, valid, label, set, slots, height };
 })();

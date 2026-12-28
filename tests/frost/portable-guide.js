@@ -106,6 +106,17 @@ async function test() {
       assert(layout.every(Boolean), width + " " + layout);
       if (width <= 1366) await shot("opening-" + width);
     }
+    for(const [action,file,label] of [["造街区","quay-architect","南堤营造所"],["升建筑","quay-deeds","建筑升级与定业"]]){
+      await page.locator(".quick a").filter({hasText:action}).click();
+      const section=page.locator("section:target");
+      assert((await section.innerText()).includes(label));
+      await section.locator('a.picture[href="screenshots/'+file+'.webp"]').click();
+      const img=page.locator("dialog img");
+      await img.evaluate(i=>i.decode());
+      assert.equal(await img.evaluate(i=>i.naturalWidth),1536);
+      await page.keyboard.press("Escape");
+      await page.goBack();
+    }
     await page.locator(".quick a").filter({hasText:"查粮历"}).click();
     const food = page.locator("section:target");
     assert.match(await food.innerText(),/今晚谁能吃饱/);

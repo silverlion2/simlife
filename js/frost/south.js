@@ -865,7 +865,8 @@ const FrostSouth = (() => {
       KeyG: "grid",
       KeyF: "snap",
       KeyX: "cut",
-      KeyU: d.mode==="inspect" && B.deeds.supported(d.net.cells[d.selected]?.k) ? "advance" : "riser",
+      KeyU: d.mode==="inspect" && B.deeds.supported(d.net.cells[d.selected]?.k) ? "advance" :
+          d.mode==="inspect" && d.net.cells[d.selected]?.k===21 ? "improve" : "riser",
       KeyN: "studio",
       Delete: "wreck",
       KeyR: d.mode === "inspect" ? "spin" : "rotate",
