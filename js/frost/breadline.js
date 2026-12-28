@@ -479,13 +479,17 @@ Art.breadline = (() => {
       local.position.set(-0.763 + 0.411 * counter + 0.39 * reach, 0.011, 1.819 - 0.916 * counter - reach);
       const near = Math.hypot(x + local.position.x - target.x, z + local.position.z - target.z) < 0.521;
       const passing = move && !plate;
-      const waiting = (!!serving?.need || passing || (!visitor?.granary && service?.out)) && !plate;
+      // A signed zero on an open route brings a petitioner, never a
+      // paid receiver. A closed route has no such visit to replay.
+      const seeking = service?.bill && !plate && service.bill.market;
+      const waiting = (!!serving?.need || passing || seeking ||
+        (!service?.bill && !visitor?.granary && service?.out)) && !plate;
       local.visible = (!!plate || waiting) && !near;
       if (move !== (resident.userData.movement || 0)) {
         Art.dole.bundle(resident, move);
         resident.userData.movement = move;
       }
-      resident.name = passing ? "迁居者" : "领粮人";
+      resident.name = passing ? "迁居者" : seeking ? "问粮人" : "领粮人";
       const handing = local.visible && !!plate;
       const lift = smooth((t - 1.081) / 0.716);
       const pass = smooth((t - 1.521) / 0.918);
@@ -501,7 +505,8 @@ Art.breadline = (() => {
       take.bow = counter + stow * (1 - counter);
       give.grip = handing ? pickup * (1 - smooth((t - 2.581) / 0.512)) : 0;
       take.grip = handing ? recipient * (1 - (pack ? smooth((stow - 0.28) / 0.629) : stow)) : 0;
-      const unfilled = !!serving && serving.food < serving.need;
+      const account = serving || service?.bill;
+      const unfilled = account && account.food < account.need;
       const feeling = service?.feeling || 0;
       const pause = smooth((t - 1.576) / 0.631) * (1 - smooth((t - 3.448) / 0.552));
       const refusing = waiting || service?.out;
@@ -588,6 +593,7 @@ Art.breadline = (() => {
         plate = target;
         if (plate) plate.name = "入户口粮";
       }
+      if (plate) plate.userData.site = meal.site;
       return plate;
     }
     const street = stallholders(stand, false);

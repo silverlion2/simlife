@@ -12,6 +12,30 @@ Art.dole = (() => {
     return !!post && (post.id !== gate(s, post.priority) || post.role !== s.bastion.muster.roles[post.id]);
   }
   const rate = (n) => n < 1 ? 0 : n < 2 ? 1 : 2;
+  // Old dockets have only a pair of totals. Re-enact the totals and
+  // never infer a historical address from whichever homes exist today.
+  function aggregate(food, houses) {
+    let bread = Math.max(0, food[0] * 2), fish = Math.max(0, food[1] * 2);
+    const trays = [];
+    // A four-portion address takes at most two aggregate platters. Bound
+    // even legacy saves whose civil fields have inventory-sized limits.
+    while (bread + fish > 0 && trays.length < 2 * houses) {
+      const b = Math.min(bread, Math.max(2, 4 - fish)), f = Math.min(fish, 4 - b);
+      trays.push("table" + b + f);
+      bread -= b;
+      fish -= f;
+    }
+    return trays;
+  }
+  function visitLine(p, i, r, census) {
+    const address = FrostCivic.key(p.site) + (r.houses > 1 ? " " + (i + 1) + "/" + r.houses : "");
+    const title = "上夜交班 · " + address + " · " + O.rations[r.ration] + " · " + census;
+    const meal = "面包 " + p.bread + " · 鲜鱼 " + p.fish + "　实领 " + p.food + "/" + p.need;
+    const missing = p.need - p.food;
+    const gap = !p.market ? "断路 · B 修通市集" : missing ? "缺粮 " + missing + " 份 · O 港口贸易补粮" : "";
+    const issue = [p.dry ? "缺水" : "", gap].filter(Boolean).join(" · ");
+    return [title, meal + "　户税 " + p.tax + " 金" + (issue ? "　" + issue : ""), "治城令"];
+  }
   function closing(s) {
     const o = s.civic.edict, r = day(s);
     if (!r || r.day !== s.civic.day) return { signed: !!o, r: null, pages: [], key: "-" };
@@ -31,20 +55,10 @@ Art.dole = (() => {
       r.stitched && active ? ["cloth"] : [],
       active ? issues(r.army, true) : [],
     ];
-    // The receipt records a total per staple, not household identities.
-    // Display it in trays of at most two meals, retaining both split ends.
-    let bread = Math.max(0, food[0] * 2), fish = Math.max(0, food[1] * 2);
-    const trays = [];
-    // Even a full four-portion home takes at most two trays. The
-    // inventory fields of a legacy receipt can be much larger.
-    while (bread + fish > 0 && trays.length < 2 * r.houses) {
-      // Fill spare slots before starting another tray: three halves
-      // of bread and a cut fish still fit together on one platter.
-      const b = Math.min(bread, Math.max(2, 4 - fish)), f = Math.min(fish, 4 - b);
-      trays.push("table" + b + f);
-      bread -= b;
-      fish -= f;
-    }
+    // A new signed bill preserves the exact dispatch order. A zero
+    // issue still occupies its own slot, but creates no physical plate.
+    const trays = r.plates ? r.plates.map((p) =>
+      p.food ? "table" + (p.bread * 2) + (p.fish * 2) : null) : aggregate(food, r.houses);
     const move = Math.sign(r.settlers - r.settlersBefore);
     const feeling = move || Math.sign(r.favor - r.favorBefore);
     const census = (move > 0 ? "迁入 1 · " : move < 0 ? "迁出 1 · " : "") +
@@ -72,8 +86,11 @@ Art.dole = (() => {
       ["裁制军衣 · 已训 " + r.trained + " 人", drill + (active < r.duty ? " · 已减征" : "")],
       ["闸卫领饷 · 现当值 " + active + " 人", wage + (duty ? (mate ? "　首队 " : "　首岗 ") + duty : r.duty ? " · 已撤岗" : "")],
     ].map(([title, detail]) => ["上夜交班 · " + title, detail, "治城令"]);
-    return { r, active, duty, post, mate, food, list, pages, trays, move, feeling,
-      key: list.join("/") + "/" + trays + "/" + move + "/" + feeling };
+    const addresses = r.plates?.map((p, i) => visitLine(p, i, r, census));
+    // Never write the current counter position into the saved receipt.
+    const parcelKey = r.plates?.map((p) => [p.site, p.need, p.tax, +p.dry, +p.market].join(":")).join(",");
+    return { r, active, duty, post, mate, food, list, pages, trays, addresses, shown: 0, move, feeling,
+      key: [list.join("/"), trays, parcelKey, move, feeling].join("/") };
   }
   function changed(s, last) {
     if (!last || last.r !== day(s)) return true;
@@ -82,6 +99,7 @@ Art.dole = (() => {
     return reassigned(s, last.post) || reassigned(s, last.mate);
   }
   function describe(data, page) {
+    if (page === 0 && data.addresses?.[data.shown]) return data.addresses[data.shown];
     return data.pages[page] || ["上夜交班 · 暂无账单",
       data.signed ? "治城令已签，等待首次日结" : "E 签发治城令，首次日结后可看交班", "治城令"];
   }
@@ -329,12 +347,14 @@ Art.dole = (() => {
   function make(parent, packet) {
     let data, idle = [], page, began = 0, item;
     const cache = new Map();
-    const pose = { t: 0, plate: null, guard: false, forecast: false, feeling: 0, move: 0, out: false };
+    const pose = { t: 0, plate: null, guard: false, forecast: false, feeling: 0, move: 0, out: false, bill: null };
     function restock(closing) {
-      if (closing?.key !== data?.key) {
+      // Rewind an open page on a new night, without invalidating a
+      // cached city panorama merely because the date changed.
+      if (closing?.key !== data?.key || closing?.r?.day !== data?.r?.day) {
         idle = closing?.r ? [...closing.trays, ...closing.list.slice(1).flat()] : [];
         page = null;
-      }
+      } else if (closing?.addresses) closing.shown = data.shown;
       data = closing;
     }
     function frame(time, visitor, forecast) {
@@ -345,7 +365,11 @@ Art.dole = (() => {
       }
       const clock = Math.max(0, time - began) + (pick >= 0 ? 0.41 : 1.41);
       const list = pick === -2 ? idle : pick === 0 ? data?.trays : data?.list?.[pick];
-      const kind = list?.length ? list[Math.floor(clock / 7.41) % list.length] : null;
+      const slot = list?.length ? Math.floor(clock / 7.41) % list.length : 0;
+      const kind = list?.[slot];
+      const meals = pick === 0 || pick === -2;
+      const bill = meals ? data?.r?.plates?.[slot] : null;
+      if (pick === 0 && data) data.shown = slot;
       if (kind && !cache.has(kind)) cache.set(kind, parcel(parent, packet, kind));
       const current = cache.get(kind);
       if (item !== current) {
@@ -357,11 +381,15 @@ Art.dole = (() => {
       if (forecast && pick !== -1) forecast.visible = false;
       const household = !!kind?.startsWith("table");
       pose.forecast = pick === -1;
-      pose.feeling = household ? data.feeling : 0;
-      pose.out = (pick === 0 || (pick === -2 && !kind)) && !!data?.r?.hungry && !household;
-      pose.move = household || pose.out ? data.move : 0;
+      pose.bill = bill;
+      pose.feeling = household || bill ? data.feeling : 0;
+      pose.out = bill ? !bill.food : meals && !kind && !!data?.r?.hungry;
+      // Migration is one city-wide event. Show a single travelling
+      // household per cycle, even when several addresses were served.
+      pose.move = !slot && (household || pose.out) ? data.move : 0;
       pose.t = clock % 7.41;
       pose.plate = pick === -1 ? forecast : item?.plate;
+      if (household) pose.plate.userData.site = bill?.site;
       pose.guard = kind === "cloth" || !!kind?.startsWith("pay");
       pose.role = data?.post?.role;
       pose.mate = pick === 3 ? data?.mate?.role : null;

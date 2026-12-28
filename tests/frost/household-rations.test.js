@@ -140,13 +140,28 @@ test("every old-town address appears in dispatch order, including homes without 
     const old = { ...eye, dole: 0 };
     const sums = [0, 0];
     frame(30, old);
+    assert.equal(last.trays.length, ledgers.length);
+    const expected = structuredClone(s);
     for (let j = 0; j < last.trays.length; j++) {
       frame(32 + 7.41 * j, old);
-      const { bread, fish } = see("上夜家户口粮").userData.meal;
-      assert(!see("入户口粮") && bread + fish <= 2);
+      const { site, food, need, bread, fish, tax } = ledgers[j];
+      const plate = see("上夜家户口粮");
+      assert(!see("入户口粮"));
+      if (food) {
+        assert.equal(plate.userData.site, site);
+        assert.deepEqual({ ...plate.userData.meal }, { bread, fish, food });
+      } else assert(!plate);
+      const [title, detail] = A.dole.describe(last, 0);
+      assert(title.includes(C.key(site)) && title.includes((j + 1) + "/" + ledgers.length));
+      assert(detail.includes("实领 " + food + "/" + need) && detail.includes("户税 " + tax + " 金"));
       sums[0] += bread;
       sums[1] += fish;
+      if (j) assert(!see("新居钥匙与铺盖") && !see("迁居路引与铺盖"));
+      budget(stand, true);
     }
+    frame(32 + 7.41 * last.trays.length, old);
+    assert.equal(last.shown, 0);
+    assert.deepEqual(s, expected);
     assert.deepEqual(sums, ["bread", "fish"].map((key) => ledgers.reduce((n, h) => n + h[key], 0)));
   }
   A.release(stand);
@@ -224,6 +239,7 @@ test("V keeps both cut ends when one of the foods contributes only half to a lar
   sign(g, { ration: 2, menu: 2 });
   C.advance(s, 0, C.pace);
   const r = s.civic.edict.last;
+  delete r.plates; // prior saves only stored aggregate withdrawals
   // Enumerate every combination that fits a single four-portion address.
   // Whole issues are recorded separately from the half saved at either end.
   const { stand, refresh, frame, see } = counter(g);
@@ -277,5 +293,124 @@ test("a household slips its meal into the belt pouch before the wrists relax", (
     frame(6.7 - 1.41, visitor);
     assert(!see("入户口粮"));
   }
+  A.release(stand);
+});
+test("moving a house changes its K forecast but cannot move or change its signed V receipt", () => {
+  const g = market(false), s = g.s, old = { ...eye, dole: 0 };
+  sign(g, { ration: 2, menu: 2 });
+  for (let i = 0; i < 3; i++) C.advance(s, 0, C.pace);
+  const { stand, frame, see, refresh } = counter(g);
+  const first = structuredClone(s.civic.edict.last);
+  assert.equal(first.settlers - first.settlersBefore, 1);
+  assert(g.relocate(3, 7));
+  const empty = refresh();
+  frame(1.1);
+  assert(B.describe(empty)[0].includes(C.key(7) + " 拟配 0/2"));
+  assert(!see("入户口粮"));
+  frame(5, old);
+  frame(7, old);
+  const [title, detail] = A.dole.describe(empty.closing, 0);
+  assert(title.includes(C.key(3)) && title.includes("迁入 1"));
+  assert(detail.includes("实领 2/2") && detail.includes("户税 4 金"));
+  assert.equal(see("上夜家户口粮").userData.site, 3);
+  assert(see("新居钥匙与铺盖"));
+  assert.deepEqual(s.civic.edict.last, first);
+  C.advance(s, 0, C.pace);
+  const second = structuredClone(s.civic.edict.last);
+  assert.deepEqual(second.plates[0], { site: 7, bread: 0, fish: 0, food: 0, need: 2, dry: true,
+    market: false, tax: 0 });
+  assert(g.relocate(7, 3));
+  const fed = refresh();
+  frame(8, old);
+  frame(10, old);
+  assert(!see("上夜家户口粮") && !see("新居钥匙与铺盖") && !see("领粮人"));
+  frame(10.2, null);
+  assert(!see("问粮人") && !see("领粮人"));
+  const [closed, gap] = A.dole.describe(fed.closing, 0);
+  assert(closed.includes(C.key(7)) && !closed.includes(C.key(3)));
+  for (const text of ["实领 0/2", "户税 0 金", "缺水", "断路"]) assert(gap.includes(text), text);
+  frame(15.8);
+  assert.equal(see("入户口粮").userData.site, 3);
+  assert(B.describe(fed)[0].includes(C.key(3) + " 拟配 2/2"));
+  assert.deepEqual(s.civic.edict.last, second);
+  assert.deepEqual(F.load(JSON.stringify(s), s.time), s);
+  A.release(stand);
+});
+test("a legacy receipt stays aggregate after a move, until the next real settlement", () => {
+  const g = market(false), s = g.s;
+  sign(g, { ration: 2, menu: 2 });
+  C.advance(s, 0, C.pace);
+  delete s.civic.edict.last.plates;
+  assert(g.relocate(3, 7));
+  assert.deepEqual(F.load(JSON.stringify(s), s.time), s);
+  const { stand, frame, see, refresh } = counter(g);
+  const old = { ...eye, dole: 0 };
+  const legacy = refresh().closing;
+  frame(1, old);
+  frame(3, old);
+  const [title, detail] = A.dole.describe(legacy, 0);
+  assert(title.includes("家户领粮") && !title.includes("号"));
+  assert(detail.includes("面包 1 · 鲜鱼 1") && !detail.includes("户税"));
+  assert.equal(see("上夜家户口粮").userData.site, undefined);
+  assert(!Object.hasOwn(s.civic.edict.last, "plates"));
+  C.advance(s, 0, C.pace);
+  const next = refresh().closing;
+  frame(4, old);
+  assert(A.dole.describe(next, 0)[0].includes(C.key(7)));
+  assert(!see("上夜家户口粮"));
+  A.release(stand);
+});
+test("V keeps an empty or short address in the queue after similar-looking deliveries", () => {
+  for (const quay of [0, 1]) {
+    const g = metropolis(), s = g.s;
+    sign(g, { ration: 2, menu: 2, quay });
+    // Six freshly baked loaves for four addresses needing ten portions.
+    s.civic.goods.fill(0);
+    C.advance(s, F.route(s), C.pace);
+    const { plates } = s.civic.edict.last;
+    assert(plates.some((p) => p.food < p.need));
+    const before = structuredClone(s);
+    const old = { ...eye, dole: 0 };
+    const { stand, frame, see, refresh } = counter(g);
+    let r = refresh();
+    frame(0, old);
+    for (let i = 0; i < plates.length; i++) {
+      const p = plates[i];
+      frame(2 + 7.41 * i, old);
+      const [title, detail] = A.dole.describe(r.closing, 0);
+      assert(title.includes(C.key(p.site)));
+      assert(detail.includes("户税 " + p.tax + " 金"));
+      assert.equal(detail.includes("缺粮"), p.food < p.need);
+      if (p.food < p.need) assert(detail.includes("缺粮 " + (p.need - p.food) + " 份"));
+      const meal = see("上夜家户口粮");
+      assert.equal(!!meal, !!p.food);
+      if (p.food) {
+        assert.equal(meal.userData.site, p.site);
+        assert.equal(meal.userData.meal.food, p.food);
+      } else assert(see("问粮人") && !see("领粮人"));
+      // Refreshing the same bill cannot send the line back to door one.
+      r = refresh();
+      assert.equal(A.dole.describe(r.closing, 0)[0], title);
+    }
+    assert.deepEqual(s, before);
+    A.release(stand);
+  }
+});
+test("V rewinds on a new day even when both signed meals use the same street model", () => {
+  const g = market(false), s = g.s, old = { ...eye, dole: 0 };
+  sign(g, { ration: 2, menu: 2 });
+  const { stand, frame, see, refresh } = counter(g);
+  C.advance(s, 0, C.pace);
+  const first = refresh().closing;
+  frame(0, old);
+  frame(6.4, old);
+  assert(!see("上夜家户口粮"));
+  C.advance(s, 0, C.pace);
+  const next = refresh().closing;
+  assert.equal(first.key, next.key);
+  assert.notEqual(first.r.day, next.r.day);
+  frame(6.5, old);
+  assert.equal(see("上夜家户口粮").userData.site, next.r.plates[0].site);
+  assert(A.dole.describe(next, 0)[0].includes("民心 " + next.r.favorBefore + "→" + next.r.favor));
   A.release(stand);
 });
