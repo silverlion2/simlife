@@ -8,7 +8,7 @@
 
 [![转身出剑的三秒实机对照，左侧为 v2.2.0，右侧为 v2.3.0](docs/screenshots/pivot-sword.webp)](https://raw.githubusercontent.com/silverlion2/simlife/b14be4e70026f74872dbb10d28f87feaffb8217c/docs/screenshots/pivot-motion.mp4)
 
-**[原速实机对照 · 3D 与横版 · 13 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/motion-speed.mp4)**　·　[实测数据与动画参考](docs/motion-pc.md)
+**[原速实机对照 · 3D 与横版 · 13 秒](https://raw.githubusercontent.com/silverlion2/simlife/410be882ac73141325331447a4b6b427130455f1/docs/screenshots/motion-speed.mp4)**　·　[持盾与受击 · 演武场和猎狼](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/guard-motion.mp4)　·　[实测数据与动画参考](docs/motion-pc.md)
 
 [连击与受击 · 半速](https://raw.githubusercontent.com/silverlion2/simlife/34be0e73c708df92d1f27b0a7453539edebef36a/docs/screenshots/sword-motion.mp4)　·　[背身出刀与重锤 · 五分之一速](https://raw.githubusercontent.com/silverlion2/simlife/b14be4e70026f74872dbb10d28f87feaffb8217c/docs/screenshots/pivot-motion.mp4)　·　[横版小队 · 半速](https://raw.githubusercontent.com/silverlion2/simlife/541a57a3cd154d1dd10c8bf5d50bde50940eaaab/docs/screenshots/troupe-motion.mp4)
 
