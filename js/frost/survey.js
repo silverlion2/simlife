@@ -596,7 +596,7 @@ Art.survey = (() => {
         return l.t.k === 1 ? (l.need.length > 0 ? (l.from[2] && !B.supper.short(l) ? copper : coral) : jade) : "";
       const k = Number(map);
       if (k===3 && l.t.k===20) return tones[20];
-      if (k===3 && l.t.k===1) return l.meal>=0 ? jade : coral;
+      if (k === 3 && l.t.k === 1) return B.supper.short(l) ? coral : jade;
       if (k)
         return l.t.k === k
           ? tones[k]
@@ -695,7 +695,12 @@ Art.survey = (() => {
       }
       if (!text && Number(map) && l.t.k === Number(map)) text = l.targets.length + " 处";
       if (!text && map==="3" && l.t.k===20) text="存粮 "+B.larder.food(l.t);
-      if (!text && map==="3" && l.t.k===1) text=l.from[20]?"开仓":l.meal<0?"缺餐":"已达";
+      if (!text && map === "3" && l.t.k === 1) {
+        const { food, need } = l.plate;
+        text = B.supper.short(l)
+          ? food ? "缺 " + (need - food) + " 份" : "缺餐"
+          : l.from[20] ? "开仓" : "已达";
+      }
       if (!text && l.t.k === 1 && Number(map)) text = l.from[Number(map)] ? "已达" : "缺";
       if (text) tag(pos.x, pos.y, text, heat(l) || coral, true);
     }

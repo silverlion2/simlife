@@ -67,9 +67,15 @@ const FrostSouth = (() => {
     d.work = forecast.result.ledger.south;
     if (d.dispatch) d.dispatch = Art.procession.trace(d.work, d.dispatch);
     d.future = forecast.next.civic;
-    // Keep the prediction separate from today's occupied tiles.
+    // Keep the last service before ignition distinct from a closed
+    // building. A fire put out tonight still prevents today's delivery.
     d.net = B.network(d.q.tiles);
-    for (const l of d.work.stages) l.t = d.net.cells[l.at];
+    d.fires = { now: [], next: [] };
+    for (const l of d.work.stages) {
+      if (B.danger(l.t)) d.fires.next.push(l.at);
+      l.t = d.net.cells[l.at];
+      if (B.danger(l.t)) d.fires.now.push(l.at);
+    }
     if (d.dialog === "goods") d.week = C.outlook(model, route, C.pace * 7 - c.tick).next.civic;
     d.population = d.work.homes.reduce((n, l) => n + B.population(l.t), 0);
   }
@@ -718,7 +724,7 @@ const FrostSouth = (() => {
             id === "road"
               ? !l.linked
               : id === "fire"
-                ? l.t.risk >= 85
+                ? l.at === (d.fires.now[0] ?? d.fires.next[0])
                 : id === "labor"
                   ? B.staffed(l.t) && !l.open
                   : l.t.k === 1 && (!l.from[2] || B.supper.short(l)),

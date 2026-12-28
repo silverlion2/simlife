@@ -113,6 +113,7 @@ const FrostQuayside = (() => {
       home: "绿为满足 · 黄为待改善 · 红为缺餐水",
       labor: "在岗人数 / 需求人数",
       fire: "红为高危 · 绿为有巡防",
+      3: "绿为足额 · 红为缺餐",
       fort: "绿已连通 · 红缺补给 · 蓝为烽塔照看",
     };
     return `<div class="sq-filters">${btn("layers", sigil("layer") + (d.layer ? selected[1] : "服务图层") + "　▾", d.layer ? "on" : "", "切换服务图层 (Tab)")}
@@ -157,6 +158,16 @@ const FrostQuayside = (() => {
       (locked ? caption("出战需" + locked, "gold") : "") +
       (d.layer === "fort" ? "" : btn("map:fort", sigil("layer") + "查看城防分区", "wide"));
   }
+  function fireAlert({ now, next }) {
+    if (!now.length && !next.length) return "";
+    const fresh = next.filter((at) => !now.includes(at)).length;
+    const label = !now.length
+      ? `今夜起火预警 · ${fresh} 处`
+      : `当前火情 ${now.length} 处 · ` + (fresh ? `今夜新增 ${fresh} 处` : `夜后 ${next.length} 处`);
+    const address = B.address(now[0] ?? next[0]);
+    return btn("issue:fire", label + "　›", "wide short",
+      `定位 ${address}，查看火险与巡防。当前起火 ${now.length} 处，今夜结束后预计有 ${next.length} 处。`);
+  }
   function summary(d) {
     if (d.tab === 4 || d.layer === "fort") return fortInfo(d);
     const c = d.view.game.s.civic,
@@ -173,10 +184,10 @@ const FrostQuayside = (() => {
       ${btn("larder","预览储粮街　"+key("Y"),"wide","建设常平仓，沿街送粮")}
       ${caption("图纸可自由修改，确认施工才扣除材料。", "muted")}`;
     let note = "";
-    if (lost) note = btn("issue:road", lost + " 座建筑没有接通街道　›", "wide short");
+    if (d.fires.now.length || d.fires.next.length) note = fireAlert(d.fires);
+    else if (lost) note = btn("issue:road", lost + " 座建筑没有接通街道　›", "wide short");
     else if (d.net.fort && d.net.fort.live < d.net.fort.parts.length)
       note = btn("map:fort", "城防缺补给　›", "wide short");
-    else if (n.lit) note = btn("issue:fire", "火情 " + n.lit + " 处 · 查看巡防　›", "wide short");
     else if (work.vacancies) note = btn("issue:labor", "缺少 " + work.vacancies + " 名工人　›", "wide short");
     else if (n.unhealthy) note = btn("issue:home", n.unhealthy + " 户缺基本供应　›", "wide short");
     else if (intro) note = caption("聚落将迎来第一批住户。点击施工确认费用。", "good");
@@ -185,6 +196,8 @@ const FrostQuayside = (() => {
     else note = caption("点击建筑查阅住户需求、配送路线和升级方案。", "muted");
     const data = c.south?.last, forecastAid = d.ticket.army.aid;
     const paid = c.edict?.last?.day === data?.tick ? c.edict?.last?.aid || 0 : 0;
+    // Opening a crate and eating it can fall on two different nights.
+    const eaten = data?.supper ? (data.supper.loaves + data.supper.fish) / 2 : data?.used;
     const forecast =
       title("入夜预报", d.q.changed ? "图纸试算" : "已含远征补给") +
       stat("人口", occupants(d) + " → " + n.pop) +
@@ -194,11 +207,11 @@ const FrostQuayside = (() => {
       stat("巡防到户", n.watched + " 户") +
       stat("麦收 · 烤制", n.harvest + " 袋 · " + n.bread + " 份");
     return `<div class="sq-titleline"><strong>${d.q.changed ? "待建方案" : "南堤总览"}</strong><small>${work.stages.length} 栋 · ${d.net.roads.length} 街</small></div>
-    ${note}${d.tab===1||work.homes.some(h=>h.meal<0)?btn("larder","常平仓 · 开仓赈粮　"+key("Y"),"wide"):""}${forecast}
+    ${note}${d.tab===1||work.homes.some(B.supper.short)?btn("larder","常平仓 · 开仓赈粮　"+key("Y"),"wide"):""}${forecast}
     ${
       data?.tick
         ? `<div class="sq-ledger">${title("上夜实收", "第 " + data.tick + " 日")}
-      ${stat("送餐 · 实收", data.used + " 份 · " + (data.coin - paid) + " 金币")}
+      ${stat("送餐 · 实收", eaten + " 份 · " + (data.coin - paid) + " 金币")}
       ${paid ? stat("其中已扣军饷", paid + " 金币", "gold") : ""}
       ${data.extinguished ? stat("扑灭火情", data.extinguished + " 处") : ""}
       ${data.launch ? stat("交付船舶", data.launch + " 艘") : ""}</div>`
@@ -319,9 +332,12 @@ const FrostQuayside = (() => {
         : made || need
           ? caption(made || need, made ? "good" : "short")
           : "";
+    const burning = B.danger(t), after = d.fires.next.includes(t.at);
     const risk = stat(
-      "火险 " + t.risk + "%",
-      B.danger(t) ? "火情停用" : l.warded || (k === 7 && l.open) ? "巡防保护" : "未巡防",
+      burning ? "火情停用" : "火险 " + t.risk + "%",
+      burning
+        ? after ? "明日仍停用" : "夜后恢复"
+        : after ? "今夜将起火" : l.warded || (k === 7 && l.open) ? "巡防保护" : "未巡防",
       t.risk >= 78 ? "short" : l.warded ? "good" : "gold",
     );
     const service = B.services.includes(k)
