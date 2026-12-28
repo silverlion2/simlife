@@ -333,8 +333,19 @@ async function main() {
     assert.equal((await save()).music, 2);
     await page.keyboard.down("j");
     let bossSeen = false;
-    for (let i = 0; i < 140; i++) {
-      if (!bossSeen && (await page.isVisible("#bossMeter"))) {
+    // A flask restores 55% and the expedition carries just three. Drinking
+    // after every scratch can leave no supplies for the last room.
+    const deadline = Date.now() + 360000;
+    while (Date.now() < deadline) {
+      const hud = await page.evaluate(() => ({
+        done: !!document.querySelector('[data-act="retry"]'),
+        boss: !document.querySelector("#bossMeter").hidden,
+        life: parseFloat(document.querySelector("#health i").style.width),
+        flasks: Number(document.querySelector("#skill5 b").textContent),
+      }));
+      if (hud.done) break;
+      if (hud.life > 0 && hud.life <= 50 && hud.flasks > 0) await page.keyboard.press("f");
+      if (!bossSeen && hud.boss) {
         const hp = await page
           .locator("#bossMeter")
           .evaluate((el) => [+el.getAttribute("aria-valuenow"), +el.getAttribute("aria-valuemax")]);
@@ -343,12 +354,12 @@ async function main() {
         bossSeen = true;
         await shot("boss");
       }
-      for (const key of ["e", "q", "r", "f"]) await page.keyboard.press(key);
-      await page.waitForTimeout(580);
-      if (await page.isVisible('[data-act="retry"]')) break;
+      for (const key of ["e", "q", "r"]) await page.keyboard.press(key);
+      await page.waitForTimeout(390);
     }
     await page.keyboard.up("j");
     assert.ok(bossSeen, "the boss has a persistent health bar");
+    assert.ok(await page.isVisible('[data-act="retry"]'), "battle reached its result screen");
     await shot("result");
     const result = await save();
     assert.ok(result.laps > beforeFight.laps, "side expedition progressed in 3D");
