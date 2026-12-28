@@ -13,7 +13,7 @@ function example(t) {
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   for (const folder of ["vendor", "docs", "dist"]) fs.mkdirSync(path.join(root, folder));
   fs.writeFileSync(path.join(root, "vendor", "three.LICENSE.txt"), "license");
-  fs.writeFileSync(path.join(root, "docs", "desktop-guide.md"), "第一座城");
+  fs.writeFileSync(path.join(root, "docs", "desktop-guide.md"), "# 烬誓　第一座城\r\n");
   const css = "/*霜港*/" + " ".repeat(450000);
   const js = "window.harbor = '" + "码头".repeat(75000) + "';";
   const source =
@@ -38,7 +38,9 @@ test("the offline directory round-trips multibyte contents and keeps script orde
   const sums = fs.readFileSync(path.join(dir, "SHA256SUMS.txt"), "utf8").trimEnd().split("\n");
   assert.equal(sums.length, 7);
   const welcome = fs.readFileSync(path.join(dir, "开始游戏.txt"), "utf8");
-  assert(welcome.startsWith("\ufeff烬誓") && !welcome.replaceAll("\r\n", "").includes("\n"));
+  assert(welcome.startsWith("\ufeff烬誓　第一座城　v"));
+  assert(!welcome.replaceAll("\r\n", "").includes("\n"));
+  assert.match(welcome, /演武场[\s\S]*F3[\s\S]*逐帧/);
   assert.match(welcome, /导出存档[\s\S]*导入存档[\s\S]*选择存档文件[\s\S]*确认恢复/);
   for (const part of [entry, "FrostHarbor-Guide.html", "game"]) {
     assert(welcome.includes(part) && fs.existsSync(path.join(dir, part)));

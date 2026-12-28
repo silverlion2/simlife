@@ -77,12 +77,14 @@ function build(root = ROOT) {
   const n = verify(dir, digest);
   assert.equal(i, n);
   fs.copyFileSync(path.join(root, "vendor/three.LICENSE.txt"), path.join(dir, "game/Three-LICENSE.txt"));
-  fs.copyFileSync(path.join(root, "docs/desktop-guide.md"), path.join(dir, "电脑操作指南.md"));
+  const guide = fs.readFileSync(path.join(root, "docs/desktop-guide.md"), "utf8");
+  const title = /^# (.+)$/m.exec(guide)?.[1].trim() || "烬誓 · 霜港";
+  fs.writeFileSync(path.join(dir, "电脑操作指南.md"), guide);
   require("./handbook").build(root, dir);
   fs.writeFileSync(
     path.join(dir, "开始游戏.txt"),
     [
-      "\ufeff烬誓 · 霜港　黑帆劫粮　v"+require("../package.json").version+"　　电脑离线版",
+      "\ufeff" + title + "　v" + require("../package.json").version + "　　电脑离线版",
       "",
       "启动游戏",
       "完整解压整个 ZIP。保留 game 文件夹与 FrostHarbor.html 在一起。",
@@ -107,7 +109,8 @@ function build(root = ROOT) {
       "第一次进港",
       "按 1–7 选兵器，空格试招，C 改容貌和衣装。按 Enter 确认入城。",
       "按 F1 看守灯人手记，U 强化，T 进秘境。WASD 移动，J 攻击，Shift 架挡，空格疾步。",
-      "回港按 K 进演武场，F4 查看外闸布防，B 设计建筑。",
+      "回港按 K 进演武场，选单体试刃。背对近处的目标，按 J 转身挥砍。",
+      "按 F3 看受击回放，G 慢放，C 换边，← → 逐帧查看。F4 查看外闸布防，B 设计建筑。",
       "P 查看横版远征，F2 跟拍，F 留影。右键点左下角的远征牌，边打秘境边看小队行动。",
       "",
       "图文手册",
