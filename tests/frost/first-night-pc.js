@@ -2,12 +2,13 @@
 // External review of a shipped directory with a new desktop profile.
 // Observe the save and visible controls only. No preloaded game, clock
 // manipulation, calls to game logic, or changes to local storage.
-const { chromium } = require("playwright"),
+const { chromium, _electron } = require("playwright"),
   assert = require("node:assert/strict");
 const fs = require("node:fs"),
   path = require("node:path");
 const { pathToFileURL, fileURLToPath } = require("node:url");
-if (!process.argv[2]) throw Error("Usage: node tests/frost/first-night-pc.js <extracted PC folder>");
+if (!process.argv[2])
+  throw Error("Usage: node tests/frost/first-night-pc.js <extracted PC folder> [--electron]");
 const dir = path.resolve(process.argv[2]),
   out = path.resolve(__dirname, "../../artifacts/frost/first-night");
 const entry = path.join(dir, "FrostHarbor.html");
@@ -22,20 +23,43 @@ assert(
 );
 fs.mkdirSync(out, { recursive: true });
 (async () => {
-  const b = await chromium.launch({
-    executablePath:
-      process.env.SIMLIFE_CHROME_PATH ||
-      ["/usr/bin/chromium", "/usr/bin/google-chrome"].find(fs.existsSync),
-    args: [
-      "--enable-unsafe-swiftshader",
-      "--disable-background-networking",
-      "--host-rules=MAP * ~NOTFOUND",
-    ],
-  });
-  const errs = [],
-    packs = new Set();
+  // On managed Chrome installations file:// navigation may be disabled.
+  // The existing offline Electron test host uses the same app sandbox and
+  // a temporary profile, and needs no browser policy changes.
+  const local = process.argv.includes("--electron");
+  const temp = local ? fs.mkdtempSync(path.join(require("node:os").tmpdir(), "frost-night-")) : null;
+  let b;
   try {
-    const user = await b.newContext({ offline: true, viewport: { width: 1024, height: 600 } });
+    b = local
+      ? await _electron.launch({
+          executablePath: require("electron"),
+          args: [
+            ...(process.env.CI && process.platform === "linux"
+              ? ["--no-sandbox", "--enable-unsafe-swiftshader"]
+              : []),
+            "--host-rules=MAP * ~NOTFOUND",
+            "--disable-background-networking",
+            path.join(__dirname, "offline-host.js"),
+          ],
+          env: { ...process.env, FROST_OFFLINE_DIR: temp },
+        })
+      : await chromium.launch({
+          executablePath:
+            process.env.SIMLIFE_CHROME_PATH ||
+            ["/usr/bin/chromium", "/usr/bin/google-chrome"].find(fs.existsSync),
+          args: [
+            "--enable-unsafe-swiftshader",
+            "--disable-background-networking",
+            "--host-rules=MAP * ~NOTFOUND",
+          ],
+        });
+    const errs = [],
+      packs = new Set();
+    if (local)
+      await b.evaluate(({ session }) => session.defaultSession.enableNetworkEmulation({ offline: true }));
+    const user = local
+      ? b.context()
+      : await b.newContext({ offline: true, viewport: { width: 1024, height: 600 } });
     user.on("request", (r) => {
       const u = new URL(r.url());
       if (u.protocol === "data:" || u.protocol === "blob:") return;
@@ -49,7 +73,9 @@ fs.mkdirSync(out, { recursive: true });
       }
       errs.push("Unexpected request " + r.url().slice(0, 120));
     });
-    const p = await user.newPage();
+    const p = local ? await b.firstWindow({ timeout: 60000 }) : await user.newPage();
+    if (local)
+      await b.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1024, 600));
     p.setDefaultTimeout(150000);
     p.on("pageerror", (e) => errs.push(e.message));
     p.on("console", (m) => {
@@ -95,7 +121,7 @@ fs.mkdirSync(out, { recursive: true });
       assert.equal(first.party, 1);
       assert(first.equip.every((x) => !x.plus && !x.tier));
       assert(!first.civic.open);
-      assert.equal(first.civic.comfort,true);
+      assert.equal(first.civic.comfort, true);
       console.log("Clean start", first.stock, first.laps);
       await p.locator("#expedition").click();
       await act("recruit");
@@ -240,7 +266,8 @@ fs.mkdirSync(out, { recursive: true });
       throw e;
     }
   } finally {
-    await b.close();
+    await b?.close();
+    if (temp) fs.rmSync(temp, { recursive: true, force: true, maxRetries: 4, retryDelay: 200 });
   }
 })().catch((e) => {
   console.error(e);

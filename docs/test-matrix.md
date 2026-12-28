@@ -956,3 +956,9 @@ node tests/frost/previous-pc.js town "$OFFLINE_FOLDER" "$sample/harbor.json"
 Run `npm run test:frost:studio` against the source manifest. Exercise 960 × 540 and 1536 × 960 with paid builds, drawer recall, rotation, application, demolition protection, a full undo/redo, two-stage confirmation, browser restart, the walk camera and shared 3D geometry. Save a clean game separately and verify that new campaigns get the mild rules automatically. Test old imported towns without the flag.
 
 The pure suite covers emergency portions and cut loaves, production or custody of every unit, fire protection, ledger warnings, offline parity and foreground drafting. Use the normal four-night opening and the thirteen-night expansion route for the full progression. Check blocked promotion, stale estimates, workshop charters and whole-street cloning. Crossing an adjacent plot boundary should join water surfaces. During either siege, aesthetic parcels must leave enemy routes intact.
+
+### 离线包首夜
+
+对完整解压后的目录运行 `node tests/frost/first-night-pc.js <目录>`。受管理的 Chromium 若限制打开本地文件，追加 `--electron`，用项目自带的隔离窗口打开同一份 `FrostHarbor.html`。在 Linux 持续集成环境中需准备图形显示。两条路径都使用空白配置，屏蔽网络，检查包内资源与页面错误。
+
+从一级、零强化和默认安居开始，用键鼠招募、开街、修通配送、开设街市、签署治城令，守住三波劫粮者。佩上战徽，重新载入后按 F9 核对战报。此检查不写入预设存档，不替换游戏时钟。换机与历史存档使用上面的 `previous-pc.js` 另行检查。
