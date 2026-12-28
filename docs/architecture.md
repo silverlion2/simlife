@@ -1032,3 +1032,7 @@ The visual catalogue in `architect.js` validates nine fixed decimal positions by
 The workshop borrows the existing portrait renderer. `modelstand.js` fits the actual parcel vertices in camera space, restores the shadow configuration and releases its clone and observer on exit. `manor.js`, `grounds.js` and the street and shop fittings in `parcels.js` feed the same district caches, preview and walking cameras. Neighbouring terrain invalidates seams across block boundaries. Gardens are cleared temporarily during a battle, so they never buy a cheap wall.
 
 Foreground drafting is transient on World. Only the civic day tick stops. Route receipts use the usual capacities and the party continues earning resources. `comfort` is an optional saved Boolean and is initialized only by the desktop new-campaign factory. The relief ledger carries the source of unused half loaves, including across a change of mode.
+
+### Character motion and contact
+
+Measure visible world-space joints at fixed input times. Use a local response to the shortest facing change, synchronize load transfer to the existing footfall phase and vary the delay by joint. Constrain the weapon at contact and fit hands and feet after the underlying pose. Advance presentation on the pose clock including slow practice, with no further integration on hit stop or an identical sample. Reseed after a teleport, a new arena or a backwards seek. An active attack, cast, guard, stagger and ground impact retain their own trajectories. The authoritative bearing, attack timers and damage stay on World.

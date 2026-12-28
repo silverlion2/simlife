@@ -219,7 +219,9 @@ Art.drape = (() => {
         if (point.distanceToSquared(anchor) > limit * limit) point.sub(anchor).setLength(limit).add(anchor);
         // A rolled edge can touch both calf and thigh. Only points
         // still touching a capsule need another alternating projection.
-        for (let pass = 0; pass < 8; pass++) {
+        // Deep folds during a turn into a dash can ride two different
+        // capsule axes. Ordinary vertices leave on their first pass.
+        for (let pass = 0; pass < 16; pass++) {
           let touching = false,
             hip = false;
           for (let j = 0; j < contacts.length; j += 8) {

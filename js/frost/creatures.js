@@ -120,6 +120,148 @@ Art.creature = (() => {
       f.face(dark, [b, center, r], [apex, spine, hi], [1, 0.92, 0.87]);
     }
   }
+  const smooth = (v) => {
+    const k = clamp(v);
+    return k * k * (3 - 2 * k);
+  };
+  // Settle an offset and its rate together. The exact critically damped
+  // solution gives the same response to a step at PC and capture rates.
+  function spring(axis, aim, dt, frequency) {
+    const x = axis.p - aim,
+      c = axis.v + frequency * x;
+    const attenuation = Math.exp(-dt * frequency);
+    axis.p = aim + (x + dt * c) * attenuation;
+    axis.v = (axis.v - dt * frequency * c) * attenuation;
+  }
+  // Travel is measured at the root, including the scaled, parented rig of
+  // a companion. Never rotate the unit or move the root away from its
+  // combat bearing. Only the skeleton feels the acceleration and turn.
+  function travel(actor, id) {
+    const speed = { p: 0, v: 0 },
+      yaw = { p: 0, v: 0 },
+      side = { p: 0, v: 0 };
+    const drag = { p: 0, v: 0 },
+      roll = { p: 0, v: 0 },
+      recoil = { p: 0, v: 0 };
+    const load = { p: 0, v: 0 };
+    const axes = [speed, yaw, side, drag, roll, recoil, load];
+    const state = {
+      x: 0,
+      z: 0,
+      c: 1,
+      s: 0,
+      size: 1,
+      reset: true,
+      counter: 0,
+      angle: 0,
+      stride: 0,
+      support: 0.5,
+      length: 0,
+      width: 0,
+      vx: 0,
+      vz: 0,
+      spin: 0,
+      run: 0,
+      push: 0,
+      bank: 0,
+      turn: 0,
+      trail: 0,
+      shake: 0,
+      check: 0,
+    };
+    let then = -Infinity,
+      heading = 0,
+      walk = 0;
+    return (unit, t, m) => {
+      const dt = t - then;
+      const p = unit.footOrigin || actor.position,
+        a = actor.rotation.y;
+      const scale = Math.max(0.01, actor.scale.y),
+        path = unit.walk || 0;
+      const dx = (p.x - state.x) / scale,
+        dz = (p.z - state.z) / scale;
+      const distance = Math.hypot(dx, dz),
+        step = path - walk;
+      const pivot = Math.atan2(Math.sin(a - heading), Math.cos(a - heading));
+      const reset =
+        dt < 0 ||
+        dt > 0.315 ||
+        distance > 4.4 ||
+        scale !== state.size ||
+        (!unit.hunt && distance > Math.max(0.42, dt * 26));
+      then = t;
+      heading = a;
+      walk = path;
+      state.x = p.x;
+      state.z = p.z;
+      state.angle = a;
+      state.c = Math.cos(a);
+      state.s = Math.sin(a);
+      state.size = scale;
+      if (reset) {
+        for (const axis of axes) axis.p = axis.v = 0;
+        state.stride = state.width = state.vx = state.vz = state.spin = state.length = state.counter = 0;
+        state.support = 0.5;
+        state.run = state.push = state.bank = state.turn = state.trail = state.shake = state.check = 0;
+        state.reset = true;
+        return state;
+      }
+      // Surface queries, hit stop and a still photograph all re-pose the
+      // same timestamp. Never integrate twice or clear a planted toe.
+      if (dt <= 0) return state;
+      state.reset = false;
+      const walking = step > 0 && !unit.fall && !(unit.stun > 0) && !unit.landingBite;
+      const turning = !unit.hunt && !unit.landingBite && !unit.fall && !(unit.stun > 0);
+      const spin = turning ? clamp(pivot / dt, -8, 8) : 0;
+      // A sudden change in combat heading is authoritative. Allow the
+      // chest to finish the last few degrees while the eyes lead it.
+      state.counter = clamp((state.counter + (turning ? pivot : 0)) * Math.exp(-dt * 22), -0.33, 0.33);
+      const lateral = walking ? (dx * state.c - dz * state.s) / dt : 0;
+      const fore = walking ? (dx * state.s + dz * state.c) / dt : 0;
+      const pace = walking ? distance / dt : 0;
+      const effort = clamp(pace / (id === 1 ? 3.17 : id === 2 ? 1.93 : 2.18));
+      spring(speed, effort, dt, 23);
+      spring(load, effort, dt, 12);
+      spring(yaw, clamp(spin * 0.414, -1, 1), dt, 22);
+      spring(side, clamp(lateral * 0.417, -1, 1), dt, 16);
+      spring(drag, yaw.p + 0.45 * side.p, dt, 11);
+      spring(roll, m.side, dt, 18);
+      spring(recoil, m.along, dt, 17);
+      state.run = speed.p;
+      state.push = clamp((speed.p - load.p) * 3.06, -1, 1);
+      state.turn = yaw.p;
+      state.bank = clamp(0.86 * yaw.p + 0.61 * side.p, -1, 1);
+      state.trail = drag.p;
+      state.shake = roll.p;
+      state.check = recoil.p;
+      if (id === 3) return state;
+
+      // Include the distance around a pivot, not just forward motion.
+      // Carry a stopped stride to the next support pair instead of slowly
+      // sliding the foot back under the hip as the run weight decays.
+      const radius = id === 1 ? 0.59 : 1.3;
+      const paceAtFoot = pace + Math.abs(spin) * radius;
+      const strideLength = id === 1 ? 1.047 : 1.158;
+      // A familiar is much smaller than its wild counterpart. At a
+      // sprint, shorten the time in stance rather than stretching the
+      // bones or leaving a planted leg behind the moving trunk.
+      const rate = Math.min(id === 1 ? 5.63 : 6.83, paceAtFoot / strideLength);
+      const length = rate > 0 ? paceAtFoot / rate : strideLength;
+      state.length = Math.max(length, state.length - dt * 18);
+      state.support = clamp((id === 1 ? 0.588 : 0.657) / state.length, 0.168, 0.5);
+      state.width = Math.max(state.width - dt * 7.7, clamp(paceAtFoot / (id === 1 ? 1.61 : 1.18)));
+      if (paceAtFoot > 0.036) {
+        state.vx = lateral / paceAtFoot;
+        state.vz = fore / paceAtFoot;
+        state.spin = spin / paceAtFoot;
+        state.stride = (state.stride + Math.min(0.35, rate * dt)) % 1;
+      } else {
+        const at = state.stride % 0.5;
+        if (at > 1e-6) state.stride = (state.stride + Math.min(0.5 - at, dt * 3.43)) % 1;
+      }
+      return state;
+    };
+  }
   const seats = new WeakMap();
   function canine(actor, studio) {
     const body = attach(actor),
@@ -591,7 +733,9 @@ Art.creature = (() => {
     const nodeOf = (i) => (i < 2 ? head : mouth);
     const anchor = new T.Vector3(),
       offset = new T.Vector3(),
-      nod = new T.Quaternion();
+      nod = new T.Quaternion(),
+      aim = new T.Quaternion(),
+      look = new T.Euler();
     actor.userData.fangs = {
       body,
       throat,
@@ -762,7 +906,24 @@ Art.creature = (() => {
           foot = mount(c, paw, 0, -ankle, 0);
         legs.push({ d, front, high, low, ankle, a, b, c, foot });
       }
-    return ({ unit, t, pre, burst, progress, wave, m, buckle, run, fall, side, track }) => {
+    return ({
+      unit,
+      t,
+      pre,
+      burst,
+      progress,
+      wave,
+      m,
+      buckle,
+      run,
+      fall,
+      side,
+      track,
+      flow,
+      free,
+      speed,
+      focus,
+    }) => {
       // The incoming teeth follow the combat pose exactly. A checked
       // lunge keeps its current phase at contact, folds the neck and
       // plants the forepaws before the hindquarters sink under the load.
@@ -790,11 +951,28 @@ Art.creature = (() => {
         burst = action.lift * fade;
       }
       const leap = burst,
-        gait = unit.walk || 0;
+        steps = unit.walk || 0,
+        gait = tau * flow.stride;
+      const trot = run * ((1 - free) * Math.sin(steps) + free * Math.sin(gait));
+      const breath = (1 - run) * free * Math.sin(t * 3.41);
+      // The shoulder line rolls over the loaded diagonal. The head
+      // anticipates a corner while the ears and tail follow behind it.
+      const reach = flow.width * free;
+      const gallop = smooth((0.5 - flow.support) / 0.264);
+      const drive =
+        0.008 * breath +
+        free *
+          (0.089 * flow.push +
+            0.023 * run * Math.sin(2 * gait - 0.53) +
+            0.018 * flow.check +
+            0.079 * gallop * Math.sin(gait - 0.519));
+      const balance = free * (0.116 * flow.bank + 0.033 * run * Math.sin(gait) + 0.035 * flow.shake);
       const h =
         (action ? 1.034 + (action.h - 1.034) * fade : 1.034 - 0.266 * pre + 0.36 * leap) -
         0.326 * buckle +
-        0.051 * Math.sin(gait * 2) * run -
+        run *
+          (0.051 * Math.sin(steps * 2) * (1 - free) + free * (0.028 * Math.cos(2 * gait - 0.655) - 0.055)) -
+        0.01 * breath -
         0.626 * fall -
         squat * 0.176;
       const nose =
@@ -802,21 +980,17 @@ Art.creature = (() => {
         0.162 * m.along +
         0.277 * buckle -
         0.136 * check +
-        0.127 * squat;
-      body.position.set(0, h, -0.088 * pre + 0.076 * burst - check * 0.11);
+        0.127 * squat +
+        drive;
+      body.position.set(0.217 * balance, h, -0.088 * pre + 0.076 * burst - check * 0.11);
 
       body.rotation.set(
         nose,
-        0.076 * run * Math.sin(gait) + 0.164 * m.twist,
-        side * 1.132 * fall - 0.226 * m.side,
+        0.076 * trot + 0.164 * m.twist - free * (0.106 * flow.turn + 0.66 * flow.counter),
+        side * 1.132 * fall - 0.226 * m.side - balance,
       );
       throat.rotation.set(
-        -0.163 * pre +
-          0.121 * Math.sin(gait) * run -
-          0.141 * leap +
-          0.193 * m.along +
-          0.24 * buckle +
-          0.49 * fall,
+        -0.163 * pre + 0.121 * trot - 0.141 * leap + 0.193 * m.along + 0.24 * buckle + 0.49 * fall,
         m.twist * 0.318,
         0.213 * m.side,
       );
@@ -825,6 +999,16 @@ Art.creature = (() => {
         -0.089 * Math.sin(t * 1.61) + 0.317 * m.twist,
         -0.159 * m.side,
       );
+      // A circling wolf sights the knight along its muzzle. Absorb
+      // shoulder roll at the neck so the head keeps its combat line,
+      // even while the paws and spine counterbalance a loaded turn.
+      const sight = free * focus,
+        loose = 1 - sight;
+      throat.rotation.y += loose * free * (0.177 * flow.turn - 0.046 * flow.trail);
+      throat.rotation.x -= loose * 0.409 * drive;
+      head.rotation.x -= loose * (0.356 * drive + free * 0.079 * run * Math.sin(gait - 0.126));
+      head.rotation.y += loose * free * (0.121 * flow.turn - 0.064 * flow.shake + 0.41 * flow.counter);
+      head.rotation.z += loose * balance * 0.617;
       if (wave) {
         throat.rotation.y += wave.yaw * 0.58;
         head.rotation.z += wave.bank;
@@ -843,6 +1027,13 @@ Art.creature = (() => {
           d * (0.22 - 0.38 * alert - 0.35 * pre),
           -d * (0.22 + 0.24 * burst + 0.57 * flinch),
         );
+        // Ear cartilage folds in the rush of air, then springs
+        // forward as the jaws stop. The tooth joints remain untouched.
+        joint.rotation.x += -0.212 * leap + 0.158 * check - 0.076 * squat;
+        joint.rotation.x +=
+          free * (0.091 * flow.push - 0.072 * flow.check + 0.043 * run * Math.sin(2 * gait - 1.07));
+        joint.rotation.y -= free * 0.138 * flow.turn;
+        joint.rotation.z -= free * (0.132 * flow.shake + 0.068 * flow.trail);
         if (wave) {
           const j = wave.arms[d < 0 ? 0 : 1];
           joint.rotation.x -= Math.abs(j.flex) * 0.87;
@@ -854,6 +1045,17 @@ Art.creature = (() => {
         : 0.066 + 0.019 * Math.cos(t * 5.28) + 0.266 * pre + 0.147 * m.k;
       if (wave) mouth.rotation.x += 0.44 * Math.max(...wave.arms.map((a) => Math.abs(a.wrist)));
       throat.position.set(0, ...FrostPounce.neck);
+      if (sight > 0) {
+        const pace = speed * Math.sin(steps);
+        const rise = 1.034 - 0.266 * pre + 0.36 * leap - 0.326 * buckle + 0.051 * Math.sin(steps * 2) * speed;
+        look.set(nose - drive, 0.076 * pace + 0.164 * m.twist, body.rotation.z + balance);
+        nod.copy(body.quaternion).invert();
+        offset.set(-body.position.x, rise - h, 0).applyQuaternion(nod);
+        nod.multiply(aim.setFromEuler(look));
+        throat.position.lerp(anchor.copy(throat.position).applyQuaternion(nod).add(offset), sight);
+        throat.rotation.x += 0.121 * sight * (pace - trot);
+        throat.quaternion.premultiply(aim.identity().slerp(nod, sight));
+      }
       if (action) {
         const idle = 1 - fade;
         throat.rotation.x =
@@ -913,10 +1115,21 @@ Art.creature = (() => {
       }
 
       tail.forEach((joint, j) => {
+        const late = j * 0.25,
+          delay = (1 - late) * flow.turn + late * flow.trail;
+        const whip =
+          0.107 * leap * Math.sin(tau * u - j * 0.527) +
+          0.088 * check * Math.cos(pi * time - j * 0.496) -
+          0.056 * squat;
         joint.rotation.set(
-          j ? -0.112 + 0.154 * Math.cos(t * 4 + j) : -0.42 + 0.654 * pre + 0.25 * leap,
-          0.211 * Math.sin(t * 2.01 - j * 0.536) + 0.13 * run * Math.sin(gait - j * 0.61) + 0.139 * m.side,
-          0,
+          (j ? -0.112 + 0.154 * Math.cos(t * 4 + j) : -0.42 + 0.654 * pre + 0.25 * leap) +
+            whip +
+            free * (0.043 * run * Math.cos(2 * gait - j * 0.738) + 0.076 * flow.push - 0.048 * flow.check),
+          0.211 * Math.sin(t * 2.01 - j * 0.536) +
+            0.13 * run * ((1 - free) * Math.sin(steps - j * 0.61) + free * Math.sin(gait - j * 0.61)) +
+            0.139 * m.side +
+            free * (0.124 * delay + 0.057 * flow.shake),
+          free * 0.071 * flow.trail,
         );
       });
       // Two-link inverse kinematics. Keep the diagonal pair in stance planted
@@ -924,8 +1137,21 @@ Art.creature = (() => {
       for (const [i, l] of legs.entries()) {
         const { a, b, c, foot, front, d, high, low, ankle } = l;
         const f = front ? 1 : -1;
-        const phase = gait + (f * d > 0 ? pi : 0),
-          lift = Math.max(0, Math.sin(phase)) * run;
+        const phase = steps + (f * d > 0 ? pi : 0);
+        // Move the left pair out of phase at a gallop. The rear
+        // paws catch the trunk, then the forepaws take the load.
+        const cycle = (1 + flow.stride + (f * d > 0 ? 0.5 : 0) - (d < 0 ? 0.321 * gallop : 0)) % 1;
+        const swing = clamp((cycle - flow.support) / (1 - flow.support));
+        // Stance travels back relative to the trunk, then the toe
+        // recovers forward in air. Include lateral and tangential
+        // velocity so a circling wolf does not run straight ahead.
+        const lift =
+          (1 - free) * Math.max(0, Math.sin(phase)) * run +
+          free * Math.sin(pi * swing) * Math.max(flow.width * 0.88, run);
+        const stride =
+          reach * (cycle < flow.support ? 1 - (2 * cycle) / flow.support : 2 * smooth(swing) - 1) * 0.26;
+        const across = stride * (flow.vx + flow.spin * (front ? 0.542 : -0.569));
+        const ahead = stride * (flow.vz - flow.spin * a.position.x);
         const weight = wave?.arms[d < 0 ? 0 : 1];
         const bend = weight ? Math.abs(front ? weight.pitch : weight.flex) * (front ? 0.164 : 0.07) : 0;
         const y = h - bend - 0.153 * f * nose + (front ? 0 : -0.026) + side * fall * d * 0.117;
@@ -934,7 +1160,8 @@ Art.creature = (() => {
         const tilt = front ? -0.083 : -0.319;
         const z =
           (front ? 0.097 : -0.067) +
-          0.229 * Math.cos(phase) * run +
+          0.229 * Math.cos(phase) * run * (1 - free) +
+          ahead +
           f * 0.448 * leap * (front ? 1 - ease(time / 0.51) : 1) +
           (front ? 0.147 : 0.028) * squat +
           f * 0.133 * pre +
@@ -947,7 +1174,7 @@ Art.creature = (() => {
             leap *
             (low ? 0.618 : 1) *
             (front ? 1 - ease((time - 0.012 + 0.025 * d * (bite?.across || 0)) / 0.504) : 1);
-          const roll = d * (0.027 + 0.125 * pre + 0.196 * buckle);
+          const roll = d * (0.027 + 0.125 * pre + 0.196 * buckle) + clamp(across / 0.87, -0.182, 0.182);
           track.place(i, l, z, roll, lift, arc, !!action, bite?.load || 1, squat);
           continue;
         }
@@ -986,10 +1213,12 @@ Art.creature = (() => {
     actor.add(footprint);
     const skin = Art.articulate(actor, studio);
     const track = actor.userData.paws ? Art.paws.bind(actor, actor.userData.paws) : null;
+    const follow = travel(actor, id);
     let step = 0,
       speed = 0,
-      clock = 0;
-    actor.userData.pose = (unit, t) => {
+      clock = 0,
+      floor = null;
+    actor.userData.pose = (unit, t, game) => {
       const p = unit.hunt;
       const dead = (unit.fall || 0) > 0;
       const progress = dead || !p || p.time > 0 ? 0 : FrostWild.progress(p);
@@ -997,27 +1226,150 @@ Art.creature = (() => {
       const burst = Math.sin(progress * pi);
       const m = Art.motion.sample(actor, unit, id === 2 ? 1.45 : 0.971);
       const buckle = Art.motion.stagger(unit);
-      actor.position.set(unit.x || 0, -m.sink * 1.72, unit.z || 0);
+      const x = unit.x || 0,
+        z = unit.z || 0;
+      const still = x === actor.position.x && z === actor.position.z;
+      actor.position.set(x, -m.sink * 1.72, z);
       actor.rotation.y = unit.angle || 0;
-      const target = unit.walk && unit.walk !== step && !(unit.stun > 0) && !dead ? 1 : 0;
+      const walking = unit.walk && unit.walk !== step && !(unit.stun > 0) && !dead;
+      // A turntable can supply a stride clock without translating the
+      // model. Move only its virtual floor, in the same units as the wild
+      // gait. Live enemies and parented familiars always use real travel,
+      // even when a blocked move increments the walk counter.
+      if (
+        game ||
+        unit.footOrigin ||
+        unit.bonded ||
+        !still ||
+        p ||
+        unit.landingBite ||
+        dead ||
+        t < clock ||
+        t - clock > 0.315
+      )
+        floor = null;
+      else if (walking && unit.walk > step && t > clock) {
+        floor ??= { x, z };
+        const stride = (unit.walk - step) / (id === 2 ? 4.11 : 3.71);
+        floor.x += Math.sin(actor.rotation.y) * stride;
+        floor.z += Math.cos(actor.rotation.y) * stride;
+      }
+      const target = walking && (!game || !still || p) ? 1 : 0;
       speed += (target - speed) * (1 - Math.exp(-clamp(t - clock, 0, 0.12) * 23));
       step = unit.walk;
       clock = t;
       const side = (unit.reaction?.hit.side ?? 1) < 0 ? -1 : 1;
       const wave = FrostLimbs.sample(unit);
-      track?.begin(unit, t);
-      routine({ t, unit, wave, progress, pre, burst, m, buckle, run: speed, side, fall: m.fall, track });
+      const motion = floor ? { ...unit, footOrigin: floor } : unit;
+      track?.begin(motion, t);
+      const flow = follow(motion, t, m);
+      // The press presents its original plate and pincer surfaces in
+      // sword reach. Both contact prediction and the rendered pose read
+      // the same range, independent of a hit being accepted or rejected.
+      const hero = !unit.bonded && game?.h;
+      const gap =
+        hero && Number.isFinite(hero.x) && Number.isFinite(hero.z)
+          ? Math.hypot(hero.x - x, hero.z - z)
+          : Infinity;
+      const focus = id === 1 ? smooth((4.89 - gap) / 0.68) : smooth(gap - 1.12) * smooth(4.34 - gap);
+      const range = id === 2 ? smooth((gap - 2.06) / 1.1) : 1;
+      const free =
+        dead || unit.landingBite || p?.fired
+          ? 0
+          : p
+            ? (1 - smooth(FrostWild.charge(p) * 3.7)) * range
+            : range;
+      const run = speed + (flow.run - speed) * free;
+      routine({
+        t,
+        unit,
+        wave,
+        progress,
+        pre,
+        burst,
+        m,
+        buckle,
+        run,
+        side,
+        fall: m.fall,
+        track,
+        flow,
+        free,
+        speed,
+        focus,
+        range,
+      });
       const bite = unit.landingBite;
       const air = bite && !dead ? Math.sin(pi * bite.phase) * FrostPounce.unload(bite) : burst;
       if (id === 1) footprint.scale.set(1 + air * 0.172, 1 + air * 0.117, 1);
       footprint.material.opacity =
         (id === 3 ? 0.52 : 0.817) * (1 - air * (id === 1 ? 0.473 : 0.327)) * (1 - m.sink);
       Art.plates.pose(actor, unit);
-      tackPose?.(t, speed, burst, unit);
+      tackPose?.(t, run, burst, unit);
       skin();
     };
     actor.userData.pose({ x: 0, z: 0, angle: 0, walk: 0, hp: 1, max: 1 }, 0);
     return actor;
+  }
+  // A six-footed press advances one tripod at a time. Store stance
+  // points on the ground, not relative to the moving chassis. Recompute
+  // their polar offsets for the existing piston solver each frame.
+  function tread(leg, flow, hunt, fall, lift, tilt, radius) {
+    const { d, n, hip } = leg;
+    const { x, z, c, s, size } = flow;
+    const foot = leg.contact;
+    if (hunt || fall) {
+      if (hunt && foot.ready && !flow.reset) {
+        lift = foot.lift;
+        tilt = foot.tilt;
+        radius = foot.radius;
+      }
+      foot.ready = false;
+      foot.twist = 0;
+      return Art.hydraulics.plant(leg, hunt, lift, tilt, radius);
+    }
+    leg.brace = null;
+    const a = hip.position.x + d * radius * Math.cos(tilt);
+    const b = hip.position.z - d * radius * Math.sin(tilt);
+    // The three legs in each tripod take shorter, staggered turns
+    // carrying the load when the press races to catch up.
+    const tripod = n === 0 ? d > 0 : d < 0;
+    const k = (1 + flow.stride + (tripod ? 0.5 : 0) + n * (0.5 - flow.support) * 0.5) % 1;
+    const swing = clamp((k - flow.support) / (1 - flow.support));
+    // Forecast the ground patch at touchdown. Reduce the lead across
+    // the swing so the toe is already braking before it lands.
+    const step = k < flow.support ? -k : 1 - k;
+    const reach = (0.5 * flow.support * flow.length + Math.min(0.394, step * flow.length)) * flow.width;
+    const yawAhead = reach * flow.spin,
+      ca = Math.cos(yawAhead),
+      sa = Math.sin(yawAhead);
+    const u = ca * a + sa * b + reach * (flow.vx + flow.vz * yawAhead * 0.5);
+    const v = ca * b - sa * a + reach * (flow.vz - flow.vx * yawAhead * 0.5);
+    const tx = x + size * (c * u + s * v),
+      tz = z + size * (c * v - s * u);
+    const bearing = flow.angle + tilt + yawAhead;
+    if (flow.reset || !foot.ready || (!swing && foot.air)) {
+      foot.x = tx;
+      foot.z = tz;
+      foot.bearing = bearing;
+      foot.ready = true;
+    }
+    foot.air = swing > 0;
+    const transfer = smooth(swing);
+    const dx = (foot.x + (tx - foot.x) * transfer - x) / size;
+    const dz = (foot.z + (tz - foot.z) * transfer - z) / size;
+    // A sudden change of facing must not drag a knee across its
+    // opposite hip while the tripod is still in the air.
+    const rx = d * Math.max(0.252, d * (c * dx - s * dz - hip.position.x));
+    const rz = s * dx + c * dz - hip.position.z;
+    const yaw = Math.atan2(-d * rz, d * rx);
+    const turn = bearing - foot.bearing;
+    const carry = foot.bearing + transfer * Math.atan2(Math.sin(turn), Math.cos(turn)) - flow.angle - yaw;
+    foot.twist = clamp(Math.atan2(Math.sin(carry), Math.cos(carry)), -0.68, 0.68);
+    foot.radius = clamp(Math.hypot(rx, rz), 0.496, 1.389);
+    foot.tilt = yaw;
+    foot.lift = 0.251 * Math.sin(pi * swing);
+    return foot;
   }
   function automaton(actor, studio) {
     const iron = alloy(0x303444),
@@ -1503,42 +1855,80 @@ Art.creature = (() => {
         const a = mount(hip, humerus),
           b = mount(a, shin, d * femur),
           foot = mount(b, pincer, d * tibia);
-        legs.push({ d, n, femur, tibia, hip, a, b, foot, ram, rod });
+        const contact = {
+          ready: false,
+          air: false,
+          x: 0,
+          z: 0,
+          bearing: 0,
+          twist: 0,
+          lift: 0,
+          tilt: 0,
+          radius: 0,
+        };
+        legs.push({ d, n, femur, tibia, hip, a, b, foot, ram, rod, contact });
       }
     press.legs = legs;
-    return ({ unit, t, progress, pre, burst, wave, m, buckle, run, fall, side }) => {
-      const gait = unit.walk || 0,
-        hunt = !fall && unit.hunt?.id === 2 ? unit.hunt : null;
+    return ({ unit, t, progress, pre, burst, wave, m, buckle, run, fall, side, flow, free, range }) => {
+      const hunt = !fall && unit.hunt?.id === 2 ? unit.hunt : null;
+      const gait = unit.walk || 0;
+      const rolling = hunt || fall ? 0 : range;
+      const walk = flow.stride * tau;
+      const bank = free * (0.071 * flow.bank + 0.022 * run * Math.cos(walk));
+      const pitchLoad = free * (0.054 * flow.push + 0.013 * flow.check);
       const data = FrostQuake.ram(hunt ? FrostWild.charge(hunt) : 0, hunt?.active || 0);
       pre = data.charge;
       const y =
         0.833 +
         0.023 * Math.cos(4 * t) +
-        0.046 * Math.sin(2 * gait) * run +
+        0.046 * ((1 - rolling) * Math.sin(2 * gait) + rolling * Math.sin(2 * walk)) * run +
         data.body -
         0.284 * buckle -
         0.592 * fall;
-      const pitch = 0.146 * m.along + 0.043 * run * Math.sin(gait) + 0.22 * buckle;
+      const pitch =
+        0.146 * m.along +
+        0.043 * run * ((1 - rolling) * Math.sin(gait) + rolling * Math.sin(walk)) +
+        0.22 * buckle +
+        pitchLoad;
       frame.position.y = y;
       press.pose(data, y, fall);
-      frame.rotation.set(pitch, 0.19 * m.twist, -0.239 * m.side + side * 0.544 * fall);
+      frame.rotation.set(
+        pitch,
+        0.19 * m.twist - free * (0.055 * flow.turn + 0.5 * flow.counter),
+        -0.239 * m.side + side * 0.544 * fall - bank,
+      );
       chamber.position.y = 0.294 + 0.053 * Math.sin(5.8 * t) + pre * 0.165 + 0.133 * burst;
-      chamber.rotation.z = 0.062 * Math.sin(t * 3) + pre * Math.sin(t * 34.7) * 0.043;
+      chamber.rotation.z =
+        0.062 * Math.sin(t * 3) +
+        pre * Math.sin(t * 34.7) * 0.043 +
+        free * (0.084 * flow.trail + 0.067 * flow.shake);
+      // The pressure vessel rebounds inside the frame. The striking
+      // shoe and its return spring still use the exact ram schedule.
+      chamber.rotation.x = -0.517 * pitchLoad + 0.084 * data.ring;
       rotor.rotation.y = 1.67 * t + pre * 2.69 + tau * progress;
       const pressure = clamp(
         (0.196 + 0.063 * Math.sin(t * 4.61) + pre * 0.871) * (1 - fall) - burst * 0.131 - 0.19 * buckle,
       );
       const crush = clamp(0.831 * Math.abs(m.k) + 0.76 * buckle + fall);
       arm.rotation.z = 2.28 - 4.56 * pressure + data.ring * 0.549;
-      valves.position.y = -0.147 + 0.215 * pressure - 0.073 * burst + 0.192 * data.vent;
+      valves.position.y = -0.147 + 0.215 * pressure - 0.073 * burst + 0.192 * data.vent + 0.058 * data.ring;
       for (const [angle, j] of shutters) j.rotation.z = -angle - 0.26 + 0.913 * pressure - 0.463 * crush;
       lens.scale.x = 0.951 - 0.536 * pre + 0.327 * burst;
       lens.scale.y = Math.max(0.123, 0.98 - 0.868 * crush);
       lens.position.z = 0.462 + 0.021 * pre - 0.052 * crush;
       lens.position.x = Math.sin(t * 3.33) * 0.033 * (1 - pre);
-      head.rotation.y = 0.096 * Math.sin(t * 2.114) + m.twist * 0.542;
+      head.rotation.y =
+        0.096 * Math.sin(t * 2.114) +
+        m.twist * 0.542 +
+        free * (0.194 * flow.turn - 0.043 * flow.trail + 0.418 * flow.counter);
+      head.rotation.z = 0.431 * bank;
       head.rotation.x =
-        0.057 * run * Math.cos(gait) - 0.277 * pre + 0.183 * burst + 0.341 * buckle + 0.423 * fall;
+        0.057 * run * ((1 - rolling) * Math.cos(gait) + rolling * Math.cos(walk)) -
+        0.277 * pre +
+        0.183 * burst +
+        0.341 * buckle +
+        0.423 * fall;
+      head.rotation.x -= pitchLoad * 0.82;
       if (wave) {
         head.rotation.x += wave.nod;
         head.rotation.y += wave.yaw;
@@ -1559,12 +1949,31 @@ Art.creature = (() => {
         const up = run * 0.311 * Math.max(0, Math.sin(phase));
         const aSide = wave?.arms[d < 0 ? 0 : 1];
         const compress = aSide ? Math.abs(n > 0 ? aSide.pitch : n < 0 ? aSide.wrist : aSide.flex) * 0.24 : 0;
-        const h = y - compress - 0.069 * n - pitch * n * 0.44 + d * side * fall * 0.131;
+        const h = y - compress - 0.069 * n - pitch * n * 0.44 + d * side * fall * 0.131 - d * 0.328 * bank;
         hip.position.set((n ? 0.311 : 0.389) * d, h, n * 0.459);
         const angle = -d * (n * 0.734 + 0.271 * run * Math.cos(phase));
         const span =
           0.912 + Math.abs(n) * 0.033 + 0.115 * run * Math.sin(phase) + 0.229 * buckle + 0.251 * fall;
-        const { tilt, lift, radius } = Art.hydraulics.plant(l, hunt, up, angle, span);
+        const brace = tread(
+          l,
+          flow,
+          hunt,
+          fall,
+          up,
+          hunt || fall ? angle : -d * n * 0.734,
+          hunt || fall ? span : 0.912 + Math.abs(n) * 0.033 + 0.229 * buckle,
+        );
+        if (n > 0 && !hunt && !fall && range < 1) {
+          // The forward outriggers double as weapon guards. Draw just
+          // these two into the authored contact line. Keep support
+          // under the other four legs as the player moves past.
+          const close = 1 - range;
+          brace.tilt += close * (angle - brace.tilt);
+          brace.radius += close * (span - brace.radius);
+          brace.lift += close * (up - brace.lift);
+          brace.twist *= range;
+        }
+        const { tilt, lift, radius } = brace;
         hip.rotation.y = tilt;
         const vertical = 0.16 + lift - h;
         const distance = clamp(Math.hypot(radius, vertical), tibia - femur + 0.001, tibia + femur - 0.001);
@@ -1580,7 +1989,7 @@ Art.creature = (() => {
         const dy = -0.492 * Math.sin(bend) + 0.016 * Math.cos(bend) - 0.116;
         l.ram.rotation.z = Math.atan2(-dx, dy);
         l.rod.scale.y = Math.hypot(dx, dy);
-        foot.rotation.z = -a.rotation.z - b.rotation.z - 0.236 * lift;
+        foot.rotation.set(0, l.contact.twist, -a.rotation.z - b.rotation.z - 0.236 * lift, "ZYX");
       }
     };
   }
@@ -2013,10 +2422,8 @@ Art.creature = (() => {
     actor.userData.pinion = [wings[0][2], face, wings[1][2]];
     let hovering = 1,
       clock = -1;
-    return ({ t, unit, pre, progress, burst, wave, m, buckle, run, side, fall }) => {
-      const beat = Math.sin(t * 5.663),
-        lag = Math.sin(t * 5.663 - 0.728),
-        shock = m.k;
+    return ({ t, unit, pre, progress, burst, wave, m, buckle, run, side, fall, flow, free, focus }) => {
+      const shock = m.k;
       // Fold the wings over several beats. A stun is applied after
       // contact, so a second pose at that same instant cannot yank
       // an embedded quill off its original surface.
@@ -2025,6 +2432,19 @@ Art.creature = (() => {
       hovering +=
         ((unit.stun > 0 ? 0.15 : 1) - hovering) * (1 - Math.exp(-elapsed * (unit.stun > 0 ? 21 : 12)));
       const hover = hovering * (1 - fall);
+      // In level flight the chest banks into a turn, the head holds
+      // the horizon and the tail steers with a delay. Yield all extra
+      // motion to the authored quill launch well before release.
+      const air = hover * free;
+      // Pitch into the attack run before crossing the knight. Flare
+      // at point-blank range. Keep the shoulders free to bank and the
+      // head level across the transition, even on a slow strafe.
+      const lean = run + 0.62 * focus * air * (1 - run);
+      const phase = t * 5.663 + 0.426 * run * air;
+      const beat = Math.sin(phase),
+        lag = Math.sin(phase - 0.728);
+      const bank = air * (0.307 * flow.bank + 0.093 * flow.shake);
+      const brake = air * (0.051 * flow.push + 0.047 * flow.check);
       const squint = clamp(
         0.241 * pre +
           Math.max(0, 1 - Math.abs((t % 3.643) - 1.782) * 15) +
@@ -2040,30 +2460,41 @@ Art.creature = (() => {
       }
       const dive = progress > 0 ? Math.sin(progress * pi) : 0;
       const lift = 1.398 + 0.089 * lag * hover + 0.309 * pre - 0.216 * dive - 0.627 * buckle - 1.028 * fall;
-      body.position.set(0.073 * Math.sin(t * 1.91) * hover, lift, 0.172 * burst);
+      body.position.set(
+        0.073 * Math.sin(t * 1.91) * hover + 0.223 * bank,
+        lift + 0.139 * Math.abs(bank) - 0.493 * brake,
+        0.172 * burst - 0.423 * brake,
+      );
       body.rotation.set(
         0.247 +
           0.078 * lag * hover +
-          0.271 * run +
+          0.271 * lean +
           0.414 * burst -
           0.218 * pre +
           0.34 * m.along +
-          0.416 * buckle,
-        0.089 * Math.sin(t * 1.732) + 0.216 * m.twist,
-        0.078 * Math.sin(t * 2.068) - 0.443 * m.side + side * 1.16 * fall,
+          0.416 * buckle +
+          0.364 * brake,
+        0.089 * Math.sin(t * 1.732) + 0.216 * m.twist - air * (0.091 * flow.turn + 0.711 * flow.counter),
+        0.078 * Math.sin(t * 2.068) - 0.443 * m.side + side * 1.16 * fall - bank,
       );
       face.rotation.set(
-        -0.198 - 0.217 * run - 0.211 * burst + 0.212 * pre - 0.117 * m.along - 0.018 * beat,
-        0.162 * Math.sin(t * 2.7) - 0.326 * m.twist,
-        0.047 * beat + 0.12 * m.side,
+        -0.198 - 0.217 * lean - 0.211 * burst + 0.212 * pre - 0.117 * m.along - 0.018 * beat - 0.41 * brake,
+        0.162 * Math.sin(t * 2.7) -
+          0.326 * m.twist +
+          air * (0.284 * flow.turn - 0.065 * flow.trail + 0.481 * flow.counter),
+        0.047 * beat + 0.12 * m.side + 0.761 * bank,
       );
       tail.rotation.set(
-        -0.39 + 0.194 * lag - 0.323 * pre + 0.37 * burst + 0.36 * buckle,
-        -0.139 * beat,
-        0.267 * m.twist,
+        -0.39 + 0.194 * lag - 0.323 * pre + 0.37 * burst + 0.36 * buckle + 2.8 * brake - 0.121 * air * run,
+        -0.139 * beat + air * (0.172 * flow.turn + 0.179 * flow.trail),
+        0.267 * m.twist - 0.619 * bank + 0.127 * air * flow.trail,
       );
       for (const [d, j] of feet)
-        j.rotation.set(0.148 - 0.534 * pre - 0.591 * burst + 0.1 * lag, d * 0.14, d * (0.128 + 0.194 * pre));
+        j.rotation.set(
+          0.148 - 0.534 * pre - 0.591 * burst + 0.1 * lag + 0.291 * run * air,
+          d * 0.14 + 0.338 * bank,
+          d * (0.128 + 0.194 * pre) - 0.226 * bank,
+        );
       if (wave) {
         face.rotation.z += wave.bank;
         face.rotation.x += wave.nod;
@@ -2074,16 +2505,34 @@ Art.creature = (() => {
         const fold = 0.917 * buckle + 0.931 * fall;
         const response = wave?.arms[d < 0 ? 0 : 1];
         const flick = (d * m.side < 0 ? 0.392 : -0.171) * Math.abs(shock) * (response ? 0.42 : 1);
-        const downstroke = 0.462 * beat * active + 0.771 * pre - 0.843 * burst;
+        // The inside wrist rises on the low part of a turn. The
+        // feather fan yields after that wrist instead of moving as
+        // one plane with the shoulder.
+        const inside = Math.max(0, d * bank);
+        const low = clamp(0.5 - 0.5 * lag);
+        const sweep = air * active * (0.092 * run - 0.115 * flow.push);
+        const downstroke =
+          0.462 * beat * active +
+          0.771 * pre -
+          0.843 * burst +
+          inside * (0.247 + 0.508 * low) +
+          0.049 * sweep * Math.cos(2 * phase);
         upper.rotation.set(
-          -0.144 + 0.179 * lag * active + shock * 0.114,
-          d * (0.176 + 0.144 * lag * active + 0.33 * fold - 0.266 * pre),
+          -0.144 + 0.179 * lag * active + shock * 0.114 + 0.617 * sweep + 0.19 * inside,
+          d * (0.176 + 0.144 * lag * active + 0.33 * fold - 0.266 * pre + sweep + 0.391 * inside),
           d * (0.13 + downstroke + 0.197 * buckle + flick - 0.184 * fall) + 0.293 * m.side,
         );
         lower.rotation.set(
           0.093 - 0.254 * beat * active + 0.334 * burst,
-          d * (0.139 + 0.687 * fold - 0.154 * pre - 0.471 * dive),
-          d * (-0.237 + 0.497 * lag * active - 1.087 * fold + 0.096 * pre + 0.29 * burst) + 0.311 * m.side,
+          d * (0.139 + 0.687 * fold - 0.154 * pre - 0.471 * dive + 0.483 * sweep + 0.246 * inside),
+          d *
+            (-0.237 +
+              0.497 * lag * active -
+              1.087 * fold +
+              0.096 * pre +
+              0.29 * burst +
+              0.519 * inside * low) +
+            0.311 * m.side,
         );
         if (response) {
           upper.rotation.x += 0.46 * response.pitch;
@@ -2094,8 +2543,13 @@ Art.creature = (() => {
         }
         // Outer primaries lag the joint and splay on the upstroke.
         for (const { pivot, q } of feathers) {
-          const lift = active * Math.cos(t * 5.663 - 0.881 - 0.71 * q);
-          const drag = (0.257 + 0.743 * q) * (0.134 * lift + 0.086 * burst);
+          const lift = active * Math.cos(phase - 0.881 - 0.71 * q - inside * q);
+          // Let the outer vanes flex through the dive without ever
+          // disturbing a loaded quill on either wrist.
+          const snap = burst ? 0.106 * burst * Math.sin(tau * progress - q * 0.963) : 0;
+          const drag =
+            (0.257 + 0.743 * q) *
+            (0.134 * lift + 0.086 * burst + snap + 0.24 * sweep + 0.108 * air * d * flow.shake);
           const flutter = response ? response.tilt * d * q + response.wrist * (1 - q) : 0;
           pivot.rotation.set(
             -drag * (1 - q) - 0.53 * flutter,

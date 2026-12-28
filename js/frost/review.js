@@ -303,10 +303,22 @@ const FrostReview = (() => {
         for (const a of [0.168, 0.683, 1.105]) sample(facing + a * side, pitch);
       }
     }
-    views.sort((a, b) => b.score - a.score);
+    // A raised wing or weapon can leave just one obvious view. When the
+    // player asks for a second look, also try the edges of that opening
+    // at shoulder and knee height. A repeated view remains the fallback
+    // if every other shot looks through a solid wall of armour.
+    if (before != null) {
+      for (const pitch of [-0.064, 0.048, 0.183, 0.437, 0.71])
+        for (const offset of [0.64, 0.814, 1.217]) {
+          sample(before - offset, pitch);
+          sample(before + offset, pitch);
+        }
+    }
+    const shots = before == null ? views : views.filter((v) => cos(v.yaw - before) < cos(0.61));
+    shots.sort((a, b) => b.score - a.score);
     let winner = null,
       best = -Infinity;
-    for (const v of views.slice(0, 15)) {
+    for (const v of shots.slice(0, before == null ? 15 : 48)) {
       if (v.score <= best) break;
       const { yaw, pitch } = v;
       eye
@@ -325,6 +337,10 @@ const FrostReview = (() => {
         winner = { ...v, cover, y: center.y };
       }
     }
+    if (before != null && (!winner || winner.cover > 0.191)) {
+      const original = sightline(skins, hit, length);
+      if (!winner || original.cover < winner.cover) return original;
+    }
     return winner;
   }
   // Mantles deform independently from the baked armour geometry. A
@@ -332,7 +348,9 @@ const FrostReview = (() => {
   function occluders(tracks) {
     const list = [];
     for (const track of tracks) {
-      if (!track.root.visible) continue;
+      // A live rig is its own root. Captured tracks can also wrap the
+      // actor in a visibility group for playback and camera switching.
+      if (!(track.root ?? track.actor).visible) continue;
       const skin = track.actor.userData.hitSurface?.draw;
       if (skin) list.push(skin);
       for (const m of track.nodes) {

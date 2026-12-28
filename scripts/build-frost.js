@@ -412,6 +412,7 @@ const files = [
     "diadem",
     "foe-tailor",
     "watchful",
+    "momentum",
     "raid-badge",
     "warrior",
     "nightmask",

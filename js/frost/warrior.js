@@ -2315,6 +2315,9 @@ Art.warrior = (() => {
         : null;
     const load = studio ? null : Art.loadpath.bind(actor, body, upper, head, arms, p);
     const attend = hero && !studio ? Art.watchful(head, kit[0].skin) : null;
+    const momentum = !studio && !p.knell && !p.vault
+      ? Art.momentum.bind(actor, p, hero ? kit[0].skin : -1, body, upper, head, arms)
+      : null;
     let lastStep = 0,
       run = 0,
       clock = 0;
@@ -2327,10 +2330,11 @@ Art.warrior = (() => {
       run += ((stride ? 1 : 0) - run) * (1 - Math.exp(-Math.max(0, dt) * 22));
       lastStep = unit.walk;
       const stance = p.knell ? Art.knell.stance(unit, t, actor.userData.bind) : unit;
-      const gait = soles?.begin(stance, t);
+      const bearing = momentum ? momentum.face(stance, t, world) : stance.angle;
+      const gait = soles?.begin(stance, t, bearing);
       if (gait) run = gait.run;
       const step = gait ? gait.step : Math.sin(unit.walk) * run,
-        dash = unit.dash > 0 ? 1 : 0;
+        dash = Art.momentum.dive(unit.dash);
       const spell = hero && !studio ? Art.invocation.sample(unit) : null;
       // The generic swing and a returning blade both turn the same wrist.
       // Use the committed path alone once a guard has actually missed.
@@ -2372,7 +2376,7 @@ Art.warrior = (() => {
       const lift = heavy ? Math.sin(Math.min(1, progress * 1.57) * pi) * windup : 0;
       const breath = Math.sin(t * 2.48 + kind) * 0.012;
       actor.position.set(unit.x, 0, unit.z);
-      actor.rotation.y = stance.angle;
+      actor.rotation.y = bearing;
       body.position.x = gait?.hip || 0;
       body.position.z = 0;
       if (actor.userData.resting) {
@@ -2437,7 +2441,7 @@ Art.warrior = (() => {
         if (mage && d < 0) arm.upper.rotation.x -= 0.341;
         if (arm.hasShield) arm.weapon.rotation.set(-flex - 0.21, d * 0.26 - 0.21 * cut, -0.043);
         else {
-          if (salutes && !unit.showCut) {
+          if (salutes && (!unit.showCut || (unit.cut?.id < 3 && !unit.cut.wide))) {
             arm.weapon.quaternion
               .copy(arm.upper.quaternion)
               .multiply(arm.lower.quaternion)
@@ -2459,6 +2463,7 @@ Art.warrior = (() => {
           );
         }
       }
+      momentum?.carry(unit, gait, t);
       if (!hero && !studio && !unit.fall && unit.squad) {
         const { yaw, gaze } = unit.squad;
         // The open hand and breastplate follow the eyes. Keep the
@@ -2511,9 +2516,11 @@ Art.warrior = (() => {
         head.rotation.y += 0.102 * front;
       }
       if (hero && !studio && world && !coil) Art.measure.ready(unit, world, upper, arms, kit[0].skin, !!spell);
-      if (!longarms && hero && !crossing && (unit.cut || unit.showCut)) {
-        const cut = unit.cut || FrostMelee.timeline(kit[0].skin, unit.combo);
-        if (!unit.cut) cut.age = progress * cut.life;
+      momentum?.follow(unit, t, world, gait);
+      const studioGrip = studio && unit.preparation;
+      if (!longarms && hero && !crossing && (unit.cut || unit.showCut || studioGrip)) {
+        const cut = studioGrip || unit.cut || FrostMelee.timeline(kit[0].skin, unit.combo);
+        if (!studioGrip && !unit.cut) cut.age = progress * cut.life;
         Art.longarms.cut(cut, upper, arms, legs, body, head);
       } else if (!longarms && !studio && !crossing) Art.motion.arc(unit, upper, arms[0], p, progress);
       const surge = spell

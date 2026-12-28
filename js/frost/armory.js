@@ -1541,6 +1541,23 @@ const FrostArmory = (() => {
     // rack allows the wrists to slide into position before the first hit.
     const lead = view.inspection.onRack ? (id === 5 ? 0.338 : 0.218) : 0;
     const tail = lead * 1.13, span = total + lead + tail;
+    // In the rack and pier demonstrations the following stroke is
+    // known. Start winding its wrist while it would otherwise wait for
+    // cooldown. Solve from absolute time so scrubbing backwards gives
+    // the same pose. Traces, release sounds and contact keep "cut".
+    function preparation(time) {
+      if (id > 2 || wide) return null;
+      for (let i = 0; i < cuts.length; i++) {
+        const attack = cuts[i];
+        const free = i ? interval - cuts[i - 1].life : lead || trial.prepare || 0;
+        const offset = Math.min(free, 0.216);
+        const to = attack.wind - attack.half;
+        const local = time - i * interval;
+        if (local >= -offset && local < to && offset > 0)
+          return { ...attack, age: to * (local + offset) / (offset + to) };
+      }
+      return null;
+    }
     view.inspection.replay((t) => {
       const local = t * span - lead;
       const amount = lead && t > 0 && t < 1 ? Math.min(1, t * span / lead, (1 - t) * span / tail) : 0;
@@ -1564,6 +1581,7 @@ const FrostArmory = (() => {
         dash: 0,
         stun: 0,
         showCut: !!active,
+        preparation: preparation(local),
         cut: active ? { ...c, age } : null,
         action:
           moving && ranged && age < draw

@@ -385,8 +385,9 @@ Art.motion = (() => {
   }
   function restLimb(bone, parts, ground, ease) {
     // Recheck after rotating. An initially higher toe can become the
-    // supporting toe before the heel reaches the floor.
-    for (let j = 0; j < 3; j++) {
+    // supporting toe before the heel reaches the floor. A shield can
+    // roll from forearm to rim to boss, changing the low point again.
+    for (let j = 0; j < 6; j++) {
       const y = support(parts);
       if (!Number.isFinite(y) || (j && y >= ground - 0.003)) break;
       hinge(bone, lowest, ground, ease, j ? 0.518 : 1.212);

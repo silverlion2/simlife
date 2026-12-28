@@ -122,10 +122,10 @@ Art.muster=(()=>{
       gadget:FrostGadgets.equipped(g.s)
     });
   }
-  function strokes(g,p){
+  function strokes(g,p,prepare=0){
     const id=FrostArsenal.profile(p.gear[0]).skin;
     const stat=p.stat;
-    const trial={id,interval:FrostArsenal.interval(stat,0,Frost.skills[0].cd),wide:g.s.discipline.path[0]===2,beat:stat.balance.beat};
+    const trial={id,prepare,interval:FrostArsenal.interval(stat,0,Frost.skills[0].cd),wide:g.s.discipline.path[0]===2,beat:stat.balance.beat};
     let phases;
     FrostArmory.cut({inspection:{trial,replay(sample,duration){phases={sample,duration,period:trial.interval};}}});
     return phases;
@@ -287,7 +287,7 @@ Art.muster=(()=>{
         return;
       }
       if(attack)return;
-      attack=strokes(g,source);
+      attack=strokes(g,source,view.feedback ? .273 : 0);
       priorYaw=yaw;
       salute.ready(actor,source,form,attack);
       time=0;distance=0;
@@ -337,7 +337,9 @@ Art.muster=(()=>{
         distance+=dt;
       }
       const pending=attack||relax||abs(focus-Number(head))>.001;
-      const delay=view.software?.121:low?1/28:1/48;
+      // During the brief weapon demonstration sample every available
+      // desktop frame up to 60 Hz. Keep the idle portrait inexpensive.
+      const delay=attack ? (view.software ? .038 : 1/60-.0008) : (view.software ? .121 : low?1/28:1/48);
       if(!force&&!dirty&&((!pending&&(reduced||view.software))||distance<delay))return;
       const elapsed=distance;
       distance=0;dirty=false;
@@ -373,6 +375,7 @@ Art.muster=(()=>{
           const lead=reduced?0:.273,tail=lead*1.17,end=lead+attack.duration;
           local=time-lead;
           if(local>=0)body=attack.sample(min(1,local/attack.duration));
+          else if(form<3)body.preparation=attack.sample(local/attack.duration).preparation;
           stance=reduced?1:min(smooth(time/lead),smooth((end+tail-time)/tail));
           finish=time>=end+tail;
         }

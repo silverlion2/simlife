@@ -610,6 +610,15 @@ Art.glance = (() => {
       .set(-0.604 - 0.11 * c.sign, 1.55 + (c.overhead ? 0.32 : 0), 0.685 - 0.227 * near)
       .lerp(result.hand, ease);
     guide.z += (0.281 * flex - 0.031 - 0.041 * near) * sin(Math.PI * u);
+    // On a low forehand the forward quillon sweeps back towards the
+    // breastplate. Lead away from the ribs while the elbow is flexed.
+    // Both position and velocity match the planned hand at contact.
+    if (!c.overhead) {
+      const lower = blend(clamp((1.488 - result.hand.y) / 0.332, 0, 1));
+      const lift = lower * sin(Math.PI * u) ** 2;
+      guide.x -= 0.088 * lift;
+      guide.z += 0.073 * lift;
+    }
     // A high, close deflection can move below the visor during
     // the windup. Lead with a bent elbow rather than reaching behind
     // the helmet for a position the guard may already have vacated.

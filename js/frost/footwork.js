@@ -19,6 +19,7 @@ const FrostFootwork = (() => {
       t: -Infinity,
       walk: 0,
       phase: 0,
+      duty: 0,
       bearing: 0,
       hip: 0,
       swivel: null,
@@ -485,6 +486,7 @@ const FrostFootwork = (() => {
     const direction = abs(side);
     const length = cap(0.762 + g.pace * 0.304, 0.914, 3.721) * (1 - direction * 0.211);
     const duty = min(0.603 - 0.185 * power, (0.818 - 0.467 * direction ** 0.746) / length);
+    g.duty = duty;
     if (moving && beginning)
       g.phase = cap(0.5 * duty + (0.063 * side - 0.089 * forward) / length, 0.009, 0.98 * duty);
     if (moving) g.phase = (g.phase + dist / length) % 1;

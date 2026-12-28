@@ -122,7 +122,7 @@ Art.footing = (() => {
       s = 0,
       c = 1;
 
-    function advance(u, t) {
+    function advance(u, t, angle = u.angle || 0) {
       for (const p of soles) {
         if (u.fall && state.t !== -Infinity)
           p.lastHip = time || !p.leg.thigh.position.equals(p.hip) ? p.leg.thigh.position.clone() : null;
@@ -141,8 +141,13 @@ Art.footing = (() => {
         dz = u.z - state.z,
         moving = state.active;
       FrostFootwork.advance(state, u, t, scale);
-      const angle = u.angle || 0,
-        arc = abs(wrap(angle - heading));
+      // In town the stride planner samples a future stair before the
+      // body has finished turning. Keep that planned footprint in world
+      // space and express it in the displayed frame just before the IK.
+      if (actor.userData.paving) angle = u.angle || 0;
+      // Use the unmodified gait to schedule contacts. Refit both soles
+      // around the displayed pelvis while it is catching up to the turn.
+      const arc = abs(wrap(angle - heading));
       s = sin(angle);
       c = cos(angle);
       // A teleport, a prepared pivot and the dedicated stagger reactions
@@ -162,7 +167,7 @@ Art.footing = (() => {
         yaw = angle;
         time = 0;
       } else if (!state.freeze) {
-        const snap = arc > max(0.171, dt * 9.43);
+        const snap = arc > max(0.171, dt * 9.43) || abs(wrap((u.angle || 0) - angle)) > 0.018;
         const start = !moving && state.active && (state.pace > 1.16 || scale > 1.34);
         // A dash carries both boots. Otherwise retain world anchors and
         // unweight the sole before the foot swings around its support.
@@ -203,7 +208,7 @@ Art.footing = (() => {
           !right.down &&
           !left.strike &&
           !right.strike &&
-          (switchLead || (!moving && state.pace > 4.35 && snap && wrap(yaw - angle) > 1.15));
+          (switchLead || (!moving && state.pace > 4.35 && snap && wrap(yaw - (u.angle || 0)) > 1.15));
         if (!moving) firstPush = switchLead;
         else if (!state.active || snap || time < 0.094) firstPush = false;
       }
@@ -286,10 +291,11 @@ Art.footing = (() => {
         }
       }
     }
-    function keep(f, p, foot) {
+    function keep(f, p, foot, sd, cd) {
       // Undo the toe roll and include any reach limit from the IK pass.
-      const x = f.x + foot.x - p.target.x,
-        z = f.z + foot.z - p.target.z;
+      const dx = foot.x - p.target.x, dz = foot.z - p.target.z;
+      const x = f.x + dx * cd - dz * sd,
+        z = f.z + dz * cd + dx * sd;
       p.plantX = state.x + scale * (c * x + s * z);
       p.plantZ = state.z + scale * (c * z - s * x);
       p.direction = heading + f.turn;
@@ -571,6 +577,16 @@ Art.footing = (() => {
         body.position.y = min(body.position.y, max(limit, maxRise + target.y - hip.y));
       }
       turn.reach(u);
+      const offset = actor.userData.paving ? (u.angle || 0) - actor.rotation.y : 0;
+      const sd = sin(offset), cd = cos(offset);
+      if (offset) {
+        for (const p of soles) {
+          const { x, z } = p.target;
+          p.target.x = cd * x + sd * z;
+          p.target.z = cd * z - sd * x;
+          p.turn += offset;
+        }
+      }
       if (actor.userData.paving) Art.stairs.stand(actor, body, soles, state);
       const field = !!upper && !actor.userData.paving;
       // Carry the officer's weight through the cut while the torso
@@ -608,8 +624,8 @@ Art.footing = (() => {
         // Retain the turn of the combat pose without dragging the
         // planted boot when the torso drives a heavy cut.
         const swivel = cap(l.thigh.rotation.y - f.d * 0.18, -0.35, 0.35);
-        bend(p, a, b, f.turn + f.d * 0.071 + swivel * 0.391);
-        turn.keep(f, p, b);
+        bend(p, a, b, p.turn + f.d * 0.071 + swivel * 0.391);
+        turn.keep(f, p, b, sd, cd);
         l.sliding = field;
         if (field && (loaded || bearing || u.cut || u.charging || u.wind || u.swing > 0))
           l.plateTravel = true;
