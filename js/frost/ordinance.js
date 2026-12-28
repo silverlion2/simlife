@@ -35,7 +35,8 @@ const FrostOrdinance = (() => {
     // Receipts are never edited by the simulator. Do not expose a
     // reference to the live receipt in public forecasts either.
     return { ...o, last: o.last && {
-      ...o.last, start: o.last.start.slice(), end: o.last.end.slice(),
+      ...o.last, ...(o.last.plates && { plates: o.last.plates.map((p) => ({ ...p })) }),
+      start: o.last.start.slice(), end: o.last.end.slice(),
       civil: o.last.civil.slice(), army: o.last.army.slice(), changes: o.last.changes.slice(),
     } };
   }
@@ -45,6 +46,33 @@ const FrostOrdinance = (() => {
     trained: 6, duty: 6, wage: 3, gross: cap, net: cap, sales: cap, favorBefore: 100, favor: 100,
   };
   const favor = (r) => bound(r.favorBefore + r.changes.reduce((n, q) => n + q, 0), 0, 100);
+  // Yesterday's house can have moved or been demolished. Reconcile with
+  // yesterday's allotment and taxes only, never the present street map.
+  function householdReceipts(r) {
+    if (r.plates === undefined) return true;
+    if (!Array.isArray(r.plates) || r.plates.length !== r.houses) return false;
+    const addresses = new Set();
+    let bread = 0, fish = 0, hungry = 0, dry = 0, cut = 0, tax = 0;
+    const base = [0.5, 1, 2][r.ration];
+    for (const p of r.plates) {
+      if (!p || Object.keys(p).length !== 8 || !int(p.site, 18) || addresses.has(p.site) ||
+          typeof p.dry !== "boolean" || typeof p.market !== "boolean" || !int(p.tax) ||
+          (p.need !== base && p.need !== 2 * base) ||
+          ![p.bread, p.fish, p.food].every((n) => typeof n === "number" && int(2 * n, 2 * p.need)) ||
+          p.food !== p.bread + p.fish || (!p.market && p.food) ||
+          (p.tax && (!p.food || (r.quay && (p.dry || p.food < p.need))))) return false;
+      addresses.add(p.site);
+      bread += 2 * p.bread;
+      fish += 2 * p.fish;
+      tax += p.tax;
+      hungry += Number(p.food < p.need);
+      cut += Number(!p.market);
+      dry += Number(p.dry);
+    }
+    const consumed = (n) => 2 * r.civil[n - 1] + Number(r.halfBefore === n) - Number(r.half === n);
+    return hungry === r.hungry && dry === r.thirsty && cut === r.cut && tax === r.gross &&
+      bread === consumed(1) && fish === consumed(2);
+  }
   function valid(s) {
     const c = s.civic, o = c.edict;
     if (o === null || o === undefined) return true;
@@ -69,7 +97,7 @@ const FrostOrdinance = (() => {
       r.stitched <= r.trained && r.brewed === r.grain && r.grain === 2 * r.jars &&
       int(r.settlersBefore, 144, -144) && Math.abs(r.settlersBefore - r.settlers) <= 1 &&
       Array.isArray(r.changes) && r.changes.length === causes.length &&
-      r.changes.every((v) => int(v, 12, -12)) && r.favor === favor(r);
+      r.changes.every((v) => int(v, 12, -12)) && r.favor === favor(r) && householdReceipts(r);
   }
   // Extra drawing shifts compete with the watch. Two workers on a
   // running workshop are protected. Immigrants may occupy those beds
@@ -99,6 +127,7 @@ const FrostOrdinance = (() => {
       ...policy(s), day: min(cap, c.day + 1),
       start: [c.goods[1], c.goods[6]], end: [0, 0], baked: 0,
       civil: [0, 0], halfBefore: o.half, half: 0, army: [0, 0],
+      plates: /** @type {{site:number,food:number,need:number,bread:number,fish:number,tax:number,dry:boolean,market:boolean}[]} */ ([]),
       houses: team.housing.length, hungry: 0, thirsty: 0, cut: 0, both: 0,
       brewed: 0, served: 0, brew: o.brew, grain: 0, jars: 0,
       hands: team.watch, stitched: 0, trained: o.trained, duty: 0, wage: 0,

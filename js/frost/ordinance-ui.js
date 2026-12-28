@@ -248,7 +248,7 @@ const FrostOrdinanceUI = (() => {
     </section>`;
   }
   function winter(g, desk, { btn }) {
-    const plan = FrostWardplan.edictYear(g, desk.draft);
+    const plan = FrostWardplan.edictYear(g, desk.draft, undefined, true);
     const back = btn("portEdictBack", "返回改令", "primary");
     if (!plan) return `<div class="edict-missing">本次推演已失效。${back}</div>`;
     const first = plan.current || plan.unsigned;
@@ -261,11 +261,12 @@ const FrostOrdinanceUI = (() => {
     const short = trial.findIndex((r, j) => r.duty < (j ? trial[j - 1].duty : start));
     const full = trial.findIndex((r) => r.watch && r.duty < r.watch);
     const stamp = plan.current ? "现令" : "未签";
+    if (desk.households && plan.roll.length) return FrostRationRoll.calendar(plan, desk, stamp, btn);
     const find = (n, clear, issue) => n < 0 ? `<span class="river">${clear}</span>`
       : btn("portEdictJump:" + n, `${issue} · 第 ${trial[n].day} 日 ›`, "edict-jump");
     return `<div class="edict-sheet edict-year"><section class="edict-annual">
       <div class="edict-year-top"><h3>过冬推演</h3>
-        <span class="edict-key"><i></i>试行 <i></i>${stamp}</span>${back}</div>
+        <span class="edict-key"><i></i>试行 <i></i>${stamp}</span>${plan.roll.length ? btn("portEdictRoll", "逐户粮历 ›", "rr-entry") : ""}${back}</div>
       <div class="edict-year-totals"><span>全年净税　${old} → <b>${proposed}</b>　${change(proposed - old)}</span>
         <span>未来 ${trial.length} 日 · 点日期查账</span></div>
       ${plots(plan, index)}
@@ -295,7 +296,11 @@ const FrostOrdinanceUI = (() => {
     if (ui.tab !== 7 || !g.town || !g.s.civic.open || !ui.edict) return false;
     const desk = ui.edict;
     if (desk.year) {
-      if (cmd === "portEdictBack") desk.year = false;
+      if (cmd === "portEdictBack") desk.households = desk.year = false;
+      if (["portEdictRoll","portEdictGraph","portEdictHouse","portEdictPage","portEdictIssue"].includes(cmd)) {
+        const plan = FrostWardplan.edictYear(g, desk.draft, undefined, true);
+        FrostRationRoll.turn(plan?.roll, desk, cmd, n, val);
+      }
       if ((cmd === "portEdictDay" || cmd === "portEdictJump") &&
         Number.isInteger(n) && n >= 0 && n < FrostCivic.quarter * 4)
         desk.day = n;

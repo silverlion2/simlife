@@ -3,13 +3,14 @@ const assert = require("node:assert/strict");
 const D = require("./pc-fixture");
 const { market } = require("./breadline-run"),
   { metropolis } = require("./metropolis"),
-  { build } = require("./sally-run");
+  { build, city } = require("./sally-run");
 const B = require("../../js/frost/borough"),
   C = require("../../js/frost/civic"),
   G = require("../../js/frost/grainbook"),
   O = require("../../js/frost/ordinance"),
   F = require("../../js/frost/model");
 const small = process.argv.includes("--small"),
+  roll = process.argv.includes("--roll"),
   trade = process.argv.includes("--trade");
 const width = small ? 960 : 1536,
   height = small ? 540 : 960;
@@ -30,10 +31,10 @@ function fill(g) {
   cargo();
 }
 async function scenario({ context, open, origin, key, act, shot, saved, ready, check }) {
-  const g = trade ? metropolis() : market(false),
+  const g = trade ? metropolis() : roll ? city() : market(false),
     s = g.s;
   if (trade) fill(g);
-  else build(g, G.site(s));
+  else if (!roll) build(g, G.site(s));
   s.time = Date.now();
   assert.deepEqual(F.load(JSON.stringify(s), s.time), s);
   const p = await open(context, "empty");
@@ -127,6 +128,39 @@ async function scenario({ context, open, origin, key, act, shot, saved, ready, c
     return;
   }
   await click("portTab:7");
+  if (roll) {
+    await click("portEdictSet:1,2");
+    await click("portEdictSet:6,1");
+    await click("portEdictYear");
+    await click("portEdictRoll");
+    const r = require("../../js/frost/wardplan").edictYear(
+      g,
+      { ...O.policy(s), ration: 2, quay: 1 },
+      20,
+      true
+    ).roll;
+    const cursor = () => p.locator(".rr-cell[aria-pressed=true]").getAttribute("data-act");
+    assert(r.length > 10);
+    await click("portEdictHouse:" + r[0].id + ",3");
+    await snap("first");
+    await tap("PageDown");
+    assert.equal(await cursor(), "portEdictHouse:" + r[5].id + ",3");
+    await tap("End");
+    await snap("second");
+    await click("portEdictPage:1");
+    assert.equal(await cursor(), "portEdictHouse:" + r[10].id + ",19");
+    await snap("third");
+    await tap("ArrowUp");
+    await tap("ArrowLeft");
+    assert.equal(await cursor(), "portEdictHouse:" + r[9].id + ",18");
+    await tap("PageUp");
+    await tap("Home");
+    assert.equal(await cursor(), "portEdictHouse:" + r[4].id + ",0");
+    await click("portEdictBack");
+    await poll();
+    console.log("PASS", r.length, "households, three pages, held draft and no live mutation");
+    return;
+  }
   await click("portEdictSet:1,0");
   await click("portEdictSet:6,1");
   await snap("charter");
@@ -135,6 +169,34 @@ async function scenario({ context, open, origin, key, act, shot, saved, ready, c
   await snap("winter");
   assert.match(await p.innerText(".edict-warnings"), /首次缺粮/);
   assert.match(await p.innerText(".edict-comparison"), /南堤缺餐/);
+  await click("portEdictRoll");
+  const cursor = () => p.locator(".rr-cell[aria-pressed=true]").getAttribute("data-act");
+  assert.equal(await cursor(), "portEdictHouse:24,0");
+  assert.match(await p.innerText(".rr-account"), /未配送/);
+  await tap("End");
+  await tap("ArrowDown");
+  await tap("ArrowLeft");
+  assert.equal(await cursor(), "portEdictHouse:41,18");
+  await tap("ArrowDown");
+  assert.equal(await cursor(), "portEdictHouse:-4,18");
+  await click("portManage:3");
+  await p.waitForSelector('[data-act="portSite:3"][aria-pressed="true"]');
+  await click("portTab:7");
+  assert.equal(await cursor(), "portEdictHouse:-4,18");
+  await click("portEdictHouse:24,5");
+  await snap("roll");
+  await click("portEdictIssue");
+  assert.equal(await cursor(), "portEdictHouse:24,6");
+  await click("edictDoor:24");
+  await p.waitForSelector("#southHud");
+  await poll();
+  await tap("F6");
+  await hide("#southHud");
+  await tap("o");
+  await click("portTab:7");
+  assert.equal(await cursor(), "portEdictHouse:24,6");
+  await tap("Home");
+  await click("portEdictGraph");
   await click("portEdictBack");
   await poll();
   await click("portEdictSign");
@@ -185,9 +247,11 @@ async function scenario({ context, open, origin, key, act, shot, saved, ready, c
   await poll();
   console.log("PASS winter alert → house → granary → reversible market → actual nightly receipt → reload");
 }
-D("supper-pc-" + width + (trade ? "-trade" : ""), scenario, { width, height, timeout: 85000 }).catch(
-  (e) => {
-    console.error(e);
-    process.exitCode = 1;
-  }
-);
+D("supper-pc-" + width + (trade ? "-trade" : roll ? "-roll" : ""), scenario, {
+  width,
+  height,
+  timeout: 85000,
+}).catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

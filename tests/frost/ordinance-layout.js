@@ -135,22 +135,24 @@ async function inspect({ context, open, check, shot }) {
     desks[3].edict.draft = { ...draft, tax: 2, watch: 6, ration: 0, joint: 1 };
     desks[5].edict.draft = { ...draft, watch: 2, joint: 1, quay: 1 };
     desks[6].edict.draft = { ...draft, ration: 0, watch: 2, joint: 1, quay: 1 };
-    window.ordinanceLayout = (i, k, winter = false) => {
+    window.ordinanceLayout = (i, k, winter = false,roll=false) => {
       FrostViewport.apply();
       const editor = desks[i].edict;
       editor.focus = k;
       editor.year = winter;
+      editor.households=roll;
       editor.actual = !winter && i === 2;
       editor.day = [0, 2, 5, 9, 13, 15, 18, 19][k + 1];
       panel(copies[i], desks[i]);
-      if (winter && !copies[i].s.civic.edict)
+      if (winter && !roll && !copies[i].s.civic.edict)
         verify(document.querySelectorAll(".edict-plot .prior").length === 1, "invented an unsigned morale forecast");
-      if(winter&&i===6)verify($(".edict-comparison").textContent.includes("南堤") && $(".edict-warnings").textContent.includes("缺粮"),"missing southern alert");
-      if (winter && i === 4)
+      if(winter&&!roll&&i===6)verify($(".edict-comparison").textContent.includes("南堤") && $(".edict-warnings").textContent.includes("缺粮"),"missing southern alert");
+      if(roll)verify($(".rr-book")&&$(".rr-cell[aria-pressed=true]"),"missing address book");
+      if (winter && !roll && i === 4)
         verify($(".edict-days button span").textContent === "+1", "late-year label clipped");
       const bounds = area.getBoundingClientRect();
       const errors = [];
-      const nodes = area.querySelectorAll("button,.edict-sheet>section,.edict-need,.edict-sign,.edict-day,.edict-favor,.edict-coins,.edict-brew,.edict-lever,.edict-causes>span,.edict-plot,.edict-days,.edict-year-totals,.edict-annual,.edict-warnings,.edict-comparison");
+      const nodes = area.querySelectorAll("button,.edict-sheet>section,.edict-need,.edict-sign,.edict-day,.edict-favor,.edict-coins,.edict-brew,.edict-lever,.edict-causes>span,.edict-plot,.edict-days,.edict-year-totals,.edict-annual,.edict-warnings,.edict-comparison,.rr-book,.rr-row,.rr-key,.rr-account td");
       for (const el of [area, ...nodes]) {
         const r = el.getBoundingClientRect();
         const extra = el.matches(".port-nav button.active") ? 7 : 2;
@@ -172,6 +174,7 @@ async function inspect({ context, open, check, shot }) {
       for (let i = 0; i < 7; i++) for (let j = -1; j < 7; j++) {
         errors.push(...window.ordinanceLayout(i, j));
         errors.push(...window.ordinanceLayout(i, j, true));
+        errors.push(...window.ordinanceLayout(i, j, true,true));
       }
       return errors;
     });
@@ -184,9 +187,11 @@ async function inspect({ context, open, check, shot }) {
       for (const id of [1, 3, 5, 6]) {
         await p.evaluate((index) => window.ordinanceLayout(index, 1, true), id);
         await shot(p, "winter-" + width + "-" + height + "-" + id);
+        await p.evaluate((index) => window.ordinanceLayout(index, 1, true,true), id);
+        await shot(p, "roll-" + width + "-" + height + "-" + id);
       }
     }
-    count += 112;
+    count += 168;
   }
   check();
   assert.deepEqual(errors, []);

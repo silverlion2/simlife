@@ -1,0 +1,178 @@
+/* Read across one address or down the same day. The four states
+   use shape as well as colour. Borders show the actual selection. */
+#content .port button:is(.rr-entry, .rr-visit) {
+  background: linear-gradient(#374039, #1b2729);
+  border-color: #7a9789;
+  color: #d5ffeb;
+}
+.rr-book {
+  height: calc(65px + var(--rows) * 45px);
+  display: grid;
+  grid-template-rows: auto repeat(var(--rows), minmax(0, 1fr));
+  gap: 5px;
+  background: #060c10a8;
+  border-block: 1px solid var(--line);
+  padding-block: 5px;
+}
+.rr-grid {
+  display: grid;
+  grid-template-columns: 78px repeat(20, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 3px;
+}
+.rr-heading,
+.rr-row > span {
+  color: #d5c6aa;
+  font-size: 13px;
+  text-align: center;
+}
+.rr-heading span,
+.rr-row > span {
+  display: grid;
+  place-content: center;
+}
+.rr-mark,
+.rr-date,
+.rr-current > span {
+  box-shadow: inset 0 0 0 1px #bc99576b;
+  color: #ffe095;
+}
+.rr-date,
+.rr-current > span {
+  background: #b78d4024;
+}
+.rr-pages,
+.rr-key,
+.rr-key > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rr-key {
+  font-size: 13px;
+  gap: 12px;
+}
+.rr-key > span {
+  gap: 4px;
+}
+.rr-pages > button:last-child {
+  margin-left: auto;
+}
+.rr-state-0 {
+  --grain: #92dacb;
+  --tray: #3e73665e;
+}
+.rr-state-1 {
+  --grain: #ffad76;
+  --tray: #97442163;
+}
+.rr-state-2 {
+  --grain: #a4c6ff;
+  --tray: #3165a158;
+}
+.rr-state-3 {
+  --grain: #ff9382;
+  --tray: #9d262853;
+}
+#content .port .rr-book button {
+  display: grid;
+  place-content: center;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  background: var(--tray);
+  color: var(--grain);
+  border: 1px solid transparent;
+  border-radius: 2px;
+}
+.rr-cell i,
+.rr-key i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border-radius: 100%;
+  color: var(--grain);
+  background: currentColor;
+}
+.rr-state-1 i {
+  border-radius: 0;
+  height: 3px;
+  width: 10px;
+}
+.rr-state-2 i {
+  border-radius: 0 100% 100%;
+  transform: rotate(45deg);
+}
+.rr-state-3 i {
+  background:
+    linear-gradient(45deg, transparent 41%, currentColor 41% 59%, transparent 59%),
+    linear-gradient(-45deg, transparent 41%, currentColor 41% 59%, transparent 59%);
+  width: 11px;
+  height: 11px;
+}
+#content .port .rr-book button.rr-cell:is(:focus-visible, :hover) {
+  border-color: #ffebbb;
+  filter: brightness(1.5);
+}
+#content .port .rr-book button[aria-pressed="true"] {
+  border-color: #ffdf97;
+  box-shadow:
+    inset 0 0 0 1px #eed18e,
+    0 0 7px #efc4695e;
+  background-image: linear-gradient(#efd58833, transparent);
+}
+.edict-sheet .rr-account th,
+.edict-sheet .rr-account td {
+  padding-block: 6px;
+}
+.edict-sheet .rr-account small {
+  min-height: 3em;
+}
+.rr-account .rr-balance {
+  display: block;
+  margin-top: 4px;
+}
+.rr-account tr > :first-child {
+  width: 30%;
+}
+@media (max-height: 790px) {
+  .rr-book {
+    height: calc(55px + var(--rows) * 37px);
+  }
+  .edict-sheet .rr-account th,
+  .edict-sheet .rr-account td {
+    padding-block: 4px;
+  }
+}
+@media (max-height: 700px) {
+  .rr-book {
+    height: calc(48px + var(--rows) * 27px);
+    gap: 2px;
+    padding-block: 3px;
+  }
+  .rr-grid {
+    gap: 2px;
+  }
+  .edict-sheet .rr-account th,
+  .edict-sheet .rr-account td {
+    padding-block: 3px;
+  }
+  .rr-balance {
+    font-size: 12px;
+  }
+}
+@media (max-width: 1050px) {
+  .rr-key {
+    gap: 6px;
+  }
+  .rr-grid {
+    grid-template-columns: 70px repeat(20, minmax(0, 1fr));
+    column-gap: 2px;
+  }
+  .rr-heading,
+  .rr-row > span,
+  .rr-key {
+    font-size: 12px;
+  }
+}

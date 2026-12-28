@@ -4840,6 +4840,16 @@
         if (e.defaultPrevented) return;
       }
       if (e.defaultPrevented && e.target?.id === "mannequin") return;
+      if (screen === "civic" && guild.tab === 7 && !e.ctrlKey && !e.altKey && !e.metaKey &&
+          !e.isComposing && !e.target?.closest?.("input,textarea,select,[contenteditable]")) {
+        const move = FrostRationRoll.navigate(guild.edict, e.code);
+        if (move) {
+          e.preventDefault();
+          act(move);
+          el.content.querySelector(".rr-cell[aria-pressed=true]")?.focus({preventScroll:true});
+          return;
+        }
+      }
       if (screen === "bag" && e.code === "KeyC" && view?.inspection?.fitDraft &&
           !e.altKey && !e.metaKey && !e.ctrlKey && !e.isComposing &&
           !e.target?.closest?.("input,textarea,select,[contenteditable]")) {

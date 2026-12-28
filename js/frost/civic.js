@@ -529,7 +529,7 @@ const FrostCivic = (() => {
       const emergency = watch.running(s) && watch.closed(home);
       if (emergency) missing.push(watch.services[watch.crisis(home)].alarm + "停税");
       const tax = edict.assess(c,
-        food && !emergency
+        (receipt?.quay ? basic : food > 0) && !emergency
           ? (home.level + tier * 2) * [2, 4, 7][c.tax] + (tier ? neighbors.benefit(s, 4) : 0)
           : 0);
       out.tax += tax;
@@ -540,6 +540,7 @@ const FrostCivic = (() => {
       const floor = basic ? (tier >= 2 && source?.main && !missing.includes(goods[3]) ? 8 : 4) : 0;
       const delta = satisfied ? gain : Math.max(floor - standing, basic ? -1 : -2);
       home.standing = clip(standing + delta, 0, 15);
+      if (receipt) receipt.plates.push({ site, food, need, bread, fish, tax, dry: !water[site], market: !!source });
       if (details) ledgers.push({ site, food, need, bread, fish, extra, tax, delta: home.standing - standing, missing });
     }
     const joint = !!(receipt?.joint && sectors?.fort?.live);

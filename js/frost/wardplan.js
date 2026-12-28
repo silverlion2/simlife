@@ -7,6 +7,7 @@ const FrostWardplan = (() => {
   const F = typeof module !== "undefined" ? require("./model") : Frost;
   const C = typeof module !== "undefined" ? require("./civic") : FrostCivic;
   const T = typeof module !== "undefined" ? require("./tideworks") : FrostTideworks;
+  const R = typeof module !== "undefined" ? require("./ration-roll") : FrostRationRoll;
   const maximum = 48;
   const types = Object.freeze([2, 8, 9, 10, 11, 12, 13, 14]);
   const books = new WeakMap(),
@@ -262,7 +263,8 @@ const FrostWardplan = (() => {
     };
   }
 
-  function simulate(s, base, trial, days) {
+  /** @param {ReturnType<typeof R.snapshot>[] | null} [meals] */
+  function simulate(s, base, trial, days, meals = null) {
     const { next: copy, roads, arrive } = C.sequence(base);
     const c = copy.civic;
     const legs = schedule(s, trial);
@@ -309,6 +311,7 @@ const FrostWardplan = (() => {
         if (!leg.remaining) legs.shift();
       }
       if (!ledger) throw Error("Missing civic ledger");
+      if (meals) meals.push(R.snapshot(ledger));
       const homes = houses.map((h) => {
         const { id, site } = h;
         const entry = ledger.ledgers.find((p) => p.site === site);
@@ -396,7 +399,7 @@ const FrostWardplan = (() => {
   // The very same sequence powers the city plan and the winter ledger.
   // Only the copy wears the proposed policy. No quote on either side of
   // the chart can authorize a purchase, a watch assignment or a signature.
-  function edictYear(g, draft, days = 4 * C.quarter) {
+  function edictYear(g, draft, days = 4 * C.quarter, households = false) {
     const O = typeof module !== "undefined" ? require("./ordinance") : FrostOrdinance;
     if (!g.town || g.result || !g.s.civic.open || !O.legal(draft) ||
         !Number.isInteger(days) || days < 1 || days > 4 * C.quarter) return null;
@@ -404,8 +407,8 @@ const FrostWardplan = (() => {
     const key = JSON.stringify([calendar(s), days]);
     const live = seasons.get(g);
     const current = !!c.edict;
-    const projectDays = (base) => {
-      const { history } = simulate(s, base, -1, days);
+    const projectDays = (base, meals) => {
+      const { history } = simulate(s, base, -1, days, meals);
       return history.map(({ day, season, profit, goods, decree, out, south }) => {
         const fields = decree || {
           day, net: out.tax, sales: out.sales, bread: goods[1], fish: goods[6],
@@ -414,17 +417,21 @@ const FrostWardplan = (() => {
         return { ...fields, season, profit, ...(south?.supper && { supper: { ...south.supper } }) };
       });
     };
-    const chart = live?.key === key ? live : { key, old: projectDays(s) };
+    const prior = [];
+    const chart = live?.key === key ? live : { key, old: projectDays(s, prior), prior };
     const stamp = JSON.stringify([draft.tax, draft.ration, draft.menu, draft.tap, draft.watch, draft.joint ?? 0, draft.quay ?? 0]);
     if (chart.stamp !== stamp) {
       const copy = { ...s, civic: { ...c, edict: O.clone(c.edict) } };
       O.sign(copy.civic, draft);
-      chart.trial = projectDays(copy);
+      const plates = [];
+      chart.trial = projectDays(copy, plates);
+      chart.roll = R.compare(chart.prior, plates);
       chart.stamp = stamp;
     }
     seasons.set(g, chart);
     return structuredClone({
       current: current ? chart.old : null, trial: chart.trial, unsigned: current ? null : chart.old,
+      ...(households && { roll: chart.roll }),
     });
   }
   return { maximum, types, start, branch, live: (g, d) => !!read(g, d), step, edit, quote, commit, compare, edictYear };
