@@ -57,7 +57,7 @@
   }
 }
 
-#window.wide:is([data-page="prism"], [data-page="prismField"]):not(.inspecting) {
+#window.wide:is([data-page="prism"], [data-page="prismField"], [data-page="abbey"], [data-page="abbeyField"]):not(.inspecting) {
   --prism-size: clamp(13px, min(1.68cqh, 1.29cqw), 17px);
   --prism-gap: clamp(7px, min(1.36cqh, 1cqw), 15px);
   width: min(94vw, 1240px);
@@ -73,7 +73,7 @@
     radial-gradient(ellipse at top left, #32626d38, transparent 47%),
     linear-gradient(160deg, #1a2631, #060e17);
 }
-#window.wide:is([data-page="prism"], [data-page="prismField"]):not(.inspecting) header {
+#window.wide:is([data-page="prism"], [data-page="prismField"], [data-page="abbey"], [data-page="abbeyField"]):not(.inspecting) header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -81,7 +81,7 @@
   grid-row: 1;
   border-bottom: 1px solid #b5976491;
 }
-#window.wide:is([data-page="prism"], [data-page="prismField"]) #title {
+#window.wide:is([data-page="prism"], [data-page="prismField"], [data-page="abbey"], [data-page="abbeyField"]) #title {
   font: 700 1.64em/1.32 var(--serif);
   gap: 0.47em;
   letter-spacing: 0.1em;
@@ -89,13 +89,13 @@
 #window.wide[data-page="prismField"] #title {
   font-size: 1.48em;
 }
-#window.wide:is([data-page="prism"], [data-page="prismField"]) #title:before {
+#window.wide:is([data-page="prism"], [data-page="prismField"], [data-page="abbey"], [data-page="abbeyField"]) #title:before {
   width: 2em;
 }
-#window.wide:is([data-page="prism"], [data-page="prismField"]) #title:after {
+#window.wide:is([data-page="prism"], [data-page="prismField"], [data-page="abbey"], [data-page="abbeyField"]) #title:after {
   width: 2em;
 }
-#window.wide:is([data-page="prism"], [data-page="prismField"]) #close {
+#window.wide:is([data-page="prism"], [data-page="prismField"], [data-page="abbey"], [data-page="abbeyField"]) #close {
   top: auto;
   right: auto;
   position: relative;
@@ -103,7 +103,7 @@
   font-size: 25px;
   line-height: 1.25;
 }
-#window.wide:is([data-page="prism"], [data-page="prismField"]):not(.inspecting) #wallet {
+#window.wide:is([data-page="prism"], [data-page="prismField"], [data-page="abbey"], [data-page="abbeyField"]):not(.inspecting) #wallet {
   grid-row: 1;
   grid-column: 2;
   padding: 0;
@@ -115,7 +115,7 @@
   font-size: 1em;
   z-index: 1;
 }
-#window.wide:is([data-page="prism"], [data-page="prismField"]):not(.inspecting) #content {
+#window.wide:is([data-page="prism"], [data-page="prismField"], [data-page="abbey"], [data-page="abbeyField"]):not(.inspecting) #content {
   grid-area: 2 / 1 / 3 / -1;
   align-self: stretch;
   padding: 0;

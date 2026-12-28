@@ -611,7 +611,7 @@ const Frost = (() => {
     /** @type {null|{mode:number,started:number,slow:boolean,sequence?:ReturnType<typeof sequence.session>,shooting?:ReturnType<typeof fencing.archery.create>,sluice?:any,relay?:ReturnType<typeof fencing.relay.state>,profile?:boolean,dummy?:number,displacement?:{x:number,z:number,initial:number,distance:number,speed:number,angle:number,at:number},finished?:number,downs:number,resets:number}} */
     practice = null;
     /** @type {Array<Position & {gear:Gear}>} */ drops;
-    /** @type {Position & {angle:number,hp:number,mp:number,pots:number,cd:number[],swing:number,walk:number,inv:number,dash:number,combo:number,ward:number,cast:number,padding:ReturnType<typeof arsenal.lining.state>|null}} */ h;
+    /** @type {Position & {angle:number,hp:number,mp:number,pots:number,cd:number[],swing:number,walk:number,inv:number,dash:number,combo:number,ward:number,cast:number,rivet?:{side:number,at:number}|null,padding:ReturnType<typeof arsenal.lining.state>|null}} */ h;
     /** @type {Position & {delay:number} | null} */ ember;
     nextThorn = 0;
     canShatter = false;
@@ -2291,7 +2291,8 @@ const Frost = (() => {
       }
       // Pad travel is paid on the steel contact. Only the remainder can
       // consume a companion shield, an ancestral shell or a spell ward.
-      const n = arsenal.lining.engage(this, origin, source, manual, guarded, load);
+      const side = arsenal.saddlery.engage(this, origin, source, manual, guarded, load);
+      const n = arsenal.lining.engage(this, origin, source, manual, guarded, side);
       const shell = partners.absorb(this, n, origin);
       const soul = heritage.absorb(this, n - shell);
       const frost = Math.min(n - shell - soul, this.art.barrier);
@@ -2601,6 +2602,7 @@ const Frost = (() => {
       h.cd = h.cd.map((x) => Math.max(0, x - dt));
       impact.decay(h, dt);
       if (h.padding) arsenal.lining.tick(h, dt);
+      if (h.rivet && this.time - h.rivet.at > 0.32) h.rivet = null;
       h.inv -= dt;
       this.evading = Math.max(0, this.evading - dt);
       h.swing -= dt;

@@ -110,11 +110,7 @@ Art.keelmark = (() => {
     position.needsUpdate = passage.needsUpdate = true;
     return dist;
   }
-  function current(a) {
-    if (!a) return null;
-    if (a.rebound) return a.rebound;
-    return a.legs.find((leg) => !leg.touched && leg.end > a.t && (!a.stop || a.stop.t >= leg.t));
-  }
+  const current = FrostAbbey.current;
   function create(root) {
     const uniforms = {
       tint: { value: new T.Color() }, clock: { value: 0 }, span: { value: 0 },

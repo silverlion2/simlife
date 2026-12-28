@@ -1142,7 +1142,8 @@ const FrostView = (() => {
       const deep = foe?.deep,
         resident = foe?.hollow;
       const folio = foe?.folio;
-      const subject = folio ? Art.tactics.create(folio) : mechanism ? FrostFX.gadgets.study(mechanism) : foe?.whale
+      const subject = foe?.abbey != null ? Art.penitent.create(foe.abbey, true) :
+        folio ? Art.tactics.create(folio) : mechanism ? FrostFX.gadgets.study(mechanism) : foe?.whale
         ? Art.skywhale.study()
         : blueprint?.arrowBench
           ? Art.arrowBench(blueprint.arrowBench)
@@ -1420,7 +1421,7 @@ const FrostView = (() => {
       let zoom = 1,
         offset = 0,
         dragging = null;
-      const maxZoom = figure || pier || foe?.whale || folio ? 5 : 2.5;
+      const maxZoom = figure || pier || foe?.whale || foe?.abbey != null || folio ? 5 : 2.5;
       if ((rack || face) && Number.isFinite(crop?.zoom) && Number.isFinite(crop.offset)) {
         zoom = Frost.clamp(crop.zoom, 1, maxZoom);
         offset = crop.offset;
@@ -2492,9 +2493,9 @@ const FrostView = (() => {
           z: h.z,
           t: 0,
           crit: false,
-          side: 54,
+          side: p.rivet ? p.rivet * 54 : 54,
           echo: true,
-          s: FrostLining.zones[p.zone] + " 缓冲 " + p.saved,
+          s: (p.rivet ? "侧鳞偏斜 " : FrostLining.zones[p.zone] + " 缓冲 ") + p.saved,
           c: "#a7e6d9",
         });
       }

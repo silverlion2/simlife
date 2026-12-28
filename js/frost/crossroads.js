@@ -260,6 +260,7 @@ const FrostCrossroads = (() => {
         </div>${areas}
       </div>
       <div class="cross-more"><div class="cross-head"><h2>北境诸途</h2>
+        <button class="cross-abbey" data-act="abbey" data-hint="断链修院 · 引锤砸断绞盘，指定战利品部位与孔数。${s.wins[0]?"":"通关第一座秘境后可出战。"}">断链修院 <kbd>J</kbd></button>
         <button class="cross-pilot" data-act="pilot" data-hint="掌舵出海 · 营救、追逐、护航与登舰作战。首航由霜港借船。">${s.pilot.moored ? "继续登舰" : "掌舵出海"} <kbd>${hot(8)}</kbd></button>
         <span>旅程 ${under(Book.progress(s))} / 16</span>
       </div>${paths}</div>
@@ -287,6 +288,7 @@ const FrostCrossroads = (() => {
   // Keep navigation spatial as the layout changes and skip unavailable ranks.
   function key(e, box, act) {
     const action = {
+      KeyJ: "abbey",
       KeyM: "close",
       KeyT: "close",
       KeyN: "atlas",

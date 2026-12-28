@@ -1,0 +1,243 @@
+/* The abbey register opens over a live study of the keeper. The parchment
+   carries only replaceable terms. A stamped brass board stays with the town. */
+#window, #transition {
+  --chain-art: radial-gradient(ellipse at 48% 28%, #506270, #10111a 67%);
+}
+#content .cross-more .cross-abbey,
+#content .cross-more .cross-pilot {
+  padding: 0 clamp(6px,1cqw,15px);
+  gap: .46em;
+  min-height: clamp(26px,4.14vh,36px);
+  color:#fbe2ac;
+}
+#content .cross-more .cross-abbey {
+  border-color:#cf9159;
+  background:linear-gradient(125deg,#55251edb,#241613b3),var(--chain-art) center/cover;
+}
+#content .cross-more .cross-abbey kbd {
+  color:#fbc48d;
+  font:600 .92em/1.1 var(--sans);
+}
+#content .cross-more .cross-head {
+  white-space:nowrap;
+  gap:clamp(4px,.61vw,11px);
+}
+#content .cross-more .cross-pilot { background:linear-gradient(105deg,#16343d,#101c25); }
+#content .cross-more .cross-abbey:hover {border-color:#ffdc83;filter:brightness(1.25)}
+#content .cross-more .cross-pilot:hover {border-color:#a9dccf;filter:brightness(1.25)}
+#window.wide:is([data-page="abbey"],[data-page="abbeyField"]):not(.inspecting) {
+  background:
+    radial-gradient(ellipse at top left,#73462538,transparent 60%),
+    linear-gradient(161deg,#201c20,#0e1116 75%);
+}
+#window.wide[data-page="abbeyField"] #title {
+  font-size:1.44em;
+  letter-spacing:.074em;
+}
+.chain-desk {
+  --wash:#c77a55;
+  --ink:#ffcb84;
+  --line:#b5986070;
+  --space:var(--prism-gap);
+}
+.chain-desk[data-rank="2"] {--wash:#b74430}
+.chain-desk[data-rank="3"] {--wash:#8772bf}
+#window:not(.inspecting) #content .chain-desk {
+  display:grid;
+  grid-template-columns:minmax(0, .84fr) minmax(0,1.16fr);
+  grid-template-rows:minmax(0,1fr);
+  gap:calc(1.74 * var(--space));
+  height:100%;
+  align-items:stretch;
+}
+#window:not(.inspecting) #content .chain-desk .showpiece {
+  position:relative;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr) auto;
+  isolation:isolate;
+  align-self:stretch;
+  padding:1.32em 1.47em;
+  background:
+    radial-gradient(ellipse at 55% 31%,color-mix(in srgb,var(--wash) 22%,transparent),transparent 63%),
+    linear-gradient(180deg,#0b080af5,#09132173 30%,#0a0b119e 67%,#07080dfa 87%),
+    var(--chain-art) center / auto 105%;
+}
+.chain-desk .chain-caption {
+  display:flex;
+  align-items:baseline;
+  gap:1.1em;
+  line-height:1.36;
+  color:#d7cfbf;
+  white-space:nowrap;
+}
+.chain-desk .chain-caption strong {
+  font:700 1.44em/1.3 var(--serif);
+  letter-spacing:.12em;
+  color:#f7d198;
+}
+.chain-desk .showpiece .chain-caption {
+  pointer-events:none;
+  color:#dfd6c7;
+  text-shadow:0 2px 4px #0a0a0a;
+}
+.chain-desk .showpiece .chain-caption strong {color:#ffcf88;font-size:1.59em}
+.chain-story {
+  line-height:1.8;
+  color:#e0d3b7;
+  border-top:1px solid var(--line);
+  padding-top:.74em;
+  text-align:justify;
+  font-family:var(--serif);
+  letter-spacing:.052em;
+}
+#window:not(.inspecting) .chain-desk #chainModel {
+  width:100%;height:100%;min-width:0;min-height:0;
+  display:block;cursor:grab;
+  object-fit:contain;
+}
+#window .chain-desk #chainModel:active {cursor:grabbing}
+#window:not(.inspecting) .chain-desk .studio-tools,
+#window.inspecting .chain-desk .showpiece :is(.chain-caption,.chain-story) {
+  display:none;
+}
+#window.inspecting .chain-desk .studio-tools {display:flex}
+.chain-codex {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:1.22fr auto auto .61fr 1.63fr auto auto .72fr;
+  gap:var(--space);
+  padding:.14em 0;
+  align-content:stretch;
+}
+.chain-ranks,.chain-orders,.chain-accept,.chain-boards,.chain-pins {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:.72em;
+}
+.chain-boards {grid-template-columns:repeat(4,minmax(0,1fr))}
+.chain-accept {grid-template-columns:minmax(0, .76fr) minmax(0,1.24fr);margin-top:.09em}
+#window #content .chain-desk button:is(.chain-tier,.chain-order),
+#window #content .chain-desk :is(.chain-boards,.chain-pins) button {
+  min-width:0;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  padding:.42em .2em;
+  gap:.47em;
+  font:600 1em/1.33 var(--sans);
+  letter-spacing:.05em;
+  background:linear-gradient(153deg, #2a2623, #18181c);
+  color:#eadcc3;
+  border:1px solid var(--line);
+  box-shadow:inset 0 0 0 2px #100e10b5, 0 2px 5px #05070a9c;
+}
+#window #content .chain-desk :is(.chain-boards,.chain-pins,.chain-orders,.chain-ranks) button:is(:hover:enabled,[aria-pressed="true"]) {
+  border-color:var(--ink);
+  background:
+    radial-gradient(ellipse at 0% 0%,color-mix(in srgb,var(--ink) 14%,transparent),transparent 75%),
+    linear-gradient(#413128,#1b1615);
+  color:#fff0cc;
+}
+#window #content .chain-desk button:is(.chain-tier,.chain-order),#window #content .chain-desk .chain-pins button {
+  flex-direction:column;
+}
+#window #content .chain-desk .chain-tier {gap:.2em}
+.chain-tier span {font:700 1.23em/1.36 var(--serif);letter-spacing:.12em;}
+.chain-tier span b {color:#e5ae67;margin-right:.36em}
+#window #content .chain-desk button small {
+  font:400 max(12px,.92em)/1.4 var(--sans);
+  letter-spacing:0;
+  color:#d1bfa6;
+}
+.chain-tier small {font-variant-numeric:tabular-nums}
+.chain-marks {display:inline-flex;align-items:center;gap:.8em;height:1.24em;vertical-align:middle}
+.chain-marks i {
+  display:inline-block;
+  width:.61em;height:.61em;
+  border:1px solid var(--ink);
+  transform:rotate(45deg);
+  opacity:.63;
+}
+.chain-marks i[data-on="true"] {opacity:1;background:var(--ink);box-shadow:0 0 .47em var(--ink)}
+.chain-perfect {font:600 .9em/1.35 var(--serif);color:#ffe2a3;letter-spacing:.12em}
+.chain-rule,.chain-bill,.chain-count,.chain-heading {
+  line-height:1.55;
+  color:#dbd3c7;
+  border-block:1px solid var(--line);
+  padding:.76em .86em;
+  background:linear-gradient(100deg,#ae844d1a,transparent);
+}
+.chain-rule,.chain-heading {display:flex;align-items:center;gap:1.12em}
+.chain-rule b,.chain-count b,.chain-help b,.chain-heading b {color:#f3c986}
+.chain-rule small {font-size:1em;color:#a0e7d6;margin-left:auto}
+#window #content .chain-desk .chain-boards button {font-size:1.12em;font-family:var(--serif)}
+#window #content .chain-desk .chain-boards button small {font-size:max(12px,.79em)}
+.chain-orders .arm-icon,.chain-pins .arm-icon {
+  width:clamp(40px,min(7.8cqh,5.7cqw),78px);
+  height:auto;
+  aspect-ratio:1;
+  box-shadow:0 0 0 1px var(--ink),0 0 0 4px #0a0e1280;
+}
+.chain-orders strong {font:700 1.152em/1.26 var(--serif);letter-spacing:.11em;margin-top:.2em}
+.chain-order span,.chain-pins b {color:var(--ink)}
+.chain-bill {background:#06070a66;border-color:#82705375;text-align:center}
+.chain-bill .debtor,.chain-full {color:#ffaf86}
+.chain-count {border:0;padding:.21em .28em;color:#d4c4a9;background:none}
+.chain-count b {margin-right:1em}
+#window #content .chain-desk .chain-accept button {
+  min-width:0;
+  font-size:1.11em;
+  padding:.53em;
+  line-height:1.36;
+  letter-spacing:.116em;
+}
+.chain-chart {
+  display:grid;
+  align-content:center;
+  grid-template-rows:minmax(0,1fr) auto;
+  align-items:center;
+  justify-items:center;
+  background:
+    radial-gradient(ellipse at 49% 45%,#0d141d94 35%,#0c111be6 64%,#0d0e12fe 96%),
+    var(--chain-art) center / auto 108%;
+  border:1px solid var(--line);
+  padding:1em .69em;
+  gap:.72em;
+  color:#ffaf83;
+}
+#chainChart {width:100%;height:100%;object-fit:contain;min-height:0;min-width:0}
+.chain-chart b {color:#ffda81}
+.chain-chart i {font-style:normal;color:#96ecce}
+.chain-tactics {
+  display:grid;
+  grid-template-rows:auto auto auto minmax(0,1fr) auto;
+  grid-template-columns:minmax(0,1fr);
+  gap:calc(var(--space) * 1.3);
+}
+.chain-heading {justify-content:space-between}
+.chain-heading b {font:700 1.29em/1.42 var(--serif)}
+.chain-help {display:grid;gap:.76em;line-height:1.74;color:#e1d7c6}
+.chain-help b {margin-right:1em}
+.chain-help kbd {color:#a8eddc;font:600 1.06em/1.5 var(--sans)}
+.chain-pins span {font-size:.94em;color:#ede3cc}
+.chain-pins button:disabled {opacity:.6}
+#window #content .chain-end p {line-height:1.7}
+#hud #lightOrder[data-chain] {color:#fbd595;min-width:224px}
+#hud #lightOrder[data-chain="danger"] {color:#ffaf87}
+#hud #lightOrder[data-chain="open"] {color:#95f0ce}
+@media (max-width:1160px),(max-height:702px) {
+  #content .cross-more .cross-head h2 {font-size:16px;gap:6px;letter-spacing:.04em}
+  #content .cross-more .cross-head>button {padding:0 6px;gap:.35em}
+  #content .cross-more .cross-head>span {letter-spacing:0}
+  #hud #lightOrder[data-chain] {min-width:190px}
+  .chain-desk {--space:clamp(6px,1.26cqh,10px)}
+  #window:not(.inspecting) #content .chain-desk .showpiece {padding:1.13em}
+  .chain-story {padding-top:.56em;line-height:1.58}
+  .chain-rule,.chain-bill,.chain-heading {padding:.52em .7em}
+  .chain-help {line-height:1.58;gap:.57em}
+  .chain-tactics {gap:var(--space)}
+  .chain-orders .arm-icon,.chain-pins .arm-icon {width:clamp(36px,7.68cqh,50px)}
+  #window #content .chain-desk :is(.chain-order,.chain-pins button) {gap:.26em}
+  .chain-count {padding:0}
+}

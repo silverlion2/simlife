@@ -193,6 +193,11 @@ const FrostAbbey = (() => {
     e.opening = p ? 1.994 : e.turned ? 1.487 : reason === "stun" ? 0.443 : a.kind === 2 ? 0.765 : 0.466;
     e.cool = e.opening + (p ? 0.311 : 0.593) / r.q.rate;
   }
+  function current(a) {
+    if (!a) return null;
+    if (a.rebound) return a.rebound;
+    return a.legs.find((leg) => !leg.touched && leg.end > a.t && (!a.stop || a.stop.t >= leg.t));
+  }
   function tip(a, t = a.t) {
     if (a.rebound && t >= a.rebound.t) return F.pos(a.rebound, t);
     let prev = a.legs[0];
@@ -385,7 +390,7 @@ const FrostAbbey = (() => {
       gear.imprint.dye = r.posts[r.order[0]].dye;
     }
   }
-  return { title, boss, tiers, boards, sites, initial, can, owns, valid, price, forge, begin, cue, bits,
+  return { title, boss, tiers, boards, sites, initial, can, owns, valid, price, forge, begin, cue, current, bits,
     free, move, steer, destination, tip, ai, down, settle, slot, core, award };
 
 })();

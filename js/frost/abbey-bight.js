@@ -114,16 +114,27 @@ Art.abbeyBight = (() => {
         uniform sampler2D salt;
         uniform float clock;
         uniform vec3 mist, crest;
+        // In the rounded arcade a planar projection turns vertical
+        // spray into hard diagonal stripes. Crossfade smooth noise in
+        // world XZ layers instead. Nearby openings share the same swell.
+        float veil(vec3 v){
+          vec3 p=floor(v);
+          vec3 q=fract(v);
+          q=q*q*(3.-2.*q);
+          vec2 uv=p.xz+q.xz+vec2(71.,109.)*p.y;
+          vec2 a=texture2D(salt,(uv+.5)/256.).rg;
+          vec2 b=texture2D(salt,(uv+vec2(71.5,109.5))/256.).rg;
+          return mix(a.r,b.r,q.y);
+        }
         void main(){
-          vec2 p=rock.xz*.0036+vec2(clock*.0008,-clock*.0005);
-          vec2 q=vec2(rock.y*.003,-rock.y*.004)+vec2(0.,clock*.00048);
-          float m=texture2D(salt,p+q).r;
-          float n=texture2D(salt,p*2.31+q*2.44+vec2(.069,m*.01)).g;
-          float a=texture2D(salt,p*4.96+q*5.41+vec2(n,m)*.012).r;
-          float base=rock.y*.936+1.052;
-          float fog=smoothstep(.304,.747,.51*m+.337*n+.153*a);
-          float air=(1.-smoothstep(.817,5.01,abs(base)))*(.083+.517*fog);
-          gl_FragColor=vec4(mix(mist,crest,.7*fog),air);
+          vec3 p=rock*vec3(.413,.697,.427)+vec3(clock*.179,-clock*.069,-clock*.133);
+          float m=veil(p);
+          float n=veil(p.zxy*2.38+vec3(1.46*m,31.5,clock*.043));
+          float a=veil(p.yzx*5.32+vec3(1.38*m,81.,1.26*n));
+          float base=rock.y+1.26+.744*m;
+          float fog=smoothstep(.261,.784,.535*m+.332*n+.133*a);
+          float air=(1.-smoothstep(.231,4.16,abs(base)))*(.057+.403*fog);
+          gl_FragColor=vec4(mix(mist,crest,.68*fog),air);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,

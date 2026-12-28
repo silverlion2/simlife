@@ -8,6 +8,7 @@ const FrostCivic = (() => {
   const neighbors = typeof module !== "undefined" ? require("./neighbors") : FrostNeighbors;
   const watch = typeof module !== "undefined" ? require("./watch") : FrostWatch;
   const wheel = typeof module !== "undefined" ? require("./tidewheel") : FrostTidewheel;
+  const saddlery = typeof module !== "undefined" ? require("./saddlery") : FrostSaddlery;
   const edict = typeof module !== "undefined" ? require("./ordinance") : FrostOrdinance;
   const granary = { x: -4.2, z: -2.5 };
   const MAX = 999999999;
@@ -215,6 +216,7 @@ const FrostCivic = (() => {
       typeof c.open !== "boolean" ||
       !wheel.valid(s) ||
       !edict.valid(s) ||
+      !saddlery.valid(s) ||
       !watch.valid(s, plots) ||
       !borough.valid(c.south, s.buildings[0].level, c.open) ||
       !convoy.valid(c, s.buildings[0].level) ||

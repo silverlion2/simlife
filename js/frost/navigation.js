@@ -261,6 +261,7 @@ const FrostMap = (() => {
     c.restore();
   }
   return function draw(canvas, game) {
+    if (game.abbey) return FrostAbbeyUI.mini(canvas,game);
     if (game.prism) return FrostPrismUI.mini(canvas,game);
     if (game.boarding) return FrostGangway.mini(canvas,game);
     if (game.vigil) return FrostNightmap.mini(canvas,game);

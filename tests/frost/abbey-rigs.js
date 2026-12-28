@@ -97,7 +97,9 @@ async function inspect({ stages, quick }) {
 desktop("abbey-rigs", async ({ context, open, check }) => {
   await context.route("**/play.js", (r) => r.fulfill({ body: "", contentType: "text/javascript" }));
   const page = await open();
-  console.log(await page.evaluate(inspect, { stages: journey(), quick: process.argv.includes("--quick") }));
+  const quick = process.argv.includes("--quick");
+  console.log(await page.evaluate(inspect, { stages: journey(), quick }));
+  if (!quick) console.log(await page.evaluate(require("./abbey-sounds")));
   check();
 }, { rig: true, timeout: 240000 }).catch((e) => {
   console.error(e.stack);
