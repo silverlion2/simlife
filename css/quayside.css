@@ -907,9 +907,11 @@
     padding: 3px 5px;
   }
   .sq-books,
-  .sq-ticket,
-  .sq-report {
+  .sq-ticket {
     gap: 6px;
+  }
+  .sq-report {
+    gap: 4px;
   }
   .sq-ticket h3:not(:first-child) {
     padding-top: 5px;

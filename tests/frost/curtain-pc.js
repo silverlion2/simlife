@@ -93,6 +93,8 @@ async function run({ context, origin, key, open, ready, saved, check, shot, act 
   };
   const slip = async (name, joint) => {
     await scene(name);
+    assert(await p.locator(".sq-cardbox main").evaluate((e) => e.scrollHeight <= e.clientHeight + 1),
+      "opening settlement must show the save warning and all totals without scrolling");
     const ticket = await p.innerText(".sq-ticket");
     assert.match(ticket, /老城有 1 户/);
     assert.match(ticket, /常工 7/);
