@@ -22,7 +22,7 @@
 
 [![信隼把惊雷旗移到另一侧](docs/screenshots/wings-inline.webp)](https://raw.githubusercontent.com/silverlion2/simlife/685e6a2d037e9aee2956b1cbea5a5f1537d7010a/docs/screenshots/wings-inline.webp)
 
-[十个实机镜头与打法](docs/hunt-pc.md)　·　[巨鳐浪墙](docs/screenshots/cape-crest.webp)　·　[越肩看自绘战旗](docs/screenshots/owl-flight.webp)　·　[猎市试穿](docs/screenshots/assay.webp)　·　[战术沙盘](docs/screenshots/hunt-route.webp)　·　[构建与验证](#构建与验证)
+[三张可导入的旗样与实战打法](docs/weaves.md)　·　[十个实机镜头与打法](docs/hunt-pc.md)　·　[巨鳐浪墙](docs/screenshots/cape-crest.webp)　·　[越肩看自绘战旗](docs/screenshots/owl-flight.webp)　·　[猎市试穿](docs/screenshots/assay.webp)　·　[战术沙盘](docs/screenshots/hunt-route.webp)　·　[构建与验证](#构建与验证)
 
 <details>
 <summary>上一个版本的七种武器、猎狼反击与远征演示</summary>

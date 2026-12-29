@@ -185,3 +185,19 @@ test("flood fill respects diagonals and row ends and reflects only the changed p
   assert.equal(W.fill(stripe, 0, 0, true), W.blank);
   assert.equal(W.fill(stripe, 0, null), stripe);
 });
+
+test("each published harbour pattern can be worn and shared again by a new character", () => {
+  const markdown = require("node:fs").readFileSync(require.resolve("../../docs/weaves.md"), "utf8");
+  const codes = markdown.split(/\r?\n/).filter((line) => line.startsWith("WX1."));
+  assert.equal(codes.length, 3);
+  assert.equal(new Set(codes).size, codes.length);
+  const s = F.initial(0);
+  for (const code of codes) {
+    const stitch = W.decode(code);
+    assert.ok(stitch && stitch.on && W.unlocked(s, stitch.edge));
+    assert.ok(sum(stitch.dots) > 0 && !W.samples.includes(stitch.dots));
+    const loaded = restore({ ...s, stitch });
+    assert.deepEqual(loaded, { ...s, stitch });
+    assert.equal(W.encode(loaded.stitch), code);
+  }
+});
