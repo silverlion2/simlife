@@ -1,10 +1,31 @@
-# 烬誓 · 霜港　刀锋与兽影
+# 烬誓 · 霜港　旗起霜港
 
-**[下载 v2.4.0 电脑离线版 · 137 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.4.0.zip)**　·　[Windows 和 Linux](#电脑下载)　·　[电脑操作指南](docs/desktop-guide.md)　·　[存档与换设备](#存档与换设备)　·　[构建与验证](#构建与验证)
+**[下载 v2.5.0 电脑离线版 ZIP](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.5.0.zip)**　·　[Windows 和 Linux](#电脑下载)　·　[44 秒实机短片](https://raw.githubusercontent.com/silverlion2/simlife/685e6a2d037e9aee2956b1cbea5a5f1537d7010a/docs/screenshots/flags-of-frost-harbor.mp4)　·　[换机与存档](#存档与换设备)　·　[电脑操作指南](docs/desktop-guide.md)
 
 三十天前，七艘船消失在雾里。今夜，霜港的守灯人回来了。
 
-一款供键盘和鼠标游玩的单人离线动作角色扮演游戏。亲自闯进 3D 秘境，让横版小队同时穿越森林、矿道和海峡。两边带回的材料汇入同一座港城。在南堤亲手画一条街，给工坊接通石板路，再踏上寻找失踪船队的航程。
+[![沉帆海岬的吞帆鳐冲向猎旗](docs/screenshots/cape-inline.webp)](https://raw.githubusercontent.com/silverlion2/simlife/685e6a2d037e9aee2956b1cbea5a5f1537d7010a/docs/screenshots/flags-of-frost-harbor.mp4)
+
+在一座自己兴建的港城整装，带一面旗进入 3D 秘境。你在战场上和吞帆鳐交手时，横版小队还在矿桥另一头运货。两边的收获回到同一座城，可以打造兵器、修筑街区，或立起一座绣有自己徽章的猎旗台。电脑单机游玩，使用键盘和鼠标，支持离线存档。
+
+## 从霜港出猎
+
+**初次进城按 Shift ＋ M**，点开制帆所的第一封信。给小队下随队令，免费立旗。按 **Shift ＋ T** 选霜潮旗去暮林。按住 **Z** 瞄准，松手冻住怪群，进旗阵再按一次 **Z** 给自己回血。前两阵结束各学一招。打赢首领后，回城把猎印和帆布换成装备。
+
+| 远猎航图 | 织旗坊 |
+| --- | --- |
+| [![自选三地顺序和战旗](docs/screenshots/hunting-chart.webp)](docs/desktop-guide.md#三旗远猎) | [![试挂手绘战旗](docs/screenshots/needle.webp)](docs/desktop-guide.md#亲手绣一面旗) |
+
+- **航图与订制券**　三地会猎各赢一次就能出发。前三站不能重复用旗，沿途学的招式决定海岬终战的选择。把旗投向绿灯，四站点亮六盏并通关可得传说订制券。三套装备、十二个部位，试穿后再选一件。
+- **信隼飞递**　按 **Shift ＋ P** 穿过三地的风环，带急件回港。松影河谷首航送达并立旗后，按 **C** 让信隼在战场上移动战旗。每次掷旗只能移一次。
+- **和自己竞速**　回港按 **F9**，在有路线的战报中点「走位与追影」。拖动时间条看哪一阵丢了时间，再跟着蓝色影子重打。想练飞递也可以从错过的那个环继续。
+
+[![信隼把惊雷旗移到另一侧](docs/screenshots/wings-inline.webp)](https://raw.githubusercontent.com/silverlion2/simlife/685e6a2d037e9aee2956b1cbea5a5f1537d7010a/docs/screenshots/wings-inline.webp)
+
+[十个实机镜头与打法](docs/hunt-pc.md)　·　[巨鳐浪墙](docs/screenshots/cape-crest.webp)　·　[越肩看自绘战旗](docs/screenshots/owl-flight.webp)　·　[猎市试穿](docs/screenshots/assay.webp)　·　[战术沙盘](docs/screenshots/hunt-route.webp)　·　[构建与验证](#构建与验证)
+
+<details>
+<summary>上一个版本的七种武器、猎狼反击与远征演示</summary>
 
 [![折返急停和猎狼错身反击，左边是 v2.3.0，右边是 v2.4.0](docs/screenshots/motion-weight.webp)](https://raw.githubusercontent.com/silverlion2/simlife/1935c157ffa5ac348a92b84d776ae73c4989e02f/docs/screenshots/motion-weight.mp4)
 
@@ -21,36 +42,40 @@
 
 [先盖一栋房子](#先盖一栋房子)　·　[街边扩建 · 16 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/manor-street.mp4)　·　[黑帆守仓 · 25 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/black-sails.mp4)　·　[同一位骑士归港前后](#同一位骑士归港前后)
 
+</details>
+
 ## 电脑下载
 
-**[下载 v2.4.0 电脑离线版 ZIP · 约 137 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.4.0.zip)**　[版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.4.0)
+**[下载 v2.5.0 电脑离线版 ZIP](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.5.0.zip)**　[版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.5.0)
 
 完整解压，用支持 WebGL 2 的电脑版 Chrome 或 Edge 打开 `FrostHarbor.html`。请保留旁边的 `game` 文件夹。无需安装引擎，断网也能玩。
 
 | 独立客户端 | 下载与启动 |
 | --- | --- |
-| [Windows 10 / 11 x64，约 366 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.4.0/FrostHarbor-Windows-x64.zip) | 点 Download raw file，完整解压，双击 FrostHarbor 文件夹内的 FrostHarbor.exe |
-| [Linux x64，约 343 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.4.0/FrostHarbor-Linux-x64.tar.gz) | 点 Download raw file，解压后按 FrostHarbor/START-HERE.txt 操作 |
+| [Windows 10 / 11 x64，372.8 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.5.0/FrostHarbor-Windows-x64.zip) | 点 Download raw file，完整解压，双击 FrostHarbor 文件夹内的 FrostHarbor.exe |
+| [Linux x64，349.6 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.5.0/FrostHarbor-Linux-x64.tar.gz) | 点 Download raw file，解压后按 FrostHarbor/START-HERE.txt 操作 |
 
-两份独立客户端存放在 Git LFS，可[核对 SHA-256](https://github.com/silverlion2/simlife/blob/pc-native-v2.4.0/SHA256SUMS.txt)。如果大文件限流或仅下载到几百字节，请用上方的离线版，主线和存档相同。
+两份独立客户端存放在 Git LFS，可[核对 SHA-256](https://github.com/silverlion2/simlife/blob/pc-native-v2.5.0/SHA256SUMS.txt)。如果大文件限流或仅下载到几百字节，请用上方的离线版，主线和存档相同。
 
 <details>
 <summary>在已有 Git LFS 的电脑上取回两份客户端</summary>
 
 ```sh
-git clone --depth 1 --single-branch --branch pc-native-v2.4.0 https://github.com/silverlion2/simlife.git FrostHarbor-PC-240
-git -C FrostHarbor-PC-240 lfs install --local
-git -C FrostHarbor-PC-240 lfs pull
+git clone --depth 1 --single-branch --branch pc-native-v2.5.0 https://github.com/silverlion2/simlife.git FrostHarbor-PC-250
+git -C FrostHarbor-PC-250 lfs install --local
+git -C FrostHarbor-PC-250 lfs pull
 ```
 
 </details>
 
 独立客户端未签名。Linux 版已在隔离桌面验证启动和读档。Windows 版通过文件和架构校验，尚未在 Windows 实机运行。
 
-压缩包里附有[图文手册](docs/screenshots/granary-manual.webp) `FrostHarbor-Guide.html`。保留旁边的 `screenshots` 文件夹，双击手册，按 `/` 搜索「演武场」「营造所」或「常平仓」。点图可放大，按左右方向键翻图，按 Esc 返回。
+压缩包里附有[图文手册](docs/screenshots/granary-manual.webp) `FrostHarbor-Guide.html`。保留旁边的 `screenshots` 文件夹，双击手册，按 `/` 搜索「三旗远猎」「织旗坊」「营造所」或「常平仓」。点图可放大，按左右方向键翻图，按 Esc 返回。
 
 <details>
 <summary>归档下载与回退</summary>
+
+- [v2.4.0　刀锋与兽影](https://github.com/silverlion2/simlife/releases/tag/v2.4.0)
 
 - [v2.3.0　剑势与步法](https://github.com/silverlion2/simlife/releases/tag/v2.3.0)
 - [v2.2.0　南堤营造与黑帆劫粮](https://github.com/silverlion2/simlife/releases/tag/v2.2.0)
@@ -687,6 +712,29 @@ F8 进入沉城。已探索范围内的金色菱形标出封蜡箱，每层最�
 - 暂停菜单提供流畅、自动和精细三档画质。软件渲染设备首次切换场景、观景光照或导出图片时可能需要数秒。画质偏好与游戏存档分开保存。
 
 ## 构建与验证
+
+<details>
+<summary>v2.5.0 · 旗起霜港，玩法、打包与旧档</summary>
+
+[打包源码 685e6a2](https://github.com/silverlion2/simlife/tree/685e6a2d037e9aee2956b1cbea5a5f1537d7010a)　·　[场景测试矩阵](docs/test-matrix.md#旗起霜港)　·　[实机短片的十个镜头](docs/hunt-pc.md#短片里的十个镜头)
+
+| 检查 | 结果 |
+| --- | --- |
+| 单机玩法 | 干净目录通过 2,112 项逻辑测试。用固定规则分别覆盖 6 种地区顺序与 6 种旗序，另用正常键鼠跑完四场、六次阵间选招和一次终战订制。两次实战分别点亮 10 和 11 盏灯。 |
+| 战利品 | 永夜王庭追猎单处在第二步，分别进入普通海岬、远猎终战。两场都收到巨鳐奖装，订单保留到下一次王庭通关。 |
+| 存档与客户端 | 上一版进度经过取消、确认和再次启动。原有 12 件物品、3 栋建筑与两人小队一致。Linux 实测战斗、远征、重复启动和窗口渲染恢复。Windows x64 检查资源、可执行文件及架构。两个客户端的游戏归档和手册文件完全相同。 |
+| 离线版 | 两次独立构建的 161 个文件一致。用 36 个资源包能重建完整的离线游戏页面。附带的离线手册有 93 个主题和 119 张本地图片。 |
+
+运行 `npm run test:frost:hunt` 复查会猎、飞递、织旗坊和远猎。用 `npm run build:web` 生成 `dist/FrostHarbor.html`。执行 `node scripts/portable-folder.js` 可生成完整目录，再用 `685e6a2d037e9aee2956b1cbea5a5f1537d7010a6SUMS.txt` 校验目录内的文件。
+
+| 校验对象 | SHA-256 |
+| --- | --- |
+| 离线目录中的 FrostHarbor.html | `27b6d773175e3b41852ab15351874f6f73b8e2a47d975a79aab3f1f30c213c8c` |
+| 含全部资源的单文件构建 | `49e09ed2a377bf942f30b1f5a1257c27fdd9f3d80a826279afedad1b365cc5c8` |
+| Windows x64 ZIP | `62890dd7d58ee2c5fc6d4153c5735f680ea10bc029c234ceb9b9b31584cac5ce` |
+| Linux x64 tar.gz | `723039e295885c836dce784d8f701c49bd2681073000c2c9904191ba42b31954` |
+
+</details>
 
 <details>
 <summary>v2.4.0 · 刀锋与兽影，动作、下载和存档检查</summary>
