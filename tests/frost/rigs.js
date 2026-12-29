@@ -2991,15 +2991,27 @@ async function render() {
     const gaps = id
       ? [1.183, 1.425, 1.792, 2.351, 2.84, 2.949]
       : [1.183, 1.425, 1.792, 2.091, 2.351, 2.677, 2.949];
-    for (const yaw of directions)
-      for (const combo of [0, 1, 2])
-        for (const dist of gaps) {
+    // The first frame of a turn inherits the hand and shield that
+    // were visible before targeting. Check both winding directions,
+    // a close reach and a full extension against the same armour.
+    const starts = directions.map((yaw) => [yaw, 0, [0, 1, 2], gaps]);
+    for (const sign of [-1, 1]) {
+      starts.push([0.224, sign * 3.12, [0, 2], [1.183, 2.241]]);
+      starts.push([0.224, sign * 1.5, [1], [1.183]]);
+    }
+    // Clear the opposing blade as the wrist swings past it.
+    if (id) starts.push([0.224, 1.5, [0, 1, 2], [1.846]]);
+    let turning = 0;
+    const { buckler } = hero.userData;
+    for (const [yaw, facing, combos, distances] of starts)
+      for (const combo of combos)
+        for (const dist of distances) {
           ensure(FrostFencing.practice(g, 1, 0, !!g.practice), "training");
           const e = g.enemies[0],
             h = g.h;
           g.intro = 0;
           Object.assign(e, { x: 0, z: dist, angle: Math.PI + yaw, elite: 0, ward: 0 });
-          Object.assign(h, { x: 0, z: 0, angle: 0, combo: combo ? combo - 1 : 2 });
+          Object.assign(h, { x: 0, z: 0, angle: facing, combo: combo ? combo - 1 : 2 });
           g.combo = combo ? 0.93 : 0;
           g.sight = e;
           hero.userData.pose(h, 0, g);
@@ -3032,9 +3044,15 @@ async function render() {
             const { x, y } = Art.armaments.faces[id];
             expected.set((combo === 1 ? -1 : 1) * x, y, 0);
           }
+          const guard = facing && {
+            grip: hilt.getWorldPosition(vec()),
+            edge: hilt.localToWorld(expected.clone()),
+            board: buckler.getWorldPosition(vec()),
+            rotation: buckler.getWorldQuaternion(new T.Quaternion()),
+          };
           hilt.getWorldQuaternion(prev);
           for (let i = 0; i < 80; i++) {
-            g.step(id ? 1 / 90 : 1 / 120);
+            g.step(id && !facing ? 1 / 90 : 1 / 120);
             const cut = g.art.cut;
             if (!cut) break;
             enemy.userData.pose(e, cut.age, g);
@@ -3045,7 +3063,26 @@ async function render() {
             hilt.localToWorld(tip.copy(expected));
             hilt.getWorldQuaternion(rot);
             const u = cut.age - (cut.bite?.at ?? cut.wind);
-            const label = [id, combo, dist, yaw, u];
+            const label = [id, combo, dist, yaw, facing, u];
+            if (guard && !i) {
+              const hand = base.distanceTo(guard.grip);
+              const edge = tip.distanceTo(guard.edge);
+              const board = buckler.getWorldPosition(tmp).distanceTo(guard.board);
+              const twist = buckler.getWorldQuaternion(new T.Quaternion()).angleTo(guard.rotation);
+              const sweep = rot.angleTo(prev);
+              const remaining = hero.rotation.y / facing;
+              ensure(
+                remaining > 0.7 && remaining < 1 && hand < 0.3 && edge < 1.04 &&
+                  board < 0.37 && twist < 0.46 && sweep < 0.5,
+                "opening guard jumped " + [...label, hand, edge, board, twist, sweep, remaining],
+              );
+              const held = [hilt, buckler].map((m) => m.matrixWorld.clone());
+              hero.userData.pose(FrostFencing.pose(g), cut.age, g);
+              hero.updateMatrixWorld(true);
+              for (const [j, m] of [hilt, buckler].entries())
+                ensure(m.matrixWorld.elements.every((x, k) => Math.abs(x - held[j].elements[k]) < 1e-5),
+                  "redrawn grip drifted " + [j, ...label]);
+            }
             ensure(rot.angleTo(prev) < 0.85, "blade twist " + label);
             prev.copy(rot);
             for (const body of bodies) {
@@ -3080,7 +3117,7 @@ async function render() {
               const pos = trail.o.geometry.attributes.position;
               tmp.fromBufferAttribute(pos, pos.count - 1);
               ensure(tip.distanceTo(tmp) < 0.004, "detached sword trail " + label);
-              traces++;
+              if (!facing) traces++;
             }
             if (!u && cut.bite) {
               const spot = enemy.userData.hitSurface.spot;
@@ -3092,7 +3129,10 @@ async function render() {
                   : Math.abs(diff.z) < 0.008 && Math.abs(diff.x) < 0.293 && diff.y > 0.42 && diff.y < 1.953,
                 "edge missed " + label + " " + diff.toArray(),
               );
-              contacts++;
+              if (facing) {
+                ensure(Math.abs(hero.rotation.y - cut.angle) < 1e-6, "unaligned edge " + label);
+                turning++;
+              } else contacts++;
             }
           }
           ensure(landed, "sword passed through target");
@@ -3103,11 +3143,11 @@ async function render() {
         }
     ensure(
       contacts === (gaps.length - 1) * 3 * directions.length &&
-        approaches === 3 * directions.length &&
+        turning === (id ? 13 : 10) && approaches === 3 * directions.length &&
         traces > 150 * directions.length,
-      "incomplete arc coverage " + [contacts, approaches, traces],
+      "incomplete arc coverage " + [contacts, turning, approaches, traces],
     );
-    totals[["swords", "axes", "hammers"][id]] = { contacts, approaches, traces, poses };
+    totals[["swords", "axes", "hammers"][id]] = { contacts, turning, approaches, traces, poses };
     Art.release(hero);
     Art.release(enemy);
   }
@@ -3163,7 +3203,12 @@ async function render() {
     const angles = guard ? [0, 0.29, -0.31] : [0.224, 0, -0.648, 1.761];
     const distances = guard ? [1.502, 1.821, 2.113, 2.329] : [1.183, 1.425, 1.792, 2.119, 2.241, 2.339];
     const gap = (a) => Math.round(a * 1e4) / 1e4;
-    for (const yaw of angles)
+    // The rear wrist can circle a shield while the other hand is
+    // already in reach. Include the paired finisher in both directions.
+    const starts = angles.map((yaw) => [yaw, 0]);
+    if (zone === (guard ? 0 : 1))
+      for (const bearing of [Math.PI, -1.65, 1.65, 0.41, -0.41]) starts.push([0, bearing]);
+    for (const [yaw, bearing] of starts)
       for (const combo of [0, 1, 2])
         for (const dist of distances) {
           ensure(FrostFencing.practice(g, zone, guard ? 7 : 0, !!g.practice), "dual practice");
@@ -3171,7 +3216,7 @@ async function render() {
             h = g.h;
           g.intro = 0;
           Object.assign(e, { x: 0, z: dist, angle: Math.PI + yaw, elite: 0, ward: 0 });
-          Object.assign(h, { x: 0, z: 0, angle: 0, combo: combo ? combo - 1 : 2 });
+          Object.assign(h, { x: 0, z: 0, angle: bearing, combo: combo ? combo - 1 : 2 });
           g.combo = combo ? 0.93 : 0;
           g.sight = e;
           if (guard) {
@@ -3194,7 +3239,7 @@ async function render() {
               scene.add(o);
             },
           };
-          const key = [zone, guard, yaw, combo, dist];
+          const key = [zone, guard, yaw, bearing, combo, dist];
           impacts.length = 0;
           g.use(0, e);
           const c = g.art.cut;
@@ -3210,6 +3255,18 @@ async function render() {
             hero.userData.pose(FrostFencing.pose(g), c.age, g);
             hero.updateMatrixWorld(true);
             enemy.updateMatrixWorld(true);
+            // A camera change can draw an identical attack age again.
+            // The two blades must stay on the same side of the rim.
+            if (bearing && j < 11) {
+              const held = arms.map((arm) => arm.matrixWorld.clone());
+              hero.userData.pose(FrostFencing.pose(g), c.age, g);
+              hero.updateMatrixWorld(true);
+              for (const [i, arm] of arms.entries())
+                ensure(
+                  arm.matrixWorld.elements.every((x, n) => Math.abs(x - held[i].elements[n]) < 1e-5),
+                  "paired turn advanced while frozen " + [...key, i, gap(c.age)],
+                );
+            }
             for (const [i, arm] of arms.entries()) {
               arm.getWorldQuaternion(rot);
               arm.getWorldPosition(tmp);
@@ -3270,17 +3327,19 @@ async function render() {
           for (const f of view.fx) Art.release(f.o);
         }
     ensure(
-      hit === 4 * angles.length * distances.length &&
+      hit === 4 * starts.length * distances.length &&
         samples > hit * 4 &&
         (guard ? blocks > hit / 2 : blocks === 0),
       "saber coverage " + [zone, guard, hit, blocks, samples],
     );
+    totals.turningSabers = (totals.turningSabers || 0) + hit - 4 * angles.length * distances.length;
     totals[guard ? "shieldSabers" + zone : "sabers"] = { hit, poses, blocks, samples };
     Art.release(hero);
     Art.release(enemy);
   }
   for (const zone of [0, 1, 2]) exerciseSabers(zone, false);
   for (const zone of [0, 1, 2]) exerciseSabers(zone, true);
+  ensure(totals.turningSabers === 200, "paired turn coverage");
 
   // Observe the actual end that struck. Dimensions are the outer
   // points of the forged crescent and the two end caps of the stave.
@@ -3351,9 +3410,16 @@ async function render() {
       flashes = 0,
       traces = 0,
       block = 0;
-    for (const yaw of angles)
-      for (const combo of combos)
-        for (const dist of distances) {
+    // Keep the wolf's real approach. The initial angle after its
+    // warm-up is already a small correction away from the strike.
+    const starts = angles.map((yaw) => [yaw, 0, combos, distances]);
+    if (animal && !zone)
+      for (const turn of [0.15, -0.15, 1.5, -1.5, 3.12, -3.12])
+        starts.push([0, turn, [0], [1.846, 2.493, 3.693]]);
+    const expected = starts.reduce((n, [, , cuts, gaps]) => n + cuts.length * gaps.length, 0);
+    for (const [yaw, turn, cuts, gaps] of starts)
+      for (const combo of cuts)
+        for (const dist of gaps) {
           ensure(FrostFencing.practice(g, zone, animal ? 4 : guard ? 7 : 0, !!g.practice), "pole practice");
           const e = g.enemies[0],
             h = g.h;
@@ -3366,6 +3432,7 @@ async function render() {
             // Leave the actual AI, locomotion, armour and secondary motion running.
             e.cool = 21;
             for (let warm = 0; warm < 3; warm++) g.step(0.018);
+            h.angle += turn;
           }
           if (guard) {
             e.buckler.hp = 600;
@@ -3387,7 +3454,7 @@ async function render() {
               scene.add(o);
             },
           };
-          const key = [yaw, combo, dist];
+          const key = [yaw, turn, combo, dist];
           impacts.length = 0;
           g.use(0, e);
           const c = g.art.cut;
@@ -3490,7 +3557,7 @@ async function render() {
           for (const f of view.fx) Art.release(f.o);
         }
     ensure(
-      hit === angles.length * distances.length * combos.length &&
+      hit === expected &&
         heel > 0 &&
         point > 0 &&
         axe > 0 &&

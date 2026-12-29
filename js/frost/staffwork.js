@@ -51,7 +51,8 @@ Art.staffwork = (() => {
     rear = V(),
     frontShoulder = V(),
     rearShoulder = V();
-  const inverse = new T.Matrix4(),
+  const forecast = new T.Matrix4(),
+    inverse = new T.Matrix4(),
     basis = new T.Matrix4(),
     rotation = Q();
   const probe = { actor: null, pick: new T.Matrix4() },
@@ -808,7 +809,14 @@ Art.staffwork = (() => {
     const k = extension(c, m);
 
     body.updateWorldMatrix(true, false);
-    inverse.copy(body.matrixWorld).invert();
+    // Plan the reach in the stance we'll have at contact. Keep the
+    // actual shoulders and ferrule in their current world frame for
+    // clearPath, even for a small correction against a closing snout.
+    const wind = c.age < c.wind && actor.rotation.y !== unit.angle;
+    const aim = wind
+      ? forecast.copy(actor.matrixWorld).multiply(basis.makeRotationY(unit.angle - actor.rotation.y)).multiply(body.matrix)
+      : body.matrixWorld;
+    inverse.copy(aim).invert();
     anchor.copy(m.spot.world);
     if ((age > 0 || m.preview) && m.spot.joint?.scale.x > 0.1) {
       m.spot.joint.updateWorldMatrix(true, false);
@@ -861,7 +869,7 @@ Art.staffwork = (() => {
     rearShoulder.copy(b.upper.position).applyQuaternion(upper.quaternion).add(upper.position);
     if (!m.plan) {
       probe.actor = m.actor;
-      probe.pick.copy(m.actor.matrixWorld).invert().multiply(body.matrixWorld);
+      probe.pick.copy(m.actor.matrixWorld).invert().multiply(aim);
       if (m.preview) {
         frontShoulder.set(a.upper.position.x * cos(yaw), a.upper.position.y, -a.upper.position.x * sin(yaw) + 0.047);
         rearShoulder.set(b.upper.position.x * cos(yaw), b.upper.position.y, -b.upper.position.x * sin(yaw) + 0.047);

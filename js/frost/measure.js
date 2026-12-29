@@ -368,9 +368,27 @@ Art.measure = (() => {
       !Art.staffwork.tracked(c)
     )
       return Art.invocation.foldPole(upper, arms, g, u, free);
-    const contact = crowded(g, u, false);
+    const old = id === 4 && drawGuard(u, g, id);
+    const contact = old ? old.contact : crowded(g, u, false);
     if (id < 3 || id === 4) tucked(arms[1], upper, contact * free, true);
-    settle(u, g, upper, arms, id, 0, free, contact);
+    const closed = old
+      ? openGrip(old, upper, arms, free)
+      : settle(u, g, upper, arms, id, 0, free, contact);
+    if (channel && !a && !u.bowSnap && !u.swing && !u.change && g.art?.volley) {
+      const volley = g.art.volley;
+      let r = guards.get(volley);
+      if (!r) guards.set(volley, (r = { point: v(), frame: q() }));
+      r.id = id;
+      r.at = g.time;
+      r.serial = volley.serial;
+      r.facing = u.angle;
+      r.contact = contact;
+      r.closed = !!closed;
+      if (closed) {
+        project(arms[id === 3 ? 1 : 0], upper, r.point, r.frame);
+        if (id === 3) r.frame.copy(base).multiply(arms[0].weapon.quaternion);
+      }
+    }
     if (id === 6) {
       settle(u, g, upper, arms, id, 1, free, contact);
       if (winding) leadGuard(u, upper, arms);
@@ -380,14 +398,61 @@ Art.measure = (() => {
       if (rest > 0.001) Art.invocation.foldPole(upper, arms, g, u, rest);
     }
   }
+  // Acquiring a target can change its clearance from our shoulder in
+  // one tick. Start the draw from the last guard in body space.
+  // Store only local transforms and the serial of this guard.
+  const guards = new WeakMap();
+  function drawGuard(u, g, id) {
+    const volley = g.art?.volley;
+    const draw = volley?.draw;
+    const a = u.action;
+    if (draw?.id !== id || a?.id !== id || a.held || a.strike || a.guard || a.recoil || u.bowSnap) return null;
+    const r = guards.get(volley);
+    if (!r || r.id !== id || r.serial + 1 !== draw.serial || g.time < r.at ||
+        g.time - r.at > draw.span - draw.life + 0.153 || Math.abs(sin((r.facing - draw.yaw) / 2)) < 1e-5)
+      return null;
+    return r;
+  }
+  function openGrip(r, upper, arms, free) {
+    if (!r.closed) return false;
+    const bow = r.id === 3;
+    const arm = arms[bow ? 1 : 0];
+    const item = arms[0].weapon;
+    project(arm, upper, hand, start);
+    if (bow) start.copy(base).multiply(item.quaternion);
+    elbow.set(bow ? 1.41 : -1.41, -0.474, -1.116);
+    if (bow) armLine.set(1, -0.56, -0.37);
+    else armLine.set(-1, -0.469, -0.57);
+    Art.longarms.grasp(arm, upper, hand.lerp(r.point, free), elbow.lerp(armLine, 1 - free), grip, inv);
+    turned.copy(r.frame);
+    const pull = 1 - (bow ? mix(ease(free), free, 0.42) : ease(free));
+    if (bow) {
+      // At the flank, the moving flight line can cross a half turn from
+      // the guard. Route the wrist through one fixed halfway orientation
+      // above the bow shoulder. This keeps the wrist from reversing.
+      const via = base.copy(r.frame).slerp(track.setFromAxisAngle(up, 0.36), 0.5);
+      turned.slerp(via, pull);
+      via.slerp(start, pull);
+      turned.slerp(via, pull);
+    } else turned.slerp(start, pull);
+    item.quaternion.copy(inv).multiply(turned);
+    return true;
+  }
   // Close the elbow around the raised grip before solving the string.
   // By full draw the flight line has sole control of both hands.
   function nocking(u, g, upper, arms, position, rotation) {
     if (!g?.enemies?.length || g.town || u.fall || u.stun > 0 || u.dash > 0 || u.castTime > 0) return;
     const free = atRest(u, 3);
-    if (free < 0.001 || !settle(u, g, upper, arms, 3, 0, free, crowded(g, u, false))) return;
-    position.copy(grip);
-    rotation.copy(inv).invert().multiply(arms[0].weapon.quaternion);
+    if (free < 0.001) return;
+    const old = drawGuard(u, g, 3);
+    const closed = old
+      ? openGrip(old, upper, arms, free)
+      : settle(u, g, upper, arms, 3, 0, free, crowded(g, u, false));
+    if (closed) {
+      position.copy(grip);
+      rotation.copy(inv).invert().multiply(arms[0].weapon.quaternion);
+    }
+    return !!old;
   }
   function settle(u, g, upper, arms, id, index, free, contact) {
     const a = arms[id === 3 ? 1 : index],
@@ -665,6 +730,7 @@ Art.measure = (() => {
     const pole = r.id === 5;
     if (!w) {
       r.chest.copy(chest.position);
+      if (bow || r.id === 4) r.seat = chest.parent.position.y;
       r.waist.copy(chest.quaternion);
       r.head.copy(head.quaternion);
       if (pole)
@@ -674,6 +740,9 @@ Art.measure = (() => {
     } else {
       start.copy(chest.quaternion);
       chest.position.lerp(r.chest, w);
+      // A retarget can lower the pelvis when the feet replant. Carry
+      // the previous grip height through a draw interrupted on that tick.
+      if (bow || r.id === 4) chest.position.y += (r.seat - chest.parent.position.y) * w;
       chest.quaternion.slerp(r.waist, w);
       head.quaternion.slerp(r.head, w);
     }

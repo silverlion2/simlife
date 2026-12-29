@@ -72,6 +72,35 @@ Art.momentum = (() => {
         .invert().multiply(axis).multiply(weapon);
     };
   }
+  // A newly acquired flank target changes the close guard immediately.
+  // Start both arms from the guard that was actually on screen. Keep the
+  // bone lengths, and steer the tool in the fighter's frame so bending
+  // the elbow cannot add a second arc to the blade or shield.
+  function openingGuard(chest, arms) {
+    const q = () => new Art.T.Quaternion();
+    const pose = arms.map(() => ({ shoulder: q(), elbow: q(), tool: q() }));
+    const chain = q(), tool = q();
+    const wrist = (a) => chain.copy(chest.quaternion).multiply(a.upper.quaternion).multiply(a.lower.quaternion);
+    return {
+      save() {
+        for (let i = 0; i < arms.length; i++) {
+          const a = arms[i], b = pose[i];
+          b.shoulder.copy(a.upper.quaternion);
+          b.elbow.copy(a.lower.quaternion);
+          b.tool.copy(wrist(a)).multiply(a.weapon.quaternion);
+        }
+      },
+      blend(weight) {
+        for (let i = 0; i < arms.length; i++) {
+          const a = arms[i], b = pose[i];
+          tool.copy(wrist(a)).multiply(a.weapon.quaternion).slerp(b.tool, weight);
+          a.upper.quaternion.slerp(b.shoulder, weight);
+          a.lower.quaternion.slerp(b.elbow, weight);
+          a.weapon.quaternion.copy(wrist(a).invert()).multiply(tool);
+        }
+      },
+    };
+  }
   // Store only the timing of the last follow-through. Neither the target
   // set nor a queued attack survives a cancel or a room change here.
   function recovery(id, body, chest, head, arms) {
@@ -140,6 +169,7 @@ Art.momentum = (() => {
     let side = 0, ahead = 1, source = null;
     let soft = false, reset = false, relaxed = false;
     let pivot = null, offset = 0, span = 0, passed = null;
+    let guard = null, resting = null, opening = false;
     const gather = p.hero && weapon < 3 ? recovery(weapon, body, chest, head, arms) : null;
 
     function face(u, t, g) {
@@ -184,11 +214,19 @@ Art.momentum = (() => {
       const ranged = free && draw && draw.id === a.id && (a.id === 3 || a.id === 4) &&
         !a.held && !a.guard && !a.strike && !a.press && !a.recoil && !u.bowSnap && draw.life > 0;
       const start = blade ? c : ranged ? draw : null;
+      if (!blade || c !== pivot || g.result || g.town) opening = false;
       if (!start) pivot = null;
       else if (pivot !== start) {
         offset = wrap(yaw - target);
         if (abs(offset) > PI - 0.001) offset = (omega < 0 ? 1 : -1) * abs(offset);
         if (blade) {
+          // face() runs before the current pose resets the arms. Take
+          // this sample only once, never on a redraw or late replay seek.
+          if (resting === g.art && c.id === weapon && abs(offset) > 0.08 &&
+              !g.result && !g.town && c.age <= dt + 0.001) {
+            (guard ??= openingGuard(chest, arms)).save();
+            opening = true;
+          }
           // A chase can start a short cut at age zero on the same
           // frame it finishes its last step. Carry the velocity of
           // that step through the handoff, once, even on a redraw.
@@ -269,6 +307,8 @@ Art.momentum = (() => {
         bank += (steer - bank) * (1 - exp(-dt * 26 / mass));
         trail += (bank - trail) * (1 - exp(-dt * 15 / burden));
       }
+      resting = p.hero && (weapon < 3 || weapon === 6) && soft && !evading && !relaxed &&
+        !u.grip && !u.knockX && !u.knockZ ? g?.art : null;
       at = t;
       x = u.x;
       z = u.z;
@@ -408,6 +448,12 @@ Art.momentum = (() => {
     }
     function follow(u, t, g, gait) {
       if (gather && gait) gather(u, t, g, gait, reset);
+      // Transfer only the ready pose. The stroke, measured edge and
+      // armour clearance still solve afterwards at the original times.
+      if (opening) {
+        const duration = min(span * 0.73, 0.09);
+        if (u.cut.age < duration) guard.blend(1 - ease(u.cut.age / duration));
+      }
       if (u.reaction) yieldToBlow(u, gait);
     }
     return { face, carry, follow };

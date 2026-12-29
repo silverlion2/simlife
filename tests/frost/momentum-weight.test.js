@@ -28,14 +28,17 @@ function rig(p = { hero: true }, weapon = 0) {
   const controller = momentum.bind(root, p, weapon, body, chest, head, arms);
   const u = { x: 0, z: 0, angle: 0 };
   const g = { zone: 0, h: u };
-  function draw(time, gait = {}) {
+  function draw(time, gait = {}, prepare) {
+    // As in warrior.pose, sample the old wrists before rebuilding this frame.
+    const bearing = controller.face(u, time, g);
     const step = { run: 0, pace: 0, phase: 0.23, duty: 0.46, ...gait };
     root.traverse((o) => {
       o.rotation.set(0, 0, 0);
       o.position.set(0, 0, 0);
     });
-    root.rotation.y = controller.face(u, time, g);
+    root.rotation.y = bearing;
     controller.carry(u, step, time);
+    prepare?.();
     controller.follow(u, time, g, step);
     root.updateMatrixWorld(true);
     const pose = [];
@@ -143,6 +146,104 @@ test("mouse acquisition turns the halberd in steps while a completed pass keeps 
     u.angle += 0.19;
     draw(0.54);
     close(root.rotation.y, u.angle);
+  }
+});
+
+// A close target can change sides just as J is pressed. Supply two
+// very different local guards. Check the wrist as well as the belt.
+function guardTurn(weapon = 0, angle = Math.PI) {
+  const { arms, u, g, draw } = rig({ hero: true }, weapon);
+  g.art = {};
+  const guard = (t, raised = false) => {
+    draw(t, {}, () => {
+      for (const [i, arm] of arms.entries()) {
+        arm.lower.position.y = -0.42;
+        arm.weapon.position.y = -0.41;
+        if (raised) continue;
+        arm.upper.rotation.set(0.4, 0, i ? 1.02 : -1.33);
+        arm.lower.rotation.x = -0.86;
+        arm.weapon.rotation.y = 0.43;
+      }
+    });
+    const result = [];
+    for (const a of arms) {
+      const [shoulder, elbow, grip] = [a.upper, a.lower, a.weapon].map((o) => {
+        result.push(...o.quaternion.toArray());
+        return o.getWorldPosition(new T.Vector3());
+      });
+      close(shoulder.distanceTo(elbow), 0.42);
+      close(elbow.distanceTo(grip), 0.41);
+    }
+    return result;
+  };
+  const initial = guard(0, true);
+  const wind = [0.087, 0.112, 0.146, 0, 0, 0, 0.093][weapon];
+  const c = { id: weapon, age: 0, combo: 0, wind, half: 0.046, taken: new Set() };
+  g.art.cut = u.cut = c;
+  u.angle = angle;
+  momentum.forecast(c, c.wind * 0.94);
+  return { u, c, g, arms, guard, initial };
+}
+
+const sameGuard = (a, b) => a.forEach((v, j) => close(v, b[j]));
+test("turning into a close cut continues both guarded wrists and gives them back before impact", () => {
+  for (const weapon of [0, 1, 2, 6]) {
+    const forward = guardTurn(weapon, 0).guard(0);
+    for (const hz of [60, 120, 240]) {
+      const { c, guard, initial, arms } = guardTurn(weapon);
+      sameGuard(guard(0), initial);
+      let last = 0;
+      for (let j = 1; j <= Math.ceil(hz * c.wind); j++) {
+        const t = c.age = j / hz;
+        const pose = guard(t);
+        sameGuard(guard(t), pose);
+        const arc = arms[0].upper.quaternion.angleTo(new T.Quaternion());
+        assert.ok(arc >= last - 1e-7 && (arc - last) * hz < 43);
+        last = arc;
+        if (t >= c.wind * 0.84) sameGuard(pose, forward);
+      }
+    }
+  }
+});
+
+test("the guard cannot bleed across a replay seek, teleport or change of combatants", () => {
+  const forward = guardTurn(0, 0).guard(0);
+  for (const reset of ["skip", "back", "room", "hero", "art", "teleport", "late"]) {
+    const { c, g, u, guard } = guardTurn();
+    const t = reset === "skip" ? 0.5 : reset === "back" ? -0.05 : 1 / 120;
+    c.age = reset === "late" ? 0.03 : 1 / 120;
+    if (reset === "room") g.zone++;
+    if (reset === "hero") g.h = { ...g.h };
+    if (reset === "art") g.art = { cut: c };
+    if (reset === "teleport") u.z = 4;
+    sameGuard(guard(t), forward);
+  }
+});
+
+test("an unbroken swing keeps its guard through a light hit but releases on contact or interruption", () => {
+  const forward = guardTurn(0, 0).guard(0);
+  for (const stop of ["light", "bite", "wall", "victim", "halt", "block", "stun", "push", "swap", "cancel", "fall", "result"]) {
+    const { c, g, u, guard } = guardTurn();
+    c.age = 1 / 120;
+    assert.notDeepEqual(guard(c.age), forward);
+    c.age = 2 / 120;
+    if (stop === "light" || stop === "block")
+      u.reaction = { hit: { defender: true, block: stop === "block" }, span: 0.213, life: 0.18 };
+    if (stop === "bite") c.bite = { at: c.age };
+    if (stop === "wall") c.wall = true;
+    if (stop === "victim") c.taken.add({});
+    if (stop === "halt") c.stopped = true;
+    if (stop === "stun") u.stun = 0.14;
+    if (stop === "push") u.knockZ = 1;
+    if (stop === "swap") u.change = true;
+    if (stop === "cancel") g.art.cut = null;
+    if (stop === "fall") u.fall = 0.02;
+    if (stop === "result") g.result = true;
+    if (stop === "light") {
+      const pose = guard(c.age);
+      assert.notDeepEqual(pose, forward);
+      sameGuard(guard(3 / 120), pose);
+    } else sameGuard(guard(c.age), forward);
   }
 });
 

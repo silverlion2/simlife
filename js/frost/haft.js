@@ -312,6 +312,15 @@ Art.haft = (() => {
       rod.z += 0.152 * (1 - room) * Math.sin(Math.PI * f);
       socket.z -= 0.436 * Math.sin(Math.PI * u);
     }
+    // Turn past a close guard in a shorter, higher chamber. As the
+    // weapon shoulder comes round, the grip is furthest out at a
+    // quarter turn. The regular hand and edge solve resumes on line.
+    if (aim === forecast && c.age < aim.at && body.parent.rotation.y !== c.angle) {
+      const flank = max(0, sin(body.parent.rotation.y - c.angle)) ** 2;
+      spot.x += flank * 0.18;
+      spot.y += flank * 0.42;
+      rod.lerp(up, flank * 0.7);
+    }
     rod.normalize();
     rotation.setFromUnitVectors(link.rod, rod).multiply(link.frame);
     return f;
@@ -394,10 +403,10 @@ Art.haft = (() => {
   }
   // The rear cheek of the head can cross a raised visor even while
   // the cutting edge clears the enemy. Turn about the grip–edge line.
-  // Every candidate shares the same wrist, contact point and reach.
+  // Keep the grip fixed. A committed blow also retains its exact contact point.
   const poll = [v(), v()], handle = [v(), v()];
   const wrist = v(), brow = v(), bearing = q(), candidate = q(), parent = q();
-  function guard(actor, weapon, head, edge, shaft, opponent) {
+  function guard(actor, weapon, head, edge, shaft, opponent, turning = false) {
     weapon.getWorldPosition(wrist);
     weapon.getWorldQuaternion(bearing);
     head.getWorldPosition(brow);
@@ -407,7 +416,7 @@ Art.haft = (() => {
     poll[1].copy(edge);
     // Only plan a correction while the face is near the actor's head.
     const here = target.set(0,edge.y,0).applyQuaternion(bearing).add(wrist);
-    const armour = here.distanceToSquared(brow) <= 1.12 ? Art.clearance.shell(actor) : null;
+    let armour = here.distanceToSquared(brow) <= 1.12 ? Art.clearance.shell(actor) : null;
     touch.actor = opponent?.userData.hitSurface ? opponent : null;
     if (touch.actor) touch.pick.copy(opponent.matrixWorld).invert();
     else if (!armour) return;
@@ -415,7 +424,21 @@ Art.haft = (() => {
     // Binding the wrist can move the shaft after the original solve.
     pivot.copy(edge).normalize().applyQuaternion(bearing);
     for (let i = 0; i <= 26; i++) {
-      const twist = (i % 2 ? 1 : -1) * Math.ceil(i/2) * 0.034;
+      // While turning past an opposing blade the handle itself can
+      // catch. A roll barely moves it near the fist. Spend the last
+      // probes tilting the free blade in two rings around that fist.
+      // An aligned or committed stroke only rolls about its edge.
+      let twist = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.034;
+      if (turning && touch.actor && i > 10) {
+        if (i === 11) {
+          axis.copy(up).applyQuaternion(bearing);
+          pivot.crossVectors(axis, up);
+          if (pivot.lengthSq() < 1e-6) pivot.set(1, 0, 0);
+          pivot.normalize();
+          armour ??= Art.clearance.shell(actor);
+        } else pivot.applyAxisAngle(axis, Math.PI / 4);
+        twist = i <= 18 ? 0.11 : 0.22;
+      }
       candidate.copy(bearing).premultiply(tilt.setFromAxisAngle(pivot, twist));
       if (armour && (!Art.clearance.clear(armour, wrist, candidate, poll) ||
           !Art.clearance.clear(armour, wrist, candidate, handle))) continue;

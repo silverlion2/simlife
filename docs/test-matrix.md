@@ -989,3 +989,5 @@ The pure suite covers emergency portions and cut loaves, production or custody o
 - `npm run test:frost:motion` 逐一测七种武器背身普攻的转角、伤害和命中时刻。另测长弓和星杖发射前的朝向、战戟和双刃的刃面偏差。对照冲锋后锁定、打断和重复采样。
 - `node tests/frost/counterstep-rigs.js --source` 在 30、60、120 Hz 下与无渲染的战斗同步对照。检查疾步闪过猎狼、错身追击、逐帧退回与返回实战。
 - `node --test tests/frost/reef-motion.test.js` 检查冲刺在触壁、受击、眩晕、同帧反伤致死及下一次起手时的位置。
+- `node tests/frost/ranged-turn-rigs.js --source` 在 24、60、120 Hz 下检查贴身拉弓、举杖和改按蓄力。核对持握、勾弦、箭尖、发射位置和暂停重画。
+- `npm run test:frost:rigs` 追加剑、斧、锤的 36 次转身攻击，双刃的 200 次转身接触和战戟对移动猎狼的 18 次斜向出手。初始朝向、站距、连击段和对手是否举盾分别变化，沿用真实刃面、握把、对手装备和拖尾检查。双刃的相机重画必须停在原位。

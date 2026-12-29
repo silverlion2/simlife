@@ -37,9 +37,9 @@ Art.sabers = (() => {
       preview,
       tip: null,
       previous: old?.tip,
-      incoming: old?.bearing,
-      seen: old?.bearingAge,
-      from: old?.lastGrip,
+      incoming: old?.latest?.frame,
+      seen: old?.latest?.age,
+      from: old?.latest?.point,
       normal: spot.surface.clone().negate(),
     };
   }
@@ -369,13 +369,31 @@ Art.sabers = (() => {
     localRotation = Q();
   const parked = V(),
     choice = Q();
+  // Derive constraints from the preceding simulation sample. A redraw
+  // at the same stroke age must reuse that sample, including the slide
+  // of a hand over a shield rim. Alternate two records per active edge.
+  function record(holder, item, age) {
+    if (holder.latest?.age !== age) {
+      const spare = holder.previousGrip;
+      holder.previousGrip = holder.latest;
+      holder.latest = spare || { point: V(), frame: Q() };
+    }
+    holder.latest.age = age;
+    item.getWorldQuaternion(holder.latest.frame);
+    item.getWorldPosition(holder.latest.point);
+  }
   function separate(actor, chest, arms, c, list) {
     const { shell, clear } = Art.clearance;
     const armour = shell(actor);
-    for (let i = 0; i < 2; i++) {
+    hands: for (let i = 0; i < 2; i++) {
       const m = list[i];
       const pinned = m && !m.preview && c.age === m.at;
       const arm = arms[i];
+      const holder = m ?? list;
+      const last = holder.latest?.age === c.age ? holder.previousGrip : holder.latest;
+      const prior = last?.frame, from = last?.point;
+      const dt = last ? c.age - last.age : -1;
+      const guided = m && prior && dt >= 0;
       const other = m ?? list[1 - i];
       probe.actor = other.actor;
       probe.pick.copy(other.actor.matrixWorld).invert();
@@ -411,7 +429,7 @@ Art.sabers = (() => {
         for (const slope of [0.022, 0.046, 0.081, 0.138, 0.206, 0.294, 0.369]) {
           for (const angle of sweeps) {
             bend(staged, angle, slope);
-            if (m?.bearing && c.age >= m.bearingAge && sampleQ.angleTo(m.bearing) > 78 * (c.age - m.bearingAge))
+            if (guided && sampleQ.angleTo(prior) > 78 * dt)
               continue;
             if (!clearOfBoth(sampleQ)) continue;
             settle(sampleQ);
@@ -443,13 +461,52 @@ Art.sabers = (() => {
         }
         continue;
       }
-      if (m && (m.preview || c.age > m.at) && m.bearing && c.age >= m.bearingAge) {
+      if (guided && (m.preview || c.age > m.at)) {
         // Constrain the approach as well as the recovery. Under the
         // opponent's arm a change of clear side can otherwise whip the
         // wrist through more than fifty degrees before contact.
-        const budget = (m.preview ? 69 : 59) * (c.age - m.bearingAge);
-        const arc = m.bearing.angleTo(staged);
-        if (arc > budget + 0.001) staged.slerp(m.bearing, 1 - budget / arc);
+        const budget = (m.preview ? 69 : 59) * dt;
+        const arc = prior.angleTo(staged);
+        if (arc > budget + 0.001) staged.slerp(prior, 1 - budget / arc);
+      }
+      // A turn can carry the idle blade round the outside of a raised
+      // shield, or do the same with the second edge of a paired attack.
+      // Keep that hand close to its last clear arc. The leading edge
+      // has a separate deadline and must be free to finish its stroke.
+      const waiting = !m || (m.preview && c.parts[0].hand !== m.hand && c.age < c.wind);
+      if (list.pivot && waiting && prior && from && dt >= 0 && c.age <= c.wind + 0.083) {
+        const arc = prior.angleTo(staged);
+        const limit = 60 * dt, travel = 41 * dt;
+        if (arc > limit + 0.001) staged.slerp(prior, 1 - limit / arc);
+        if (wrist.distanceTo(from) > travel + 0.001 || !clearOfBoth(staged)) {
+          arm.upper.getWorldPosition(shoulder);
+          parked.copy(wrist);
+          for (const step of [1, 0.74, 0.5, 0.25, 0]) {
+            wrist.subVectors(parked, from).clampLength(0, travel).multiplyScalar(step).add(from);
+            const span = wrist.distanceTo(shoulder);
+            if (span < 0.174) continue;
+            if (span > reach) wrist.sub(shoulder).setLength(reach - 0.003).add(shoulder);
+            if (wrist.distanceTo(from) > travel + 0.012) continue;
+            for (const back of [0, 0.35, 0.68, 1]) {
+              choice.copy(staged).slerp(prior, back);
+              if (!clearOfBoth(choice)) continue;
+              translate(wrist, choice);
+              continue hands;
+            }
+          }
+          wrist.copy(parked);
+        }
+      }
+      const drawing = list.pivot && m?.preview && dt > 0;
+      if (drawing && wrist.distanceTo(from) > 46 * dt) {
+        arm.upper.getWorldPosition(shoulder);
+        parked.copy(wrist);
+        wrist.sub(from).setLength(46 * dt).add(from);
+        if (wrist.distanceTo(shoulder) < reach && clearOfBoth(staged)) {
+          translate(wrist, staged);
+          continue;
+        }
+        wrist.copy(parked);
       }
       if (clearOfBoth(staged)) {
         settle(staged);
@@ -463,7 +520,7 @@ Art.sabers = (() => {
           bend(staged, angle, slope);
           if (!clearOfBoth(sampleQ)) continue;
           let score = slope;
-          if (m?.bearing && c.age >= m.bearingAge) score += 2.7 * max(0, sampleQ.angleTo(m.bearing) - 0.45);
+          if (guided) score += 2.7 * max(0, sampleQ.angleTo(prior) - 0.45);
           if (score >= best) continue;
           best = score;
           choice.copy(sampleQ);
@@ -474,26 +531,22 @@ Art.sabers = (() => {
       // blade around its last bearing instead of flipping the wrist.
       if (
         !m &&
-        list.free &&
-        c.age >= list.seen &&
+        prior &&
+        dt > 0 &&
         best < Infinity &&
-        choice.angleTo(list.free) > 69 * (c.age - list.seen)
+        choice.angleTo(prior) > 69 * dt
       ) {
-        if (c.age === list.seen && clearOfBoth(list.free)) {
-          settle(list.free);
-          continue;
-        }
-        bendAxes(list.free, i ? 1 : -1);
+        bendAxes(prior, i ? 1 : -1);
         follow: for (const slope of [0.014, 0.027, 0.055, 0.091, 0.139, 0.248, 0.357]) {
           for (const angle of sweeps) {
-            bend(list.free, angle, slope);
+            bend(prior, angle, slope);
             if (!clearOfBoth(sampleQ)) continue;
             choice.copy(sampleQ);
             break follow;
           }
         }
       }
-      if (best < Infinity && (!m?.bearing || choice.angleTo(m.bearing) < 78 * (c.age - m.bearingAge))) {
+      if (best < Infinity && (!guided || choice.angleTo(prior) < 78 * dt)) {
         settle(choice);
         continue;
       }
@@ -515,22 +568,29 @@ Art.sabers = (() => {
               .setLength(reach - 0.003)
               .add(shoulder);
           if (r < 0.179 || !clearOfBoth(staged)) continue;
+          // When a new gap opens past the rim, lift or bank the
+          // elbow a little before crossing to its far side. Fall back
+          // to the clear point if the arm cannot follow that path.
+          if (drawing && wrist.distanceTo(from) > 45 * dt) {
+            testGrip.copy(wrist);
+            for (const rise of [0, 0.027, -0.027, 0.055, -0.055, 0.09, -0.09, 0.144, -0.144]) {
+              for (const side of [0, 0.044, -0.044, 0.1, -0.1]) {
+                wrist.copy(testGrip).addScaledVector(up, rise).addScaledVector(right, side);
+                wrist.sub(from).clampLength(0, 45 * dt).add(from);
+                const span = wrist.distanceTo(shoulder);
+                if (span < 0.18 || span > reach || !clearOfBoth(staged)) continue;
+                translate(wrist, staged);
+                continue hands;
+              }
+            }
+            wrist.copy(testGrip);
+          }
           translate(wrist, staged);
           break retract;
         }
       }
     }
-    for (let i = 0; i < 2; i++) {
-      const m = list[i];
-      if (!m) {
-        arms[i].weapon.getWorldQuaternion((list.free ??= Q()));
-        list.seen = c.age;
-        continue;
-      }
-      arms[i].weapon.getWorldQuaternion((m.bearing ??= Q()));
-      arms[i].weapon.getWorldPosition((m.lastGrip ??= V()));
-      m.bearingAge = c.age;
-    }
+    for (let i = 0; i < 2; i++) record(list[i] ?? list, arms[i].weapon, c.age);
     probe.actor = null;
   }
   // During a charge the original cut is gone. Pass only a weak sight
@@ -593,10 +653,18 @@ Art.sabers = (() => {
       }
     }
   }
-  function pose(c, actor, chest, arms) {
+  function pose(c, actor, chest, arms, heading) {
     const list = marks.get(c);
     if (!list || !actor?.userData.hitSurface) return;
     const body = chest.parent;
+    const bearing = actor.rotation.y;
+    const wind = c.age < c.wind && bearing !== heading;
+    // Predict both shoulders on the line of the strike, even when
+    // the target is behind us and the hips are still turning.
+    if (wind) {
+      actor.rotation.y = heading;
+      list.pivot = true;
+    }
     body.updateWorldMatrix(true, false);
     inverse.copy(body.matrixWorld).invert();
     bodyRot.setFromRotationMatrix(inverse);
@@ -666,10 +734,27 @@ Art.sabers = (() => {
       pull(original, grip, m.hand, plan, pin);
       grip.applyMatrix4(inverse);
       original.premultiply(bodyRot);
+      if (wind) {
+        // Fold the inside wrist behind the leading elbow until the
+        // blade can pass the opponent's arm. Open fully for contact.
+        const inside = ease((m.hand * sin(heading - bearing) + 0.032) / 0.242);
+        const tuck = inside * shift * ease(k / 0.46) * (1 - ease((k - 0.75) / 0.25));
+        grip.z -= 0.261 * tuck;
+        grip.y += 0.053 * tuck;
+        grip.x *= 1 - 0.08 * tuck;
+      }
       guide.set(m.hand * 1.077, -0.891, -0.573);
       Art.longarms.grasp(arm, chest, grip, guide, arm.grip, arm.inverse);
       arm.weapon.quaternion.copy(arm.inverse).multiply(original);
       arm.fist.quaternion.copy(arm.weapon.quaternion);
+    }
+    if (wind) {
+      // Clear both blades at their actual wrist positions. The
+      // trailing hand can pass a shield before the leading one.
+      actor.rotation.y = bearing;
+      body.updateWorldMatrix(true, false);
+      inverse.copy(body.matrixWorld).invert();
+      bodyRot.setFromRotationMatrix(inverse);
     }
     separate(actor, chest, arms, c, list);
   }

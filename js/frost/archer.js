@@ -1064,13 +1064,18 @@ Art.longarms = (() => {
           .copy(v.set(0.104, 0.053, -0.177).applyQuaternion(hand))
           .addScaledVector(down, -off.fist.position.y)
           .add(v.set(0, 0, Art.craft.gripDepth * buckler.scale.x).applyQuaternion(buckler.quaternion));
-        if (!studio && !u.showCut && !brace && !snap && line && (!act.held || lift < 1))
+        // Keep the free hand on its own bearing until the fingers
+        // hook the string. The bow can still be tucked at this point.
+        main.fist.quaternion.copy(ready);
+        const turning = !studio && !u.showCut && !brace && !snap && line && (!act.held || lift < 1) &&
           Art.measure.nocking(u, world, upper, arms, grip, ready);
         const leftX = grip.x,
           leftY = grip.y,
           leftZ = grip.z;
         v.copy(nock).applyQuaternion(ready).add(grip);
-        const reachString = act?.held ? lift : ease(drawing * 2);
+        // Reach the moving string as the bow rolls into line. Finish
+        // the hook before alignment, leaving full draw and release intact.
+        const reachString = act?.held ? lift : turning ? ease(act.drawing * 1.5) : ease(drawing * 2);
         const resting = spot.set(-0.491 - 0.131 * brace, 1.169 - bounce + 0.474 * aim, 0.526 - 0.429 * aim);
         // On release the fingers continue behind the nock while
         // the shaft and string move forward together.
@@ -1082,7 +1087,10 @@ Art.longarms = (() => {
           resting.lerp(v, 1 - drop);
         } else resting.lerp(v, reachString);
         reach(main, upper, resting, pole.set(-0.793, -0.604 + 0.813 * reachString, -1.04));
-        main.fist.quaternion.copy(hand).multiply(ready);
+        if (line && !snap && !act.held && !act.strike) {
+          const hook = turning ? ease((act.drawing - 1 / 3) * 3) : ease(act.drawing * 2);
+          main.fist.quaternion.slerp(ready, hook).premultiply(hand);
+        } else main.fist.quaternion.copy(hand).multiply(ready);
         if (reachString > 0.001) {
           // Blend into the actual draw hand, not an idealized location.
           spot.set(leftX, leftY, leftZ);
@@ -1469,7 +1477,8 @@ Art.longarms = (() => {
     const contact = stops.get(c) || c.bite || forecast;
     if (c.wide || contact?.solid) return;
     const foe = contact?.skin?.actor || forecast?.skin?.actor;
-    if (Art.haft.guard(actor, arm.weapon, head, edgePoint(face, c), Art.armaments.faces[c.id].shaft, foe))
+    const turning = !!forecast && contact === forecast && c.age < forecast.at && actor.rotation.y !== c.angle;
+    if (Art.haft.guard(actor, arm.weapon, head, edgePoint(face, c), Art.armaments.faces[c.id].shaft, foe, turning))
       arm.fist.quaternion.copy(arm.weapon.quaternion);
   }
   function grasp(arm, chest, dest, guide, point, local) {

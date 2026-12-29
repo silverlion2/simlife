@@ -2644,12 +2644,6 @@ Art.warrior = (() => {
       // The pole and short blades test the current tassets. A knee can
       // lift one plate across the old grip between consecutive frames.
       if (!studio) skirt(actor, upper, legs, unit, t, run);
-      // During a rear acquisition the surface solver must still see
-      // the predicted strike ahead of the wrists. Plan the grip on
-      // that line, then carry both hands around with the planted turn.
-      const wind = hero && !studio && bearing !== unit.angle &&
-        (unit.cut?.id === 5 || unit.cut?.id === 6) && unit.cut.age < unit.cut.wind;
-      if (wind) actor.rotation.y = unit.angle;
       if (
         p.pole &&
         !unit.fall &&
@@ -2659,8 +2653,7 @@ Art.warrior = (() => {
       )
         Art.polearms.setEdge(unit.cut, upper, arms);
       if (hero && unit.cut?.id === 6 && !unit.fall && !studio && !crossing)
-        Art.sabers.pose(unit.cut, actor, upper, arms);
-      if (wind) actor.rotation.y = bearing;
+        Art.sabers.pose(unit.cut, actor, upper, arms, unit.angle);
       // Apply terrain clearance after planting the heels. Rotating at
       // the elbow keeps the wrist straps, grip and fingers in one frame.
       if (!unit.fall && fieldMotion && !p.pole) {
