@@ -281,12 +281,28 @@ async function play({ open, key, origin, context, check, ready, saved, shot, act
     if (i < 3) assert.equal(state.zone, z);
     await deliver();
     if (!i) {
+      // Both live boxes must be sampled together before the 1.58 second
+      // message expires, even on a busy software-rendered desktop.
+      await p.evaluate(() => {
+        const notice = document.getElementById("notice");
+        const observer = new MutationObserver(() => {
+          if (!notice.textContent.includes("信隼")) return;
+          const column = document.getElementById("mootOrders").getBoundingClientRect();
+          const popup = notice.getBoundingClientRect();
+          window.huntWatch.prompt = {
+            bottom: column.bottom,
+            column: column.height,
+            top: popup.top,
+            popup: popup.height,
+          };
+          observer.disconnect();
+        });
+        observer.observe(notice, { childList: true, subtree: true });
+      });
       await press("c");
-      await p.locator("#notice:visible").filter({ hasText: "信隼" }).waitFor();
-      const [orders, notice] = await Promise.all(
-        ["#mootOrders", "#notice"].map((id) => p.locator(id).boundingBox())
-      );
-      assert(notice.y >= orders.y + orders.height, JSON.stringify({ orders, notice }));
+      const boxes = await p.evaluate(() => window.huntWatch.prompt);
+      assert(boxes?.popup > 0 && boxes.column > 0 && boxes.top >= boxes.bottom, JSON.stringify(boxes));
+      console.log("Checked live notice clearance", boxes);
     }
     await capture("arrival-" + i);
     await press("m");
