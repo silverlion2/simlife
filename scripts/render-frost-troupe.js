@@ -1,19 +1,17 @@
 "use strict";
-// Rig → pinned right-facing cutouts → 4 shelf-packed web atlases. The
+// Rig → pinned right-facing cutouts → 5 shelf-packed web atlases. The
 // source geometry, crop, filters and checks are deterministic. No game
 // window, server, clock, account, or sprite download is involved.
 const fs = require("node:fs"),
   path = require("node:path"),
   sharp = require("sharp");
 const assert = require("node:assert/strict");
-const { bake, out, modes } = require("./frost-troupe/bake");
+const { bake, out, modes, destination } = require("./frost-troupe/bake");
 const { timeline, project } = require("./frost-troupe/pose");
 const { floor } = require("./frost-troupe/foes");
 const { kit } = require("./render-frost-ballads");
 const make = require("./frost-troupe/actor");
 const contacts = require("./frost-troupe/contacts");
-const root = path.resolve(__dirname, "..");
-const destination = process.env.FROST_TROUPE_DEST ? path.resolve(process.env.FROST_TROUPE_DEST) : root;
 const MAX = 4096;
 function layout(group) {
   const ordering = group.flatMap((r) => r.clips).sort((a, b) => b.height - a.height || b.width - a.width);
@@ -152,10 +150,11 @@ async function pack() {
   // Distribute the longer weapons across sheets. Keep the group lookup
   // independent of actor IDs used by saved formations and replay plans.
   const groups = [
-    [0, 1, 5],
-    [2, 3, 4],
-    [6, 7, 9],
-    [8, 10, 11],
+    [0, 4, 5],
+    [1, 2, 3],
+    [6, 7],
+    [8, 9],
+    [10, 11],
   ];
   assert.deepEqual(groups.flat().sort((a, b) => a - b), all.map((m) => m.id));
   for (const [atlas, ids] of groups.entries()) {

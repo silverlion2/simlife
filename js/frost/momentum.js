@@ -4,6 +4,7 @@
 // shoulders, eyes and the local frame of the walking rig turn in stages.
 Art.momentum = (() => {
   const { PI, atan2, sin, cos, hypot, exp, abs, min, max, tanh } = Math;
+  const damping = 0.88, frequency = Math.sqrt(1 - damping * damping);
   const wrap = (q) => atan2(sin(q), cos(q));
   const clamp = (q) => min(1, max(0, q));
   const ease = (x) => {
@@ -79,7 +80,10 @@ Art.momentum = (() => {
     const beat = {};
     return (u, t, g, gait, reset) => {
       const cut = u.cut;
-      if (reset || !g?.art || g.town || !(g.combo > 0) || g.result || u.fall ||
+      // Forget the previous exchange on a seek. If this frame itself
+      // contains a recovery, rebuild it from the cut's absolute age.
+      if (reset) last = null;
+      if (!g?.art || g.town || !(g.combo > 0) || g.result || u.fall ||
           u.action || u.change || u.spell || u.stun > 0 || u.dash > 0 ||
           u.castTime > 0 || u.showCut || u.reaction || u.resistance ||
           (cut && (cut !== g.art.cut || cut.id !== id || cut.wide || cut.crossing ||
@@ -129,11 +133,13 @@ Art.momentum = (() => {
   // Read the planted phase, even if a short step is interrupted.
   function bind(actor, p, weapon, body, chest, head, arms) {
     const mass = p.boss ? 1.28 : p.elite ? 1.08 : 1;
-    const rate = (p.hero ? 21.7 : p.mage ? 20.9 : 18.4) / mass;
+    const burden = p.hero ? [1, 1.16, 1.32, 1, 1.1, 1.17, 0.93][weapon] ?? 1 : mass;
+    const rate = (p.hero ? 16.67 : p.mage ? 16.1 : 14.66) / mass;
+    let bank = 0, trail = 0, extension = 1;
     let at = -Infinity, x = 0, z = 0, zone, yaw = 0, omega = 0, steer = 0;
     let side = 0, ahead = 1, source = null;
     let soft = false, reset = false, relaxed = false;
-    let pivot = null, offset = 0, span = 0;
+    let pivot = null, offset = 0, span = 0, passed = null;
     const gather = p.hero && weapon < 3 ? recovery(weapon, body, chest, head, arms) : null;
 
     function face(u, t, g) {
@@ -149,49 +155,98 @@ Art.momentum = (() => {
         u.change || u.castTime > 0 || u.swing > 0 || u.stun > 0 ||
         u.reaction || u.spellDue || u.breach > 0 || u.buckler?.lift > 0 || u.rush || u.charging ||
         u.intent || u.showCut || u.resistance || actor.userData.bind || g?.result);
-      // A normal one-hand cut can start with the enemy behind the
-      // knight. Turn into the blow during its existing wind-up. Start
+      // A sentry can turn back to the player on the very tick its
+      // attack misses. The far end of that swing is still in motion.
+      // Let the feet turn under it without adding a running arm swing.
+      const miss = !p.hero && !p.boss && !p.knell && !u.wind && u.swing > 0 &&
+        !u.fall && !u.reaction && !(u.stun > 0) && !g?.result && actor.userData.bind?.miss;
+      // A charged halberd has its own turn after passing a target.
+      // Finish that one turn on the same mark. Merely acquiring a
+      // distant target with the mouse still needs a planted pivot.
+      const finishPass = passed && passed === g?.sight && !g.lock && !u.cut;
+      passed = u.poleFacing ? g.sight : null;
+      // An ordinary attack can start with the target behind the
+      // knight. Turn into it during its existing wind-up. Start
       // from the displayed belt, never the newly acquired target line.
       const c = u.cut;
-      const drawing = p.hero && c && c === g?.art?.cut && c.id <= 2 &&
-        !reset && !u.fall && !u.reaction && !u.action && !u.stun && !u.resistance &&
-        !c.crossing && !c.wide && !c.special && !c.fixture && !c.stopped &&
-        !c.bite && !c.wall && !c.taken?.size && c.age < c.wind;
-      if (!drawing) pivot = null;
-      else if (pivot !== c) {
+      // Taking damage can leave the swing intact. Keep turning on its
+      // clock while the joints absorb the hit, even if it landed just
+      // before acquisition. A block or a forced displacement takes over.
+      const hit = u.reaction?.hit;
+      const interrupted = u.reaction && (!hit?.defender || hit.block || hit.lethal || hit.broken);
+      const a = u.action;
+      const draw = a && g?.art?.volley?.draw;
+      const free = p.hero && !reset && !u.fall && !interrupted && !u.stun && !u.resistance &&
+        !evading && !u.change && !u.knockX && !u.knockZ && !(g?.art?.guard > 0);
+      const blade = free && !a && c && c === g?.art?.cut &&
+        (c.id <= 2 || c.id === 5 || c.id === 6) && !c.crossing && !c.wide &&
+        !c.special && !c.fixture && !c.stopped && !c.bite && !c.wall && !c.taken?.size && c.age < c.wind;
+      const ranged = free && draw && draw.id === a.id && (a.id === 3 || a.id === 4) &&
+        !a.held && !a.guard && !a.strike && !a.press && !a.recoil && !u.bowSnap && draw.life > 0;
+      const start = blade ? c : ranged ? draw : null;
+      if (!start) pivot = null;
+      else if (pivot !== start) {
         offset = wrap(yaw - target);
         if (abs(offset) > PI - 0.001) offset = (omega < 0 ? 1 : -1) * abs(offset);
-        span = max(c.wind - c.half, (approach.get(c) || 0) * 0.91);
-        pivot = c;
+        if (blade) {
+          // A chase can start a short cut at age zero on the same
+          // frame it finishes its last step. Carry the velocity of
+          // that step through the handoff, once, even on a redraw.
+          if (c.age === 0 && c.parts && offset * omega < 0)
+            offset += Math.sign(omega) * min(abs(omega) * dt, abs(offset) * 0.23);
+          // The paired finisher has two windows. Only the leading
+          // hand sets the deadline for aligning both of them.
+          const first = c.parts?.[0] || c;
+          span = max(first.wind - first.half, (approach.get(c) ?? first.wind) * 0.98);
+        } else {
+          // Seat the bow for the last 15% of the draw. The staff
+          // only needs to line up its tip before the spark leaves.
+          span = draw.span * (draw.id === 3 ? 0.85 : 0.91);
+        }
+        pivot = start;
       }
       // Formation.survey already integrates acceleration for a sentry.
       // A second filter here would turn its planted foot off the mark.
-      if (reset || !soft || u.squad) {
+      if (reset || (!miss && (!soft || u.squad))) {
         yaw = target;
-        if (pivot && c.age < span) {
+        const age = ranged ? draw.span - draw.life : c?.age;
+        if (pivot && age < span) {
           // Ease out of the pivot by the first predicted touch. Read
           // stroke time so a hit stop or a second camera can't advance it.
-          const q = clamp(c.age / span);
-          yaw += offset * (1 - q) * (1 - 0.83 * q * q);
+          const q = clamp(age / span);
+          // If the windup and belt turn the same way, give the
+          // weapon shoulder a lead and finish more of the pivot on
+          // extension. The planted boot brakes before contact.
+          const together = ranged ? 0 : Math.sign(offset) * (pivot.combo === 1 ? -1 : 1);
+          const progress = q - together * (pivot.id ? 0.088 : 0.187) * q * (1 - q);
+          const rise = ranged ? 0.15 : 0, brake = pivot.id ? 0.225 : 0.15;
+          const travel = 1 - 0.5 * (rise + brake);
+          const remain = progress < rise ? travel - progress ** 2 / (2 * rise) :
+            progress < 1 - brake ? 1 - 0.5 * brake - progress : (1 - progress) ** 2 / (2 * brake);
+          yaw += offset * (remain / travel);
         }
         omega = soft && u.squad ? u.squad.rate || 0 : 0;
         steer = tanh(omega * 0.049);
         side = 0;
         ahead = 1;
       } else if (dt > 0) {
-        // Exact damped response to a constant target over dt. Branch at
-        // pi only once, continuing the current turn if there is one.
+        // Integrate the damped turn exactly. A little less damping
+        // spreads an about-face over more frames without delaying the
+        // catch. Stop at the first crossing, so the feet never hunt.
         let error = wrap(yaw - target);
         if (abs(error) > PI - 0.001) error = (omega < 0 ? 1 : -1) * abs(error);
         const speed = evading ? 29.8 : rate;
-        const decay = exp(-speed * dt), v = omega + speed * error;
-        const next = (error + v * dt) * decay;
-        omega = (omega - v * speed * dt) * decay;
+        const drag = evading ? speed : damping * speed;
+        const w = evading ? 0 : speed * frequency;
+        const decay = exp(-drag * dt), c = cos(w * dt);
+        const s = w ? sin(w * dt) / w : dt;
+        const next = (error * c + (omega + drag * error) * s) * decay;
+        omega = (omega * c - (drag * omega + speed * speed * error) * s) * decay;
         // A sighted stance has an exact target line. Leave small sight
         // corrections to the aiming solver instead of chasing the reticle.
         yaw = target + next;
-        if ((abs(next) < 0.0006 && abs(omega) < 0.018) ||
-            (p.hero && !evading && (g?.sight || g?.lock) && (p.pole || abs(next) < 0.08))) {
+        if (error * next < 0 || (abs(next) < 0.0006 && abs(omega) < 0.018) ||
+            (p.hero && !evading && (g?.sight || g?.lock) && (finishPass || abs(next) < 0.08))) {
           omega = 0;
           yaw = target;
         }
@@ -204,6 +259,16 @@ Art.momentum = (() => {
           side += (right - side) * k;
         }
       }
+      // Torso and grip have separate response times. Advance each
+      // once per pose, with no stored state in the game or save data.
+      if (!soft || reset) {
+        bank = trail = 0;
+        extension = 1;
+      } else if (dt > 0) {
+        extension += (abs(ahead) - extension) * (1 - exp(-dt * 15.6));
+        bank += (steer - bank) * (1 - exp(-dt * 26 / mass));
+        trail += (bank - trail) * (1 - exp(-dt * 15 / burden));
+      }
       at = t;
       x = u.x;
       z = u.z;
@@ -215,45 +280,62 @@ Art.momentum = (() => {
       const slide = dive(u.dash);
       const run = gait.run;
       const speed = clamp((gait.pace - 0.6) / 5.55);
-      const push = (0.3 + 0.7 * speed) * run;
+      const drive = (0.3 + 0.7 * speed) * run;
       const phase = 2 * PI * (gait.phase - gait.duty * 0.5);
-      const support = cos(phase), swing = sin(phase);
-      const piston = sin(2 * phase - 0.46);
-      const load = support * run * (0.052 - 0.026 * speed);
-      const brake = u.dash > 0 ? 0 : min(1, hypot(gait.vx, gait.vz) * 0.174) * (1 - run);
+      const contact = cos(phase), swing = sin(phase);
+      const planted = gait.stanceLoad ?? contact * run;
+      const launch = gait.launch || 0, stop = gait.brake || 0;
+      const land = gait.absorb || 0, toe = gait.push || 0;
       const breath = relaxed ? (1 - run) * sin(t * 1.29 + 0.38 * sin(0.69 * t)) : 0;
-      // Press over the support leg, let the shoulder float up after
-      // contact and let the gaze lead a reversal. Rotate about the belt
-      // rather than making the whole spine a pendulum about the floor.
-      const pitch = (0.041 * speed + 0.019 * piston) * run - 0.066 * brake + 0.013 * breath;
-      const roll = -0.068 * steer * run - 0.051 * side * push - 0.026 * support * run;
-      const turn = 0.212 * steer + 0.054 * support * push + 0.051 * breath - 0.167 * slide;
-      body.position.x -= load;
-      body.position.y -= 0.052 * brake + 0.025 * steer * steer;
+      const striding = (0.35 + 0.65 * extension) * drive;
+      const lead = steer - trail;
+      // Step over the planted leg. The belt travels towards the foot
+      // before the chest compresses, then the toes send the chest up.
+      // Lean about the belt, leaving space at the collar for the chin.
+      const shift = planted * (0.067 - 0.033 * speed) - 0.035 * bank * drive;
+      const rise = 0.022 * toe - 0.027 * land - 0.019 * stop;
+      const pitch = 0.069 * drive + 0.121 * launch - 0.062 * stop +
+        0.042 * land - 0.019 * toe + 0.013 * breath;
+      const roll = -(0.091 * bank + 0.048 * side + 0.052 * lead) * drive - 0.048 * planted;
+      const turn = 0.189 * steer + 0.092 * lead + 0.064 * contact * striding +
+        0.045 * swing * drive + 0.051 * breath - 0.167 * slide;
+      body.position.x -= shift;
+      body.position.y -= 0.032 * bank * bank;
       chest.position.z -= 1.11 * pitch;
       chest.position.x += 1.11 * roll;
+      chest.position.y += rise;
       chest.rotation.x += pitch;
       chest.rotation.z += roll;
       chest.rotation.y += turn;
-      head.rotation.y += 0.332 * steer - turn * 0.57;
-      head.rotation.x -= 0.78 * pitch + 0.038 * push + 0.29 * slide;
-      head.rotation.z -= 0.71 * roll;
-      // The pauldron leads the bracer, the bracer leads the grip. A
-      // raised shield has a shorter stroke, heavier tools a slower one.
-      const lag = p.hero && (weapon === 1 || weapon === 2) ? 1.3 : 1;
+      // The eyes acquire the next lane before the sternum. Let the
+      // helmet level out while the shield still follows the turn.
+      head.rotation.y += 0.403 * steer + 0.129 * lead - 0.67 * turn;
+      head.rotation.x -= 0.78 * pitch + 0.046 * drive + 0.29 * slide - 0.022 * stop;
+      head.rotation.z -= 0.75 * roll + 0.041 * bank;
+      // Replace the generic parade swing. A loaded arm follows the
+      // shoulder, curls through the passing pose and uncurls on the
+      // backswing. The heavier hand and the braced shield travel less.
       for (let i = 0; i < 2; i++) {
         const arm = arms[i], d = i ? 1 : -1;
-        const drive = (arm.hasShield ? 0.58 : 1) * d;
-        const reach = (0.35 + 0.65 * abs(ahead)) * push;
-        const lead = (support * 0.137 + swing * 0.077) * reach;
-        const curl = sin(phase - 0.508 * lag) * 0.138 * reach;
-        arm.upper.rotation.x += drive * (lead + 0.097 * steer) - 0.115 * brake;
-        arm.upper.rotation.z += d * (0.044 * run + 0.028 * piston * push) + 0.033 * side * run;
-        arm.lower.rotation.x += drive * curl - 0.098 * push + 0.048 * brake;
-        arm.weapon.rotation.x -= drive * (curl + sin(phase - 0.87 * lag) * 0.094 * reach);
-        arm.weapon.rotation.z -= 0.075 * steer + d * (0.029 * breath + 0.057 * brake);
+        const shield = arm.hasShield;
+        const inertia = shield ? 1.19 : i ? 0.94 : burden;
+        const weight = shield ? 0.57 : 1 / inertia;
+        const reach = weight * striding;
+        const offset = (inertia - 1) * 0.71;
+        const stroke = 0.484 * sin(phase + 0.191 - offset) + 0.043 * sin(3 * phase - 0.32);
+        const elbow = 0.139 * sin(phase - 0.713 - offset);
+        const palm = 0.114 * sin(phase - 1.049 - offset);
+        const damp = inertia * (0.107 * bank + 0.065 * lead);
+        const tuck = 0.14 * launch + 0.104 * stop + 0.094 * abs(steer);
+        arm.upper.rotation.x += d * (stroke * reach - 0.38 * (gait.step || 0) + damp * weight) -
+          0.11 * stop + 0.046 * land;
+        arm.upper.rotation.z += d * (0.045 * run + 0.041 * toe + 0.052 * tuck) +
+          0.064 * side * drive - 0.087 * trail;
+        arm.upper.rotation.y -= 0.115 * bank * weight;
+        arm.lower.rotation.x += d * elbow * reach - 0.117 * drive - tuck + 0.07 * toe;
+        arm.weapon.rotation.x -= d * (elbow * 0.73 + palm) * reach - tuck * 0.61;
+        arm.weapon.rotation.z -= 0.123 * trail * inertia + d * (0.029 * breath + 0.075 * stop);
         if (slide && p.hero && weapon < 3) {
-          // The shield leads, the weapon trails outside the hip.
           arm.upper.rotation.x -= (i ? 0.315 : -0.277) * slide;
           arm.upper.rotation.z += d * 0.127 * slide;
           arm.lower.rotation.x -= (i ? 0.168 : 0.115) * slide;
@@ -261,47 +343,72 @@ Art.momentum = (() => {
         }
       }
     }
-    // The armour takes the impact first. The knees take the load while
-    // the neck checks the initial snap, then the near elbow and finally
-    // the wrist return to guard. Fixed two-handed grips and an active
-    // counter have their own chains. Never move a contact at age zero.
+    // Loadpath and Limbs already resolve the pressure at the struck
+    // facet. The rest of the body has to catch that load. Take up the
+    // slack in the neck, flex into the planted leg, then draw the two
+    // arms back to guard at different times. Sample the impact clock,
+    // including during a pause or when seeking a recording.
     function yieldToBlow(u, gait) {
-      const r = u.reaction;
-      if (!r?.hit.defender || !gait || gait.flinch || u.action || u.grip || u.cut ||
+      const r = u.reaction, hit = r.hit;
+      if (!hit || !gait || gait.flinch || u.action || u.grip || u.cut || u.wind || u.charging ||
           u.change || u.bowSnap || u.spell || u.castTime > 0 || u.dash > 0 ||
-          u.swing > 0 || u.fall || u.resistance || r.hit.block || r.hit.lethal) return;
-      const hit = r.hit, t = 1 - r.life / r.span;
+          u.swing > 0 || u.fall || u.resistance || hit.block || hit.lethal ||
+          actor.userData.bind || u.buckler?.lift > 0) return;
+      const point = hit.point, hero = hit.defender;
+      // A chained staff or offhand strike still needs its measured
+      // target. Never pull it away before the second edge arrives.
+      if (!hero && (!point || !u.flex || point.arm >= 5 || hit.source === "direct")) return;
+      const t = 1 - r.life / r.span;
       if (!(t > 0 && t < 1)) return;
-      const load = min(1.24, hit.force) * (1 - 0.55 * gait.run);
-      const catchUp = ease(t / 0.20) * ease((0.49 - t) / 0.28) * load;
-      const absorb = ease((t - 0.075) / 0.337) * ease((0.888 - t) / 0.433) * load;
-      const returnToGuard = ease((t - 0.346) / 0.325) * ease((1 - t) / 0.283) * load;
-      const side = hit.side || 0, forward = hit.forward ?? -1;
+      const mark = actor.userData.contactMarks?.get(point);
+      const low = mark?.joint === "leg";
+      const helm = mark?.joint === "head";
+      const heavy = clamp(-(point?.vertical || 0) / 1.5);
+      const hard = clamp((point?.elastic || 0) / 0.327);
+      const mass = Math.sqrt(max(0.76, min(3.3, point?.mass || 1)));
+      const held = p.boss ? 0.37 : u.staggered > 0 ? 0.56 : p.elite ? 0.77 : 1;
+      const force = min(1.29, hit.force ?? 0.7) * (1 - 0.55 * gait.run);
+      const load = hero ? force : held * force / mass;
+      const side = min(1, max(-1, hit.side || 0)), forward = hit.forward ?? -1;
       const torque = 0.623 * side + 0.377 * (hit.yaw || 0);
-      const dip = 0.124 * absorb - 0.045 * returnToGuard;
-      body.position.y -= 0.113 * absorb;
-      body.position.x += 0.087 * side * absorb;
-      body.position.z += 0.086 * forward * absorb;
+      // A downward hammer sinks the hips earlier. A high blow reaches
+      // the neck first. Let flexible armour distribute the impulse
+      // over more of the early part of the reaction.
+      const snap = 0.212 - 0.043 * hard - (helm ? 0.048 : 0) + (low ? 0.102 : 0);
+      const knee = 0.438 - 0.054 * heavy - (low ? 0.12 : 0) + 0.037 * (mass - 1);
+      const catchUp = ease(t / snap) * ease((0.497 - t) / (0.497 - snap)) * load;
+      const absorb = ease((t - 0.057) / (knee - 0.057)) * ease((0.916 - t) / (0.916 - knee)) * load;
+      const recover = ease((t - 0.381) / 0.302) * ease((1 - t) / 0.317) * load;
+      const dip = (hero ? 0.127 : 0.081) * absorb - 0.054 * recover;
+      body.position.y -= ((hero ? 0.12 : 0.064) + 0.041 * heavy) * absorb;
+      body.position.x += (hero ? 0.087 : 0.029) * side * absorb;
+      body.position.z += (hero ? 0.086 : 0.034) * forward * absorb;
       chest.position.z += dip * forward;
       chest.rotation.x -= dip * forward;
-      chest.rotation.y += torque * (0.171 * absorb - 0.086 * returnToGuard);
-      chest.rotation.z -= 0.133 * side * absorb;
-      head.rotation.y -= torque * (0.172 * catchUp + 0.126 * absorb);
-      head.rotation.x += forward * (0.139 * absorb - 0.213 * catchUp - 0.103 * returnToGuard);
-      head.rotation.z += side * 0.193 * catchUp;
-      if (p.pole || p.bow) return;
+      chest.rotation.y += torque * ((hero ? 0.171 : 0.094) * absorb - 0.089 * recover);
+      chest.rotation.z -= side * (0.122 * absorb - 0.046 * recover);
+      const brace = helm ? 0.24 : 1;
+      head.rotation.y -= torque * (brace * 0.18 * catchUp + 0.124 * absorb - 0.081 * recover);
+      head.rotation.x += forward * (0.144 * absorb - 0.205 * catchUp * brace - 0.105 * recover);
+      head.rotation.z += side * (0.149 * catchUp * brace - 0.077 * absorb);
+      if (p.pole || p.bow || p.mage) return;
       for (let i = 0; i < 2; i++) {
         const a = arms[i], d = i ? 1 : -1;
-        const weight = (1 - 0.38 * side * d) * (a.hasShield ? 0.78 : 1);
-        a.upper.rotation.z += weight * d * (0.216 * absorb - 0.057 * returnToGuard);
-        a.upper.rotation.x += weight * forward * (0.193 * absorb - 0.148 * catchUp);
-        a.lower.rotation.x -= weight * (0.312 * absorb - 0.147 * returnToGuard);
-        a.weapon.rotation.z += weight * d * (0.177 * absorb - 0.133 * returnToGuard);
+        const near = mark?.side ? mark.side * d : -side * d;
+        const weight = (1 + 0.31 * near) * (a.hasShield ? 0.63 : 1) * (hero ? 1 : 0.62);
+        const delay = 0.087 - 0.051 * near + (a.hasShield ? 0.037 : 0) + (i ? 0 : 0.092 * (burden - 1));
+        const elbow = ease((t - delay) / 0.325) * ease((0.867 - t) / 0.401) * load;
+        const grip = ease((t - 1.34 * delay) / 0.362) * ease((0.925 - t) / 0.366) * load;
+        const unwind = ease((t - 0.469 - delay) / 0.201) * ease((1 - t) / 0.216) * load;
+        a.upper.rotation.z += weight * d * (0.193 * absorb - 0.073 * recover);
+        a.upper.rotation.x += weight * forward * (0.199 * absorb - 0.115 * catchUp);
+        a.lower.rotation.x -= weight * (0.301 * elbow - 0.127 * unwind);
+        a.weapon.rotation.z += weight * d * (0.189 * grip - 0.127 * unwind);
       }
     }
     function follow(u, t, g, gait) {
       if (gather && gait) gather(u, t, g, gait, reset);
-      if (p.hero && u.reaction) yieldToBlow(u, gait);
+      if (u.reaction) yieldToBlow(u, gait);
     }
     return { face, carry, follow };
   }

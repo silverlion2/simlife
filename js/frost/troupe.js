@@ -7,14 +7,19 @@ const FrostTroupe = (() => {
   const contact = timeline.attack.indexOf(0);
   const wrap = (x) => x - Math.floor(x);
   const mode = (id, key) => actors[id].clips[key];
+  const fallStart = 0.066;
+  const fallAge = (age) => Math.max(0, Math.min(1, (age - fallStart) / 0.345));
+  function nearest(clip, beats, age) {
+    for (let i = 1; i < beats.length; i++) if (age < (beats[i - 1] + beats[i]) * 0.5) return clip[i - 1];
+    return clip[clip.length - 1];
+  }
   function frame(id, key, age) {
     const beats = timeline[key],
       clip = mode(id, key);
     // In particular, do not remove the arrow or let the head of the
     // hammer enter the target one exposure before the attack event.
     if (key === "attack" && age < 0 && age >= beats[contact - 1]) return clip[contact - 1];
-    for (let i = 1; i < beats.length; i++) if (age < (beats[i - 1] + beats[i]) * 0.5) return clip[i - 1];
-    return clip[clip.length - 1];
+    return nearest(clip, beats, age);
   }
   function travel(id, t, run) {
     const phase = wrap(t * (run ? (id === 3 || (id >= 7 && id !== 9) ? 1.46 : 1.883) : 0.476) + id * 0.187);
@@ -39,10 +44,48 @@ const FrostTroupe = (() => {
     return roster[route][+boss];
   }
   const build = [1, 1, 1, 1, 1, 1, 1.058, 1.112, 1.302, 1.128, 1.264, 1.291];
-  function enemy(id, t, running, dt, hurt, death) {
-    if (death > 0) return frame(id, "fall", death);
+  // A fatal hit starts in the exact grip of the last recoil. Use the
+  // bent-knee entry until it rejoins the common landing. Keep the full
+  // upright clip accessible to a direct frame() seek.
+  const falling = actors.map(({ clips }, id) => {
+    if (!clips.fall) return [];
+    return [frame(id, "recoil", fallStart), ...clips.kneel, ...clips.fall.slice(1 + clips.kneel.length)];
+  });
+  // Settle the open hand before the .249 beat recovery deadline.
+  // Re-space the last two recoil samples to accommodate the resting grip.
+  const release = [...timeline.recoil.slice(0, -2), 0.222, 0.233, ...timeline.settle];
+  const returning = actors.map(({ clips }) => clips.settle ? [...clips.recoil, ...clips.settle] : []);
+  const firstLift = (timeline.attack[0] + timeline.attack[1]) * 0.5;
+  const committed = 0.128, recoverBy = 0.249, raised = -0.292;
+  // Bring a deflected wrist into the windup that is already due. The
+  // hand is still raised after the hit, close to the second lift pose.
+  // Meet the unmodified counter by the time its attacking arm commits.
+  const endLift = (d, hurt) => Math.min(recoverBy, hurt - d - committed);
+  const beginLift = (end) => Math.max(0.005, Math.min(0.045, 0.25 * end));
+  function gather(d, hurt) {
+    if (d >= -committed || hurt < 0 || hurt >= recoverBy) return null;
+    const hit = d - hurt;
+    const end = endLift(d, hurt);
+    const arrive = end + hit;
+    const begin = beginLift(end);
+    if (arrive < raised || end <= begin || hurt < begin) return null;
+    return raised + (arrive - raised) * ((hurt - begin) / (end - begin));
+  }
+  function enemy(id, t, running, dt, hurt, death, nextIn = Infinity) {
+    if (death > 0) return nearest(falling[id], timeline.fall, death);
     if (running) return travel(id, t, true);
-    if (hurt >= 0 && hurt < 0.249 && Math.abs(dt) > 0.128) return frame(id, "recoil", hurt);
+    // A blow that landed inside the protected strike window must not
+    // replay its tail over the downswing as that window closes.
+    if (hurt >= 0 && hurt < recoverBy && Math.abs(dt) > committed && Math.abs(dt - hurt) > committed) {
+      // An incoming second blow keeps the hands high. Never cue an
+      // abandoned windup between two closely spaced hit samples.
+      if (hurt + nextIn < recoverBy && (dt >= 0 || dt + nextIn < -committed))
+        return frame(id, "recoil", Math.min(hurt, 0.206));
+      const wind = gather(dt, hurt);
+      if (wind !== null) return frame(id, "attack", wind);
+      if (dt > 0 || dt - hurt + recoverBy < firstLift) return nearest(returning[id], release, hurt);
+      return frame(id, "recoil", hurt);
+    }
     if (dt >= -0.38 && dt < 0.425) return frame(id, "attack", dt);
     return travel(id, t, false);
   }
@@ -120,11 +163,11 @@ const FrostTroupe = (() => {
   // sooner; tension in a bent knee returns the weight toward the front.
   // Nothing moves through the held contact sample (<= .0034 beat).
   function recoil(age, guard, finish = false) {
-    if (finish && age > 0.066) {
+    if (finish && age > fallStart) {
       // There is no bracing step to catch a fatal blow. Conserve the
       // horizontal motion until the body meets the ground.
-      const start = recoil(0.066, false);
-      return start + 0.64 * (1 - (1 - Math.min((age - 0.066) / 0.22, 1)) ** 3);
+      const start = recoil(fallStart, false);
+      return start + 0.64 * (1 - (1 - Math.min((age - fallStart) / 0.22, 1)) ** 3);
     }
     const drive = pulse(age, 0.008, guard ? 0.055 : 0.081, guard ? 0.161 : 0.193);
     return drive - (guard ? 0.12 : 0.17) * pulse(age, 0.133, 0.191, 0.24);
@@ -158,24 +201,43 @@ const FrostTroupe = (() => {
     const offset = Math.abs(d) - 0.012;
     return (feedback ? 1 : 0.45) * lean * smooth(offset / 0.052) + carry(row, pose) * smooth(offset / 0.014);
   }
+  function reaction(row, hurt, guard, force) {
+    const shock = pulse(hurt, 0.004, guard ? 0.033 : 0.047, guard ? 0.124 : 0.156);
+    const returnWeight = pulse(hurt, 0.108, 0.168, 0.232);
+    return carry(row, hurt) * smooth((hurt - 0.004) / 0.015) +
+      force * (0.034 * returnWeight - (guard ? 0.052 : 0.099) * shock);
+  }
   function collapse(id, row, down, force) {
-    const { rows, i, guide: pins } = poses.get(row);
+    const pose = poses.get(row), pins = pose.guide;
+    const live = falling[id].indexOf(row);
+    const rows = live < 0 ? pose.rows : falling[id], i = live < 0 ? pose.i : live;
     const beats = timeline.fall;
     const j = i + (down < beats[i] ? -1 : 1);
     if (!rows[j]) return planted(pins, 0, 0);
     const u = (down - beats[i]) / (beats[j] - beats[i]);
     // Carry the shoulder from the last recoil into the fall. Later the
     // vertical component takes over as the torso turns towards the road.
-    const handoff = smooth(down / beats[2]);
-    const previous = mode(id, "recoil")[2][6] - 8.8 * force;
-    const dx = (previous - row[6]) * (1 - handoff) + (rows[j][6] - row[6]) * u * handoff;
+    // Anatomical landmarks are fixed in time. Adding a pose between
+    // the two contacts must not move the knee or the shoulder landing.
+    const handoff = smooth(down / 0.237);
+    const inherited = live >= 0 && handoff < 1
+      ? reaction(rows[0], fallStart, false, force) * (1 - handoff)
+      : 0;
+    const dx = (rows[j][6] - row[6]) * u;
     const dy = (rows[j][7] - row[7]) * u;
-    const damping = 1 - smooth((down - beats[4]) / (beats[6] - beats[4]));
-    const pitch = (dx * row[7] - dy * row[6]) / (row[6] ** 2 + row[7] ** 2);
-    const body = planted(pins, 0, Math.max(-0.26, Math.min(0.15, pitch)) * damping);
+    const damping = 1 - smooth((down - 0.535) / (0.825 - 0.535));
+    // Fit one rigid rotation to both arcs. A shoulder-only fit can
+    // pull a long blade back up between two descending exposures.
+    const tx = (rows[j][8] - row[8]) * u;
+    const ty = (rows[j][9] - row[9]) * u;
+    const weight = 0.18 * handoff;
+    const pitch =
+      (dx * row[7] - dy * row[6] + weight * (tx * row[9] - ty * row[8])) /
+      (row[6] ** 2 + row[7] ** 2 + weight * (row[8] ** 2 + row[9] ** 2));
+    const body = planted(pins, 0, inherited + Math.max(-0.26, Math.min(0.15, pitch)) * damping);
     // Only slide once the knees buckle; ease the shoulder to rest as
     // the last fall exposures roll from the hip to the shoulder blade.
-    const slide = row[6] + dx - point(body, row[6], row[7])[0];
+    const slide = row[6] + dx + row[7] * inherited - point(body, row[6], row[7])[0];
     body.x = slide * smooth(down / 0.34) * damping;
     return body;
   }
@@ -186,17 +248,25 @@ const FrostTroupe = (() => {
     const quiet = feedback ? 1 : 0.45;
     let angle = 0;
     if (key === "attack") {
-      angle = swing(id, row, d, pose, feedback);
+      const wind = id < 6 ? null : gather(d, hurt);
+      angle = swing(id, row, d, wind ?? pose, feedback);
       if (hurt >= 0) angle *= smooth((hurt - 0.004) / 0.055);
-    } else if (key === "recoil" || key === "brace") {
-      const guard = key === "brace";
-      const shock = pulse(hurt, 0.004, guard ? 0.033 : 0.047, guard ? 0.124 : 0.156);
-      const returnWeight = pulse(hurt, 0.108, 0.168, 0.232);
-      angle =
-        carry(row, hurt) * smooth((hurt - 0.004) / 0.015) +
-        quiet * force * (0.034 * returnWeight - (guard ? 0.052 : 0.099) * shock);
-    } else if (key === "fall") {
+      if (wind !== null) {
+        // Carry the projected shoulder into the first lift, then let
+        // the counter take the load before the arm commits.
+        const end = endLift(d, hurt), begin = beginLift(end);
+        const settle = smooth((hurt - begin) / Math.min(0.06, end - begin));
+        if (settle < 1) {
+          const last = frame(id, "recoil", begin), lift = frame(id, "attack", raised);
+          const push = reaction(last, begin, false, quiet * force);
+          const x = last[6] * Math.cos(push) + last[7] * Math.sin(push);
+          angle += ((x - lift[6]) / lift[7] - angle) * (1 - settle);
+        }
+      }
+    } else if (key === "fall" || key === "kneel" || (dead > 0 && row === falling[id][0])) {
       return collapse(id, row, dead, quiet * force);
+    } else if (key === "recoil" || key === "brace") {
+      angle = reaction(row, hurt, key === "brace", quiet * force);
     } else if (key === "idle") {
       const breath = (t * 0.476 + id * 0.187) * Math.PI * 2;
       angle = quiet * (0.013 * Math.sin(breath) + 0.004 * Math.sin(2 * breath - 0.74));
@@ -260,6 +330,7 @@ const FrostTroupe = (() => {
     stride,
     balance,
     recoil,
+    fallAge,
     lead,
     foe,
     build,

@@ -12,10 +12,13 @@ const { floor: bottom } = require("./foes");
 const { timeline, project } = require("./pose");
 const { min, max, hypot, ceil, floor, round, abs } = Math;
 const numeral = (k) => round(100 * k) / 100;
-const out = path.resolve(__dirname, "../../artifacts/troupe");
+// Isolate both the raw frames and the packed atlas during a verification
+// build. Reusing a previous render's cache would hide omitted exposures.
+const destination = path.resolve(process.env.FROST_TROUPE_DEST || path.join(__dirname, "../.."));
+const out = path.join(destination, "artifacts/troupe");
 const modes = (id) =>
   id >= 6
-    ? ["run", "idle", "attack", "recoil", "fall"]
+    ? ["run", "idle", "attack", "recoil", "fall", "kneel", "settle"]
     : id === 0 || id === 3
       ? ["run", "idle", "attack", "recoil", "brace"]
       : ["run", "idle", "attack"];
@@ -36,7 +39,7 @@ async function render(A, id) {
       const error = max(...Object.values(lengths).map((v) => abs(v - 1)));
       assert(error < 0.005, key + " bone overrun " + error);
       worst = max(worst, error);
-      if (mode === "fall")
+      if (mode === "fall" || mode === "kneel")
         for (const prop of actor.root.children) {
           assert(bottom(prop) > -0.001, key + " underground " + prop.name);
         }
@@ -84,4 +87,4 @@ if (require.main === module)
     console.error(e);
     process.exitCode = 1;
   });
-module.exports = { bake, modes, out };
+module.exports = { bake, modes, out, destination };

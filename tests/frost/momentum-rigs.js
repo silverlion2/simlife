@@ -13,9 +13,11 @@ const path = {
 
 // Take a few steps away from the dummy. Turn into the starter weapon's
 // actual attack, without changing the aim or inserting a wait on J.
-for (const weapon of [0, 1, 2]) {
+// The bow and staff must seat the grip before release. The paired
+// swords first chase into range and start a cut on the last moving tick.
+for (const weapon of [0, 1, 2, 3, 4, 5, 6]) {
   path["pivot" + weapon] = {
-    weapon, run: [[7, -0.94047, 0.3399], [10, 0, 0]], cuts: [26], last: 42,
+    weapon, run: [[7, -0.94047, 0.3399], [10, 0, 0]], cuts: [26], last: weapon === 6 ? 66 : 42,
   };
 }
 
@@ -24,7 +26,7 @@ async function rehearse(scene) {
   await Art.ready();
   const get = (id) => document.getElementById(id);
   get("loading").hidden = get("entryHaven").hidden = get("hud").hidden = true;
-  const contacts = [], rows = [];
+  const contacts = [], rows = [], gaps = [];
   let view, tick = -1;
   const event = (type, p) => {
     view?.event(type, p);
@@ -57,11 +59,35 @@ async function rehearse(scene) {
       clock: view.t, belt: pos(rig.mantle), hilt: pos(rig.hilt), shield: pos(rig.buckler),
     };
     if (!Object.values(row).flat().every(Number.isFinite)) throw Error("bad joint at " + tick);
+    // Project the real surface mark into the active hand. A smooth
+    // belt turn must still bring the metal exactly to that point.
+    if (scene.weapon >= 5 && contacts.at(-1) === tick) {
+      const enemy = view.units.get(game.enemies[0]);
+      const spot = enemy.userData.hitSurface.spot;
+      if (!spot) throw Error("no contact mark for weapon " + scene.weapon);
+      if (scene.weapon === 5) {
+        const pole = Art.armaments.pole, p = rig.hilt.worldToLocal(spot.world.clone());
+        const tips = [[0, pole.guide[0][0]], [0, pole.guide.at(-1)[0]],
+          ...pole.edges.map(([x, y]) => [-x, y])];
+        gaps.push(Math.min(...tips.map(([x, y]) => Math.hypot(p.x - x, p.y - y, p.z))));
+      } else {
+        const hand = game.art.cut.parts[0].hand > 0 ? rig.secondBlade : rig.hilt;
+        const p = hand.worldToLocal(spot.world.clone());
+        const line = new THREE.Line3(), near = new THREE.Vector3();
+        let gap = Infinity;
+        for (const [, , x, y] of Art.sabers.sections) {
+          line.end.set(x, y, 0);
+          if (line.start.y) gap = Math.min(gap, p.distanceTo(line.closestPointToPoint(p, true, near)));
+          line.start.copy(line.end);
+        }
+        gaps.push(gap);
+      }
+    }
     rows.push(row);
   }
   const error = view.gl.getContext().getError();
   if (error) throw Error("WebGL " + error);
-  return { rows, contacts };
+  return { rows, contacts, gaps };
 }
 
 function move(rows, i, key) {
@@ -79,7 +105,7 @@ async function checkMotion({ open, context, check }) {
   });
   for (const [name, scene] of Object.entries(path)) {
     const page = await open();
-    const { rows, contacts } = await page.evaluate(rehearse, scene);
+    const { rows, contacts, gaps } = await page.evaluate(rehearse, scene);
     check();
     if (name === "turn") {
       assert.deepEqual(contacts, [115, 147, 183]);
@@ -105,18 +131,26 @@ async function checkMotion({ open, context, check }) {
       }
       console.log("Turn degrees", peak * 180 / Math.PI, "return grip travel", move(rows, 143, "hilt"));
     } else if (scene.weapon != null) {
-      const first = scene.cuts[0], id = scene.weapon, at = [31, 32, 34][id];
-      assert.deepEqual(contacts, [at]);
-      assert.equal(rows[at - 1].foe - rows[at].foe, [20, 22, 26][id]);
+      const first = scene.cuts[0], id = scene.weapon, at = [31, 32, 34, 32, 39, 36, 36][id];
+      assert.deepEqual(contacts, id === 6 ? [at, 59] : [at]);
+      for (const tick of contacts)
+        assert.equal(rows[tick - 1].foe - rows[tick].foe, [20, 22, 26, 20, 21, 21, 16][id]);
       assert.ok(turn(rows[first].target, rows[first - 1].target) > 3.13);
       let peak = 0;
       for (let i = first; i <= at; i++) {
         peak = Math.max(peak, turn(rows[i].yaw, rows[i - 1].yaw));
-        assert.ok(move(rows, i, "hilt") < 0.79 && move(rows, i, "shield") < 0.57);
+        assert.ok(move(rows, i, "hilt") < (id === 3 ? 0.9 : 0.79));
+        assert.ok(move(rows, i, "shield") < (id === 3 ? 0.9 : 0.57));
+        if (id === 6 && i === 30) assert.ok(turn(rows[i].yaw, rows[i - 1].yaw) > 0.14, "paused in pursuit");
       }
-      assert.ok(peak < [0.91, 0.71, 0.56][id], "snapped into attack");
-      assert.equal(rows[at].target, rows[at].yaw, "late blade on impact");
-      console.log("Turn into strike", id, "peak degrees", peak * 180 / Math.PI);
+      assert.ok(peak < [0.91, 0.71, 0.56, 0.82, 0.6, 0.48, 0.45][id], "snapped into attack");
+      const aligned = id === 3 ? 30 : id === 4 ? 32 : at;
+      for (let i = aligned; i <= at; i++) assert.equal(rows[i].target, rows[i].yaw, "late aim or contact");
+      if (id >= 5) {
+        assert.equal(gaps.length, contacts.length);
+        assert.ok(gaps.every((d) => d < 0.004), "lost contact during turn " + gaps);
+      }
+      console.log("Turn into strike", id, "peak degrees", peak * 180 / Math.PI, "contact gaps", gaps);
     } else if (name === "dodge") {
       assert.deepEqual(contacts, [117]);
       assert.ok(turn(rows[49].target, rows[48].target) > 3.13);

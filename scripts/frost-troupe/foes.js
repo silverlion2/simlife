@@ -3,15 +3,40 @@ const { sides, add, sub, unit, along, curve, clamp, ease } = require("./pose");
 const { ruby } = require("./garb");
 const { lantern, yoke, kiln, aureole } = require("./foundry");
 const { sin, cos, PI, abs, max, min, sqrt } = Math;
+// Carry speed through the middle of a fall, stopping at a change of
+// direction (the shoulder or hammer striking the ground). Harmonic
+// tangents preserve monotone intervals without overshooting the floor.
+function tumble(t, keys) {
+  const j = keys.findIndex((key) => key[0] >= t);
+  if (j <= 0 || keys[j][0] === t) return curve(t, keys);
+  const a = keys[j - 1], b = keys[j];
+  const span = b[0] - a[0], f = (t - a[0]) / span;
+  return b.slice(1).map((v, col) => {
+    const k = col + 1;
+    const slope = (i) => (keys[i][k] - keys[i-1][k]) / (keys[i][0] - keys[i-1][0]);
+    const tangent = (i) => {
+      if (i === 0 || i === keys.length - 1) return 0;
+      const left = slope(i), right = slope(i + 1);
+      return left * right > 0 ? (2 * left * right) / (left + right) : 0;
+    };
+    const flow = (1 - f) * tangent(j - 1) - f * tangent(j);
+    return a[k] + (v - a[k]) * ease(f) + span * f * (1 - f) * flow;
+  });
+}
 // The sooner a heavy figure lands on a knee the longer the shoulder
 // can take to lose the rest of its momentum. There is no extra enemy
 // tick when the replay scrubs across this fall.
 function weight(q) {
-  const { heavy, death: d, mode, id, k } = q;
-  if (mode === "fall") {
-    const [x, y, tilt, left, right] = curve(d, [
-      [0, 0, 68.19, 0.131 + (heavy ? 0.079 : 0), 12.02, -20.02],
-      [0.116, -2.31, 65.11, -0.17, 12.46, -19.787],
+  const { heavy, death: d, from } = q;
+  if (q.fall) {
+    const start = from
+      ? [[0, from.seat[0], from.seat[1], from.pitch, from.feet[0].x, from.feet[1].x]]
+      : [
+          [0, 0, 68.19, 0.131 + (heavy ? 0.079 : 0), 12.02, -20.02],
+          [0.116, -2.31, 65.11, -0.17, 12.46, -19.787],
+        ];
+    const [x, y, tilt, left, right] = tumble(d, [
+      ...start,
       [0.237, -9.73, 54.11, -0.328, 14, -20.1],
       [0.39, -18.53, 38.51, -0.56, 17.45, -21],
       [0.535, -27.1, 18.779, -0.963, 21.9, -18.15],
@@ -22,6 +47,7 @@ function weight(q) {
     q.seat = [x, y, 0];
     q.pitch = tilt;
     q.twist = 0.38 * (1 - ease(d)) + 0.063 * ease(d);
+    if (from) q.twist += (from.twist - q.twist) * (1 - ease(d / 0.237));
     q.feet.forEach((o, j) => {
       o.x = j ? right : left;
       o.pitch = ease((d - 0.29) / 0.74) * (j ? 0.83 : 1.116);
@@ -404,14 +430,20 @@ function grip(r) {
   // individual height scales are applied. Long weapons can break the
   // silhouette without changing the time or height of the counter.
   const aim = [0.3685, 0.2362, -0.392, 0.1455, -0.3035, -0.2624][id - 6];
+  // Keep the same haft angle and hand as the last recoil. Gravity
+  // takes over before the supporting hand opens.
+  const gripAt = (load) => [19 - 5 * load, 91 + 13 * load, 1.11 + 0.734 * load];
+  const rest = [26, 84, 0.941];
+  const deflected = q.mode === "settle"
+    ? gripAt(0).map((v, i) => v + 0.45 * (rest[i] - v))
+    : hurt && !q.fall ? gripAt(hurt) : null;
   const [x, y, raw] = running
     ? [16 + 7 * flex, 80 + 4 * all, 0.626 - 0.31 * flex]
-    : hurt
-      ? [19 - 5 * hurt, 91 + 13 * hurt, 1.11 + 0.734 * hurt]
+    : deflected
+      ? deflected
       : q.fall
-        ? curve(d, [
-            [0, 26, 84, 0.941],
-            [0.116, 20, 98, 1.244],
+        ? tumble(d, [
+            ...(q.from ? [[0, ...gripAt(q.from.hurt)]] : [[0, ...rest], [0.116, 20, 98, 1.244]]),
             [0.237, 10, 76, 1.623],
             [0.39, -13, 59, 1.021],
             [0.535, -24, 29, 0.753],
@@ -420,7 +452,7 @@ function grip(r) {
             [0.975, -46, 7.65, 0.028],
           ])
         : curve(t, [
-            [-0.39, 26, 84, 0.941],
+            [-0.39, ...rest],
             [-0.247, 11, 127, 1.94],
             [-0.188, 1, 137, 2.716],
             [-0.143, -6, 138, 2.947],
@@ -432,7 +464,7 @@ function grip(r) {
             [0.045, 40, 83, aim - 0.313],
             [0.125, 30, 73, -0.542],
             [0.239, 24, 80, -0.031],
-            [0.42, 26, 84, 0.941],
+            [0.42, ...rest],
           ]);
   const towards = (1 - q.drive - q.follow * 0.372) * (1 - q.pull) * (1 - d) * (1 - hurt);
   const accent = running ? 0 : towards * [0.196, -0.143, 0.142, -0.335, 0.231, 0.161][id - 6];

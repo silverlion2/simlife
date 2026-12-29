@@ -9,7 +9,8 @@ const Data = require("../../js/frost/pilgrims");
 const Scenic = require("../../js/frost/scenic");
 const { timeline, actors } = Crew;
 const almost = (a, b, epsilon = 0.00001) => assert(Math.abs(a - b) < epsilon, `${a} vs ${b} (${epsilon})`);
-test("the complete troupe fits four packed sheets, including the fringes of falling bodies", async () => {
+test("the complete troupe fits five packed sheets, including the fringes of falling bodies", async () => {
+  assert.deepEqual(actors.map((actor) => actor.atlas), [0, 1, 1, 1, 0, 0, 2, 2, 3, 3, 4, 4]);
   let total = 0;
   for (const [i, dimensions] of Data.sheets.entries()) {
     const [width, height] = dimensions;
@@ -26,7 +27,7 @@ test("the complete troupe fits four packed sheets, including the fringes of fall
       assert(a.scale > 1.8);
       const expected =
         id >= 6
-          ? ["run", "idle", "attack", "recoil", "fall"]
+          ? ["run", "idle", "attack", "recoil", "fall", "kneel", "settle"]
           : id === 0 || id === 3
             ? ["run", "idle", "attack", "recoil", "brace"]
             : ["run", "idle", "attack"];
@@ -62,28 +63,47 @@ test("the complete troupe fits four packed sheets, including the fringes of fall
       }
     }
   }
-  assert.equal(total, 826);
+  assert.equal(Data.sheets.length, 5);
+  assert.equal(total, 994);
 });
-test("all 526 existing crops, equipment anchors, sole pressures and strike surfaces survive the rebake", () => {
+test("all earlier sets of crops, equipment anchors, sole pressures and strike surfaces survive the rebake", () => {
   assert.equal(timeline.run, 24);
   assert.equal(timeline.attack.length, 30);
   const times = [
     -0.38, -0.292, -0.221, -0.161, -0.124, -0.09, -0.064, -0.039, -0.019,
     0, 0.033, 0.068, 0.121, 0.196, 0.275, 0.37, 0.425,
   ];
-  const before = [];
+  const original = {
+    recoil: [0, 0.035, 0.079, 0.143, 0.206, 0.252],
+    brace: [0, 0.042, 0.1, 0.167, 0.233],
+    fall: [0, 0.116, 0.237, 0.39, 0.535, 0.683, 0.825, 0.975],
+  };
+  const before = [], previous = [], expanded = [];
   for (const actor of actors) {
     for (const [mode, rows] of Object.entries(actor.clips)) {
-      const indices = mode === "attack"
-        ? times.map((t) => timeline.attack.indexOf(t))
-        : [...rows.keys()].filter((k) => mode !== "run" || k % 2 === 0);
-      for (const k of indices) {
-        assert(k >= 0);
+      if (mode === "kneel" || mode === "settle") continue;
+      for (const [k, row] of rows.entries()) {
         // Only the atlas number and packing origin are allowed to move.
-        before.push([actor.scale, mode, rows[k].slice(2), actor.guides[mode][k], actor.surfaces?.[mode]?.[k]]);
+        const entry = [actor.scale, mode, row.slice(2), actor.guides[mode][k], actor.surfaces?.[mode]?.[k]];
+        expanded.push(entry);
+        if (original[mode] && !original[mode].includes(timeline[mode][k])) continue;
+        previous.push(entry);
+        if (mode === "attack" && !times.includes(timeline.attack[k])) continue;
+        if (mode === "run" && k % 2) continue;
+        before.push(entry);
       }
     }
   }
+  assert.equal(expanded.length, 958);
+  assert.equal(
+    createHash("sha256").update(JSON.stringify(expanded)).digest("hex"),
+    "867a10d914a448a1eec1febb1f60090a110d43099a51643f48cd3e48de7dc0ce",
+  );
+  assert.equal(previous.length, 826);
+  assert.equal(
+    createHash("sha256").update(JSON.stringify(previous)).digest("hex"),
+    "3ee25d267112e1ed782f85ad863b22fb0a61b8e8248a17b786bd613ae63ecf29",
+  );
   assert.equal(before.length, 526);
   assert.equal(
     createHash("sha256").update(JSON.stringify(before)).digest("hex"),

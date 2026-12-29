@@ -27,21 +27,67 @@ Art.striders = (() => {
       pole = hip.clone();
     parent.add(coxa, tibia, foot);
     const pin = new T.Vector3();
-    let planted = false;
-    function place(u, scale, phase, travel, lift, stand, pace, anchor, x, y, z, swing = 0, drop = 0) {
+    let planted = false,
+      airborne = false,
+      heading = 0;
+    function place(
+      u,
+      scale,
+      phase,
+      travel,
+      lift,
+      stand,
+      pace,
+      anchor,
+      x,
+      y,
+      z,
+      swing = 0,
+      drop = 0,
+      drive = null,
+    ) {
       const frac = (phase / tau + offset + 32) % 1;
       const touch = frac < stand,
         air = cap((frac - stand) / (1 - stand));
-      const crest = sin(pi * air);
+      const arc = sin(pi * air);
+      const crest = drive ? arc * (0.64 + 0.36 * arc) : arc;
       const step = touch ? 0.5 - frac / stand : smooth(air) - 0.5;
-      const yaw = u.angle || 0,
+      const yaw = drive ? drive.angle : u.angle || 0,
         sa = sin(yaw),
         ca = cos(yaw);
       const span = travel * pace;
-      z += step * span;
+      if (!drive) z += step * span;
       y += lift * crest * pace;
       x += side * lift * 0.231 * crest * pace;
-      if (!touch || pace < 0.39 || u.stun || u.order || u.rush || u.fall || u.flex) planted = false;
+      let twist = 0;
+      if (drive && !drop && drive.release < 1) {
+        // Advance around the pivot as well as along the route. Plant
+        // for the middle of the next support interval. Release from the
+        // previous world patch with zero speed at either end of flight.
+        const ahead = 0.5 * stand + (touch ? -frac : Math.min(0.32, 1 - frac));
+        const a = ahead * drive.turn,
+          c = cos(a),
+          s = sin(a);
+        const tx = c * x + s * z + ahead * (drive.across + 0.5 * a * drive.along);
+        const tz = c * z - s * x + ahead * (drive.along - 0.5 * a * drive.across);
+        const wx = u.x + (ca * tx + sa * tz) * scale;
+        const wz = u.z + (ca * tz - sa * tx) * scale;
+        if (!planted || drive.reset || (airborne && touch)) {
+          pin.set(wx, 0, wz);
+          heading = yaw + a;
+        }
+        planted = true;
+        airborne = !touch;
+        const k = smooth(air);
+        const dx = (pin.x + (wx - pin.x) * k - u.x) / scale;
+        const dz = (pin.z + (wz - pin.z) * k - u.z) / scale;
+        const hold = 1 - drive.release;
+        x += hold * (ca * dx - sa * dz - x);
+        z += hold * (sa * dx + ca * dz - z);
+        const delta = Art.animalMotion.wrap(yaw + a - heading);
+        twist = hold * cap(Art.animalMotion.wrap(heading + k * delta - yaw), -0.72, 0.72);
+      } else if (drive || !touch || pace < 0.39 || u.stun || u.order || u.rush || u.fall || u.flex)
+        planted = false;
       else {
         if (planted) {
           const px = (pin.x - u.x) / scale,
@@ -75,7 +121,7 @@ Art.striders = (() => {
       const roll = heavy ? 0 : drop;
       foot.rotation.set(
         -0.451 * crest * pace + 0.47 * roll,
-        side * 0.709 + swing * 0.181,
+        side * 0.709 + swing * 0.181 + twist,
         side * 0.721 * roll,
       );
     }

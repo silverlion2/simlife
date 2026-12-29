@@ -722,9 +722,143 @@ Art.founder = (() => {
       pos.needsUpdate = cloud.needsUpdate = width.needsUpdate = true;
     };
   }
+  // A ram already under load keeps its compression on the frame that
+  // breaks an order. The two cylinders then vent over a short stroke.
+  function cylinders() {
+    const load = { pulse: 0, jet: 0, drive: 0, stroke: 0, burst: 0, id: -1 };
+    let vent = 0, settle = 0, stopped = false;
+    return (u, command, dt, reset, studio) => {
+      if (!dt && !reset) return load;
+      // A wall crash extends recovery past the stun. The remaining time
+      // is a lockout, not a second release of the previous order.
+      if (reset || u.order || !(u.recover > 0)) stopped = false;
+      if (!studio && u.stun > 0 && u.recover > 0) stopped = true;
+      if (stopped) command = null;
+      const id = command?.id ?? -1;
+      const prep = command?.prepare || 0;
+      const rush = u.rush;
+      const age = rush ? rush.age / rush.life : 0;
+      if (reset) {
+        vent = settle = 0;
+        load.stroke = 0;
+      }
+      if (id >= 0 || rush || reset) {
+        vent = 0;
+        load.id = id;
+        load.pulse = id === 6 ? prep : 0;
+        load.jet = id === 7 ? prep : 0;
+        load.drive = id === 8 ? prep : 0;
+        load.burst = command?.release ? sin(pi * cap(command.recover * 1.849)) : 0;
+        // Pull the rear feet in as the valve opens. The first position
+        // of a rush is identical to the last position of the wind-up.
+        if (rush || studio) {
+          const fire = studio ? 1 : 0.16 + 0.84 * smooth(age / 0.368);
+          load.stroke = rush ? fire * (1 - smooth((age - 0.553) / 0.447)) : 0;
+          settle = 0;
+        } else if (id === 8 && !command.release) {
+          load.stroke = 0.16 * smooth((command.age - 0.802) / 0.198);
+          settle = 0;
+        } else if (load.stroke) {
+          // The wall test can end a charge at any fraction of its travel.
+          const left = 1 - smooth(settle / 0.184);
+          settle += dt;
+          load.stroke *= left ? (1 - smooth(settle / 0.184)) / left : 0;
+        }
+      } else if (vent < 0.241) {
+        const left = 1 - smooth(vent / 0.241);
+        vent += dt;
+        const hold = left ? (1 - smooth(vent / 0.241)) / left : 0;
+        load.pulse *= hold;
+        load.jet *= hold;
+        load.drive *= hold;
+        load.stroke *= hold;
+        load.burst *= hold;
+      }
+      return load;
+    };
+  }
+  // A change of route can reset the AI walk clock or reverse the heading
+  // in one step. Use distance and the turn of the undercarriage instead.
+  // Keep the combat bearing at the root, including during a hard pivot.
+  function undercarriage(studio) {
+    const { spring, rebound, steer } = Art.animalMotion;
+    const face = steer(5.16);
+    const bank = { p: 0, v: 0 }, pace = { p: 0, v: 0 }, thrust = { p: 0, v: 0 };
+    const feet = { turn: 0, angle: 0, across: 0, along: 0, release: 1, reset: true };
+    const load = { p: 0, v: 0 };
+    const frame = { cycle: 0, pace, bank, load, thrust, feet, dt: 0, reset: false, lag: 0, floor: null };
+    let prev = 0, last = 0, lock = 0;
+    return (u, t, dx, dz, command, k, game) => {
+      const step = u.walk || 0;
+      const distance = Math.hypot(dx, dz);
+      const travel = step - last;
+      const walk = travel > 0 && !(u.stun > 0) && !u.order && !u.rush && !u.fall && (!game || distance > 0);
+      last = step;
+      if (command) lock = smooth((command.age - 0.22) / 0.605);
+      else if (!u.stun) lock = 0;
+      const turn = face(u.angle || 0, t, u.rush ? 1 : lock, studio || (!u.rush && distance > 2.41));
+      frame.reset = feet.reset = turn.reset;
+      if (frame.floor && (turn.reset || game || distance)) {
+        frame.floor = null;
+        feet.reset = true;
+      }
+      feet.angle = turn.angle;
+      frame.lag = turn.lag;
+      frame.dt = studio ? cap(t - prev, 0, 0.137) : turn.dt;
+      prev = t;
+      const dt = frame.dt;
+      // Boss armour can break without a timed stagger. Ease the full
+      // breach onto the supports instead of moving on the hit-stop frame.
+      if (turn.reset) {
+        load.p = Art.motion.stagger(u);
+        load.v = 0;
+      } else if (dt) spring(load, Art.motion.stagger(u), dt, 22.1);
+      if (studio) {
+        frame.cycle = step * 0.928;
+        pace.p += ((walk ? 1 : 0) - pace.p) * (1 - Math.exp(-14.862 * dt));
+      } else if (turn.reset) {
+        frame.cycle = feet.turn = feet.across = feet.along = 0;
+        bank.p = bank.v = pace.p = pace.v = thrust.p = thrust.v = 0;
+      } else if (dt) {
+        // Only a turntable advances the floor beneath an anchored model.
+        // Combat can keep ticking walk while a wall holds all four pins.
+        const preview = walk && !game && !distance ? travel / 3.376 : 0;
+        if (preview) {
+          frame.floor ??= { x: u.x, z: u.z };
+          dx = sin(turn.angle) * preview;
+          dz = cos(turn.angle) * preview;
+          frame.floor.x += dx;
+          frame.floor.z += dz;
+        }
+        const spin = u.rush || u.fall ? 0 : turn.spin;
+        const speed = (walk ? (distance || preview) / dt : 0) + abs(spin) * 1.64;
+        spring(pace, cap(speed / 1.83), dt, 28.4);
+        spring(bank, cap(spin / 3.19, -1, 1), dt, 18.7);
+        rebound(thrust, k, dt, 17.4, 12.7);
+        if (speed > 0.06) {
+          // One stride spans both diagonals. The inner leg needs a
+          // shorter target than its mate on an outside arc.
+          const rate = Math.min(4.25, speed / 2.02);
+          const c = cos(turn.angle), s = sin(turn.angle);
+          const adjust = 1 - Math.exp(-dt * 24.7);
+          const scale = walk ? 1 / (dt * rate) : 0;
+          feet.across += ((dx * c - dz * s) * scale - feet.across) * adjust;
+          feet.along += ((dx * s + dz * c) * scale - feet.along) * adjust;
+          feet.turn += (cap(spin / rate, -1.27, 1.27) - feet.turn) * adjust;
+          frame.cycle = (frame.cycle + tau * rate * dt) % tau;
+        } else {
+          feet.turn = feet.across = feet.along = 0;
+          const remaining = frame.cycle % pi;
+          if (remaining) frame.cycle += Math.min(pi - remaining, 14.2 * dt);
+        }
+      }
+      return frame;
+    };
+  }
   function founder(studio = false) {
-    const actor = new T.Group(),
-      body = mount(actor, frame());
+    const actor = new T.Group(), chassis = new T.Group();
+    actor.add(chassis);
+    const body = mount(chassis, frame());
     const skull = mount(body, visor(), 0, 0.776, 0.638);
     const draught = damper(skull);
     const shade = Art.shadow(5.138, 4.372, 0.917);
@@ -741,8 +875,8 @@ Art.founder = (() => {
       stacks.push({ stack, glow: chimneyPart.flare, h: chimneyPart.height, d });
       for (const z of sides) {
         const phase = d === z ? 0.5 : 0;
-        const active = Art.striders.leg(actor, leg(), d, phase, 1.014, 1.298, true);
-        pins.push({ active, d, z, anchor: new T.Vector3(), rod: pump(actor, d, z) });
+        const active = Art.striders.leg(chassis, leg(), d, phase, 1.014, 1.298, true);
+        pins.push({ active, d, z, anchor: new T.Vector3(), rod: pump(chassis, d, z) });
       }
       Art.plates.pin(
         actor,
@@ -763,7 +897,7 @@ Art.founder = (() => {
     Art.plates.pin(actor, body, palette, 0, [0, -0.007, 1.253], [0, 0, 0], 1.082);
     const nozzles = [];
     // Limit the apparent width of the mechanism when it is retracted.
-    for (let i = 0; i < 8; i++) nozzles.push(mount(actor, lance()));
+    for (let i = 0; i < 8; i++) nozzles.push(mount(chassis, lance()));
     actor.userData.vents = nozzles;
     const origin = new T.Group();
     origin.position.set(0, 0, 1.144);
@@ -775,47 +909,40 @@ Art.founder = (() => {
     });
     const bed = Art.striders.floor(actor, [body]);
     const imprints = Art.striders.imprints(
-      actor,
+      chassis,
       pins.map((p) => p.active),
       1.527,
       1.566,
     );
     const smoke = exhaust(actor, stacks);
-    let last = 0,
-      prev = 0,
-      speed = 0,
-      rpm = 0,
-      pressure = 0;
-    actor.userData.pose = (u, t) => {
-      const dt = cap(t - prev, 0, 0.137);
-      prev = t;
-      const step = u.walk || 0,
-        jog = step !== last && step > 0 && !(u.stun > 0) && !u.order && !u.rush && !u.fall;
-      last = step;
-      speed += ((jog ? 1 : 0) - speed) * (1 - Math.exp(-14.862 * dt));
+    const track = undercarriage(studio), pumpLoad = cylinders();
+    let rpm = 0, pressure = 0, ports = 0;
+    actor.userData.pose = (u, t, game) => {
       const { along, side, twist, k, collapse, fall, sink } = Art.motion.sample(actor, u, 2.174);
       const command = D.command(u);
-      const id = command?.id ?? -1;
-      const prep = command?.prepare || 0;
-      const cycle = step * 0.928,
-        buckle = Art.motion.stagger(u);
+      const { dt, cycle, pace, lag, reset, bank, load, thrust, feet, floor } =
+        track(u, t, u.x - actor.position.x, u.z - actor.position.z, command, k, game);
+      const { pulse, jet, drive, stroke, burst, id } = pumpLoad(u, command, dt, reset, studio);
+      const prep = pulse + jet + drive;
+      const buckle = load.p;
       const phase = u.phase || 0,
         power = phase * 1.31;
-      const stroke = u.rush ? 1 - smooth((u.rush.age / u.rush.life - 0.553) / 0.447) : 0;
-      const burst = command?.release ? sin(pi * cap(command.recover * 1.849)) : 0;
-      const pulse = id === 6 ? prep : 0,
-        jet = id === 7 ? prep : 0,
-        drive = id === 8 ? prep : 0;
       const tilt = (u.reaction?.hit.side || u.reaction?.hit.yaw || 1) < 0 ? -1 : 1;
       const active = 1 - collapse,
-        walk = active * speed,
+        walk = active * pace.p,
         roll = sin(cycle) * walk;
       const recoil = burst * (id === 6 ? 1 : 0.177);
+      const lean = bank.p * active * (1 - prep);
+      // The hit shakes the casing first. A ram under pressure follows
+      // through its suspension after the struck plate has already moved.
+      const compression = studio ? k : 0.092 * k + 0.908 * thrust.p;
+      if (reset && !studio) rpm = pressure = 0;
       pressure += (pulse * 0.89 + jet + 0.33 * drive + burst * 0.246 - pressure) * (1 - Math.exp(-dt * 11.8));
       rpm +=
         dt * (0.682 + 1.327 * power + 9.163 * pressure + 3.13 * burst) * active * (u.stun > 0 ? 0.014 : 1);
       actor.position.set(u.x, 0, u.z);
       actor.rotation.y = u.angle || 0;
+      chassis.rotation.y = lag;
       // Four feet support the engine on the diagonals. Roll shifts to
       // the loaded pair before the boiler starts rising off its springs.
       const drop =
@@ -823,11 +950,11 @@ Art.founder = (() => {
         0.371 * drive +
         0.29 * stroke +
         0.261 * buckle +
-        0.171 * k +
+        0.171 * (studio ? k : 0.55 * k + 0.45 * thrust.p) +
         0.078 * cos(cycle * 2) * walk;
       const lift = 0.173 * jet + 0.042 * sin(t * 2.56) + 0.239 * recoil;
       body.position.set(
-        0.065 * roll + 0.124 * side + tilt * 0.288 * collapse,
+        0.065 * roll + 0.124 * side + tilt * 0.288 * collapse + 0.116 * lean,
         (2.141 + lift - drop) * active + 1.109 * collapse - 3.916 * sink,
         0.13 * along - 0.182 * drive + 0.181 * stroke - 0.083 * burst - 0.115 * collapse,
       );
@@ -840,8 +967,8 @@ Art.founder = (() => {
           0.191 * along +
           0.286 * buckle -
           0.412 * fall,
-        0.071 * roll + 0.106 * twist + 0.031 * sin(t * 1.532),
-        -0.173 * side + 0.052 * roll - tilt * fall * 0.598,
+        0.071 * roll + 0.106 * twist + 0.031 * sin(t * 1.532) - 0.126 * lean,
+        -0.173 * side + 0.052 * roll - tilt * fall * 0.598 - 0.113 * lean,
       );
       skull.rotation.set(
         0.073 * sin(t * 3.118) -
@@ -850,7 +977,7 @@ Art.founder = (() => {
           0.179 * recoil +
           0.194 * along +
           0.143 * buckle,
-        0.099 * sin(t * 1.848) - 0.068 * roll + 0.14 * twist,
+        0.099 * sin(t * 1.848) - 0.068 * roll + 0.14 * twist + 0.291 * lean,
         0.11 * side - 0.052 * roll,
       );
       const shock = FrostLimbs.sample(u);
@@ -874,11 +1001,11 @@ Art.founder = (() => {
             1.211 * brace +
             0.113 * recoil -
             0.317 * buckle +
-            0.181 * k +
+            0.181 * compression +
             0.496 * collapse,
           -d * (0.25 + 0.373 * jet + 0.186 * recoil) + d * 0.448 * brace,
           d *
-            (0.331 + 0.688 * pulse + 0.414 * jet + 0.489 * recoil - 0.424 * brace + 0.418 * k + 0.782 * fall),
+            (0.331 + 0.688 * pulse + 0.414 * jet + 0.489 * recoil - 0.424 * brace + 0.418 * compression + 0.782 * fall),
         );
         elbow.rotation.set(
           -1.139 -
@@ -887,7 +1014,7 @@ Art.founder = (() => {
             0.736 * jet +
             0.945 * brace +
             0.394 * burst +
-            0.33 * k +
+            0.33 * compression +
             0.893 * collapse,
           0,
           0,
@@ -915,40 +1042,52 @@ Art.founder = (() => {
       }
       Art.plates.pose(actor, u);
       if (drop > 0.287 || collapse || k || stroke || shock) bed(0.021 - 3.916 * sink, 0.864 * fall);
+      feet.release = max(1 - smooth(walk / 0.681), collapse, buckle, stroke);
       for (const { active: l, d, z, anchor, rod } of pins) {
         anchor
           .set(d * 0.557, -0.669, z * 0.457)
           .applyQuaternion(body.quaternion)
           .add(body.position);
-        const x =
-          d * (1.163 + 0.21 * pulse + 0.233 * drive - 0.217 * stroke + 0.314 * buckle + 0.513 * collapse);
-        const span = (1.246 + 0.198 * pulse + 0.119 * collapse) * z;
+        // Spread one diagonal at a time to brace. Keep the rear pair on
+        // the floor until the actual rush begins, then fold it under.
+        const stance = pulse + drive;
+        const reach = studio ? stance : smooth((stance - (d === z ? 0.016 : 0.509)) / 0.47);
+        const pickup = studio ? 0 : 0.106 * sin(pi * reach) * (1 - stroke) * (1 - smooth(walk / 0.018));
+        const flight = !studio && z < 0 ? cap((stroke - 0.16) / 0.84) : stroke;
+        const width = (id === 6 ? 0.21 : 0.233) * reach;
+        const x = d * (1.163 + width - 0.217 * flight + 0.314 * buckle + 0.513 * collapse);
+        const span = (1.246 + (id === 6 ? 0.198 * reach : 0) + 0.119 * collapse) * z;
         l.place(
-          u,
+          floor || u,
           1,
           cycle,
           1.151,
           0.278,
-          0.573,
+          studio ? 0.573 : 0.515,
           walk,
           anchor,
           x,
-          0.192 + 0.172 * stroke - 3.916 * sink,
-          span - 0.13 - 0.362 * stroke,
+          0.192 + pickup + 0.172 * flight - 3.916 * sink,
+          span - 0.13 - 0.362 * flight,
           z * 1.197,
           collapse,
+          studio ? null : feet,
         );
         rod(l, anchor);
       }
-      const n = phase ? 8 : 6;
+      // Space the original six pipes apart before lifting the last two.
+      // Fully seat all eight on their warning rays before ignition.
+      ports = reset || (jet && command?.age > 0.85) ? phase : cap(ports + (phase ? dt : -dt) / 0.344);
+      const spacing = smooth(ports);
       const deploy = jet + 0.51 * recoil;
       const sparks = id === 7 ? burst : 0;
       for (const [i, p] of nozzles.entries()) {
-        const yaw = (i * tau) / n;
+        const yaw = i * tau * (1 / 6 - spacing / 24);
         const reach = 0.584 + 0.542 * deploy + 0.396 * sparks;
         p.position.set(sin(yaw) * reach, body.position.y - 0.455 + deploy * 0.17, cos(yaw) * reach);
         p.rotation.set(0.416 * (1 - jet) - 0.124 * sparks, yaw, 0, "YXZ");
-        p.scale.setScalar(i < n ? max(0.0001, (0.613 + 0.427 * deploy + 0.261 * sparks) * active) : 0.0001);
+        const open = i < 6 ? 1 : smooth((ports - 0.597) / 0.403);
+        p.scale.setScalar(max(0.0001, (0.613 + 0.427 * deploy + 0.261 * sparks) * active * open));
       }
       imprints(0.832 * (1 - sink));
       smoke(t, dt, pressure + burst + 0.51 * phase, active);

@@ -56,9 +56,10 @@ Art.craft = (() => {
     }
     f.rock(lit(gem), x, y, z + r * 0.409, r * 1.071, r * 1.46, r * 0.6);
   }
-  function chain(f, paint, a, b, slack, width = 0.018, links = 9) {
+  function chain(f, paint, a, b, slack, width = 0.018, links = 9, buried = null) {
     for (let j = 0; j <= links; j++) {
       const u = j / links;
+      if (buried && u > buried[0] && u < buried[1]) continue;
       f.hoop(
         paint,
         a[0] * (1 - u) + b[0] * u,

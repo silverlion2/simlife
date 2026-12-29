@@ -367,7 +367,9 @@ const Art = (() => {
       );
     }
     // A swept, tapering tube for horns, plumes, branches and ropes. Path entries are [x,y,z,radius].
-    sweep(paint, path, sides = 7) {
+    // Recessed piping can omit a continuous arc under its backing.
+    // Retain the complete rings so their UVs and LOD grids still match.
+    sweep(paint, path, sides = 7, buried = null) {
       const b = this.start(paint),
         base = b.p.length / 3;
       Art.contours?.sweep(b, base, sides, path);
@@ -390,7 +392,7 @@ const Art = (() => {
           normal.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a));
           pos.fromArray(center).addScaledVector(normal, center[3]);
           this.vertex(b, pos, normal, j / sides, i / (path.length - 1));
-          if (i && j) {
+          if (i && j && !(buried && j > buried[0] && j <= buried[1])) {
             const k = base + i * (sides + 1) + j;
             b.idx.push(k - sides - 2, k - sides - 1, k, k - sides - 2, k, k - 1);
           }

@@ -101,6 +101,9 @@ Art.footing = (() => {
     spin.copy(leg.thigh.quaternion).multiply(leg.shin.quaternion).invert();
     leg.ankle.quaternion.setFromEuler(angles.set(sole.tilt, sole.turn, 0, "YXZ")).premultiply(spin);
   }
+  // How much of the turn takes place at a full sprint. Keep the blend
+  // continuous as a runner slows across the threshold into a walking cut.
+  const sprint = (pace) => ease(cap((pace - 4.55) / 1.13, 0, 1));
   // The reticle and weapon can turn a half-circle in a single tick.
   // Let the pelvis and sabatons follow in their own time. Keep two
   // separate poses: the gait planner owns timing, footfalls and torso
@@ -114,7 +117,8 @@ Art.footing = (() => {
       driveX = 0,
       driveZ = 0;
     let switchLead = false,
-      firstPush = false;
+      firstPush = false,
+      release = false;
     let dt = 0,
       time = 0,
       yaw = 0,
@@ -140,7 +144,7 @@ Art.footing = (() => {
       const dx = u.x - state.x,
         dz = u.z - state.z,
         moving = state.active;
-      FrostFootwork.advance(state, u, t, scale);
+      FrostFootwork.advance(state, u, t, scale, !!actor.userData.paving);
       // In town the stride planner samples a future stair before the
       // body has finished turning. Keep that planned footprint in world
       // space and express it in the displayed frame just before the IK.
@@ -163,18 +167,18 @@ Art.footing = (() => {
         load.rush = false;
       }
       if (reset || state.catch || state.swivel || state.flinch) {
-        switchLead = firstPush = false;
+        switchLead = firstPush = release = false;
         yaw = angle;
         time = 0;
       } else if (!state.freeze) {
         const snap = arc > max(0.171, dt * 9.43) || abs(wrap((u.angle || 0) - angle)) > 0.018;
-        const start = !moving && state.active && (state.pace > 1.16 || scale > 1.34);
         // A dash carries both boots. Otherwise retain world anchors and
         // unweight the sole before the foot swings around its support.
         driveX = state.dash ? dx : 0;
         driveZ = state.dash ? dz : 0;
         if (state.dash) time = 0.144;
-        else if (snap || start) time = 0.247;
+        else if (moving && !state.active && time) time = max(time, 0.172);
+        else if (snap || (actor.userData.paving && !moving && state.active)) time = 0.247;
         else time = max(0, time - dt);
         // While braking, the planned step can run out of reach just
         // before toe-off. Bleed the correction into the air phase.
@@ -186,18 +190,42 @@ Art.footing = (() => {
               f.down &&
               p.down &&
               !f.strike &&
-              Math.hypot(f.stampX - p.plantX, f.stampZ - p.plantZ) > 0.123 * scale
+              Math.hypot(f.stampX - p.plantX, f.stampZ - p.plantZ) > 0.001 * scale
             )
               time = 0.116;
           }
         }
-        const turn = yaw + cap(wrap(angle - yaw), -dt * 11.34, dt * 11.34);
+        const reversing = moving && state.active && state.braking && !actor.userData.paving;
+        // Free the old toe just before the corrective step comes
+        // down. On the last part of an about-face the knees can now
+        // swing into the new lane without forcing the boots across.
+        const pivot = state.redirect;
+        const error = wrap((u.angle || 0) - angle);
+        release = reversing && pivot && pivot.span - pivot.age < 0.053 && abs(error) > 0.89;
+        const following = actor.userData.paving || !state.active ? 11.34 : 9.44;
+        const pivotRate = reversing ? (release ? 23.84 : 16.29) : following;
+        const anticipate = reversing ? cap(error * 0.684, -0.68, 0.68) : 0;
+        const turn = yaw + cap(wrap(angle + anticipate - yaw), -dt * pivotRate, dt * pivotRate);
         yaw = time ? angle + cap(wrap(turn - angle), -quarter, quarter) : angle;
         if (snap && arc > 2.5) {
           // For an about-face choose the arc that avoids crossing legs.
           const [a, b] = soles;
           const along = (b.plantZ - a.plantZ) * c + (b.plantX - a.plantX) * s;
           yaw = angle - (along > 0 ? quarter : -quarter);
+        }
+        // The planted shoe limits how far the pelvis can lead a turn.
+        // Keep enough space between the knees while turning over it.
+        const guarded = state.braking || state.shortStep > 0 || actor.userData.paving;
+        if (moving && state.active && time && !release && guarded) {
+          for (let i = 0; i < 2; i++) {
+            const f = plan[i], p = soles[i];
+            if (!f.down || !p.down || f.strike) continue;
+            const x = (p.plantX - u.x) / scale, z = (p.plantZ - u.z) / scale;
+            const center = Math.atan2(-z * f.d, x * f.d);
+            const room = Math.acos(min(1, 0.139 / Math.hypot(x, z)));
+            const aim = center + cap(wrap(yaw - center), -room, room);
+            yaw = angle + cap(wrap(aim - angle), -quarter, quarter);
+          }
         }
         // On a hard left start the old right heel is still supporting
         // the turn. Transfer the lead only between two scheduled stamps.
@@ -217,7 +245,10 @@ Art.footing = (() => {
     }
 
     function reach(u) {
-      const high = state.active && max(soles[0].target.y, soles[1].target.y) > 0.316;
+      const rolling = state.active || !!state.settle;
+      const cautious = actor.userData.paving || state.dash;
+      const height = cautious ? 0.316 : 0.386 - 0.048 * ease(min(1, time / 0.121));
+      const high = rolling && max(soles[0].target.y, soles[1].target.y) > height;
       if (!time && !high) return;
       const off = wrap(yaw - heading),
         sd = sin(off),
@@ -231,6 +262,8 @@ Art.footing = (() => {
       const pace = state.active ? state.pace : 0;
       const lift = time > 0.222 && state.active;
       const pitchRate = dt * (lift ? 4.26 : 8.12);
+      const minRoom = 0.104;
+      const cutback = state.braking || state.shortStep > 0;
       state.feet = shown;
       for (let i = 0; i < 2; i++) {
         const p = soles[i],
@@ -254,30 +287,76 @@ Art.footing = (() => {
             f.clearance = other.clearance;
             f.pitch = other.pitch;
           }
+          // Swing toward the forthcoming contact in world space, even
+          // while the chest is still catching up to the new heading.
+          if (state.active && state.braking && (!f.down || f.strike)) {
+            const advance = wrap((u.angle || 0) - heading);
+            const x = f.x, z = f.z;
+            f.x = x * cos(advance) + z * sin(advance);
+            f.z = z * cos(advance) - x * sin(advance);
+          }
           const x = (p.plantX - u.x + driveX) / scale,
             z = (p.plantZ - u.z + driveZ) / scale;
           const dx = x * c - z * s - f.x,
             dz = z * c + x * s - f.z,
             d = Math.hypot(dx, dz);
           const push = firstPush && i === 1;
+          // A hard cut may overextend the stance or carry the pelvis
+          // directly over a planted ankle. Unload the boot before the
+          // knee clearance constraint would push it across the floor.
+          const span = Math.hypot(x, z);
+          if (state.active && cutback && f.down && !f.strike && !switchLead &&
+              (release || !p.down || span > 0.547 || (!actor.userData.paving && span < minRoom))) {
+            f.clearance = min(0.079, p.raised + dt * 2.18);
+            f.down = f.locked = false;
+          }
+          if (state.active && cutback && !f.down) f.clearance = max(f.clearance, p.raised - dt * 2.69);
           const grounded = f.clearance < 0.023 && p.raised < 0.023;
-          const rate = grounded
-            ? max(2.17, pace * (push ? 0.76 : 0.45))
-            : max(3.56, pace * (push ? 2.27 : lift ? 1.21 : 1.82));
-          if (d > rate * dt) {
+          let rate;
+          if (grounded) rate = max(2.17, pace * (push ? 0.76 : 0.45));
+          else if (actor.userData.paving) rate = max(3.56, pace * (push ? 2.27 : lift ? 1.21 : 1.82));
+          else if (state.braking) {
+            // Unload the trailing heel before swinging the boot around.
+            // Without this short ramp the first frame of a hard turn
+            // drives a nearly straight knee through its entire preload.
+            const fast = sprint(pace);
+            const age = state.redirect?.age ?? 1;
+            const heel = ease(cap((0.027 - age) / 0.021, 0, 1)) * (1 - fast);
+            const trail = ease(cap((0.083 - age) / 0.06, 0, 1)) * fast;
+            rate = max(9.24 - 5.4 * heel, pace * (2.41 - 1.5 * heel - 0.21 * fast - 0.32 * trail));
+          } else rate = max(5.72, pace * 2.485);
+          // Once the visible boot lands, use its contact for the rest
+          // of the stance. A filtered swing may have fallen short of
+          // the planned print. Never complete that swing on the floor.
+          if (rolling && f.down && p.down && !f.strike) {
+            f.x += dx;
+            f.z += dz;
+          } else if (d > rate * dt) {
             const r = w * (1 - (rate * dt) / d);
             f.x += r * dx;
             f.z += r * dz;
           }
           // Keep the knee and boot to the outside of the planted leg.
           const away = (f.x * cd - f.z * sd) * f.d;
-          const outward = max(0, 0.137 - away) * f.d;
+          const room = cutback && p.down && f.down && !actor.userData.paving ? minRoom : 0.137;
+          const outward = max(0, room - away) * f.d;
           f.x += outward * cd;
           f.z -= outward * sd;
+          if (rolling) {
+            const r = Math.hypot(f.x, f.z);
+            if (r > 0.571) {
+              f.x *= 0.571 / r;
+              f.z *= 0.571 / r;
+            }
+          }
           const turn = wrap(p.direction - heading - f.turn);
           const roll = p.angle - f.pitch;
           f.turn += w * (turn - cap(turn, -dt * 9.94, dt * 9.94));
           if (abs(off) > 0.03) f.turn = off + f.d * cap(wrap(f.turn - off) * f.d, -0.117, 0.644);
+          if (state.braking && state.active) {
+            const prior = wrap(p.direction - heading);
+            f.turn = prior + cap(wrap(f.turn - prior), -dt * 17.1, dt * 17.1);
+          }
           f.pitch += w * (roll - cap(roll, -pitchRate, pitchRate));
           f.clearance -= w * max(0, f.clearance - p.raised - dt * (lift ? 1.38 : 2.18));
           fit(f, p);
@@ -285,8 +364,10 @@ Art.footing = (() => {
         // Pitch already lifts the heel above the ground. Avoid adding
         // a full second lift on top, which would put an armoured knee
         // through the belt during a sprint. Keep an air gap at toe-off.
-        if ((state.active || state.dash) && p.target.y > 0.316 && f.clearance > 0.029) {
-          f.clearance -= min(f.clearance - 0.029, 0.71 * (p.target.y - 0.316));
+        const excess = p.target.y - height;
+        if ((rolling || state.dash) && excess > 0 && f.clearance > 0.029) {
+          const trim = cautious ? 0.71 * excess : 0.634 * excess * excess / (excess + 0.021);
+          f.clearance -= min(f.clearance - 0.029, trim);
           fit(f, p);
         }
       }
@@ -548,6 +629,31 @@ Art.footing = (() => {
     const load = { at: -Infinity, last: new T.Vector3(), rush: false };
     const turn = pivot(actor, soles, state, load);
     const begin = turn.advance;
+    // The bow solves both hands backward from a fixed launch point.
+    // Resolve the travelling hip first so the final boot placement
+    // cannot lower that point after the string has been drawn.
+    let aligned = false;
+    function align(u) {
+      for (let i = 0; i < 2; i++) fit(state.feet[i], soles[i]);
+      turn.reach(u);
+      // Use the displayed ankle after the pivot, including heel roll.
+      // A small reserve in a travelling knee keeps the two-link solver
+      // out of the straight-leg singularity at the end of a long stride.
+      const walking = state.active || state.settle || state.feet.some((f) => f.braced);
+      const limit = body.position.y - 0.164;
+      for (const p of soles) {
+        const hip = p.leg.thigh.position,
+          target = p.target;
+        const dx = target.x - hip.x - (walking ? body.position.x : 0),
+          dz = target.z - hip.z - (walking ? body.position.z : 0);
+        const span = p.l1 + p.l2 - (walking ? 0.011 : 0.002);
+        const maxRise = sqrt(max(0.0176, span * span - dx * dx - dz * dz));
+        const goal = maxRise + target.y - hip.y;
+        const blend = walking ? max(0, 0.034 - abs(goal - body.position.y)) : 0;
+        body.position.y = max(limit, min(body.position.y, goal) - blend * blend / 0.136);
+      }
+      aligned = true;
+    }
     function place(u) {
       if (u.fall) {
         load.at = -Infinity;
@@ -564,19 +670,8 @@ Art.footing = (() => {
         body.position.y += (lastY + 0.017) * w;
         return;
       }
-      const limit = body.position.y - 0.164;
-      for (let i = 0; i < 2; i++) {
-        const f = state.feet[i],
-          p = soles[i];
-        fit(f, p);
-        const hip = p.leg.thigh.position,
-          target = p.target;
-        const dx = target.x - hip.x,
-          dz = target.z - hip.z;
-        const maxRise = sqrt(max(0.0176, (p.l1 + p.l2 - 0.002) ** 2 - dx * dx - dz * dz));
-        body.position.y = min(body.position.y, max(limit, maxRise + target.y - hip.y));
-      }
-      turn.reach(u);
+      if (!aligned) align(u);
+      aligned = false;
       const offset = actor.userData.paving ? (u.angle || 0) - actor.rotation.y : 0;
       const sd = sin(offset), cd = cos(offset);
       if (offset) {
@@ -624,7 +719,10 @@ Art.footing = (() => {
         // Retain the turn of the combat pose without dragging the
         // planted boot when the torso drives a heavy cut.
         const swivel = cap(l.thigh.rotation.y - f.d * 0.18, -0.35, 0.35);
-        bend(p, a, b, p.turn + f.d * 0.071 + swivel * 0.391);
+        // Open the knees under a sprinting turn without separating the
+        // boots or moving a planted heel to make room for the armour.
+        const open = state.active && !actor.userData.paving ? state.brake * sprint(state.pace) : 0;
+        bend(p, a, b, p.turn + f.d * (0.071 + 0.246 * open) + swivel * 0.391);
         turn.keep(f, p, b, sd, cd);
         l.sliding = field;
         if (field && (loaded || bearing || u.cut || u.charging || u.wind || u.swing > 0))
@@ -636,7 +734,7 @@ Art.footing = (() => {
       live = true;
       lastY = body.position.y;
     }
-    return { begin, place };
+    return { begin, align, place };
   }
   return { bind, rim, fit, bend, tasset };
 })();

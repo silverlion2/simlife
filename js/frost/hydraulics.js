@@ -153,27 +153,35 @@ Art.hydraulics = (() => {
   }
   // While the ram is cocked the two alternating tripods finish planting
   // in sequence. The chassis and pistons can then move over locked toes.
-  function plant(leg, hunt, lift, tilt, radius) {
+  function plant(leg, hunt, lift, tilt, radius, reverse = false) {
     const { d, n } = leg;
     if (!hunt) {
       leg.brace = null;
       return { lift, tilt, radius };
     }
     const second = (n === 0) !== d < 0;
-    const delta = (FrostWild.charge(hunt) - (second ? 0.115 : 0)) / 0.273;
+    // Finish a travelling tripod first. The other three feet remain
+    // planted until that group has come all the way down. Capture the
+    // order once, including the yaw of a toe midway around a corner.
+    const land =
+      leg.brace?.hunt === hunt
+        ? leg.brace
+        : (leg.brace = { hunt, lift, tilt, radius, twist: leg.contact.twist, later: second !== reverse });
+    const delta = (FrostWild.charge(hunt) - (land.later ? 0.205 : 0)) / 0.188;
     // Lift each tripod off its planted patch before drawing it back in.
     // The other three toes support the press until this group lands.
     const recovery = hunt.fired ? (FrostWild.progress(hunt) - (second ? 0.876 : 0.752)) / 0.124 : 0;
     const free = smooth(recovery),
       press = smooth(delta);
-    const land = leg.brace?.hunt === hunt ? leg.brace : (leg.brace = { hunt, lift, tilt, radius });
     const r = land.radius + (1.041 + 0.055 * abs(n) - land.radius) * press;
     const a = land.tilt + (-d * n * 0.734 - land.tilt) * press;
-    const step = 0.127 * sin(pi * max(0, min(1, delta))) + 0.077 * sin(pi * max(0, min(1, recovery)));
+    const step = max(0, 0.127 - 0.74 * land.lift) * sin(pi * max(0, min(1, delta))) ** 2;
+    const release = 0.077 * sin(pi * max(0, min(1, recovery)));
+    leg.contact.twist = land.twist * (1 - press);
     return {
       tilt: a + (tilt - a) * free,
       radius: r + (radius - r) * free,
-      lift: land.lift * (1 - press) * (1 - free) + step + lift * free,
+      lift: land.lift * (1 - press) * (1 - free) + step + release + lift * free,
     };
   }
   return { install, plant, toe };

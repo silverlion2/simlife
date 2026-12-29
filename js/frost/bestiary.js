@@ -296,6 +296,9 @@ Art.bestiary = (() => {
     }
     mount(torso, coat);
   }
+  // Both ends of each glowing separator sit inside the adjoining
+  // copper bands. Keep the same twelve visible facets of its wall.
+  const spacer = new Art.T.CylinderGeometry(0.5, 0.5, 1, 12, 1, true);
   function furnace(p, head, torso, arms, legs, loops) {
     const { gem, steel, edge, boss, mage, vault } = p;
     const bright = lit(gem),
@@ -517,6 +520,7 @@ Art.bestiary = (() => {
         }
         mount(legs[slot].shin, shin);
       }
+      const ring = p.crowned ? fore.mesh.bind(fore, spacer) : fore.rod.bind(fore);
       for (let i = 0; i < 4; i++) {
         fore.rod(
           i % 2 ? copper : brass,
@@ -528,7 +532,7 @@ Art.bestiary = (() => {
           0.287 + i * 0.015,
         );
         if (i < 3)
-          fore.rod(
+          ring(
             boss ? bright : i === 1 ? lit(0xbf5f29) : iron,
             d * 0.021,
             -0.283 + 0.068 * i,

@@ -377,3 +377,7 @@ A living whale has flowing teal edges and a warm eye. Its mechanical bindings ar
 ## Architect's workshop
 
 Use the Southern Quay teal and brass palette. A drafting grid frames a single rotatable, shadowed 3D model. The active preset, orientation, component choices and resulting cost stay together. A colour name accompanies every swatch, each diamond has a named button and a stepper offers the same choice. The six garden positions use a plan view with a rear and front row. Compare civic upgrades against the current parcel in labelled columns. Disabled upgrades retain the qualification reason. Escape closes the desk and Ctrl+Z inside it affects only visual changes. The ordinary construction history resumes on exit. Keep controls reachable at 960 × 540.
+
+## Reading weight in combat
+
+Watch the silhouette from the normal combat camera. A planted boot and lowering hips signal a stop. Gaze leads the chest while the rear arm follows. The striking side accelerates through contact and the other side balances it. Show the direction of a blow even on a muted screen with shake off. Give the wolf, forge spider and owl distinct landings, windups and recoveries. Keep the sightline to attack warnings clear.

@@ -43,14 +43,14 @@ Art.paws = (() => {
       t = -Infinity,
       dt = 0,
       reset = true;
-    function begin(unit, now) {
+    function begin(unit, now, heading = actor.rotation.y, restart = false) {
       dt = now - t;
       const p = unit.footOrigin ?? actor.position;
-      reset = dt < 0 || dt > 0.315 || hypot(p.x - x, p.z - z) > 3.31 || !!unit.fall;
+      reset = restart || dt < 0 || dt > 0.315 || hypot(p.x - x, p.z - z) > 3.31 || !!unit.fall;
       t = now;
       x = p.x;
       z = p.z;
-      angle = actor.rotation.y;
+      angle = heading;
       s = sin(angle);
       c = cos(angle);
       size = actor.scale.y;

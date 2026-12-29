@@ -13,6 +13,9 @@ Art.drake = (() => {
     foam = lit(0x75ffe9),
     pupil = lit(0xfff8b4);
   const sides = [-1, 1];
+  const { steer, spring, rebound } = Art.animalMotion;
+  const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));
+  const smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
   const vec = (a) => new T.Vector3(...a);
   const curve = (p) => new T.CatmullRomCurve3(p.map(vec));
   const attach = (parent, obj, x = 0, y = 0, z = 0) => {
@@ -684,6 +687,79 @@ Art.drake = (() => {
       skin();
     };
   }
+  // Keep references to the low edge in each local patch. The wing skin
+  // is deformed in place, so these samples follow the actual moving web
+  // in both batched combat and the high-detail studio model.
+  function underside(node) {
+    const cells = new Map();
+    for (const mesh of node.children) {
+      const p = mesh.geometry?.attributes.position.array;
+      if (!p) continue;
+      for (let j = 0; j < p.length; j += 3) {
+        const k = 256 * Math.floor(p[j] * 9) + Math.floor(p[j + 2] * 9);
+        const prev = cells.get(k);
+        if (!prev || p[j + 1] < prev.p[prev.j + 1]) cells.set(k, { p, j });
+      }
+    }
+    return [...cells.values()];
+  }
+  // Tuck a low claw, lift the inside wing and ripple the correction
+  // along the spine. Never displace the mouth or the attack origin.
+  function clearance(chest, wings, legs, tail) {
+    const toes = legs.map((l) => underside(l.userData.shin)),
+      edge = wings.map(underside);
+    const up = new T.Vector3(),
+      local = new T.Vector3(),
+      inverse = new T.Quaternion();
+    function down(node, axis) {
+      return axis.applyQuaternion(inverse.copy(node.quaternion).invert());
+    }
+    function lowest(points, h) {
+      let low = Infinity;
+      for (const { p, j } of points)
+        low = Math.min(low, p[j] * local.x + p[j + 1] * local.y + p[j + 2] * local.z);
+      return low + h;
+    }
+    const need = (h) => (h < 0.04 ? 0.11 - h : 0.07 * clamp((0.18 - h) / 0.14) ** 2);
+    return () => {
+      down(chest, up.set(0, 1, 0));
+      const y = chest.position.y;
+      for (const [i, leg] of legs.entries()) {
+        const shin = leg.userData.shin;
+        const hip = y + up.dot(leg.position);
+        for (let j = 0; j < 2; j++) {
+          const knee = hip + shin.position.dot(down(leg, local.copy(up)));
+          down(shin, local);
+          const shift = need(lowest(toes[i], knee));
+          if (!shift) break;
+          leg.rotation.z += Math.sign(leg.position.x) * Math.min(0.313, shift * 1.68);
+          shin.rotation.x -= shift * (leg.userData.rear ? 0.134 : 0.486);
+        }
+      }
+      for (const [i, wing] of wings.entries()) {
+        const shoulder = y + up.dot(wing.position);
+        down(wing, local.copy(up));
+        wing.rotation.z += sides[i] * need(lowest(edge[i], shoulder)) * 0.316;
+      }
+      let h = y,
+        reach = 0,
+        load = 0,
+        rise = 0;
+      local.copy(up);
+      for (const [i, link] of tail.entries()) {
+        h += link.position.dot(local);
+        down(link, local);
+        const last = i === tail.length - 1;
+        const radius = last ? 0.661 * Math.abs(local.x) : 0.48 - 0.054 * i;
+        const length = last ? 1.09 : 0.53;
+        const bottom = h - radius - length * Math.max(0, local.z);
+        load += 1 - i * 0.09;
+        rise = Math.max(rise, need(bottom) / (reach + length * load));
+        reach += 0.47 * load;
+      }
+      for (const [i, link] of tail.entries()) link.rotation.x += rise * (1 - i * 0.09) * 1.21;
+    };
+  }
   return function drake(studio = false) {
     const actor = new T.Group(),
       scale = hide(false),
@@ -779,7 +855,8 @@ Art.drake = (() => {
         );
       }
     }
-    const chest = attach(actor, f.bake());
+    const pivot = attach(actor, new T.Group());
+    const chest = attach(pivot, f.bake());
     const neck = attach(chest, throat.bake(), 0, 0.282, 0.232);
     const head = attach(neck, skull(scale, web, d), 0, 1.346, 1.105);
     const wings = sides.map((s) => attach(chest, wing(s, scale, web, d), s * 0.559, 0.43, -0.239));
@@ -799,52 +876,115 @@ Art.drake = (() => {
     const shade = studio ? null : attach(actor, Art.shadow(7.68, 5.8, 0.93), 0, 0.04, -0.64);
     actor.userData.mouth = mouth;
     Art.plates.drake(actor, chest, neck);
+    const lift = clearance(chest, wings, legs, tail);
     const skin = Art.software && !studio ? combatSkin(actor, scale, web) : null;
+    const face = steer(5.72, 4.5);
+    const bank = { p: 0, v: 0 },
+      trail = { p: 0, v: 0 },
+      pitch = { p: 0, v: 0 };
+    const sting = { p: 0, v: 0 },
+      yieldSide = { p: 0, v: 0 },
+      press = { p: 0, v: 0 };
+    const axes = [bank, trail, pitch, sting, yieldSide, press];
+    let cast = null;
     actor.userData.pose = (unit, t) => {
+      const dx = (unit.x ?? 0) - actor.position.x,
+        dz = (unit.z ?? 0) - actor.position.z;
       actor.position.set(unit.x ?? 0, 0, unit.z ?? 0);
       actor.rotation.y = unit.angle ?? 0;
       const enraged = unit.hp < unit.max * Frost.enrageAt;
       const p = unit.intent,
-        u = p ? 1 - p.t / p.max : 0,
+        u = p ? clamp(1 - p.t / p.max) : 0,
         dive = p?.shape === "dive";
-      const flight = dive ? Math.sin(Math.pow(u, 1.43) * pi) : 0;
-      const breath = p?.shape === "fan" ? Math.sin(u * pi * 0.62) : 0;
+      const m = Art.motion.sample(actor, unit, 2.35);
+      const recoil = clamp(1 - (unit.swing || 0) / 0.55);
+      const lock = p ? smooth(u / 0.487) : 1 - smooth(recoil / 0.4);
+      const turn = face(actor.rotation.y, t, lock, Math.hypot(dx, dz) > 4);
+      pivot.rotation.y = turn.lag;
+      const flare = clamp((unit.flash || 0) * 6);
+      if (turn.reset) {
+        for (const a of axes) a.p = a.v = 0;
+        cast = null;
+      } else if (turn.dt) {
+        const { dt, spin, angle } = turn;
+        const speed = (dx * Math.sin(angle) + dz * Math.cos(angle)) / dt;
+        spring(bank, clamp(spin * 0.32, -1, 1), dt, 14);
+        spring(trail, bank.p, dt, 8);
+        spring(pitch, p ? 0 : clamp(speed / 3.78, -1, 1), dt, 11);
+        spring(sting, flare, dt, 39);
+        rebound(yieldSide, m.side, dt, 14.5, 10.7);
+        rebound(press, m.k, dt, 18, 12);
+      }
+      if (p) cast = p.shape;
+      else if (recoil === 1) cast = null;
+      // The final half of the wind-up uses the authored jaw transform
+      // exactly. Carry the high throat through launch, then fold it over
+      // the chest. Starting a full recoil pose on the release tick would
+      // move the nozzle several metres relative to the flame.
+      const free = (1 - lock) * (1 - m.fall);
+      const roll = free * (0.126 * bank.p + 0.076 * yieldSide.p);
+      const lean = free * (0.078 * pitch.p + 0.046 * press.p);
+      const flight = dive ? Math.sin(Math.pow(u, 1.43) * pi) * smooth((1 - u) / 0.096) : 0;
+      const breath =
+        cast === "fan" ? Math.sin((p ? u : 1) * pi * 0.62) * (p ? 1 : 1 - smooth(recoil / 0.57)) : 0;
       const cry = p?.shape === "ring" ? Math.min(1, u * 7) * (1 - u) : 0;
       const phase = studio ? 2.24 * t : t * 3.56;
-      const hit = Math.min(1, Math.max(0, unit.flash || 0) * 6);
-      const attack = Math.max(0, unit.swing || 0) / 0.55;
-      const surge = Math.max(attack, breath, cry, flight * 0.6);
+      const hit = sting.p * free + flare * (1 - free);
+      const crest = cast === "dive" ? 0.251 : 0.357;
+      const attack = smooth(recoil / crest) * (1 - smooth((recoil - crest) / (1 - crest)));
+      const surge = Math.max(attack + breath * (1 - attack), cry, flight * 0.6);
       const beat = Math.sin(phase);
-      chest.position.set(0, 2.16 - 0.164 * beat + flight * 3.24 - attack * 0.22, -0.599 + attack * 0.39);
+      chest.position.set(
+        roll * 0.94,
+        2.16 - 0.164 * beat + flight * 3.24 - attack * 0.22,
+        -0.599 + attack * 0.39,
+      );
       chest.rotation.set(
-        0.046 + 0.046 * Math.sin(t * 2.32) - breath * 0.21 + attack * 0.072 + flight * (u - 0.5),
+        0.046 + 0.046 * Math.sin(t * 2.32) - breath * 0.21 + attack * 0.072 + flight * (u - 0.5) + lean,
         0.037 * Math.sin(t * 1.72),
-        0.041 * Math.sin(t * 2.58) + hit * 0.043,
+        0.041 * Math.sin(t * 2.58) + hit * 0.043 - roll,
       );
       if (shade) shade.material.opacity = 0.93 - flight * 0.61;
       neck.rotation.set(
-        0.105 + 0.077 * Math.sin(t * 3.17) - 0.34 * breath - 0.284 * cry + 0.404 * attack - 0.123 * hit,
-        0.115 * Math.cos(t * 1.724) * (1 - surge),
-        0.071 * Math.cos(t * 2.48),
+        0.105 +
+          0.077 * Math.sin(t * 3.17) -
+          0.34 * breath -
+          0.284 * cry +
+          0.404 * attack -
+          0.123 * hit -
+          0.56 * lean,
+        0.115 * Math.cos(t * 1.724) * (1 - surge) + free * (0.186 * bank.p - 0.062 * trail.p),
+        0.071 * Math.cos(t * 2.48) + roll * 0.456,
       );
       head.rotation.set(
         0.178 + 0.072 * Math.sin(t * 2.71) + 0.173 * breath - 0.381 * cry - 0.17 * attack,
-        0.07 * Math.sin(t * 2.376),
-        0.066 * Math.sin(t * 2.35),
+        0.07 * Math.sin(t * 2.376) + free * 0.091 * bank.p,
+        0.066 * Math.sin(t * 2.35) + roll * 0.274,
       );
       jaw.rotation.x = 0.138 + surge * 0.488 + 0.05 * Math.sin(t * 3.173);
       fire.material.opacity = surge * 0.91;
       fire.scale.setScalar(0.5 + surge * 2.1);
       for (const spark of sparks) spark.material.opacity = 0.59 + 0.27 * surge;
-      scale.material.emissive.setRGB((enraged ? 0.097 : 0) + hit * 0.226, 0.025 * hit, enraged ? 0.012 : 0);
-      web.material.emissive.setRGB((enraged ? 0.23 : 0) + hit * 0.2, 0.074 * surge, 0.116 * surge);
+      scale.material.emissive.setRGB(
+        (enraged ? 0.097 : 0) + flare * 0.226,
+        0.025 * flare,
+        enraged ? 0.012 : 0,
+      );
+      web.material.emissive.setRGB((enraged ? 0.23 : 0) + flare * 0.2, 0.074 * surge, 0.116 * surge);
       const shock = FrostLimbs.sample(unit);
+      const sweep = phase - 0.182 * beat;
       wings.forEach((w, i) => {
         const s = sides[i];
+        const inside = Math.max(0, s * roll);
         w.rotation.set(
-          0.084 * Math.sin(phase + 0.38) + 0.16 * flight,
-          s * (0.135 + 0.127 * Math.cos(phase) + flight * 0.61),
-          s * (beat * (studio ? 0.143 : 0.279) + 0.24 * breath - 0.125 * flight - 0.226 * attack),
+          0.084 * Math.sin(sweep + 0.38) + 0.16 * flight + 0.44 * inside,
+          s * (0.135 + 0.167 * Math.cos(sweep) + flight * 0.61 + 0.592 * inside),
+          s *
+            (Math.sin(sweep) * (studio ? 0.143 : 0.279) +
+              0.24 * breath -
+              0.125 * flight -
+              0.226 * attack +
+              0.6 * inside),
         );
         const j = shock?.arms[s < 0 ? 0 : 1];
         if (j) {
@@ -853,21 +993,27 @@ Art.drake = (() => {
           w.rotation.y += j.forearm;
         }
         w.userData.bend(
-          Math.sin(phase - 1.7) * (studio ? 0.227 : 0.371) - flight * 0.22 + (j ? j.tilt * s * 0.76 : 0),
+          Math.sin(sweep - 1.7) * (studio ? 0.227 : 0.371) -
+            flight * 0.22 +
+            (j ? j.tilt * s * 0.76 : 0) +
+            s * (0.164 * yieldSide.p - 0.071 * trail.p),
         );
       });
       legs.forEach((leg, i) => {
         const factor = leg.userData.rear;
         const stride = Math.sin(t * 2.51 + pi * ((i % 2) + (i >= 2 ? 1 : 0)));
         leg.rotation.x = (factor ? 0.289 : -0.042) + stride * 0.157 + (factor ? 0.29 : -0.388) * surge;
+        leg.rotation.z = (i < 2 ? -1 : 1) * (0.13 * flight + 0.084 * press.p) + roll * 0.42;
         leg.userData.shin.rotation.x =
           (factor ? 0.241 : -0.201) + 0.272 * stride - (factor ? 0.081 : 0.25) * flight;
       });
       tail.forEach((bone, i) => {
+        const drag = bank.p + (trail.p - bank.p) * (i / 7);
         bone.rotation.x = -0.064 + 0.089 * Math.sin(t * 2.442 - i * 0.69) - 0.08 * flight;
+        bone.rotation.x += 0.047 * attack * Math.sin(recoil * tau - 0.43 * i);
         bone.rotation.y = 0.245 * Math.sin(t * 1.96 - i * 0.519) + 0.047 * (i - 3);
+        bone.rotation.y -= drag * 0.084 + yieldSide.p * 0.053;
       });
-      const m = Art.motion.sample(actor, unit, 2.35);
       head.rotation.x += m.along * 0.178 + m.collapse * 0.32;
       head.rotation.y += m.twist * 0.182;
       chest.position.y -= m.collapse * 1.52 + m.sink * 4.67;
@@ -886,6 +1032,7 @@ Art.drake = (() => {
           wings[i].rotation.z += sides[i] * (m.k * 0.141 - m.fall * 0.744);
           wings[i].rotation.y += sides[i] * m.fall * 0.749;
         }
+      if (!m.fall) lift();
       Art.plates.pose(actor, unit);
       skin?.();
     };

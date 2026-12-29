@@ -267,12 +267,33 @@ Art.haft = (() => {
     const locked = contacts.get(aim);
     if (locked) hand.copy(locked);
     else {
-      constrain(hand, upper, main, socket, face.length());
+      // The steel is not on the contact sphere yet. A moving shoulder
+      // can cross its edge during a downswing, reversing the projected
+      // elbow. Ease into this constraint only as the face closes.
+      const lock = drop ? ease((u - 0.79) / 0.21) : 1;
+      if (lock > 0) {
+        target.copy(hand);
+        constrain(hand, upper, main, socket, face.length());
+        hand.lerp(target, 1 - lock);
+      }
       if (c.age >= aim.at && aim !== forecast) contacts.set(aim, hand.clone());
     }
     const high = drop ? 1.986 : 1.519;
     spot.set(-0.692 - 0.132 * c.sign, high, 0.59 - 0.251 * room).lerp(hand, f);
-    const push = Math.sin(Math.PI * sqrt(sat((c.age - aim.at) / 0.105)));
+    if (drop && c.id === 2 && aim === forecast) {
+      // Keep the heavy head in a bent-arm guard until the surface is
+      // known. A fully extended elbow folds sharply on a closer hit.
+      // The measured strike keeps the full reach of both arm links.
+      pivot.copy(main.upper.position).applyQuaternion(upper.quaternion).add(upper.position);
+      target.subVectors(spot, pivot);
+      const limit = -main.lower.position.y - main.fist.position.y - 0.129;
+      const reach = target.length();
+      if (reach > limit) {
+        const bent = limit + 0.043 * Math.tanh((reach - limit) / 0.043);
+        spot.addScaledVector(target, (bent / reach - 1) * (1 - withdraw));
+      }
+    }
+    const push = Art.longarms.recoil(c.age - aim.at, c.id === 2 ? 0.124 : 0.105);
     spot.z += (0.094 * room + (drop ? -0.094 : 0.039) + 0.071 * room * (1 - room) * 4) * push;
     spot.x -= (0.043 + 0.128 * room * (drop ? 1 : 0)) * push;
     // Transport the contact frame back along an arcing windup. The tool

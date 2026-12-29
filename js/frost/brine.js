@@ -406,5 +406,67 @@ Art.brine = (() => {
     }
     return flex(parent, f, span, fine ? 29 : 19);
   }
-  return { skin, brass, scale, lip, paintsSea, attach, bake, flex, loft, arm, clamp, sides };
+  // A cast ends on the same game tick that recoil begins. Keep the
+  // wound-up joints there for that tick, even on an interruption. The
+  // boiler, tentacle and fins unload at different rates. A cancelled
+  // attack never receives the firing impulse.
+  const ease = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
+  function castMotion(id) {
+    const state = { load: 0, strike: 0, aim: 0, reach: 0, slam: 0, cutoff: 0, lane: null, reset: true };
+    const release = [0.132, 0.224, 0.231, 0.265, 0.31][id];
+    const align = id === 1 ? 0.451 : 0.27;
+    const peak = [0.104, 0.139, 0.164, 0.142, 0.183][id];
+    let stamp = -Infinity, ready = false, start = -Infinity;
+    let loaded = 0, aimed = 0, reach = 0, slam = 0;
+    return (u, t) => {
+      state.reset = t < stamp || t - stamp > 0.283;
+      if (state.reset) {
+        ready = false;
+        start = -Infinity;
+      }
+      stamp = t;
+      const cast = u.cast, swing = u.swing || 0;
+      const firing = !cast && swing > 0;
+      const age = Math.max(0, 0.473 - swing);
+      state.strike = firing ? ease(age / peak) * ease(swing / (0.473 - peak)) : 0;
+      if (cast) {
+        const time = cast.max - cast.t;
+        state.load = ease(time / cast.max);
+        state.aim = ease(time / Math.min(align, cast.max * 0.52));
+        state.reach = id === 2 ? ease(1 - cast.t / 0.213) : 0;
+        state.slam = cast.id === 5 ? ease(1 - cast.t / 0.208) : 0;
+        state.lane = cast;
+        ready = true;
+        start = -Infinity;
+      } else if (firing) {
+        state.load = ease(1 - age / release);
+        state.aim = ease(swing / 0.239);
+        state.reach = id === 2 ? ease(swing / 0.449) : 0;
+        state.slam = u.fired?.id === 5 ? ease(swing / 0.413) : 0;
+        state.lane = u.fired;
+        ready = false;
+        start = -Infinity;
+      } else {
+        if (ready) {
+          start = t;
+          ready = false;
+          loaded = state.load;
+          aimed = state.aim;
+          reach = state.reach;
+          slam = state.slam;
+        }
+        const recover = ease(1 - (t - start) / release);
+        state.load = loaded * recover;
+        state.aim = aimed * recover;
+        state.reach = reach * recover;
+        state.slam = slam * recover;
+        if (!recover) state.lane = null;
+      }
+      // An interrupted limb starts to give way from the last live
+      // pose. Stagger already has its own independent combat timer.
+      state.cutoff = ease((0.48 - (u.flinch || 0)) / 0.092) * ease((u.flinch || 0) / 0.31);
+      return state;
+    };
+  }
+  return { skin, brass, scale, lip, paintsSea, attach, bake, flex, loft, arm, clamp, sides, castMotion };
 })();

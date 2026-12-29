@@ -980,3 +980,12 @@ The pure suite covers emergency portions and cut loaves, production or custody o
 | 东码头试招 | `npm run test:frost:arrival` | 七种武器试招、剪影、声音、镜头边缘、转身以及新角色进入霜港。 |
 | 远征小队 | `npm run test:frost:troupe` | 检查相位、脚底定位、图集边界、旧图集回退、窗口刷新和战斗进度。 |
 | 城内台阶与敌人 | `npm run test:frost:footwork`、`npm run test:frost:rigs` | 检查反向、停步、鞋底对路面的高度、兵器位置、受击牵动、猎狼、熔蛛、夜枭和战斗回看。 |
+
+## 角色承重与战斗动作
+
+- 对照 2.3 的相同输入，观察直跑、折返、急停、向后出刀、连续打击、格挡、受击复位和兽类扑击。量脚底滑移、相邻帧关节转角和握持误差。
+- 用不同帧率、暂停、传送、切入攻击、连击及回看检验状态过渡。复核命中帧、数值、距离与判定方向。
+- 在原速录像和实际桌面端战斗中检查剪影、脚跟接地、武器与躯干穿插，以及轻重怪的响应差异。
+- `npm run test:frost:motion` 逐一测七种武器背身普攻的转角、伤害和命中时刻。另测长弓和星杖发射前的朝向、战戟和双刃的刃面偏差。对照冲锋后锁定、打断和重复采样。
+- `node tests/frost/counterstep-rigs.js --source` 在 30、60、120 Hz 下与无渲染的战斗同步对照。检查疾步闪过猎狼、错身追击、逐帧退回与返回实战。
+- `node --test tests/frost/reef-motion.test.js` 检查冲刺在触壁、受击、眩晕、同帧反伤致死及下一次起手时的位置。

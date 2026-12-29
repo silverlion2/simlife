@@ -25,6 +25,14 @@ Art.leviathan = (() => {
     hot = lit(0xff631c),
     pale = lit(0xfff5ae);
   const hues = [0xffbf63, 0xff7b3b, 0x87ffdb, 0x8bdfff];
+  // Fixed to the wreck, the neck and shoulders cannot spin around to
+  // stare astern. Let the gaze return to the centre as the target
+  // crosses behind the monster, including at the signed angle seam.
+  function gazeAngle(bearing, limit) {
+    const angle = Art.animalMotion.wrap(bearing);
+    const f = clamp((pi - Math.abs(angle)) / (pi - limit));
+    return clamp(angle, -limit, limit) * f * f * (3 - 2 * f);
+  }
   function clasps(hinge) {
     const bands = [];
     const light = lit(0x71f4ff);
@@ -644,7 +652,7 @@ Art.leviathan = (() => {
       const rear = arm(body, 10.83, 0.841, { side: s, fine, shade: port });
       const target = new T.Vector3(),
         inverse = new T.Quaternion();
-      arms.push((t, p, m, b, u, shock) => {
+      arms.push((t, p, m, b, action, shock) => {
         const wave = sin(t * 1.486 + s * 1.507),
           q = sin(t * 2.108 - 0.72 * s),
           j = sin(t * 1.332 + 0.327 * s);
@@ -693,10 +701,9 @@ Art.leviathan = (() => {
             curve[i][2] -= k * k * 1.14 * a.wrist;
           }
         }
-        const c = u.cast ?? (u.swing > 0 ? u.fired : null);
+        const c = action.lane;
         if (c?.id === 5 && s === (sin(c.angle) < 0 ? -1 : 1)) {
-          const wind = u.cast ? clamp(1 - c.t / 0.181) : clamp(u.swing / 0.413);
-          const force = wind * wind * (3 - 2 * wind);
+          const force = action.slam;
           inverse.copy(body.quaternion).invert();
           for (let i = 1; i < curve.length; i++) {
             const k = i / (curve.length - 1),
@@ -735,9 +742,12 @@ Art.leviathan = (() => {
         );
       });
     }
-    return (u, t, m, p, b) => {
-      const look = clamp(u.gaze || 0, -1.22, 1.22);
-      const h = u.shield ? 0.273 : -0.122;
+    return (u, t, m, p, b, action) => {
+      const look = gazeAngle(u.gaze || 0, 1.22);
+      // Losing the second clasp opens the shield immediately. The bell
+      // keeps its height at release and sinks under its own weight.
+      const drop = u.shield ? 0 : clamp((3.94 - (u.breach || 0)) / 0.247);
+      const h = 0.273 - 0.395 * drop * drop * (3 - 2 * drop);
       body.position.y = h + 0.109 * sin(t * 1.916) + p * 0.46 - b * 0.43 - 0.628 * m.k - 1.3 * m.collapse;
       body.position.z = 0.088 * cos(t * 2.673) - p * 0.31 + b * 0.217 + m.along * 0.376;
       body.position.x = m.side * 0.281;
@@ -746,10 +756,10 @@ Art.leviathan = (() => {
         look * 0.123 + m.twist * 0.127,
         0.035 * sin(t * 1.616) - m.side * 0.181 + 0.373 * m.fall,
       );
-      const salvo = u.cast?.id === 3 ? p : u.fired?.id === 3 ? b : 0;
+      const salvo = action.lane?.id === 3 ? p + (1 - p) * b : 0;
       const fireU = u.red ? 0.819 + 0.103 * cos(t * 4.817) : salvo;
       burn.visible = !!fireU;
-      burn.scale.setScalar(fireU ? 0.921 + fireU * 0.079 : 0.001);
+      burn.scale.setScalar(Math.max(0.001, (0.921 + fireU * 0.079) * clamp(fireU * 6)));
       pipes.rotation.x = 0.012 * sin(2.89 * t) + p * 0.021 - m.along * 0.061 - 0.062 * salvo;
       bell(t, u, m, b);
       expression(t, m, p, look, b);
@@ -758,7 +768,7 @@ Art.leviathan = (() => {
         body.rotation.z += shock.bank * 0.44;
         pipes.rotation.x += shock.nod;
       }
-      for (const sway of arms) sway(t, p, m, b, u, shock);
+      for (const sway of arms) sway(t, p, m, b, action, shock);
     };
   }
   // Each fluke is forged around a recessed bronze channel. The links
@@ -895,14 +905,10 @@ Art.leviathan = (() => {
       to = new T.Vector3(),
       d = new T.Vector3(),
       up = new T.Vector3(0, 1, 0);
-    const axis = new T.Quaternion();
-    return (t, u, m, p, b, yaw) => {
-      const c = u.cast || (u.swing > 0 ? u.fired : null);
-      const release = u.cast
-        ? clamp(1 - u.cast.t / 0.148) ** 2
-        : u.swing > 0
-          ? 1 - clamp(1 - u.swing / 0.449) ** 1.46
-          : 0;
+    const axis = new T.Quaternion(), tangent = new T.Vector3();
+    return (t, u, m, p, b, yaw, action) => {
+      const c = action.lane;
+      const release = action.reach;
       const reach = (c?.length || 1) * release;
       const pitch = 0.041 + 0.119 * sin(t * 2.76) - p * 0.854 + 1.167 * release + 1.11 * m.fall;
       const depth = 1.497 + reach * 0.788;
@@ -915,20 +921,21 @@ Art.leviathan = (() => {
       head.position.copy(to);
       head.rotation.set(pitch, yaw, spin + m.fall * 1.936, "YXZ");
       d.subVectors(to, from);
-      const count = Math.min(links.length, Math.max(3, Math.round(d.length() / 0.368)));
-      const gap = d.length() / count;
-      axis.setFromUnitVectors(up, d.normalize());
+      // Lay out links from the hook. The last partial link emerges
+      // from the drum without redistributing every ring along the line.
+      const span = d.length(), gap = Math.max(0.368, span / links.length);
+      const sag = 0.122 + 0.227 * (1 - release);
       for (let j = 0; j < links.length; j++) {
-        const a = links[j];
-        if (j >= count) {
-          a.scale.setScalar(0.001);
-          continue;
-        }
-        a.position.lerpVectors(from, to, (j + 0.5) / count);
-        a.position.y -= sin(((j + 0.5) * pi) / count) * (0.122 + 0.227 * (1 - release));
-        a.quaternion.copy(axis);
+        const a = links[j], length = Math.max(0, Math.min(gap, span - j * gap));
+        const fraction = Math.max(0, 1 - (j * gap + 0.5 * length) / span);
+        const reveal = Math.max(0.001, length / gap);
+        a.position.lerpVectors(from, to, fraction);
+        a.position.y -= sin(fraction * pi) * sag;
+        tangent.copy(d);
+        tangent.y -= pi * cos(fraction * pi) * sag;
+        a.quaternion.copy(axis.setFromUnitVectors(up, tangent.normalize()));
         a.rotateY(((j % 2) * pi) / 2 + 0.426 * t);
-        a.scale.set(1, Math.max(0.926, gap * 4.123), 1);
+        a.scale.set(reveal, reveal * gap * 4.123, reveal);
       }
     };
   }
@@ -1130,12 +1137,21 @@ Art.leviathan = (() => {
       pin(actor, cuff, armor, d, [0.813 * d, 0.089, 0.506], [0.121, d * 1.077, d * 0.073], 1.437);
     const operate = (s < 0 ? flukes : mortar)(actor, wrist, port, fine);
     const vec = new T.Vector3();
-    return (u, t, m, p, b) => {
+    let lane, aim = 0;
+    return (u, t, m, p, b, action) => {
       const wave = sin(t * 1.727 + s * 1.887),
         q = sin(2.461 * t - s * 0.936);
       const a = u.gaze ?? -s * 0.43;
-      const yaw = u.cast || u.swing > 0 ? u.angle || 0 : clamp(a, -1.69, 1.69) * (s < 0 ? 0.381 : 0.752);
-      const cut = clamp((u.flinch || 0) * 3.09);
+      const resting = gazeAngle(a, 1.69) * (s < 0 ? 0.381 : 0.752);
+      const bearing = action.lane?.angle ?? u.angle ?? 0;
+      // Pick one route around the shoulder for the whole cast. A player
+      // dodging behind the wrist must not flip the hook midway through.
+      if (action.reset || lane !== bearing || !action.lane) {
+        aim = resting + Art.animalMotion.wrap(bearing - resting);
+        lane = action.lane ? bearing : undefined;
+      }
+      const yaw = resting + (aim - resting) * action.aim;
+      const cut = action.cutoff;
       const fall = m.fall;
       const reach = 0.162 * q - 0.047 - 0.388 * p + (s > 0 ? -0.337 : 0.813) * b + 0.537 * m.along;
       const x = 0.243 * wave + sin(yaw) * reach + 0.479 * m.side + s * 0.966 * fall;
@@ -1220,7 +1236,7 @@ Art.leviathan = (() => {
         -s * 1.018,
         actor.userData,
       );
-      operate(t, u, m, p, b, yaw);
+      operate(t, u, m, p, b, yaw, action);
     };
   }
   function make(id, studio = false, port = 0, single = studio) {
@@ -1232,13 +1248,13 @@ Art.leviathan = (() => {
     actor.add(footprint);
     actor.userData.champion = true;
     const bakePose = bake(actor, studio, id === 2 ? 19 : 13, 3.2);
+    const windup = Art.brine.castMotion(id);
     actor.userData.pose = (u, t) => {
-      const m = Art.motion.sample(actor, u, id === 4 ? 1.933 : 1.561);
-      const p = u.cast ? clamp(1 - u.cast.t / u.cast.max) : 0;
-      const b = sin(pi * clamp((u.swing || 0) / 0.483) ** 2.12);
+      const m = Art.motion.sample(actor, u, id === 4 ? 1.933 : 1.561, 0.042);
+      const action = windup(u, t);
       const rise = u.rise ?? 1;
       actor.position.set(u.x || 0, -m.sink * 8.73 - (1 - rise) * (1 - rise) * 8.771, u.z || 0);
-      move(u, t, m, p, b);
+      move(u, t, m, action.load, action.strike, action);
       Art.plates.pose(actor, u);
       bakePose();
     };

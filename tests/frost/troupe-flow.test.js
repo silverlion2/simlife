@@ -146,3 +146,173 @@ test("a finishing blow carries the body away, then settles on the authored final
     }
   }
 });
+
+// Project through the same mirrored, scaled stage transform as the
+// adversary. A continuous shoulder alone can hide a weapon snapping up.
+function fallen(id, hurt, force, feedback) {
+  const dead = Crew.fallAge(hurt);
+  const row = Crew.enemy(id, 0, false, 1, hurt, dead);
+  const body = Crew.balance(id, row, { hurt, force, feedback, dead });
+  const shift = 17 * force * (feedback ? 1 : 0.45) * Crew.recoil(hurt, false, true);
+  const marks = [6, 8, 10].map((k) => {
+    const [x, h] = point(body, row[k], row[k + 1]);
+    return [shift - x * Crew.build[id], h * Crew.build[id]];
+  });
+  return { row, marks };
+}
+function distance([x, y], [u, v]) {
+  return Math.hypot(x - u, y - v);
+}
+
+test("fatal hits continue the exact recoil grip until the knee joins the common fall", () => {
+  const { fall, kneel } = Crew.timeline;
+  assert.deepEqual(kneel, fall.slice(1, fall.indexOf(0.237)));
+  assert.equal(Crew.fallAge(0.066), 0);
+  close(Crew.fallAge(0.411), 1);
+  for (let id = 6; id < 12; id++) {
+    const { clips } = actors[id];
+    const start = Crew.frame(id, "recoil", 0.057);
+    const sequence = [start, ...clips.kneel, ...clips.fall.slice(fall.indexOf(0.237))];
+    for (const [i, t] of fall.entries()) {
+      const age = 0.066 + 0.345 * t;
+      assert.equal(Crew.enemy(id, 0, false, 1, age, Crew.fallAge(age)), sequence[i]);
+      if (age < 0.249) {
+        const live = Crew.enemy(id, 0, false, 1, age, 0);
+        assert(clips.recoil.includes(live) || clips.settle.includes(live));
+      }
+    }
+    for (const feedback of [0, 1]) for (const force of [0.62, 1.34]) {
+      const sample = (t) => fallen(id, 0.066 + 0.345 * t, force, feedback);
+      const initial = sample(0);
+      assert.equal(initial.row, start);
+      assert.equal(sample(1e-8).row, start);
+      for (const [k, p] of sample(1e-8).marks.entries()) assert(distance(initial.marks[k], p) < 0.0001);
+      // Include both ends of the entry. Moving a grip jump to the
+      // following exposure or the first shared frame is just as visible.
+      for (let i = 1; i < fall.length; i++) {
+        const mid = (fall[i - 1] + fall[i]) / 2;
+        const a = sample(mid - 1e-8), b = sample(mid + 1e-8);
+        const limits = fall[i] <= 0.237 ? [5, 13, 10] : [8, 35, 13];
+        for (const [k, p] of b.marks.entries())
+          assert(distance(a.marks[k], p) < limits[k], [id, i, k, feedback, force].join(" "));
+      }
+      assert.deepEqual(sample(0), initial);
+    }
+  }
+});
+
+test("the long polearm stays on its arc through hit-stop and the end of the fall", () => {
+  const id = Crew.foe(2, false);
+  const at = 3.713;
+  const plan = { hits: [{ at, finish: true }], counters: [1.04, 2.96] };
+  for (const hz of [30, 60]) {
+    const dt = 1 / (10 * hz);
+    for (let offset = 0; offset < 50; offset++) {
+      let previous;
+      const seen = new Set();
+      for (let s = dt * offset / 50; s < 0.412 * 0.172; s += dt) {
+        const hurt = Scenic.contact(plan, Scenic.beat(Scenic.tick(at) + s), 1) - at;
+        const { row, marks } = fallen(id, hurt, 1.34, 1);
+        if (Crew.fallAge(hurt)) seen.add(row);
+        if (previous) assert(distance(previous, marks[1]) < (hz === 60 ? 27 : 50));
+        previous = marks[1];
+      }
+      assert(seen.size >= (hz === 60 ? 20 : 15));
+    }
+  }
+});
+
+function survivor(id, t, d, hurt, next = Infinity, feedback = 1) {
+  const row = Crew.enemy(id, t, false, d, hurt, 0, next);
+  const body = Crew.balance(id, row, { t, d, hurt, feedback });
+  const step = Scenic.counterStep(d);
+  const shift = 17 * (1 - step) * Crew.recoil(hurt, false) * (feedback ? 1 : 0.45);
+  const marks = [6, 8, 10].map((i) => {
+    const [x, h] = point(body, row[i], row[i + 1]);
+    return [shift - x * Crew.build[id], h * Crew.build[id]];
+  });
+  return { row, marks };
+}
+
+test("a glancing blow settles at the original deadline or stays raised for a rapid second hit", () => {
+  for (let id = 6; id < 12; id++) {
+    const { clips } = actors[id];
+    for (let phase = 0; phase < 18; phase++) {
+      const t = phase / 8;
+      let last = survivor(id, t, 1, 0.211);
+      for (let n = 212; n <= 249; n++) {
+        const current = survivor(id, t, 1, n / 1000);
+        if (n === 242) assert.equal(current.row, clips.settle[0]);
+        if (n === 249) assert.equal(current.row, Crew.travel(id, t, false));
+        assert(distance(last.marks[1], current.marks[1]) < 18);
+        last = current;
+      }
+    }
+    const ready = survivor(id, 0, -0.181, 0.239, 0.001);
+    const hit = survivor(id, 0, -0.18, 0);
+    assert.equal(ready.row, Crew.frame(id, "recoil", 0.206));
+    assert.equal(hit.row, clips.recoil[0]);
+    assert(distance(ready.marks[1], hit.marks[1]) < 8);
+    assert.equal(survivor(id, 0, -0.181, 0.239, 0.001).row, ready.row);
+  }
+});
+
+test("a raised weapon joins the windup once and no late recoil interrupts a committed counter", () => {
+  for (let id = 6; id < 12; id++) {
+    for (const gap of [0.18, 0.31, 0.33, 0.34, 0.42]) {
+      for (const feedback of [0, 1]) {
+        let previous;
+        for (let n = 0; n <= Math.min(250, (gap - 0.127) * 1000); n++) {
+          const hurt = n / 1000, d = hurt - gap;
+          const now = survivor(id, 0, d, hurt, Infinity, feedback);
+          if (hurt <= 0.0034) assert.equal(now.row, actors[id].clips.recoil[0]);
+          if (d >= -0.128 || hurt >= 0.249) assert.equal(now.row, Crew.frame(id, "attack", d));
+          if (previous) {
+            assert(distance(previous.marks[0], now.marks[0]) < 7, [id, gap, hurt].join(" "));
+            assert(distance(previous.marks[1], now.marks[1]) < 40);
+            assert(distance(previous.marks[2], now.marks[2]) < 25);
+          }
+          previous = now;
+        }
+      }
+    }
+    // The last lane hits just before the boss counters. The blow's
+    // timer is still active at +.128, but that attack already landed.
+    for (const gap of [0.07, 0.09, 0.1]) {
+      for (let n = 0; n <= 249; n++) {
+        const hurt = n / 1000, d = hurt - gap;
+        const { row } = survivor(id, 0, d, hurt);
+        assert.equal(row, Crew.frame(id, "attack", d));
+        if (d === 0) held(row, Crew.balance(id, row, { d, hurt }));
+      }
+    }
+  }
+});
+
+test("new recoil, brace and collapse poses break up the largest authored shoulder steps", () => {
+  const peak = (frames) => {
+    let max = 0;
+    for (let i = 1; i < frames.length; i++) {
+      const a = frames[i - 1], b = frames[i];
+      max = Math.max(max, Math.hypot(a[6] - b[6], a[7] - b[7]));
+    }
+    return max;
+  };
+  for (const [key, stride, ratio, count] of [["recoil", 2, 0.60, 8], ["brace", 2, 0.56, 2], ["fall", 3, 0.39, 6]]) {
+    let seen = 0;
+    for (const [id, actor] of actors.entries()) {
+      const frames = actor.clips[key];
+      if (!frames) continue;
+      seen++;
+      // The original keyframes are still embedded at even intervals.
+      const original = frames.filter((_, i) => i % stride === 0);
+      assert(peak(frames) < peak(original) * ratio, `${key} jumped on actor ${id}`);
+      for (const [i, age] of Crew.timeline[key].entries()) {
+        assert.equal(Crew.frame(id, key, age), frames[i]);
+        const options = key === "fall" ? { dead: age } : { hurt: age };
+        check(frames[i], Crew.balance(id, frames[i], options));
+      }
+    }
+    assert.equal(seen, count);
+  }
+});

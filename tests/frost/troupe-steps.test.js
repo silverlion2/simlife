@@ -234,3 +234,41 @@ test("trail ages follow the actual low cut back through windup without moving th
     assert.equal(Crew.frame(0, "attack", justBefore), Crew.actors[0].clips.attack[cut - 1]);
   }
 });
+
+test("each enemy keeps its own weapon, elbow reach and loaded soles through both recoil exits", () => {
+  const A = kit();
+  assert.deepEqual(Crew.timeline, require("../../scripts/frost-troupe/pose").timeline);
+  const { kneel, fall, recoil } = Crew.timeline;
+  for (let id = 6; id < 12; id++) {
+    const rig = make(A, id);
+    const { clips, guides } = Crew.actors[id];
+    const entry = [
+      ["recoil", recoil.indexOf(0.057)],
+      ...kneel.map((_, i) => ["kneel", i]),
+      ["fall", fall.indexOf(0.237)],
+      ["recoil", recoil.indexOf(0.252)],
+      ["settle", 0],
+      ["idle", 2],
+    ];
+    let previous;
+    for (const [mode, i] of entry) {
+      rig.pose([mode, i]);
+      const { anchors, tool, lengths } = rig.data;
+      for (const n of Object.values(lengths)) almost(n, 1, 0.00001);
+      [...anchors, project(tool.tip)].flat().forEach((n, j) => almost(n, clips[mode][i][6 + j], 0.00501));
+      const elbows = [-1, 1].map((side, j) => {
+        const foot = sole(rig.root.getObjectByName("boot" + side), 1);
+        // The rooted sentinel has a 0.2-unit sole clearance. Preserve
+        // the planted height of that actual rig throughout the entry.
+        almost(foot.low, guides.recoil[recoil.indexOf(0.057)][2 * j + 1], 0.05);
+        almost(foot.low, guides[mode][i][2 * j + 1], 0.051);
+        almost(foot.centre, guides[mode][i][2 * j], 0.051);
+        const elbow = rig.root.getObjectByName("upper" + side).position.clone();
+        if (previous && mode !== "recoil")
+          assert(elbow.distanceTo(previous[j]) < 6, [id, mode, i, j].join(" "));
+        return elbow;
+      });
+      previous = elbows;
+    }
+  }
+});

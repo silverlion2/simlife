@@ -620,6 +620,58 @@
     const cogJoint = joint(weapon, cog, 0, 1.971, 0.063);
     return { weapon, cogJoint };
   }
+  // The shell and the spell clock belong to combat. The escapement, wing
+  // hinges and suspended body take different amounts of time to follow.
+  function suspension(studio) {
+    const { steer, spring, rebound } = Art.animalMotion;
+    const face = steer(11.7);
+    const axis = () => ({ p: 0, v: 0 });
+    const fold = axis(), sink = axis(), elbow = axis(), flinch = axis(), bank = axis();
+    const pose = { wind: 0, swing: 0, dial: 0, sweep: 0, eclipse: 0, fold, sink, elbow, flinch, bank };
+    const channel = axis();
+    const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+    return (e, t, first) => {
+      const turn = face(e.angle || 0, t, 0, studio || first);
+      const { reset, dt } = turn;
+      const attack = e.intent;
+      const freeze = e.stun > 0 ? 1 : 0, shield = e.shield ? 1 : 0;
+      const hit = e.flash > 0 ? 1 : 0;
+      // Start the downstroke *before* the hazard expires. At the cast the
+      // key and upper arm already reach their original contact angles.
+      const strike = attack && !studio ? ease(1 - attack.t / 0.196) : 0;
+      const lift = attack ? Math.sin(pi * Math.min(0.5, 1 - attack.t / attack.max)) : 0;
+      const swing = (Math.max(0, e.swing || 0) + 0.54 * strike) / 0.55;
+      if (reset) {
+        channel.v = channel.p = 0;
+        pose.eclipse = 0;
+        fold.p = shield;
+        elbow.p = sink.p = freeze;
+        flinch.p = hit;
+        bank.p = bank.v = fold.v = sink.v = elbow.v = flinch.v = 0;
+        pose.dial = t * (shield ? 0.72 : 0.148);
+      } else if (dt) {
+        // Follow the sweep of the hands once the crossing starts.
+        const direction = attack?.shape === "hands" && attack.struck ? Math.sign(attack.arc) : 0;
+        spring(channel, direction, dt, 11.3);
+        const previous = fold.p;
+        spring(fold, shield, dt, 22.6);
+        rebound(sink, freeze, dt, 15.8, 14.2);
+        spring(elbow, sink.p, dt, 30.2);
+        rebound(flinch, hit * (e.reaction ? 0.43 : 1), dt, 38.1, 26.9);
+        spring(bank, Math.max(-1, Math.min(1, turn.spin / 2.35)), dt, 19.2);
+        // Integrate the rate. Changing the gear ratio must never rewind
+        // the dial, even if the barrier closes late in a long fight.
+        pose.dial += dt * (0.148 + 0.286 * (previous + fold.p));
+      }
+      const keep = reset ? 0 : Math.exp(-dt * 17.4);
+      pose.wind = attack || swing ? lift * (1 - strike) : pose.wind * keep;
+      pose.sweep = pose.wind * channel.p;
+      if (attack) pose.eclipse = !studio && attack.shape === "eclipse" ? 1 : 0;
+      pose.swing = attack || swing ? swing : pose.swing * keep;
+      pose.lag = turn.lag;
+      return pose;
+    };
+  }
   Art.keeper = (studio = false) => {
     const actor = new T.Group();
     const body = joint(actor, null, 0, 3.01, 0);
@@ -658,45 +710,54 @@
     actor.traverse((o) => {
       if (o.isMesh && o.castShadow) o.geometry.boundingSphere = new T.Sphere(new T.Vector3(0, 3.15, 0), 5.06);
     });
+    const suspended = suspension(studio);
+    let first = true, supports;
     actor.userData.pose = (e, t) => {
-      const freeze = e.stun > 0,
-        shield = !!e.shield,
-        attack = e.intent;
-      const wind = attack ? Math.sin(pi * Math.min(0.5, 1 - attack.t / attack.max)) : 0;
-      const swing = Math.max(0, (e.swing || 0) / 0.55);
+      const { wind, swing, dial, lag, bank, fold, flinch, sink, elbow, sweep, eclipse } =
+        suspended(e, t, first);
+      first = false;
+      const returning = 1 - Math.min(1, (0.55 * swing) / 0.54);
+      const lean = bank.p * returning;
       actor.position.set(e.x || 0, 0, e.z || 0);
       actor.rotation.y = e.angle || 0;
       body.position.y =
-        3.12 + Math.sin(t * 2.6) * 0.109 + wind * 0.162 + (shield ? 0.22 : 0) - (freeze ? 0.324 : 0);
-      body.rotation.x = freeze
-        ? 0.343
-        : 0.128 + Math.sin(t * 1.61) * 0.027 + 0.188 * swing - (e.flash > 0 ? 0.115 : 0);
-      head.rotation.x = -0.32 + 0.069 * Math.sin(t * 2.24);
-      head.rotation.y = 0.117 * Math.sin(t * 0.922);
-      clock.rotation.z = t * (shield ? 0.72 : 0.148);
+        3.12 + Math.sin(t * 2.6) * 0.109 + wind * 0.162 + fold.p * 0.22 - sink.p * 0.324;
+      const pitch = 0.128 + Math.sin(t * 1.61) * 0.027 + 0.188 * swing - flinch.p * 0.115;
+      body.rotation.x = pitch + (0.343 - pitch) * sink.p;
+      head.rotation.x = -0.32 + 0.069 * Math.sin(t * 2.24) + 0.157 * (sink.p - elbow.p);
+      head.rotation.y = 0.117 * Math.sin(t * 0.922) + 0.17 * lean - 0.11 * sweep;
+      clock.rotation.z = dial;
       center.rotation.z = -t * 2.07;
       belt.rotation.set(0.151 * Math.sin(t), -t * 1.074, 0.22 * Math.cos(t));
-      shell.visible = shield;
+      shell.visible = !!e.shield;
       shell.rotation.y = -t * 0.75;
       shell.material.opacity = 0.21 + 0.061 * Math.sin(t * 5);
       for (const { jointA, wheelJoint, s } of wings) {
-        jointA.rotation.y = s * (0.155 + 0.12 * Math.cos(t * 2.81) + 0.32 * swing + (shield ? 0.89 : 0));
-        jointA.rotation.z = s * (0.062 + 0.073 * Math.sin(t * 2.11) + 0.18 * wind - (freeze ? 0.23 : 0));
+        const fan = 0.155 + 0.12 * Math.cos(t * 2.81) + 0.32 * swing + fold.p * 0.89;
+        const flare = (0.18 + eclipse * 0.143) * wind - sink.p * 0.23;
+        jointA.rotation.y = s * fan - lean * 0.093;
+        jointA.rotation.z = s * (0.062 + 0.073 * Math.sin(t * 2.11) + flare) - lean * 0.082 + 0.135 * sweep;
         wheelJoint.rotation.z = s * t * 1.54;
       }
+      // Counterbalance the long key at the shoulder. A stunned keeper
+      // turns the point outboard instead of driving it through the deck.
+      const carry = studio ? 0 : (1 - wind) * returning;
       for (const { upper, lower, s } of arms) {
         const beat = Math.cos(t * 2.15 + s * 0.72);
-        upper.rotation.z = s * (0.38 + 0.071 * beat + 0.48 * wind + (shield ? 0.52 : 0));
-        upper.rotation.x = -0.29 - 0.6 * swing - 0.107 * beat;
-        lower.rotation.x = -(s > 0 ? 0.92 : 0.61) - 0.159 * beat - 0.281 * wind + (freeze ? 0.448 : 0);
+        upper.rotation.z = s * (0.38 + 0.071 * beat + 0.48 * wind + fold.p * 0.52);
+        upper.rotation.x = -0.29 - 0.6 * swing - 0.107 * beat - (s < 0 ? carry * 0.189 : 0);
+        lower.rotation.x = -(s > 0 ? 0.92 : 0.61) - 0.159 * beat - 0.281 * wind + elbow.p * 0.448;
         lower.rotation.z = s * 0.082;
       }
-      weapon.rotation.x = -arms[0].lower.rotation.x + 0.34 - swing * 0.78;
-      weapon.rotation.z = 0.51 + wind * 0.27;
+      weapon.rotation.set(
+        -arms[0].lower.rotation.x + 0.34 - swing * 0.78 - carry * (0.524 + sink.p * 0.481),
+        0,
+        0.51 + wind * 0.27,
+      );
       cogJoint.rotation.z = t * 2.15;
       const m = Art.motion.sample(actor, e, 2.09);
-      body.rotation.z = -m.side * 0.141 - 0.214 * m.fall;
-      body.rotation.y = m.twist * 0.132;
+      body.rotation.z = -m.side * 0.141 - 0.214 * m.fall - lean * 0.115;
+      body.rotation.y = lag + m.twist * 0.132 - 0.062 * lean + 0.173 * sweep;
       body.rotation.x += m.along * 0.161 + m.collapse * 0.499;
       body.position.y -= m.collapse * 1.59 + m.fall * 0.35 + m.sink * 4.61;
       head.rotation.y += m.twist * 0.269;
@@ -724,10 +785,25 @@
         weapon.rotation.x += a.wrist * free;
         weapon.rotation.z += a.tilt * free;
       }
+      if (!studio) {
+        // Seat the lower case and forearms first. The key can still
+        // swivel in the hand and must not support the whole mechanism.
+        const floor = 0.046 - m.sink * 4.61;
+        if (m.collapse) {
+          weapon.rotation.x -= 0.534 * m.collapse;
+          supports ??= actor.userData.hitSurface.parts.filter(
+            ({ joint }) => joint !== weapon && joint !== cogJoint,
+          );
+          actor.updateMatrixWorld(true);
+          body.position.y += Math.max(0, floor - Art.motion.support(supports));
+        }
+        Art.motion.stopAtGround(actor, weapon, floor);
+      }
       Art.plates.pose(actor, e);
       update();
     };
     actor.userData.pose({}, 0.87);
+    first = true;
     return actor;
   };
   Art.clockAnchor = () => {

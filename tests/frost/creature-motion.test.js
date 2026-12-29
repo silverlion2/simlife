@@ -31,6 +31,7 @@ for (const name of [
   "art",
   "contours",
   "smith",
+  "animal-motion",
   "motion",
   "footing",
   "paws",

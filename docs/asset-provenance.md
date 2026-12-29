@@ -11,7 +11,7 @@ The twelve rescuable travellers and four obstacles in `assets/frost/escorts.webp
 
 The aged landing, tidal arch, lighthouse foundations, glacial shelves and loose ice are original meshes built in `landing.js`, `obelisk.js` and `calving.js`. The ice and the wake use the same generated wave data. Mountain folds in `fjord.js` are computed from neighboring points on each ridge. No network texture or environment map is needed.
 
-The expedition cast, equipment and enemies in `assets/frost/troupe0.webp` through `troupe3.webp` come from the authored meshes and poses in `scripts/frost-troupe/`. Run `npm run art:frost:troupe` to produce those files and the matching placement data in `js/frost/pilgrims.js` with the local depth renderer. The four earlier sheets `knights.png`, `company.png`, `companions.png` and `foes.png` are retained as historical source art and excluded from the shipped desktop manifest.
+The expedition cast, equipment and enemies in `assets/frost/troupe0.webp` through `troupe4.webp` come from the authored meshes and poses in `scripts/frost-troupe/`. Run `npm run art:frost:troupe` to produce those files and the matching placement data in `js/frost/pilgrims.js` with the local depth renderer. The four earlier sheets `knights.png`, `company.png`, `companions.png` and `foes.png` are retained as historical source art and excluded from the shipped desktop manifest.
 
 The six transparent portraits in `assets/frost/sentry-0.webp` through `sentry-2.webp` and `assets/frost/invader-0.webp` through `invader-2.webp` were rendered from this project's original game meshes. Rebuild with `node tests/frost/sentry-portraits.js --source --write` and `node tests/frost/invader-portraits.js --source --write`. The real-time defense of the South Quay uses articulated soldiers, shells, banners, arrows, procedural particle effects and the existing city parcels. Physical impact and warning sounds are synthesized at runtime through the effects bus.
 
@@ -65,7 +65,7 @@ The remaining local PNGs in `assets/frost` are original artwork generated for th
 | `armory.png` | 1448 × 1086 | Generic illustrations for manufacturing plans and empty categories |
 | `icons.png` | 1254 × 1254 | Portrait, skills, gear and interface icons |
 | `path.png`, `mine.png`, `stars.png` | 1983 × 793 each | Woodland pass, foundry and observatory backgrounds |
-| `troupe0.webp` through `troupe3.webp` | 4 sheets, up to 4096 × 4096 | Original fitted 3D characters rendered as 826 alpha poses, including all 526 prior samples, with 24 run poses and 30 attack poses per rig |
+| `troupe0.webp` through `troupe4.webp` | 5 sheets, up to 4096 × 4096 | Original fitted 3D characters rendered as 994 alpha poses. The 826 earlier samples retain their source geometry and anchors. Each moving rig has 24 run poses and 30 attack poses. Hit reactions have 11 poses, blocks have 9 and falls have 22 where applicable. Five extra transition poses for each of the six armed opponents connect a finishing hit to the fall without resetting the grip. Each also has one recovery pose for returning to idle after a lighter blow. |
 | `colors.png` | 1774 × 887 | The four company banners and four route materials |
 | `masonry.png` | 1536 × 1024 | Wood, stucco, stone, tile, rock and metal |
 | `biomes.png` | 1254 × 1254 | Paving, woodland, lava and ice |

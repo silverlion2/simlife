@@ -10,7 +10,7 @@ Art.motion = (() => {
     [0.71, 0.33, 1],
   ];
   const rest = { along: 0, side: 0, twist: 0, k: 0, collapse: 0, fall: 0, sink: 0 };
-  function sample(actor, u, mass = 1) {
+  function sample(actor, u, mass = 1, takeUp = 0) {
     const impact = u.reaction;
     const fall = u.fall || 0;
     const dead = fall > 0;
@@ -43,8 +43,11 @@ Art.motion = (() => {
     // animated part of a spring-loaded reaction catch up to the impulse
     // over its first few milliseconds, leaving the contacted facet in
     // place during hit stop.
-    const onset = spring && impact ? smooth((impact.span - impact.life) / 0.029) : 1;
-    const impulse = spring ? recoil * 0.581 * onset : recoil;
+    // A rig may request the same gradual onset for previews that have
+    // a contact clock but no spring. Keep the live spring's response.
+    const ramp = spring ? 0.029 : takeUp;
+    const onset = ramp && impact && !dead ? smooth((impact.span - impact.life) / ramp) : 1;
+    const impulse = spring ? recoil * 0.581 * onset : recoil * onset;
     const rise = spring ? Math.min(0.675, Math.hypot(x, z) * 2.34 + Math.abs(thrust) * 1.16) : 0;
     const close = (q) => Math.max(-1.68, Math.min(1.68, q));
     return {
@@ -113,7 +116,16 @@ Art.motion = (() => {
       if (weight) follow(arms[i], shock.arms[i], weight);
     }
   }
-  function person(actor, u, body, upper, head, legs, arms, p, coil = null, world = null) {
+  function handShock(actor, u, body, upper, head, legs, arms, p, coil = null) {
+    if (!u.grip || u.fall || u.stun > 0 || u.dash > 0) return;
+    if (coil && u.action.fading) {
+      const age = (1 - u.action.strike) * 0.425;
+      if (u.action.fading.t + age < 0.324) rebound(u.action.fading, body, upper, head, arms, legs, p, age);
+    }
+    const answer = actor.userData.hiltImpact?.get(u.grip);
+    rebound(u.grip, body, upper, head, arms, legs, p, 0, answer);
+  }
+  function person(actor, u, body, upper, head, legs, arms, p, coil = null, world = null, deferGrip = false) {
     const m = sample(actor, u, p.boss ? 1.68 : p.hero ? 1.51 : 1);
     if (u.wind) {
       const giant = u.wind.lord;
@@ -122,7 +134,20 @@ Art.motion = (() => {
         stop?.wind === u.wind && stop.normal
           ? smooth((stop.eta - (giant ? 0.099 : 0.052)) / (giant ? 0.194 : 0.113))
           : 1;
-      const q = smooth((1 - u.wind.t / u.wind.max) * 1.41) * transfer;
+      // The boot loads first. The weapon-side shoulder winds into a
+      // quicker chop, a lateral sweep or the shorter draw of a thrust.
+      // Release the crouch before a missed stroke loses its wind record.
+      const wind = u.wind;
+      const armed = wind.move && !wind.ranged && !p.knell;
+      const thrust = wind.id === 2;
+      const chop = wind.id === 1;
+      const left = stop?.wind === wind ? stop.eta ?? wind.t : wind.t;
+      const release = armed ? Math.min(transfer, smooth(left / (giant ? 0.19 : 0.104))) : transfer;
+      const draw = armed ? (wind.max - wind.t) / (wind.max - wind.span) : 0;
+      const q = armed ? smooth(draw * 1.16) * release : smooth((1 - wind.t / wind.max) * 1.41) * transfer;
+      const load = armed ? smooth(draw * 1.53) * release : q;
+      const lift = armed ? smooth((draw - 0.06) * 1.12) * release : q;
+      const grip = armed ? smooth((draw - 0.15) * 1.18) * release : q;
       const yaw = giant ? [-0.662, 0.137, -0.416][u.wind.id] : -0.576;
       upper.rotation.y += yaw * q;
       upper.rotation.x += (giant ? [0.051, -0.192, 0.113][u.wind.id] : -0.119) * q;
@@ -135,15 +160,17 @@ Art.motion = (() => {
         legs[0].thigh.rotation.z -= q * 0.117;
         legs[1].thigh.rotation.z += q * 0.047;
       }
-      arms[0].upper.rotation.x -= q * 1.266;
-      arms[0].upper.rotation.z -= q * 0.65;
-      arms[0].lower.rotation.x -= q * 0.417;
-      arms[0].weapon.rotation.z += q * 0.541;
-      arms[1].upper.rotation.x -= q * 0.32;
-      body.position.y -= q * 0.1;
-      for (const l of legs) {
-        l.thigh.rotation.x -= 0.214 * q;
-        l.shin.rotation.x += 0.412 * q;
+      arms[0].upper.rotation.x -= lift * (armed && thrust ? 0.796 : 1.266);
+      arms[0].upper.rotation.z -= lift * (armed && chop ? 0.38 : 0.65);
+      arms[0].lower.rotation.x -= grip * (armed && thrust ? 0.624 : 0.417);
+      arms[0].weapon.rotation.z += grip * 0.541;
+      arms[1].upper.rotation.x -= load * 0.32;
+      body.position.y -= load * 0.1;
+      for (let i = 0; i < legs.length; i++) {
+        const leg = legs[i];
+        const support = armed && thrust ? (i ? 1.19 : 0.81) : 1;
+        leg.thigh.rotation.x -= 0.214 * load * support;
+        leg.shin.rotation.x += 0.412 * load * support;
       }
     }
     if (u.action && u.action.id < 3) {
@@ -158,14 +185,7 @@ Art.motion = (() => {
       if (a.press || a.block?.press || a.block?.support) pressShield(a, body, upper, head, legs, arms);
       else if (a.id !== 3 && a.id < 5 && (a.guard || a.recoil || a.ease)) braceShield(a, upper, arms[1]);
     }
-    if (u.grip && !u.fall && !(u.stun > 0) && !(u.dash > 0)) {
-      if (coil && u.action.fading) {
-        const age = (1 - u.action.strike) * 0.425;
-        if (u.action.fading.t + age < 0.324) rebound(u.action.fading, body, upper, head, arms, legs, p, age);
-      }
-      const answer = actor.userData.hiltImpact?.get(u.grip);
-      rebound(u.grip, body, upper, head, arms, legs, p, 0, answer);
-    }
+    if (!deferGrip && u.grip) handShock(actor, u, body, upper, head, legs, arms, p, coil);
     const shock = FrostLimbs.sample(u, actor.userData.contactMarks);
     if (m === rest && !(u.breach > 0) && !shock) return;
     let buckle = stagger(u) * (p.boss ? 0.32 : 0.79);
@@ -176,7 +196,9 @@ Art.motion = (() => {
     upper.rotation.y += twist * 0.378;
     head.rotation.y += twist * 0.257;
     head.rotation.x += along * 0.235 + buckle * 0.329;
-    head.rotation.z = -side * 0.142;
+    // Keep the neck's counter-roll from the load transfer. The head
+    // is reset at the start of each pose, before the recoil layer.
+    head.rotation.z -= side * 0.142;
     if (shock) {
       head.rotation.x += shock.nod;
       head.rotation.y += shock.yaw;
@@ -786,5 +808,5 @@ Art.motion = (() => {
       return;
     if (support(parts) < ground) restLimb(bone, parts, ground, 1);
   }
-  return { sample, person, transfer, arc, stagger, settle, support, edge, stopAtGround };
+  return { sample, person, handShock, transfer, arc, stagger, settle, support, edge, stopAtGround };
 })();

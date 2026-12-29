@@ -1468,6 +1468,12 @@ Art.warrior = (() => {
     shin.add(ankle);
     return { thigh, shin, ankle, shoe };
   }
+  // The inner half of the palm lining is enclosed by the leather pad.
+  // Keep the same six exposed meridians and the original hide grain.
+  const palmLining = new T.SphereGeometry(0.5, 6, 8, pi, pi);
+  const liningUV = palmLining.attributes.uv;
+  for (let i = 0; i < liningUV.count; i++) liningUV.setX(i, (1 + liningUV.getX(i)) * 0.5);
+
   // The four curled fingers share the weapon's grip frame. Riveted caps
   // sit on the proximal joints. The leather thumb wraps over from the
   // other side. A caster instead opens the off hand around its light.
@@ -1484,11 +1490,14 @@ Art.warrior = (() => {
       // Gusset of oiled leather over the palm. Two crossed stays join
       // the side seam under the heel where the guard cannot catch.
       f.orb(skin, d * 0.018, -0.009, -0.078, 0.186, 0.191, 0.104);
-      f.orb(padding, d * 0.014, -0.009, -0.097, 0.158, 0.162, 0.081);
+      if (p.crowned) f.mesh(palmLining, padding, d * 0.014, -0.009, -0.097, 0.158, 0.162, 0.081);
+      else f.orb(padding, d * 0.014, -0.009, -0.097, 0.158, 0.162, 0.081);
       // Lay the welt against the same oval as the lining on both
       // hands. Each stitch passes into it at both ends.
       const seam = (a, z) => [d * (0.014 + 0.058 * Math.cos(a)), -0.009 + 0.059 * Math.sin(a), z];
-      f.sweep(skin, Array.from({ length: 21 }, (_, i) => [...seam((i * pi) / 10, -0.122), 0.004]), 5);
+      // Mirroring the winding places a different arc inside each lining.
+      const buried = p.crowned ? [3, d < 0 ? 5 : 4] : null;
+      f.sweep(skin, Array.from({ length: 21 }, (_, i) => [...seam((i * pi) / 10, -0.122), 0.004]), 5, buried);
       for (let i = 0; i < 16; i++) {
         const a = (i * pi) / 8;
         f.beam(0xc2976d, seam(a - 0.081, -0.125), seam(a + 0.081, -0.125), 0.0036);
@@ -2059,6 +2068,7 @@ Art.warrior = (() => {
       elite: variant.elite || 0,
       knell: kind === 0 && !!variant.knell,
       vault: boss && !!variant.vault,
+      crowned: boss && !variant.vault && !variant.night,
       boss,
       mage,
       tier,
@@ -2329,6 +2339,7 @@ Art.warrior = (() => {
       clock = t;
       run += ((stride ? 1 : 0) - run) * (1 - Math.exp(-Math.max(0, dt) * 22));
       lastStep = unit.walk;
+      if (actor.userData.bind) Art.bindSteel.expire(actor.userData, unit, t, p);
       const stance = p.knell ? Art.knell.stance(unit, t, actor.userData.bind) : unit;
       const bearing = momentum ? momentum.face(stance, t, world) : stance.angle;
       const gait = soles?.begin(stance, t, bearing);
@@ -2358,7 +2369,10 @@ Art.warrior = (() => {
         typeof FrostFX !== "undefined" &&
         FrostFX.warband?.returningLance(unit);
       // The warden has a separate bell hand and a rigid, fitted axe.
-      const checked = !hero && (!!bind?.normal || spentCut || !!p.knell || !!lance);
+      // A parried blade recoils on its own contact path. Driving a
+      // free swing underneath it would turn the wrist a second time.
+      const parried = bind?.caught && !bind.crossed && !boss && !mage;
+      const checked = !hero && (!!bind?.normal || spentCut || !!p.knell || !!lance || !!parried);
       const coil = hero && !studio && !unit.fall && !spell ? Art.measure.chamber(unit.action) : null;
       const time =
           checked || spell || coil || (boss && unit.spellDue)
@@ -2490,7 +2504,8 @@ Art.warrior = (() => {
       if (p.knell && !studio) arms[0].weapon.rotation.z -= 0.164;
       if (!studio && actor.userData.guardPlate) Art.hostArmor.carry(p, arms, unit, run);
       const crossing = hero && unit.cut?.crossing;
-      if (longarms) longarms(crossing ? { ...unit, cut: null } : unit, t, run, step, legs, body, head, world);
+      if (longarms)
+        longarms(crossing ? { ...unit, cut: null } : unit, t, run, step, legs, body, head, world, soles);
       const crowded =
         !hero && !boss && !p.vault && !studio && world
           ? Art.measure.sentry(unit, world, upper, arms, mage, actor.scale.x, checked)
@@ -2526,10 +2541,16 @@ Art.warrior = (() => {
       if (hero && !studio && world && !coil) Art.measure.ready(unit, world, upper, arms, kit[0].skin, !!spell);
       momentum?.follow(unit, t, world, gait);
       const studioGrip = studio && unit.preparation;
+      // An incoming blow can rock the chest through an uninterrupted
+      // strike. Solve the wrist from the displaced shoulder, then let
+      // the weapon's own recoil travel back through the completed arm.
+      const braceCut = hero && !longarms && !studio && !crossing && unit.cut?.id <= 2 &&
+        !unit.cut.wide && !unit.cut.special && !unit.cut.bite?.solid &&
+        !unit.fall && !unit.action && !!(unit.reaction || unit.flex);
       if (!longarms && hero && !crossing && (unit.cut || unit.showCut || studioGrip)) {
         const cut = studioGrip || unit.cut || FrostMelee.timeline(kit[0].skin, unit.combo);
         if (!studioGrip && !unit.cut) cut.age = progress * cut.life;
-        Art.longarms.cut(cut, upper, arms, legs, body, head);
+        if (!braceCut) Art.longarms.cut(cut, upper, arms, legs, body, head);
       } else if (!longarms && !studio && !crossing) Art.motion.arc(unit, upper, arms[0], p, progress);
       const surge = spell
         ? Art.invocation.gesture(spell, t, run, step, kit[0].skin, body, upper, head, arms, legs)
@@ -2545,7 +2566,11 @@ Art.warrior = (() => {
         head.rotation.x += 0.208 * Math.abs(k);
         arms[k > 0 ? 1 : 0].upper.rotation.z += 0.263 * k;
       }
-      const shock = Art.motion.person(actor, unit, body, upper, head, legs, arms, p, coil, world);
+      const shock = Art.motion.person(actor, unit, body, upper, head, legs, arms, p, coil, world, braceCut);
+      if (braceCut) {
+        Art.longarms.cut(unit.cut, upper, arms, legs, body, head);
+        if (unit.grip) Art.motion.handShock(actor, unit, body, upper, head, legs, arms, p, coil);
+      }
       const spellGrip = mage && !studio && (unit.wind?.orb || (unit.arcCast && unit.swing > 0));
       const fixedGrip =
         !!actor.userData.bind?.crossed ||
@@ -2619,6 +2644,12 @@ Art.warrior = (() => {
       // The pole and short blades test the current tassets. A knee can
       // lift one plate across the old grip between consecutive frames.
       if (!studio) skirt(actor, upper, legs, unit, t, run);
+      // During a rear acquisition the surface solver must still see
+      // the predicted strike ahead of the wrists. Plan the grip on
+      // that line, then carry both hands around with the planted turn.
+      const wind = hero && !studio && bearing !== unit.angle &&
+        (unit.cut?.id === 5 || unit.cut?.id === 6) && unit.cut.age < unit.cut.wind;
+      if (wind) actor.rotation.y = unit.angle;
       if (
         p.pole &&
         !unit.fall &&
@@ -2629,6 +2660,7 @@ Art.warrior = (() => {
         Art.polearms.setEdge(unit.cut, upper, arms);
       if (hero && unit.cut?.id === 6 && !unit.fall && !studio && !crossing)
         Art.sabers.pose(unit.cut, actor, upper, arms);
+      if (wind) actor.rotation.y = bearing;
       // Apply terrain clearance after planting the heels. Rotating at
       // the elbow keeps the wrist straps, grip and fingers in one frame.
       if (!unit.fall && fieldMotion && !p.pole) {

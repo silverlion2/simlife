@@ -6,6 +6,7 @@ Art.grub = (() => {
   const { mount } = Art.craft;
   const { sin, cos, max } = Math;
   const D = Art.deepfolk;
+  const { steer, spring, rebound } = Art.animalMotion;
   const { sides, cap, smooth, cable, black } = D;
   const shell = horn(0xb4a184),
     polish = horn(0xdbcaa6),
@@ -108,7 +109,7 @@ Art.grub = (() => {
   // roots it stays almost black. Run the growth bands around the actual
   // spines, so they follow a mandible as it turns instead of sliding.
   function grain(b, i) {
-    const k = i / 3 * 2;
+    const k = (i / 3) * 2;
     const t = b.uv[k + 1];
     b.uv[k] += 0.056 * sin(t * 9);
     b.uv[k + 1] = t * 2.431 + 0.117 * b.n[i] + 0.103 * b.n[i + 2];
@@ -439,6 +440,8 @@ Art.grub = (() => {
   function grub(studio = false, elite = 0) {
     const gem = elite ? D.dyes[elite] : 0xc2ff66;
     const actor = new T.Group();
+    const body = new T.Group();
+    actor.add(body);
     const scale = elite ? 1.16 : 1;
     actor.scale.setScalar(scale);
     const shade = Art.shadow(2.458, 3.171, 0.863);
@@ -482,17 +485,17 @@ Art.grub = (() => {
           );
         }
       }
-      return mount(actor, f);
+      return mount(body, f);
     });
     const lenses = [];
-    const head = mount(actor, skull(lenses, gem));
+    const head = mount(body, skull(lenses, gem));
     const jaws = sides.map((d) => mount(head, jaw(d, gem), d * 0.244, -0.109, 0.159));
     const feelers = sides.map((d) => mount(head, antenna(d, gem), d * 0.223, 0.224, 0.096));
     const limbs = [];
     for (const [i, d] of sides.entries()) {
       for (let j = 0; j < 3; j++) {
         const pair = Art.striders.leg(
-          actor,
+          body,
           foot(gem, d, j),
           d,
           (j % 2 ? 0.5 : 0) + i * 0.5,
@@ -517,34 +520,121 @@ Art.grub = (() => {
       bounds: new T.Sphere(new T.Vector3(0, 0.611, 0), 2.62),
     });
     const contact = Art.striders.floor(actor, [head, ...back], feelers);
-    const imprints = Art.striders.imprints(actor, limbs, 0.517, 0.412);
+    const imprints = Art.striders.imprints(body, limbs, 0.517, 0.412);
     const anchor = new T.Vector3();
+    const facing = steer(elite ? 7.16 : 8.39);
+    const bank = { p: 0, v: 0 },
+      trail = { p: 0, v: 0 };
+    const pace = { p: 0, v: 0 },
+      lean = { p: 0, v: 0 },
+      shockSide = { p: 0, v: 0 };
+    const axes = [bank, trail, pace, lean, shockSide];
+    const drive = { turn: 0, angle: 0, across: 0, along: 0, release: 0, reset: true };
     let prev = 0,
-      pace = 0,
-      before = 0;
-    actor.userData.pose = (u, t) => {
-      const dt = cap(t - before, 0, 0.118);
-      before = t;
-      const step = u.walk || 0,
-        walk = step && step !== prev && !(u.stun > 0) && !u.fall && !u.order && !u.rush;
-      pace += ((walk ? 1 : 0) - pace) * (1 - Math.exp(-22.34 * dt));
-      prev = step;
+      cycle = 0,
+      floor = null;
+    let prepare = 0,
+      leap = 0,
+      wind = 0,
+      loaded = false;
+    let coast = -Infinity,
+      touchdown = -Infinity;
+    actor.userData.pose = (u, t, game) => {
       const dmg = Art.motion.sample(actor, u, 1.07);
       const shock = FrostLimbs.sample(u);
       const { k, side, along, twist, collapse, fall, sink } = dmg;
       const cv = Art.motion.stagger(u);
       const order = D.command(u);
-      const gather = order?.id === 2 && !order.release ? order.prepare : 0;
-      const burst = u.rush ? 1 - smooth((u.rush.age / u.rush.life - 0.571) / 0.429) : 0;
+      const winding = order?.id === 2 && !order.release;
+      const rush = !u.fall && u.rush;
+      const dx = (u.x - actor.position.x) / scale,
+        dz = (u.z - actor.position.z) / scale;
+      const distance = Math.hypot(dx, dz);
+      const locked = loaded || t - coast < 0.177;
+      const lock = rush ? 1 : winding ? smooth(order.age / 0.778) : locked ? smooth(wind / 0.778) : 0;
+      const turn = facing(u.angle || 0, t, lock, !rush && distance > 2.31);
+      body.rotation.y = turn.lag;
+      drive.angle = turn.angle;
+      drive.reset = turn.reset;
+      if (floor && (turn.reset || game || distance)) {
+        floor = null;
+        drive.reset = true;
+      }
+      const { dt } = turn;
+      const step = u.walk || 0;
+      if (turn.reset) {
+        for (const a of axes) a.p = a.v = 0;
+        cycle = drive.turn = drive.across = drive.along = 0;
+        prepare = leap = wind = 0;
+        loaded = false;
+        coast = touchdown = -Infinity;
+      } else if (dt) {
+        // Patrol, pursuit and charge use unrelated walk clocks. Drive
+        // the shell from travelled distance, including a planted pivot.
+        const walk = step > prev && !(u.stun > 0) && !u.fall && !u.order && !rush;
+        const spin = rush || u.fall || u.stun > 0 ? 0 : cap(turn.spin, -8, 8);
+        // Either model detail can run on a turntable. Advance a virtual
+        // floor under its planted feet. In combat the walk clock may
+        // continue against a wall, where only real displacement counts.
+        const preview = walk && !game && !distance ? (step - prev) / 3.376 : 0;
+        if (preview) {
+          floor ??= { x: u.x, z: u.z };
+          floor.x += sin(turn.angle) * preview;
+          floor.z += cos(turn.angle) * preview;
+        }
+        const speed = walk ? (distance || preview / scale) / dt : 0;
+        const ground = speed + Math.abs(spin) * 1.09;
+        spring(pace, cap(ground / 1.12), dt, 29);
+        spring(bank, cap(spin / 3.32, -1, 1), dt, 21);
+        spring(trail, bank.p, dt, 12);
+        rebound(lean, k, dt, 20.5, 13);
+        rebound(shockSide, side, dt, 18.2, 13);
+        if (ground > 0.044) {
+          const rate = Math.min(7.16, ground / 1.14);
+          const c = cos(turn.angle),
+            s = sin(turn.angle);
+          drive.across = walk ? (dx * c - dz * s) / (dt * rate) : 0;
+          drive.along = walk ? (distance ? (dx * s + dz * c) / dt : speed) / rate : 0;
+          drive.turn = spin / rate;
+          cycle = (cycle + Math.min(0.361, dt * rate)) % 1;
+        } else if (cycle % 0.5 > 1e-6) {
+          cycle = (cycle + Math.min(0.5 - (cycle % 0.5), dt * 4.7)) % 1;
+        }
+      }
+      prev = step;
+      // Uncoil through the first part of the rush. A stun or a wall
+      // stops the simulation immediately. Keep the last local pose for
+      // contact, then settle the lifted pairs onto their new patches.
+      if (winding || rush) {
+        wind = winding ? order.age : 1;
+        const age = rush ? cap(rush.age / rush.life) : 0;
+        const extend = 0.164 * smooth((wind - 0.766) / 0.234) + 0.836 * smooth(age / 0.326);
+        leap = extend * (1 - smooth((age - 0.554) / 0.446));
+        prepare = (winding ? order.prepare : 1) * (1 - extend);
+        touchdown = rush ? t + rush.life - rush.age : -Infinity;
+        loaded = true;
+      } else if (loaded) {
+        coast = t;
+        if (touchdown > t) touchdown = t + 0.042;
+        loaded = false;
+      }
+      const fade = loaded ? 1 : 1 - smooth((t - coast) / 0.177);
+      const gather = prepare * fade,
+        burst = leap * fade;
+      const since = t - touchdown;
+      const brake =
+        since > 0 && since < 0.286
+          ? 1.72 * sin(since * 26) * Math.exp(-11 * since) * (1 - smooth((since - 0.176) / 0.11))
+          : 0;
       const glare =
         u.fall || u.hp <= 0 ? 0 : (1 - smooth((u.stun || 0) * 5)) * (0.63 + 0.37 * max(gather, burst));
       for (const eye of lenses) {
         eye.scale.y = 0.002 + glare;
         eye.visible = glare > 0.01;
       }
-      const phase = (step * 1.628) / scale;
+      const phase = cycle * 2 * pi;
       const alive = 1 - collapse;
-      const stride = pace * alive;
+      const stride = pace.p * alive;
       const wobble = sin(phase) * stride;
       const tilt = (u.reaction?.hit.side || u.reaction?.hit.yaw || 1) < 0 ? -1 : 1;
       const y = sin(t * 3.154) * 0.023 * alive;
@@ -559,28 +649,45 @@ Art.grub = (() => {
         const bounce = sin(phase - 1.611 * u) * stride;
         const stagger = cap(cv * 1.11 + k * 0.527);
         const flinch = sin(3.72 * u + 3.117 * k) * 0.116 * k;
-        const drop = (0.182 * neck + 0.071) * (gather + 0.708 * cv + 0.38 * burst);
+        const bend = bank.p + u * (trail.p - bank.p);
+        const drop =
+          (0.182 * neck + 0.071) * (gather + 0.708 * cv + 0.38 * burst + 0.391 * brake + 0.284 * lean.p);
         const rise = high + (y + 0.06 * bounce) * neck - drop + sin(pi * u) * burst * 0.083 + 0.071 * stagger;
         const bed = h * 0.787 + 0.062 - 0.043 * fall;
         const curl = tail * 0.367 * fall;
         node.position.set(
-          alive * (tail * 0.122 * wave + 0.071 * bounce + side * (0.137 * neck + flinch)) +
+          alive *
+            (tail * (0.122 * wave + 0.234 * bend) +
+              0.054 * bounce +
+              side * (0.137 * neck + flinch) +
+              shockSide.p * (0.061 - 0.169 * tail)) +
             tilt * (0.266 * collapse - curl),
           max(h * 0.79, rise) * (1 - collapse) + bed * collapse - 0.86 * sink,
           z * (1 - 0.102 * gather) + neck * (0.12 * along - 0.073 * gather + 0.137 * burst) + tail * curl,
         );
         node.rotation.set(
           0.158 - 0.37 * u - 0.31 * tail * wave * alive + 0.24 * k * neck + 0.173 * burst,
-          -0.36 * tail * wave * alive - 0.139 * bounce + 0.177 * twist * neck + 0.696 * curl * tilt,
-          -0.095 * wobble + 0.217 * side * neck + flinch - tilt * collapse * (1.228 + 0.47 * neck),
+          -tail * (0.36 * wave + 0.31 * bend) * alive -
+            0.139 * bounce +
+            0.177 * twist * neck +
+            0.696 * curl * tilt,
+          -0.095 * wobble +
+            0.217 * side * neck +
+            flinch -
+            tilt * collapse * (1.228 + 0.47 * neck) -
+            alive * (0.091 * bend + 0.124 * shockSide.p),
         );
       }
       head.position.copy(back[0].position);
       head.position.z += 0.214 + 0.092 * burst;
       head.position.y -= 0.019 * alive;
       head.rotation.set(
-        0.059 + 0.17 * gather + 0.217 * cv - 0.249 * k - 0.18 * burst + 0.137 * collapse,
-        sin(t * 2.078) * alive * 0.11 + 0.16 * wobble + 0.383 * twist + tilt * fall * 0.159,
+        0.059 + 0.17 * gather + 0.217 * cv - 0.249 * k - 0.18 * burst + 0.137 * collapse + 0.183 * brake,
+        sin(t * 2.078) * alive * 0.11 +
+          0.16 * wobble +
+          0.383 * twist +
+          tilt * fall * 0.159 +
+          (1 - lock) * alive * (0.249 * bank.p - 0.056 * trail.p),
         side * 0.35 - tilt * collapse * 1.61,
       );
       if (shock) {
@@ -598,7 +705,7 @@ Art.grub = (() => {
         feelers[i].rotation.set(
           cos(t * 3.267 + d) * 0.187 + 0.13 * stride - 0.476 * burst - 0.261 * k - 0.472 * collapse,
           d * (0.135 * sin(t * 3.883) + 0.287 * gather - 0.781 * collapse),
-          d * (0.091 + 0.137 * wobble) + tilt * 0.686 * collapse,
+          d * (0.091 + 0.137 * wobble) + tilt * 0.686 * collapse + 0.272 * shockSide.p - 0.181 * trail.p,
         );
         if (shock) {
           const a = shock.arms[d < 0 ? 0 : 1];
@@ -609,22 +716,32 @@ Art.grub = (() => {
         }
       }
       Art.plates.pose(actor, u);
-      if (gather || cv || k || collapse || shock) contact(0.019 - 0.866 * sink, 0.873 * fall);
+      if (gather || cv || k || collapse || shock || brake || burst)
+        contact(0.019 - 0.866 * sink, 0.873 * fall);
       for (const l of limbs) {
         const { d, j } = l,
           q = back[j * 2];
         const dir = 1 - j;
+        const second = (j === 1) !== d < 0;
+        const cock = smooth((wind - (second ? 0.452 : 0.112)) / 0.311);
+        const opening = cock * fade;
+        const spread = wind < 1 ? opening * (1 - burst) : gather;
+        const pickup = 0.112 * sin(pi * cock) * fade;
+        // Reach with the front claws first. The rear pair drives the
+        // shell off the ground and stays down until the rush starts.
+        const flight = j === 2 ? max(0, (burst - 0.164) / 0.836) : burst;
+        drive.release = max(opening, burst, collapse, cv);
         anchor
           .set(d * dims[j * 2][0] * 0.637, -0.083, 0)
           .applyQuaternion(q.quaternion)
           .add(q.position);
         const x =
           d *
-            (0.867 + 0.118 * (j === 1) + (0.126 + 0.188 * (j === 0)) * gather - 0.163 * burst + 0.176 * cv) +
+            (0.867 + 0.118 * (j === 1) + (0.126 + 0.188 * (j === 0)) * spread - 0.163 * burst + 0.176 * cv) +
           tilt * 0.157 * collapse;
-        const z = 0.056 + dir * (0.816 + 0.044 * gather) - burst * 0.31 - 0.141 * collapse;
+        const z = 0.056 + dir * (0.816 + 0.044 * spread) - burst * 0.31 - 0.141 * collapse;
         l.place(
-          u,
+          floor ?? u,
           scale,
           phase,
           0.655,
@@ -633,10 +750,11 @@ Art.grub = (() => {
           stride,
           anchor,
           x,
-          0.069 + 0.149 * burst - 0.842 * sink,
+          0.069 + pickup + 0.149 * flight - 0.842 * sink,
           z,
           dir * 0.94,
           collapse,
+          drive,
         );
       }
       imprints(0.611 * (1 - sink));

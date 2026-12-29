@@ -829,3 +829,7 @@ New desktop campaigns use 安居. Existing campaigns retain 标准 until the pla
 ### Turning, planting and chaining strikes on PC
 
 At a direction reversal the fighter looks first, follows through with the shoulders and lifts the trailing boot. A straight run reads differently from sidestepping with a shield or stopping hard. A cutting stroke can recover into the opposite guard while the player decides whether to continue. There is no extra pause on J and no free hit. Preserve the physical moment of contact and every existing item, damage and counter window. The running party, beasts and sentries use their own motions. This is a presentation change and needs no migration.
+
+## PC combat motion and weight
+
+A planted foot catches the body when a runner stops or cuts back. Aim reads first in the gaze and chest. A heavy strike drives from the ground through the hip, weapon shoulder and hand. The receiver yields at the contact, absorbs the force and regains balance. A shield, an exposed torso and a heavy monster should react differently. Keep movement input, reach, attack speed, damage, rewards, campaign progress and saved characters compatible with 2.3.

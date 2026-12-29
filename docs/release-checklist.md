@@ -151,3 +151,8 @@ Record version, owner, timestamp, artifact path or PR URL, evidence, and rollbac
 - Run the motion, troupe, rig and arrival checks in the [test matrix](test-matrix.md). In the practice room, step away from the target, turn to attack without aiming, then inspect a hit and a shield block with F3. See the [capture notes](motion-pc.md).
 - Unpack the previous release into a separate folder. Export a campaign there. Try cancellation, confirm the import into a clean profile and reopen it from the new build. Keep that export and the previous tag for rollback.
 - Check the distribution links and hashes after downloading. Run the unpacked build offline on a desktop, including a 3D encounter while a 2D party progresses. State which native packages have been executed on their target OS.
+
+## Combat motion update
+
+- Compare field motion with 2.3 at normal speed on identical inputs. Inspect slow samples for skating, abrupt pose resets, detached grips and contact errors. Check the low motion settings and seekable playback.
+- Keep the previous source and downloadable tags intact. Recheck the clean desktop source, offline archive and native packages. Confirm migration with a 2.3 campaign before announcing the binaries.

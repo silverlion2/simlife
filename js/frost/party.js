@@ -18,6 +18,7 @@ const Expedition = (() => {
       load("assets/frost/troupe1.webp"),
       load("assets/frost/troupe2.webp"),
       load("assets/frost/troupe3.webp"),
+      load("assets/frost/troupe4.webp"),
     ],
     hides = load("assets/frost/quarry.png"),
     drakes = load("assets/frost/drakes.png");
@@ -1009,7 +1010,8 @@ const Expedition = (() => {
       fly(c, rx, y + dead * 25, beat, attack === undefined ? 0.05 : 0.36 + d - hold, walk, plan.boss);
     } else {
       const moving = walk && !dead ? march(id, t, stage) : null;
-      const frame = moving?.frame ?? Crew.enemy(id, t, false, d, age, dead);
+      const next = last && !dead ? plan.hits.find((hit) => hit.at > p) : null;
+      const frame = moving?.frame ?? Crew.enemy(id, t, false, d, age, dead, next ? next.at - p : Infinity);
       const body = moving?.body ?? Crew.balance(id, frame, { t, d, hurt: age, force, feedback, dead });
       const air = dead || walk ? 0 : Scenic.spring(step, advance);
       if (!dead && !walk && attack !== undefined)
@@ -1708,7 +1710,7 @@ const Expedition = (() => {
     const stats = search ? sentries.roll(search, plan, p) : null;
     const last = plan.hits.filter((h) => h.at <= p).at(-1);
     const age = last ? p - last.at : 1;
-    const dead = last?.finish ? clamp((age - 0.066) / 0.345) : 0;
+    const dead = last?.finish ? Crew.fallAge(age) : 0;
     const walk = elapsed < 0 || (!chapter && dead >= 1 && k >= 0.91) || stats?.retreat > 0;
     const a = clamp(k / Scenic.tick(0)),
       pan = 9 + 31 * a,

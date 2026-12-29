@@ -423,6 +423,8 @@ Art.panoply = (() => {
       f.box(t.paint, d * 0.207, 1.108, 0.242, 0.134, 0.057, 0.029, 0, d * 0.714);
       f.rock(t.trim, d * 0.218, 1.087, 0.261, 0.038, 0.035, 0.026);
       for (let k = 0; k < 5; k++) {
+        // The pouch covers one punch. The furnace belt also has a flask.
+        if (p.crowned && (k === 1 || (p.zone === 1 && k === 3))) continue;
         const a = d * (0.335 + 0.257 * k);
         f.rock(k === 3 ? t.trim : t.band, 0.328 * sin(a), 1.113, 0.256 * cos(a), 0.021, 0.036, 0.026, 0, a);
       }
@@ -447,7 +449,10 @@ Art.panoply = (() => {
     f.rock(t.paint, 0, 1.106, 0.329, 0.05, 0.054, 0.022);
     for (const d of both) f.rock(t.border, 0.07 * d, 1.108, 0.293, 0.021, 0.041, 0.02);
     if (p.boss || p.elite || p.mage)
-      chain(f, t.trim, [0.041, 1.081, 0.301], [0.277, 1.161, 0.158], 0.147, 0.011, 9);
+      // Do not build the two links inside the right pouch. Keep the
+      // original spacing and twist as the chain emerges at the other end.
+      chain(f, t.trim, [0.041, 1.081, 0.301], [0.277, 1.161, 0.158], 0.147, 0.011, 9,
+        p.crowned ? [0.61, 0.83] : null);
     if (p.zone === 0) {
       f.box(t.skin, -0.295, 0.978, 0.136, 0.151, 0.213, 0.133, 0.196, -0.941, 0.068);
       f.box(t.paint, -0.333, 1.034, 0.168, 0.174, 0.1, 0.056, 0.078, -0.781, 0.067);
@@ -549,6 +554,9 @@ Art.panoply = (() => {
       eye.rock(t.band, d * 0.026, 0.013, 0.017, 0.011, 0.014, 0.009);
     }
   }
+  // The dark socket and luminous iris share one moving joint. Only
+  // the front 240 degrees of the iris emerge from the socket.
+  const insetIris = new Art.T.SphereGeometry(0.5, 8, 8, -pi / 6, 4 * pi / 3);
   function visor(mask, head, p, z, y, width, loops) {
     const t = palette(p),
       grove = p.zone === 0,
@@ -566,7 +574,8 @@ Art.panoply = (() => {
       if (!p.boss) fieldEye(eye, p, d, t);
       else {
         eye.rock(t.band, 0, 0, -0.007, 0.098, 0.077, 0.035, 0, 0, d * 0.141);
-        eye.orb(t.seed, 0, 0, 0.004, 0.077, 0.046, 0.038, 0, 0, d * 0.329);
+        if (p.crowned) eye.mesh(insetIris, t.seed, 0, 0, 0.004, 0.077, 0.046, 0.038, 0, 0, d * 0.329);
+        else eye.orb(t.seed, 0, 0, 0.004, 0.077, 0.046, 0.038, 0, 0, d * 0.329);
         eye.rock(lit(forge ? 0xffe38c : 0xc4ffe9), 0, 0.003, 0.019, 0.032, 0.039, 0.011);
         eye.rock(soot, 0, 0.001, 0.025, grove ? 0.009 : 0.016, 0.031, 0.006, 0, 0, d * 0.124);
         eye.rock(lit(0xffffff), -0.011, 0.013, 0.029, 0.012, 0.011, 0.006);

@@ -27,10 +27,21 @@ const timeline = {
     -0.09, -0.077, -0.064, -0.0515, -0.039, -0.029, -0.019, 0, 0.033, 0.068,
     0.0945, 0.121, 0.1585, 0.196, 0.2355, 0.275, 0.3225, 0.37, 0.3975, 0.425,
   ],
-  recoil: [0, 0.035, 0.079, 0.143, 0.206, 0.252],
-  brace: [0, 0.042, 0.1, 0.167, 0.233],
-  fall: [0, 0.116, 0.237, 0.39, 0.535, 0.683, 0.825, 0.975],
+  // Resample the actual joints, boot pressure and cloth at the extra
+  // beats. Keep every contact exposure, including the old counter stop.
+  recoil: [0, 0.0175, 0.035, 0.057, 0.079, 0.111, 0.143, 0.1745, 0.206, 0.229, 0.252],
+  // The body is upright at the end of a glancing blow. Let the
+  // weapon hand drop the remaining distance to its resting guard.
+  settle: [0.242],
+  brace: [0, 0.021, 0.042, 0.071, 0.1, 0.1335, 0.167, 0.2, 0.233],
+  fall: [
+    0, 0.039, 0.077, 0.116, 0.156, 0.197, 0.237, 0.288, 0.339, 0.39, 0.438,
+    0.487, 0.535, 0.584, 0.634, 0.683, 0.73, 0.778, 0.825, 0.875, 0.925, 0.975,
+  ],
 };
+// Keep the upright fall for inspection. In combat the last recoil is
+// already leaning back. Carry that grip into the first knee contact.
+timeline.kneel = timeline.fall.slice(1, timeline.fall.indexOf(0.237));
 function step(t) {
   const u = t - Math.floor(t);
   // heel, full foot, toe-off and the folded leg under the pelvis
@@ -71,6 +82,19 @@ const push = [
 ];
 const sides = [-1, 1];
 function pose(id, mode, k) {
+  if (mode === "kneel") {
+    const q = pose(id, "fall", timeline.fall.indexOf(timeline.kneel[k]));
+    const from = pose(id, "recoil", timeline.recoil.indexOf(0.057));
+    const held = 1 - ease(q.death / 0.237);
+    q.mode = mode;
+    q.k = k;
+    q.from = from;
+    // Let the head and cape settle independently of the wrist.
+    q.hurt = from.hurt * held;
+    q.wind += (from.wind - q.wind) * held;
+    q.time += (from.time - q.time) * held;
+    return q;
+  }
   const running = mode === "run",
     idle = mode === "idle",
     strike = mode === "attack",
@@ -80,7 +104,7 @@ function pose(id, mode, k) {
     t = strike ? timeline.attack[k] : -0.39,
     impact = mode === "recoil" || mode === "brace",
     fall = mode === "fall",
-    lag = impact ? timeline[mode][k] : 0;
+    lag = impact || mode === "settle" ? timeline[mode][k] : 0;
   const all = running ? sin(tau * u) : 0;
   const breath = idle ? -cos(PI * u) : running ? -cos(2 * tau * (u - 0.125)) : 0;
   const flex = running ? sin(tau * (u + 0.25)) : 0;

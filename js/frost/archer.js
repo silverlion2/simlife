@@ -820,21 +820,40 @@ Art.longarms = (() => {
   // Solve the two links without stretching a hand to reach a desired point.
   // Targets are relative to the actor. The shoulder offset and the elbow
   // guide are expressed in chest coordinates before the solve.
-  function reach(arm, chest, dest, guide) {
+  const guardAxis = new T.Vector3(-0.32, -0.38, 1).normalize();
+  const hingeFrame = new T.Matrix4(), hingeX = new T.Vector3(),
+    hingeY = new T.Vector3(), hingeZ = new T.Vector3();
+  function reach(arm, chest, dest, guide, cutting = false) {
     const shoulder = arm.upper.position;
     inv.copy(chest.quaternion).invert();
     v.copy(dest).sub(chest.position).applyQuaternion(inv).sub(shoulder);
     const first = -arm.lower.position.y, second = -arm.fist.position.y;
     const distance = Math.min(first + second - .002, Math.max(0.157, v.length()));
     axis.copy(v).normalize();
+    if (cutting && axis.lengthSq() < 1e-12) axis.copy(guardAxis);
     const along = (first * first - second * second + distance * distance) / (2 * distance);
-    elbow.copy(guide).applyQuaternion(inv);
+    if (cutting) {
+      // Projecting a fixed pole onto the wrist plane flips the elbow
+      // when an inside cut pulls the hand back along that pole. Carry
+      // the bend plane from a forward guard in the shoulder's frame.
+      // This choice depends only on the pose, even on a replay seek.
+      orient.setFromUnitVectors(guardAxis, axis);
+      elbow.copy(guide).projectOnPlane(guardAxis).applyQuaternion(orient);
+    } else elbow.copy(guide).applyQuaternion(inv);
     elbow
       .addScaledVector(axis, -elbow.dot(axis))
       .normalize()
       .multiplyScalar(Math.sqrt(Math.max(0, first * first - along * along)))
       .addScaledVector(axis, along);
-    arm.upper.quaternion.setFromUnitVectors(down, v.copy(elbow).normalize());
+    if (cutting) {
+      // Align the humerus with the elbow's bend plane, including at
+      // the top of a chop. This leaves the elbow a single flexion axis
+      // rather than an arbitrary half turn around an upright upper arm.
+      hingeY.copy(elbow).normalize().negate();
+      hingeX.crossVectors(hingeY, axis).normalize();
+      hingeZ.crossVectors(hingeX, hingeY);
+      arm.upper.quaternion.setFromRotationMatrix(hingeFrame.makeBasis(hingeX, hingeY, hingeZ));
+    } else arm.upper.quaternion.setFromUnitVectors(down, v.copy(elbow).normalize());
     v.copy(axis).multiplyScalar(distance).sub(elbow);
     orient.copy(arm.upper.quaternion).invert();
     arm.lower.quaternion.setFromUnitVectors(down, v.applyQuaternion(orient).normalize());
@@ -941,7 +960,7 @@ Art.longarms = (() => {
       pack = quiver(upper, p);
       buckler.scale.setScalar(0.649);
     }
-    return (u, t, run, step, legs, body, head, world) => {
+    return (u, t, run, step, legs, body, head, world, soles) => {
       const phase = 1 - Math.max(0, u.swing / 0.32);
       const act = u.showCut
         ? {
@@ -1018,6 +1037,7 @@ Art.longarms = (() => {
         spot.set(x, y, z);
         nock.set(-0.079, 0.147, -0.369 - 0.465 * pull);
         if (align) {
+          if (!u.fall) soles?.align(u);
           // Start from the same tip used by the physics sweep and solve
           // backwards to both hands, compensating for the current step.
           v.copy(nock);
@@ -1183,6 +1203,24 @@ Art.longarms = (() => {
     const { x, y } = Art.armaments.faces[c.id];
     return out.set((c.overhead ? 1 : c.sign) * x, y, 0);
   }
+  // Start each link at the same rest pose, but do not make a heavy
+  // head accelerate with the leading knee. This warp has zero value
+  // and derivative at both ends. Contact owns the entire active beat.
+  function transfer(c, opening, weight) {
+    const end = c.wind + c.half;
+    const recover = c.age > end;
+    const t = recover ? (c.age - end) / (c.life - end) : c.age / opening;
+    if (!(t > 0 && t < 1)) return 0;
+    const envelope = 16 * t * t * (1 - t) * (1 - t);
+    return envelope * weight * (recover ? -1 : 1);
+  }
+  // A finite impulse at release, then zero velocity at the end of
+  // recoil. Unlike a square-root phase it cannot kick the wrist on
+  // the first millisecond out of hit stop.
+  function recoil(elapsed, duration) {
+    const t = Math.max(0, Math.min(1, elapsed / duration));
+    return 6.75 * t * (1 - t) * (1 - t);
+  }
   // A cut drives the same two arm links as drawing a bow. Stop the hand
   // at the reachable point and aim the cutting edge about the live wrist.
   function cut(c, upper, arms, legs, body, head) {
@@ -1190,7 +1228,19 @@ Art.longarms = (() => {
     const hit = stops.get(c) || c.bite;
     const forecast = forecasts.get(c);
     const aim = tool && !c.wide && !hit?.solid && (hit || forecast);
-    const pose = FrostMelee.sample(c, c.age, aim ? null : hit);
+    const chamber = c.id === 0 && Art.glance.chamber(c);
+    const arrival = aim?.at || chamber?.at;
+    // Start the trunk forward while the head of the weapon is still
+    // rising. If the chest waits for the active downswing, it overtakes
+    // the fist and folds the elbow in the last few milliseconds.
+    let trunk = c.age;
+    if (arrival && c.overhead && !c.wide && !hit && c.age < arrival) {
+      const from = c.wind - c.half;
+      const start = Math.min(from, arrival * (c.id === 0 ? 0.13 : 0.403));
+      const drive = from + (arrival - from) * ease((c.age - start) / (arrival - start));
+      trunk = Math.max(c.age, from) + (drive - Math.max(c.age, from)) * (c.id === 2 ? 0.42 : 1);
+    }
+    const pose = FrostMelee.sample(c, trunk, aim ? null : hit);
     const { blend, drop, tilt, y, clear, press } = pose;
     let { turn, phase, dip, shift, yaw, x, z } = pose;
     // For the full-circle cut, share the turn between the rib cage and
@@ -1215,29 +1265,35 @@ Art.longarms = (() => {
       shift = stop.shift * (1 - recover) + shift * recover;
       turn = stop.turn * (1 - recover) + turn * 0.47 * recover;
     }
-    const b = aim ? Math.min(blend, ease(c.age / (aim.at * 0.661))) : blend;
+    const opening = Math.max(c.wind - c.half, chamber?.opening || (arrival || 0) * 0.661);
+    const b = arrival ? Math.min(blend, ease(c.age / opening)) : blend;
+    // The leg unwinds, then the pauldron and elbow, then the wrist.
+    // The same order lets the hilt follow the shoulder back to guard.
+    const lead = !c.wide && !c.fixture && !hit?.solid && (arrival || !drop)
+      ? transfer(c, opening, 0.102 + 0.019 * c.id + (drop ? 0.022 : 0)) : 0;
+    const plant = b + lead, ribs = b + 0.52 * lead, wrist = b - 0.43 * lead;
     const [main, off] = arms;
     const high = drop ? Math.max(0, -phase) : 0;
     const landed = drop ? Math.max(0, phase) : 0;
-    const lean = (0.183 + landed * 0.328 - high * 0.427) * b;
+    const lean = (0.183 + landed * 0.328 - high * 0.427) * ribs;
     const room =
       c.id === 0 ? Art.glance.space(c, hit) : aim ? ease((1.986 - (forecast || aim).z) / 1.057) : 0;
     const close = aim ? ease((1.169 - (forecast || aim).z) / 0.638) : 0;
-    upper.rotation.x += lean - (0.219 * room + 0.139 * close) * b;
-    upper.rotation.y += turn * b * (1 - 0.45 * room);
-    upper.rotation.z += (c.sign * 0.055 - 0.129 * turn) * b;
-    upper.position.z = (shift - 0.097 * room - 0.111 * close) * b;
-    head.rotation.y -= turn * b * 0.816;
+    upper.rotation.x += lean - (0.219 * room + 0.139 * close) * ribs;
+    upper.rotation.y += turn * ribs * (1 - 0.45 * room);
+    upper.rotation.z += (c.sign * 0.055 - 0.129 * turn) * ribs;
+    upper.position.z = (shift - 0.097 * room - 0.111 * close) * ribs;
+    head.rotation.y -= turn * ribs * 0.816;
     head.rotation.x -= lean * 0.717;
-    body.position.y -= dip * b;
+    body.position.y -= dip * plant;
     // The lead knee takes the weight. The shield elbow opens away from
     // the path of the haft during the follow-through.
     for (let i = 0; i < 2; i++) {
-      const lead = (i === 0) === c.sign > 0;
-      const t = b * (lead ? 1 : 0.51);
+      const front = (i === 0) === c.sign > 0;
+      const t = plant * (front ? 1 : 0.51);
       legs[i].thigh.rotation.x -= (0.34 + 0.346 * landed) * t;
       legs[i].shin.rotation.x += (0.43 + 0.294 * landed) * t;
-      legs[i].thigh.rotation.z += (i ? 1 : -1) * b * 0.119;
+      legs[i].thigh.rotation.z += (i ? 1 : -1) * plant * 0.119;
     }
     off.upper.rotation.x += (0.24 + 0.3 * turn + 0.283 * clear) * b;
     off.upper.rotation.z += (0.324 + 0.32 * Math.max(0, turn)) * b;
@@ -1283,8 +1339,7 @@ Art.longarms = (() => {
     let bounce = 0;
     if (skim) {
       spot.set(-0.631, 1.423 + (drop ? 0.041 : 0), 0.783 - 0.357 * room).lerp(skim.hand, hold);
-      const t = Math.min(1, Math.max(0, (c.age - edge.at) / (drop ? 0.188 : 0.129)));
-      bounce = Math.sin(Math.PI * Math.sqrt(t));
+      bounce = recoil(elapsed, drop ? 0.188 : 0.129);
       spot.z +=
         bounce *
         (0.081 - (0.119 + 0.038 * edge.elastic) * room + 0.096 * Math.max(0, 1 - skim.hand.z / 0.51));
@@ -1337,19 +1392,20 @@ Art.longarms = (() => {
       }
     }
     if (approach && !skim) {
-      // Chamber the elbow while the chest tips into the strike.
-      // Only the final, measured contact may need a straight arm.
+      // Open a chambered elbow into the planned contact instead of
+      // locking out the arm in the single frame the edge touches.
       v.copy(spot)
         .sub(upper.position)
         .applyQuaternion(inv.copy(upper.quaternion).invert())
         .sub(main.upper.position);
       const reach = v.length();
       if (reach > 0.636) {
-        v.setLength(0.636 + 0.115 * Math.tanh((reach - 0.636) / 0.115));
+        const bent = 0.636 + 0.115 * Math.tanh((reach - 0.636) / 0.115);
+        v.setLength(bent + (reach - bent) * approach.extend);
         spot.copy(v.add(main.upper.position)).applyQuaternion(upper.quaternion).add(upper.position);
       }
     }
-    reach(main, upper, spot, pole.set(-1, -0.73 + 0.582 * high, -0.53 - 0.247 * close));
+    reach(main, upper, spot, pole.set(-1, -0.73 + 0.582 * high, -0.53 - 0.247 * close), !!(aim || approach || skim));
     v.set(x, y - body.position.y, z).sub(grip);
     // Local X is the axe's cutting direction. Align it to the tangent.
     ready.setFromEuler(bladePose.set(Math.atan2(Math.hypot(v.x, v.z), v.y), Math.atan2(v.x, v.z), 0));
@@ -1379,25 +1435,25 @@ Art.longarms = (() => {
     }
     main.upper.quaternion.slerp(upperRest, 1 - b);
     main.lower.quaternion.slerp(foreRest, 1 - b);
-    if (c.id === 0 || b < 0.99999)
+    if (c.id === 0 || wrist < 0.99999)
       restingBlade.premultiply(foreRest).premultiply(upperRest).premultiply(upper.quaternion);
-    if (b < 0.99999) {
+    if (wrist < 0.99999) {
       // Blend the edge in the fighter's frame. Independently blending
       // shoulder, elbow and wrist can send a backswing through the floor.
       axisStart.copy(upTool).applyQuaternion(restingBlade);
       axisEnd.copy(upTool).applyQuaternion(ready);
-      axisStart.lerp(axisEnd, b);
-      axisStart.y += b * (1 - b) * (drop ? 0.849 : 1.32);
+      axisStart.lerp(axisEnd, wrist);
+      axisStart.y += wrist * (1 - wrist) * (drop ? 0.849 : 1.32);
       if (axisStart.lengthSq() < 1e-7) axisStart.copy(upTool);
       axisStart.normalize();
-      if (aim) Art.haft.orient(ready, axisStart, restingBlade, b, forecast || aim);
+      if (aim) Art.haft.orient(ready, axisStart, restingBlade, wrist, forecast || aim);
       else {
-        ready.slerp(restingBlade, 1 - b);
+        ready.slerp(restingBlade, 1 - wrist);
         axisEnd.copy(upTool).applyQuaternion(ready);
         ready.premultiply(strikeAlign.setFromUnitVectors(axisEnd, axisStart));
       }
     }
-    if (c.id === 0) Art.glance.orient(c, stops.get(c) || c.bite, ready, restingBlade, b);
+    if (c.id === 0) Art.glance.orient(c, stops.get(c) || c.bite, ready, restingBlade, wrist);
     armPose.copy(upper.quaternion).multiply(main.upper.quaternion).multiply(main.lower.quaternion);
     main.weapon.quaternion.copy(armPose.invert()).multiply(ready);
     if (pivot) {
@@ -1421,5 +1477,5 @@ Art.longarms = (() => {
     point.copy(grip);
     local.copy(hand);
   }
-  return { bow, staff, rig, carryString, bridgeDraw, cut, guard, grasp, constrain, stops, edgePoint, lead };
+  return { bow, staff, rig, carryString, bridgeDraw, cut, guard, grasp, constrain, stops, edgePoint, lead, recoil };
 })();
