@@ -1,41 +1,46 @@
-# 烬誓 · 霜港　剑势与步法
+# 烬誓 · 霜港　刀锋与兽影
 
-**[下载 v2.3.0 电脑离线版 · 134 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.3.0.zip)**　·　[Windows 和 Linux](#电脑下载)　·　[电脑操作指南](docs/desktop-guide.md)　·　[存档与换设备](#存档与换设备)　·　[构建与验证](#构建与验证)
+**[下载 v2.4.0 电脑离线版 · 137 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.4.0.zip)**　·　[Windows 和 Linux](#电脑下载)　·　[电脑操作指南](docs/desktop-guide.md)　·　[存档与换设备](#存档与换设备)　·　[构建与验证](#构建与验证)
 
 三十天前，七艘船消失在雾里。今夜，霜港的守灯人回来了。
 
 一款供键盘和鼠标游玩的单人离线动作角色扮演游戏。亲自闯进 3D 秘境，让横版小队同时穿越森林、矿道和海峡。两边带回的材料汇入同一座港城。在南堤亲手画一条街，给工坊接通石板路，再踏上寻找失踪船队的航程。
 
-[![转身出剑的三秒实机对照，左侧为 v2.2.0，右侧为 v2.3.0](docs/screenshots/pivot-sword.webp)](https://raw.githubusercontent.com/silverlion2/simlife/b14be4e70026f74872dbb10d28f87feaffb8217c/docs/screenshots/pivot-motion.mp4)
+[![折返急停和猎狼错身反击，左边是 v2.3.0，右边是 v2.4.0](docs/screenshots/motion-weight.webp)](https://raw.githubusercontent.com/silverlion2/simlife/1935c157ffa5ac348a92b84d776ae73c4989e02f/docs/screenshots/motion-weight.mp4)
 
-**[原速实机对照 · 3D 与横版 · 13 秒](https://raw.githubusercontent.com/silverlion2/simlife/410be882ac73141325331447a4b6b427130455f1/docs/screenshots/motion-speed.mp4)**　·　[持盾与受击 · 演武场和猎狼](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/guard-motion.mp4)　·　[实测数据与动画参考](docs/motion-pc.md)
+| 动作 | 直接看动图 | 高清 MP4 与特写 |
+| --- | --- | --- |
+| 3D 实战 | [折返与错身反击](https://raw.githubusercontent.com/silverlion2/simlife/1935c157ffa5ac348a92b84d776ae73c4989e02f/docs/screenshots/motion-weight.webp) | [原速 · 19.43 秒](https://raw.githubusercontent.com/silverlion2/simlife/1935c157ffa5ac348a92b84d776ae73c4989e02f/docs/screenshots/motion-weight.mp4) |
+| 受击与异兽 | [四段受击 · 半速](https://raw.githubusercontent.com/silverlion2/simlife/1935c157ffa5ac348a92b84d776ae73c4989e02f/docs/screenshots/impact-weight.webp) | [盾面](docs/screenshots/shield-pounce.png) 和 [胸甲](docs/screenshots/wound-pounce.png) 特写 |
+| 七种武器 | [背身出手](https://raw.githubusercontent.com/silverlion2/simlife/1935c157ffa5ac348a92b84d776ae73c4989e02f/docs/screenshots/seven-arms.webp) | [六分之一速 · 16.8 秒](https://raw.githubusercontent.com/silverlion2/simlife/1935c157ffa5ac348a92b84d776ae73c4989e02f/docs/screenshots/seven-arms.mp4) |
+| 横版远征 | [受击与倒地](https://raw.githubusercontent.com/silverlion2/simlife/1935c157ffa5ac348a92b84d776ae73c4989e02f/docs/screenshots/expedition-weight.webp) | [四分之一速 · 12.8 秒](https://raw.githubusercontent.com/silverlion2/simlife/1935c157ffa5ac348a92b84d776ae73c4989e02f/docs/screenshots/expedition-weight.mp4) |
 
-[连击与受击 · 半速](https://raw.githubusercontent.com/silverlion2/simlife/34be0e73c708df92d1f27b0a7453539edebef36a/docs/screenshots/sword-motion.mp4)　·　[背身出刀与重锤 · 五分之一速](https://raw.githubusercontent.com/silverlion2/simlife/b14be4e70026f74872dbb10d28f87feaffb8217c/docs/screenshots/pivot-motion.mp4)　·　[横版小队 · 半速](https://raw.githubusercontent.com/silverlion2/simlife/541a57a3cd154d1dd10c8bf5d50bde50940eaaab/docs/screenshots/troupe-motion.mp4)
+[武器分解图](docs/screenshots/seven-poses.webp)　·　[怪物动作图](docs/screenshots/fauna-weight.webp)　·　[录制方法和读数](docs/motion-weight-pc.md)
 
-第一刀落下，骑士就开始为反手挥砍调整握姿。胸甲挨了一记重击，膝盖弯下去，手肘和手腕随后回防。回港按 **K** 选「单体试刃」，背对近处的目标按 **J**。想看清哪一帧碰到敌人，按 **F3** 选中命中菱形，按 **C** 查看落点，再按一次换边，按 **← →** 逐帧查看。
+先看原速片 **11.4 秒**，骑士与猎狼擦身而过。狼收前爪，压低肩背，再回身追咬。骑士的脚先站住，盾和披风稍晚才停。回港按 **K → 演武场 → 异兽对练**，按 **F2** 切到第三人称。迎着扑咬按 **空格** 疾步穿过，按 **J** 回身还击。按 **F3** 回看，**C** 对准落点，再按一次换边。**空格** 播放或暂停，**G** 循环切换速度，**← →** 逐帧查看。
 
 [先盖一栋房子](#先盖一栋房子)　·　[街边扩建 · 16 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/manor-street.mp4)　·　[黑帆守仓 · 25 秒](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/black-sails.mp4)　·　[同一位骑士归港前后](#同一位骑士归港前后)
 
 ## 电脑下载
 
-**[下载 v2.3.0 电脑离线版 ZIP · 约 134 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.3.0.zip)**　[版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.3.0)
+**[下载 v2.4.0 电脑离线版 ZIP · 约 137 MiB](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.4.0.zip)**　[版本说明](https://github.com/silverlion2/simlife/releases/tag/v2.4.0)
 
 完整解压，用支持 WebGL 2 的电脑版 Chrome 或 Edge 打开 `FrostHarbor.html`。请保留旁边的 `game` 文件夹。无需安装引擎，断网也能玩。
 
 | 独立客户端 | 下载与启动 |
 | --- | --- |
-| [Windows 10 / 11 x64，约 363 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.3.0/FrostHarbor-Windows-x64.zip) | 点 Download raw file，完整解压，双击 FrostHarbor 文件夹内的 FrostHarbor.exe |
-| [Linux x64，约 340 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.3.0/FrostHarbor-Linux-x64.tar.gz) | 点 Download raw file，解压后按 FrostHarbor/START-HERE.txt 操作 |
+| [Windows 10 / 11 x64，约 366 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.4.0/FrostHarbor-Windows-x64.zip) | 点 Download raw file，完整解压，双击 FrostHarbor 文件夹内的 FrostHarbor.exe |
+| [Linux x64，约 343 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.4.0/FrostHarbor-Linux-x64.tar.gz) | 点 Download raw file，解压后按 FrostHarbor/START-HERE.txt 操作 |
 
-两份独立客户端存放在 Git LFS，可[核对 SHA-256](https://github.com/silverlion2/simlife/blob/pc-native-v2.3.0/SHA256SUMS.txt)。如果大文件限流或仅下载到几百字节，请用上方的离线版，主线和存档相同。
+两份独立客户端存放在 Git LFS，可[核对 SHA-256](https://github.com/silverlion2/simlife/blob/pc-native-v2.4.0/SHA256SUMS.txt)。如果大文件限流或仅下载到几百字节，请用上方的离线版，主线和存档相同。
 
 <details>
 <summary>在已有 Git LFS 的电脑上取回两份客户端</summary>
 
 ```sh
-git clone --depth 1 --single-branch --branch pc-native-v2.3.0 https://github.com/silverlion2/simlife.git FrostHarbor-PC-230
-git -C FrostHarbor-PC-230 lfs install --local
-git -C FrostHarbor-PC-230 lfs pull
+git clone --depth 1 --single-branch --branch pc-native-v2.4.0 https://github.com/silverlion2/simlife.git FrostHarbor-PC-240
+git -C FrostHarbor-PC-240 lfs install --local
+git -C FrostHarbor-PC-240 lfs pull
 ```
 
 </details>
@@ -47,6 +52,7 @@ git -C FrostHarbor-PC-230 lfs pull
 <details>
 <summary>归档下载与回退</summary>
 
+- [v2.3.0　剑势与步法](https://github.com/silverlion2/simlife/releases/tag/v2.3.0)
 - [v2.2.0　南堤营造与黑帆劫粮](https://github.com/silverlion2/simlife/releases/tag/v2.2.0)
 - [v2.1.0　铁门之冬](https://github.com/silverlion2/simlife/releases/tag/v2.1.0)
 - [v2.0.0　归航之夜](https://github.com/silverlion2/simlife/releases/tag/v2.0.0)
@@ -683,7 +689,32 @@ F8 进入沉城。已探索范围内的金色菱形标出封蜡箱，每层最�
 ## 构建与验证
 
 <details>
+<summary>v2.4.0 · 刀锋与兽影，动作、下载和存档检查</summary>
+
+[打包源码 6651de2](https://github.com/silverlion2/simlife/tree/6651de2ab8c2d7f4d98812b9f1e45fcaa905f59a) 在独立目录通过 `npm run sop:check` 和 `npm run sop:release`。[动作对照](docs/motion-weight-pc.md)列出了采样方法、出手时刻与实测转角。游戏使用原有战斗和成长数值。
+
+| 检查项 | 实测结果 |
+| --- | --- |
+| 构建和战斗 | 1,897 项逻辑测试通过，零跳过。浏览器实战完成 10 次击杀，结算时背包里有 6 件装备，横版小队同时完成 15 轮。 |
+| 角色与怪物 | 检查七种武器背身出手、急停、折返和格挡。战戟与双刃命中标记偏差不超过 1.01 毫米。30、60、120 Hz 下闪过猎狼后反击，三次命中均为 26、26、53 点，120 次回看与原动作相符。 |
+| 近景与脚步 | 东码头检验七种武器，旧城台阶检查 153 次承重与脚步声。完整模型测试覆盖 54 个角色、270 个姿势和 9 套步态。横版检查受击、反击和倒地，五张图集共 994 个姿势。 |
+| 电脑操作 | 在 960 × 600 和 1536 × 864 窗口查验回看界面。另测码头与演武场，4 次 axe-core 扫描没有报告违规项或横向溢出。实测按键出手、定位、换边、逐帧往返和变速。 |
+| 离线包 | 两次独立构建与从 GitHub 重新下载解压的 139 个文件逐字节一致。[校验清单](https://github.com/silverlion2/simlife/blob/pc-offline-v2.4.0/SHA256SUMS.txt)中的 `FrostHarbor.html` 对应 SHA-256 为 `a47070fba429b054bc55c4bd8c25286fe77c6184b4509acb0e24beed4c948ef1`。从 32 个分包还原完整页面后为 `cd1af235a5d76faf0969acf9dcb6fabae9ecfc041f11d31af6a887817322c3d9`。 |
+| 换机与旧档 | 先取消再导入 v2.3.0 导出的骑士存档，重启后保留自选盾牌和两人小队。另以 19 栋建筑的旧港城核对角色、建筑与离线结算。新存档从码头出发，派出小队、建街区和市场、守过三波并佩戴勋章，重启后仍在。 |
+| 独立客户端 | 在 Git LFS 下载后核对整包哈希。两版内置的 `app.asar` 逐字节相同。Linux x64 通过离线实战、渲染进程中断恢复、重复启动和旧档迁移。用初始角色再测持盾与未举盾两轮扑咬，回看可逐帧往返、换边、播放并循环切换 4 档速度。Windows x64 检查了文件、资源与架构，未在 Windows 实机运行。 |
+
+回退时单独解压 [v2.3.0](https://github.com/silverlion2/simlife/releases/tag/v2.3.0)，导入升级前备份的 JSON。
+
+</details>
+
+<details>
 <summary>v2.3.0 · 动作对照、下载校验和回退办法</summary>
+
+[![转身出剑的三秒实机对照，左侧为 v2.2.0，右侧为 v2.3.0](docs/screenshots/pivot-sword.webp)](https://raw.githubusercontent.com/silverlion2/simlife/b14be4e70026f74872dbb10d28f87feaffb8217c/docs/screenshots/pivot-motion.mp4)
+
+**[原速实机对照 · 3D 与横版 · 13 秒](https://raw.githubusercontent.com/silverlion2/simlife/410be882ac73141325331447a4b6b427130455f1/docs/screenshots/motion-speed.mp4)**　·　[持盾与受击 · 演武场和猎狼](https://raw.githubusercontent.com/silverlion2/simlife/frost-harbor-pc/docs/screenshots/guard-motion.mp4)　·　[实测数据与动画参考](docs/motion-pc.md)
+
+[连击与受击 · 半速](https://raw.githubusercontent.com/silverlion2/simlife/34be0e73c708df92d1f27b0a7453539edebef36a/docs/screenshots/sword-motion.mp4)　·　[背身出刀与重锤 · 五分之一速](https://raw.githubusercontent.com/silverlion2/simlife/b14be4e70026f74872dbb10d28f87feaffb8217c/docs/screenshots/pivot-motion.mp4)　·　[横版小队 · 半速](https://raw.githubusercontent.com/silverlion2/simlife/541a57a3cd154d1dd10c8bf5d50bde50940eaaab/docs/screenshots/troupe-motion.mp4)
 
 [打包源码 d59ad25](https://github.com/silverlion2/simlife/tree/d59ad2563c290040e7d8d5742a005047e9a76571) 在独立目录完成 `npm run sop:release`。随后的提交补充了动作对照、图片和说明。[录制方法和参考资料](docs/motion-pc.md)列出了每个片段的取样频率、实测读数与限制。
 
