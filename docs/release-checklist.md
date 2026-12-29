@@ -156,3 +156,11 @@ Record version, owner, timestamp, artifact path or PR URL, evidence, and rollbac
 
 - Compare field motion with 2.3 at normal speed on identical inputs. Inspect slow samples for skating, abrupt pose resets, detached grips and contact errors. Check the low motion settings and seekable playback.
 - Keep the previous source and downloadable tags intact. Recheck the clean desktop source, offline archive and native packages. Confirm migration with a 2.3 campaign before announcing the binaries.
+
+## 旗起霜港 · PC
+
+- Run `npm run test:frost:hunt` and check the [scenario matrix](test-matrix.md#旗起霜港). Start a new campaign, import a previous campaign and redeem a voucher after a save and reload. Verify the tower design, the city economy and the existing equipment.
+- Check that a partly fulfilled court order survives a headland win. Test both direct entry and the fourth leg of a voyage. Each must grant its boss piece. The next true court victory must still fulfill the order.
+- Check 960 × 600 and 1600 × 900. Run the keyboard-only cape entry after changing a skill. Test an untaught C command with ice armour to verify the message does not cover the lantern row. Compare battle, portrait and embroidered material. Confirm replay drills do not issue courier rewards.
+- Run the two SOP gates with the production manifest on a clean source candidate. Compare reconstructed offline output and the native archives. Check the guide's local images and the old campaign at the point of import and on next start.
+- After publishing, compare the offline archive file by file with the staged tree and verify the two LFS object IDs, checksums, release tag and source revision. Describe platform execution separately from archive inspection.

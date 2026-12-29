@@ -62,6 +62,7 @@ const FrostPromenade = (() => {
       view.standard.updateWorldMatrix(true, true);
       add(view.standard);
     }
+    if (view.flagstaff) FrostFlagstaffArt.survey(view,map);
     return map.finish();
   }
 
@@ -942,6 +943,7 @@ const FrostPromenade = (() => {
     if (view.software && w.pace < 0.0001 && !w.drag) {
       const moving = [view.people, view.chimneys, view.machines, view.gate.userData.rotor];
       if (view.standard) moving.push(view.standard);
+      if (view.flagstaff) moving.push(view.flagstaff);
       if (view.beam) moving.push(view.beam);
       if (view.posthouse) moving.push(view.posthouse.live);
       if (view.tribute) moving.push(view.tribute);

@@ -381,3 +381,11 @@ Use the Southern Quay teal and brass palette. A drafting grid frames a single ro
 ## Reading weight in combat
 
 Watch the silhouette from the normal combat camera. A planted boot and lowering hips signal a stop. Gaze leads the chest while the rear arm follows. The striking side accelerates through contact and the other side balances it. Show the direction of a blow even on a muted screen with shake off. Give the wolf, forge spider and owl distinct landings, windups and recoveries. Keep the sightline to attack warnings clear.
+
+## Hunting on desktop
+
+The plaza's letter and hunt controls remain optional. A newcomer can equip a standard in the first forest and play immediately. Menu cues name the actual objective and a way back. The banner action shows both its binding and the current verb. A tap casts, holding shows the landing and right-click cancels. The relay is shown only when trained. Fire, frost and lightning use an icon, a name and a warm, blue or violet tint. A gold pennant is an objective. The optional green socket has its own geometry, prompt and counter. A translucent blue time-trial actor never uses the enemy marker.
+
+The voyage map uses real buttons over a static illustration. Solid gold connects secured stops. Dashes trace the proposed leg. Completed sites display their sequence, standard and three light sockets. Locked sites explain how to gain access. The reserve, replacement, voucher and abandon screens require a separate confirmation. Both outfitting paths use the same 3D preview, storage capacities and equipment comparison.
+
+The embroidery editor separates the editable grid from an orbiting live preview. Match the seven thread colors, blank cell, mirror, line, fill and erase behavior in keyboard and mouse paths. Opening the editor, sharing its code or rotating a flag must not commit an appearance or a construction payment. Verify at 960 × 600 and 1600 × 900 without a touch interface.

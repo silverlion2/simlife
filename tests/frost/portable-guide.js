@@ -83,7 +83,7 @@ async function test() {
       }
       return document.querySelectorAll(".plate img").length;
     });
-    assert(n >= 27);
+    assert(n >= 38);
     for (const [width, height] of [
       [2560, 1440],
       [960, 600],
@@ -105,6 +105,15 @@ async function test() {
       });
       assert(layout.every(Boolean), width + " " + layout);
       if (width <= 1366) await shot("opening-" + width);
+    }
+    for (const [action,file] of [["读来信","windpost"],["去会猎","hunt-draft"],["放信隼","courier-sky"],["战巨鳐","cape-ray"]]) {
+      await page.locator(".quick a").filter({hasText:action}).click();
+      const section=page.locator("section:target");
+      await section.locator('a.picture[href="screenshots/'+file+'.webp"]').click();
+      const img=page.locator("dialog img");
+      await img.evaluate(i=>i.decode());
+      assert((await img.evaluate(i=>i.naturalWidth))>=960);
+      await page.keyboard.press("Escape");
     }
     for(const [action,file,label] of [["造街区","quay-architect","南堤营造所"],["升建筑","quay-deeds","建筑升级与定业"]]){
       await page.locator(".quick a").filter({hasText:action}).click();

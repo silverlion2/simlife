@@ -31,6 +31,7 @@ Art.vespers = (() => {
     g.zone >= 0 &&
     g.zone <= 2 &&
     !g.raid &&
+    !g.gale &&
     !g.abbey &&
     !g.prism &&
     !g.practice &&

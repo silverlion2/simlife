@@ -109,6 +109,7 @@ const FrostChase = (() => {
   // boom throughout the bout so the landing and the counter share a view.
   const forge = { radius: 1.863, centre: 2.537, width: 1.19, height: 5.51, pull: 1.748 };
   function framing(g, e) {
+    if (e?.gale) return { radius: 1.57, centre: 1.85, width: 3.6, height: 4.5, pull: 1.43 };
     if (e?.chainbearer) return { radius: 1.326, centre: 1.602, width: 1.34, height: 3.44, pull: 1.062 };
     if (e?.lookingGlass) return { radius: 1.213, centre: 1.396, width: 1.23, height: 2.86, pull: 0.931 };
     if (e?.boarder != null) return officers[e.boarder] ?? null;
@@ -125,6 +126,7 @@ const FrostChase = (() => {
       !g.raid &&
       !g.vigil &&
       !g.boarding &&
+      !g.gale &&
       !g.abbey &&
       !g.prism &&
       !g.siege &&
@@ -231,7 +233,7 @@ const FrostChase = (() => {
     // profile. Keep the horizontal offset on the same side across blows.
     let congestion = 0;
     if (target && !m.free && dist > 0.4) {
-      const bias = 0.083 + close * (g.abbey && target === g.abbey.owner ? 1.162 : g.prism && target === g.prism.owner ? 1.21 : boss ? 0.493 : 0.772);
+      const bias = 0.083 + close * (g.gale && target === g.gale.owner ? 1.28 : g.abbey && target === g.abbey.owner ? 1.162 : g.prism && target === g.prism.owner ? 1.21 : boss ? 0.493 : 0.772);
       const bearing = heading(h, target);
       const flank =
         !boss && !g.boarding && !residual && dist < 4.81 && g.enemies.length > 1

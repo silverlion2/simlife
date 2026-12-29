@@ -228,6 +228,7 @@ test("archive mirrors, the fieldbook and the disconnected receipt distinguish an
     FrostCivic: requireGame("civic"),
     FrostRelics: requireGame("relics"),
     FrostQuarry: requireGame("quarry"),
+    FrostPennants: requireGame("pennants"),
     document: { getElementById: () => root },
   });
   assert.doesNotMatch(book.details(s, "副本"), /路书/);
@@ -244,12 +245,22 @@ test("archive mirrors, the fieldbook and the disconnected receipt distinguish an
   assert.match(book.details(s, "副本"), /路书 3 段/);
   report.refresh(g, 3, () => "");
   assert.match(root.innerHTML, /不模拟路书/);
+  assert.doesNotMatch(root.innerHTML, /帆布/);
   assert.deepEqual(s, written);
+  const P = requireGame("pennants");
+  assert(P.choose(s, 1));
+  assert(P.choose(s, 2, true));
+  const ordered = structuredClone(s);
+  report.refresh(g, 3, () => "");
+  assert.equal(root.innerHTML.match(/帆布 \+\d+/g)?.length, 4);
+  assert.deepEqual(s, ordered);
+  assert.equal(P.online(s), undefined);
   g.advance(240000, true);
   const settled = structuredClone(s);
   assert(!I.current(s));
   report.refresh(g, 1, () => "");
   assert.match(root.innerHTML, /星语遗址 3 战 → 松影哨道 5 战 → 月沉海峡 8 战 → 沉铁矿道/);
+  assert(root.innerHTML.includes("帆布 +" + s.pennants.cloth));
   assert.deepEqual(s, settled);
 });
 

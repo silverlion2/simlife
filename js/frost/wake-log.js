@@ -373,6 +373,8 @@ const FrostWakeLog = (() => {
       b.zone === a.zone &&
       a.tier === b.tier &&
       a.mode === b.mode &&
+      a.hunt?.[1] === b.hunt?.[1] &&
+      a.tour?.[0] === b.tour?.[0] &&
       !!a.wall?.winter === !!b.wall?.winter &&
       a.night?.[0] === b.night?.[0] &&
       !!a.survey?.night === !!b.survey?.night

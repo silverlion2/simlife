@@ -506,7 +506,7 @@
 #handbook nav {
   flex: 1;
   display: grid;
-  grid-template-rows: repeat(9, 1fr);
+  grid-auto-rows: minmax(0, 1fr);
 }
 #handbook nav button[data-section] {
   height: auto;

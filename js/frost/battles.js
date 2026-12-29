@@ -4,12 +4,13 @@
 const FrostBattles = (() => {
   const J = FrostJournal,
     A = FrostArsenal;
-  const scenes = ["秘境", "探索", "星潮远航", "守城", "救援", "沉城", "鲸歌", "驿路", "守夜", "登舰", "镜厅", "断链", "巷战"];
+  const scenes = ["秘境", "探索", "星潮远航", "守城", "救援", "沉城", "鲸歌", "驿路", "守夜", "登舰", "镜厅", "断链", "巷战", "会猎", "海岬"];
   const outcomes = ["失利", "凯旋", "撤离"];
   const colors = ["#edc27b", "#fb996d", "#80d9ff", "#bfa0ff"];
-  const mode = (r) => (r.wall?.winter ? "护送" : r.survey?.night ? "夜渡" : scenes[r.mode]) + " · " + r.tier + (r.mode === 2 ? " 层" : " 阶");
+  const mode = (r) => (r.tour ? "远猎" + (r.tour[0]+1) + (r.tour[2]?"追影":"") : r.wall?.winter ? "护送" : r.hunt?.[1] ? "险猎" : r.survey?.night ? "夜渡" : scenes[r.mode]) + " · " + r.tier + (r.mode === 2 ? " 层" : " 阶");
   const name = (r) =>
     r.wall?.winter ? FrostWinter.title :
+    r.mode === 14 ? FrostGale.boss + " · " + FrostGale.tiers[r.tier - 1].name :
     r.mode === 12 ? FrostRaid.title + " · " + FrostRaid.tiers[r.zone].name :
     r.mode === 11 ? FrostAbbey.title + " · " + FrostAbbey.tiers[r.tier - 1].name :
     r.mode === 10 ? "逆光镜厅 · " + FrostPrism.tiers[r.tier - 1] :
@@ -182,9 +183,28 @@ const FrostBattles = (() => {
     const max = Math.max(1, ...r.dealt);
     return `<div class="jr-types"><div><b>属性</b><span></span><b>造成</b><b>承受</b></div>${A.schools.map((name, i) => `<div style="--element:${colors[i]}"><strong>${name}</strong><span><i style="width:${(r.dealt[i] * 100) / max}%"></i></span><span>${number(r.dealt[i])}</span><span>${number(r.wounds[i])}</span></div>`).join("")}</div>`;
   }
+  function huntDetails(r, pair) {
+    if (!r.hunt) return [];
+    const m = J.readHunt(r.hunt);
+    return [
+      ["战旗", FrostMoot.standards[m.standard].name + (m.lace ? " · " + FrostGale.laces[m.standard].name : "")],
+      [r.mode === 14 ? "破招 / 猎印" : "夺旗 / 猎印", pair(m.flags, m.marks)],
+      ["掷旗 / 收旗", pair(m.casts, m.recalls)],
+      ...(r.tour?[["远猎第 "+(r.tour[0]+1)+" 站"+(r.tour[2]?" · 追影":""),"引航灯 "+r.tour[1]+"/3"]]:[]),
+      ...(m.relays?[["信隼移旗", number(m.relays)+" 次"]]:[]),
+      ["战旗与猎技伤害", number(m.damage)],
+      ["旗疗 / 旗盾", pair(m.heals, m.absorbed)],
+      ["随队支援", m.order < 0 ? "无" : FrostPennants.names[m.order] + " × " + number(m.aid)],
+      ...(r.mode === 14 ? [["截冲 / 破涡 / 避雷", [1, 2, 4].map((bit) => m.mask & bit ? "✓" : "–").join(" / ")],
+        ["累计破甲", number(m.breaks)]] : []),
+      ...(m.waves ? [["劈浪 / 来潮", pair(m.splits, m.waves)], ["旗后避浪", number(m.sheltered)]] : []),
+      ...m.picks.map(({id, times}) => [FrostMoot.arts[id].name + " · " + FrostMoot.arts[id].when, number(times) + " 次"]),
+    ];
+  }
   function detail(r) {
     const pair = (a, b) => number(a) + " / " + number(b);
     const cells = [
+      ...huntDetails(r, pair),
       ["命中 / 暴击", pair(r.hits, r.crits)],
       ["最高一击", number(r.peak)],
       ["碎甲 / 穿隙", pair(r.chips, r.gaps)],
@@ -303,7 +323,7 @@ const FrostBattles = (() => {
  <section class="jr-main" style="--jr-zone:${Frost.zones[r.zone].color}">
  ${heading(list, u, btn)}
  ${u.convoy ? FrostWinterUI.history(r,b,u.cart,btn) : u.chart ? FrostWakeChart.panel(r, b, g.s) : u.vigil ? FrostVigil.panel(r, b, compare) : u.gear ? wardrobe(g, u, r, b, btn) : figures(r, b) + timeline(r) + detail(r)}
- </section></div><div class="jr-footer"><small>${u.convoy ? "首辆车决定闸口次序，守城奖励与护送奖励分开结算。" : u.chart ? FrostWakeChart.hint(r) : b ? "差值为所选场次减去对照场次。" + (same(r, b) ? "" : "场地或难度不同，请结合出击条件比较。") : u.gear ? "差值为开战属性减去当前属性。" : "再次挑战同一地点与难度，可自动对照前一次战绩。"}</small>${back}</div>`,
+ </section></div><div class="jr-footer"><small>${u.convoy ? "首辆车决定闸口次序，守城奖励与护送奖励分开结算。" : u.chart ? FrostWakeChart.hint(r) : b ? "差值为所选场次减去对照场次。" + (same(r, b) ? "" : "场地或难度不同，请结合出击条件比较。") : u.gear ? "差值为开战属性减去当前属性。" : "再次挑战同一地点与难度，可自动对照前一次战绩。"}</small>${r.pace ? btn("raceBook", "走位与追影　›", "rv-launch") : ""}${back}</div>`,
       true,
     );
     if (u.chart) FrostWakeChart.activate(r, u);

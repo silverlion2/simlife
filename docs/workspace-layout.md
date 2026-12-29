@@ -130,3 +130,9 @@ The optional build-time codec in `scripts/frost-textures.js` writes disposable, 
 | `injury.js`, `css/wrought.css` | Incoming direction and desktop feedback |
 | `fjord.js`, `canals.js`, `pursuit.js`, `depthpass.js`, `calving.js` | Coastal visibility, glacial shelves, projected atmospheric depth |
 | `scripts/frost-troupe/`, `scripts/render-frost-troupe.js`, `pilgrims.js`, `troupe.js` | Side expedition meshes, offline pose rendering, anchors and playback |
+
+### Standards, voyages and couriers
+
+Simulation code in `js/frost/` includes `moot`, `streamer`, `battleflag`, `gale`, `tidewall`, `wayfire` and `tour`. The independent company and falcon loops are in `pennants`, `airmail`, `roost` and `flight-log`. The campaign-level design, equipment and race code includes `flagstaff`, `stitch`, `transposition`, `pacesetter` and `rival`. UI, stage and rig consumers live alongside them. Each local stylesheet and script has a matching manifest entry. The generated source illustrations are inventoried in [asset provenance](asset-provenance.md).
+
+Use `tests/frost/hunt-fixture.js` and `tests/frost/tour-fixture.js` to construct consistent battle and route states. Browser fixtures share the existing private PC profile. The [capture notes](hunt-pc.md) and [desktop guide](desktop-guide.md) refer to local screenshots. Only the guide and its linked plates accompany the playable archives.

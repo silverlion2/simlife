@@ -110,11 +110,11 @@ const FrostViewport = (() => {
     const fixed = hud.querySelectorAll(
       "#status, #objective, #ribbon, #place, #chartLinks, #navigation, #expedition, #actions, #nav",
     );
-    const signs = ["enter", "smith", "postSign", "hail"].map((id) => ({
+    const signs = ["enter", "smith", "postSign", "hail", "windSign"].map((id) => ({
       el: hud.querySelector("#" + id),
       anchor: id === "hail" ? 1 : 0.5,
       size: { width: 0, height: 0 },
-    }));
+    })).filter((item)=>item.el);
     let stage, barriers;
     function arrange() {
       if (!stage?.width || hud.hidden) return;

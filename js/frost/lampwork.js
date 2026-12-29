@@ -35,8 +35,9 @@ Art.lampwork=(()=>{
     }
     f.beam(gold,at([0,-2.2,0]),[x,y-.263,z],.058);
   }
-  function posts(f,x,z,side,color,lenses){
-    Art.lantern(f,x,z,2.23,color);
+  function posts(f,x,z,side,color,lenses,arm){
+    Art.lantern(f,x,z,2.23,color,arm);
+    if(arm){ x=arm.x; z=arm.z; }
     if(!color)return;
     const light=lit(color);
     f.hoop(brass,x,2.495,z,.388,.033,0,.234*side);
@@ -53,10 +54,16 @@ Art.lampwork=(()=>{
   }
   function install(v){
     const color=tint(v.game.s);
-    if(v.portLights?.userData.color===color)return color;
+    // The lens, whale and wet reflection all move together once the
+    // standard is raised. All four original lamp feet stay in place.
+    const raised=v.game.s.flagstaff?.level>0;
+    if(v.portLights?.userData.color===color&&v.portLights.userData.raised===raised)return color;
+    const arm=raised?{x:3.964,z:5.083}:null;
+    v.water?.eastLamp?.set(arm?.x??2.83,arm?.z??5.51);
     if(v.portLights)Art.release(v.portLights);
     const f=new Form(), lenses=[];
-    for(const j of sides)for(const s of sides) posts(f,s*2.83,5.51*j,s,color,lenses);
+    for(const j of sides)for(const s of sides)
+      posts(f,s*2.83,5.51*j,s,color,lenses,j>0&&s>0?arm:null);
     for(const [i,lamp] of v.lamps.entries())lamp.color.set(color||[0xff9038,0xff8d32][i]);
     if(color){
       const gem=lit(color);
@@ -75,6 +82,7 @@ Art.lampwork=(()=>{
     }
     const group=Art.patina?.bake(f,!color)??f.bake();
     group.userData.color=color;
+    group.userData.raised=raised;
     group.userData.animate=(t,strength)=>{
       for(const [i,l] of lenses.entries()) l.material.opacity=strength*(.386+.149*sin(i*2.618+1.759*t));
     };

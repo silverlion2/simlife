@@ -10,12 +10,12 @@ const FrostRewind = (() => {
   const byteLimit = 24 * 1024 * 1024,
     maxFX = 152 * 1024;
   const stride = 11;
-  // Field review is opt-in on the mainland and in the abbey.
+  // Field review is opt-in on the mainland and at the abbey and headland.
   // The practice range always keeps its existing take. The actual encounter
   // object changes on reentry, even when the player repeats the same map.
   function encounter(view) {
     const g = view.game;
-    return g.practice || (view.pc?.review && !g.town ? g.abbey || g.arena : null);
+    return g.practice || (view.pc?.review && !g.town ? g.gale || g.abbey || g.arena : null);
   }
   function clear(view) {
     // Retired actors no longer have a scene or a timed effect to dispose
@@ -61,6 +61,8 @@ const FrostRewind = (() => {
       if (view.barrage) all.push(...view.barrage.values());
       if (view.monuments) all.push(view.monuments);
     }
+    if (view.game.moot) all.push(view.game.gale ? view.galeFx?.group : FrostStreamerArt.root(view), view.battleflag?.root);
+    if (view.game.gale) all.push(view.galeFx?.surf?.root);
     if (view.freight) all.push(view.freight);
     if (view.capstans) all.push(view.capstans.root);
     for (let j = view.fx.length - 1; j >= 0; j--) {
@@ -183,6 +185,7 @@ const FrostRewind = (() => {
       rigid = false;
     const treads = view.treads?.mesh;
     function capture(node) {
+      if(node.userData?.relay)return;
       if (!node.isMesh && !node.isSprite && !node.isPoints && !node.isLine) return;
       const g = node.geometry,
         m = node.material;
@@ -674,7 +677,11 @@ const FrostRewind = (() => {
       tape.parked.has(o.root) ? { absent: true, bytes: 0 } : saveRig(o),
     );
     const fx = effects(view, tape);
-    const bytes = rigs.reduce((total, r) => total + r.bytes, fx.bytes + 320);
+    // One articulated courier, replayed from its short arc. Capturing
+    // all of the bird’s dynamic vertices would evict the impact history.
+    const ra=view.battleflag?.relay;
+    const relay=ra?FrostFlagRelayArt.snapshot(ra):null;
+    const bytes = rigs.reduce((total, r) => total + r.bytes, fx.bytes + 320 + (relay?96:0));
     const move = view.game.practice?.displacement;
     const drift =
       move && view.game.time - move.at < 0.94
@@ -693,6 +700,7 @@ const FrostRewind = (() => {
       contacts,
       rigs,
       effects: fx,
+      relay,
       bytes: bytes + (contacts?.length ?? 0) * 512 + (drift ? 64 : 0) + (plate ? 48 : 0),
       light: light(view),
       drift,
@@ -712,6 +720,7 @@ const FrostRewind = (() => {
     return {
       tape,
       live,
+      courier:view.battleflag?.relay?FrostFlagRelayArt.snapshot(view.battleflag.relay):null,
       pinned: view.t - tape.clips.at(-1).time > framePeriod,
       hide,
       group,
@@ -736,6 +745,11 @@ const FrostRewind = (() => {
     ui.active = false;
     ui.group.visible = false;
     for (const o of ui.hide) o.visible = true;
+    if(view.battleflag?.relay){
+      const {root,relay}=view.battleflag;
+      root.add(relay.root);
+      FrostFlagRelayArt.restore(relay,ui.courier);
+    }
     apply(view, ui, ui.live, ui.light);
   }
   function seek(view, ui, index, live = false) {
@@ -748,9 +762,11 @@ const FrostRewind = (() => {
         for (const o of ui.hide) o.visible = false;
         ui.active = true;
         ui.group.visible = true;
+        if(view.battleflag?.relay)ui.group.add(view.battleflag.relay.root);
       }
       apply(view, ui, clip.rigs, clip.light);
       showEffects(ui, clip);
+      if(view.battleflag?.relay)FrostFlagRelayArt.restore(view.battleflag.relay,clip.relay);
     }
     return clip;
   }

@@ -1,0 +1,390 @@
+/* Needlework at the hunting dais, for a PC viewport of 960 × 600 and up. */
+#window.wide[data-page="stitch"]:not(.inspecting) {
+  --weave-gap: clamp(7px, min(1.35cqh, 0.95cqw), 16px);
+  display: grid;
+  grid-template: 2.65em minmax(0, 1fr) / minmax(0, 1fr);
+  gap: var(--weave-gap);
+  width: min(95cqw, 155cqh, 1410px);
+  height: min(93cqh, 866px);
+  max-height: 95cqh;
+  padding: 1.08em 1.64em 1.38em;
+  font-size: clamp(12px, min(1.85cqh, 1.34cqw), 17px);
+  background:
+    radial-gradient(ellipse at top left, #18504359, transparent 54%),
+    linear-gradient(133deg, #19212bed, #0a1119f3 78%), var(--leather);
+}
+#window[data-page="stitch"] #wallet {
+  display: none;
+}
+#window[data-page="stitch"]:not(.inspecting) header {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 1.54em;
+  border-bottom: 1px solid #bb985751;
+}
+#window[data-page="stitch"] header::after {
+  content: "25 × 25 针   ·   织纹只改变外观";
+  color: #d7caab;
+  margin-left: auto;
+  font: 0.97em var(--serif);
+  letter-spacing: 0.08em;
+}
+#window[data-page="stitch"] #close {
+  order: 1;
+  flex: none;
+  position: relative;
+  inset: auto;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 23px;
+  line-height: 28px;
+}
+#window[data-page="stitch"] #title {
+  font: 700 1.55em/1.25 var(--serif);
+  gap: 0.48em;
+}
+#window[data-page="stitch"] #title::before,
+#window[data-page="stitch"] #title::after {
+  width: 2em;
+}
+#window[data-page="stitch"]:not(.inspecting) #content {
+  font: 1em/1.4 var(--sans);
+  font-variant-numeric: tabular-nums;
+  padding: 0;
+  margin: 0;
+  min-height: 0;
+}
+#window:not(.inspecting) #content .stitch-room {
+  height: 100%;
+  min-height: 426px;
+  display: grid;
+  grid-template: minmax(0, 1fr) 3.65em / minmax(0, 0.63fr) minmax(0, 1.1fr) minmax(0, 0.96fr);
+  gap: var(--weave-gap) calc(var(--weave-gap) * 1.55);
+  align-items: stretch;
+}
+.stitch-book,
+.stitch-easel,
+.stitch-edges,
+.stitch-samples,
+.stitch-palette,
+.stitch-tools,
+.stitch-views,
+.stitch-footer {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  gap: 0.41em;
+}
+.stitch-book {
+  grid-template-rows: 2.35em minmax(0, 1.13fr) 2.35em minmax(0, 1fr);
+}
+.stitch-easel {
+  grid-template-rows: 2.82em minmax(0, 1fr) 2.3em 2.9em;
+}
+.stitch-edges {
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+}
+.stitch-samples {
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+}
+.stitch-palette {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+.stitch-tools {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.stitch-views {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.stitch-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.48em;
+}
+#content .stitch-room strong {
+  color: #f2d3a1;
+  font: 700 1.12em/1.35 var(--serif);
+  letter-spacing: 0.08em;
+}
+.stitch-label span {
+  margin-left: auto;
+  font: 0.92em var(--sans);
+  color: #b9c9bf;
+}
+#content
+  .stitch-room
+  :is(.stitch-book, .stitch-easel, .stitch-views, .stitch-footer, .stitch-dialog)
+  button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  gap: 0.36em;
+  padding: 0.26em 0.34em;
+  font: 600 1em/1.35 var(--serif);
+  min-height: 0;
+  min-width: 0;
+  white-space: nowrap;
+  color: var(--silk, #ebdcc0);
+  background: linear-gradient(147deg, #29384499, #151a21c9 65%), var(--leather);
+  border: 1px solid #9a815d65;
+  box-shadow: inset 0 0 0 1px #040c14a3;
+}
+#content .stitch-room .stitch-label button {
+  padding: 0.25em 0.68em;
+  color: #d9e6df;
+  font: 0.94em/1.5 var(--sans);
+}
+#content .stitch-room button:disabled {
+  opacity: 0.52;
+}
+#content .stitch-room button[data-act^="stitch"][aria-pressed="true"] {
+  color: #ffe9b4;
+  background: linear-gradient(132deg, #235752ee, #0e2d36ef), var(--leather);
+  border-color: #dfad61;
+  box-shadow:
+    inset 0 0 0 1px #080c12,
+    inset 0 0 0 2px #ffefad49,
+    inset 0 0 1em #fff2ac23;
+}
+#content .stitch-room :is(.stitch-samples, .stitch-palette) button[aria-pressed="true"]::after {
+  content: "";
+  display: block;
+  position: absolute;
+  width: 0.47em;
+  height: 0.47em;
+  top: 0.32em;
+  right: 0.32em;
+  background: #ffdf88;
+  border: 1px solid #2c1911;
+  transform: rotate(45deg);
+}
+#content .stitch-room .stitch-samples button {
+  flex-direction: column;
+  padding: 0.34em;
+  gap: 0.18em;
+  color: #dfd3c3;
+}
+.stitch-samples canvas {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+#content .stitch-edges button[data-edge] {
+  justify-content: flex-start;
+  padding: 0 0.56em;
+  gap: 0.46em;
+}
+.stitch-edges small {
+  margin-left: auto;
+  color: #bfd6c6;
+  font: 0.92em/1.4 var(--sans);
+}
+.stitch-edges [data-locked="true"] small {
+  color: #c4b9a5;
+}
+.stitch-edges svg,
+.stitch-palette svg,
+.stitch-tools svg {
+  flex: none;
+  width: 1.38em;
+  height: 1.38em;
+  color: #e9c88e;
+}
+.stitch-tools svg {
+  width: 1.25em;
+  height: 1.25em;
+}
+.stitch-edges [data-edge="1"] svg {
+  color: #91e3af;
+}
+.stitch-edges [data-edge="2"] svg {
+  color: #ff9361;
+}
+.stitch-edges [data-edge="3"] svg {
+  color: #b4ecff;
+}
+.stitch-edges [data-edge="4"] svg {
+  color: #ffe492;
+}
+.stitch-palette i {
+  display: block;
+  width: 85%;
+  height: 82%;
+  border: 1px solid #fffbc959;
+  box-shadow:
+    0 1px 2px #0006,
+    inset 1px 1px 2px #fff8ce57;
+  border-radius: 2px;
+  background:
+    linear-gradient(90deg, #3e212568, #fff5c200 22%, #faf0cd51 48%, transparent 71%, #300c1c7d),
+    repeating-linear-gradient(170deg, #39131c42 0 1px, transparent 1px 3px), var(--silk);
+}
+.stitch-hoop {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+  padding: 0.88em;
+  isolation: isolate;
+  position: relative;
+  background:
+    linear-gradient(100deg, #5d473311, #95734e21, #5d473311),
+    repeating-linear-gradient(90deg, #0002 0 2px, transparent 2px 6px), var(--leather);
+  border: 1px solid #ac895968;
+  box-shadow: inset 0 0 1em 3px #02060ad9;
+}
+#stitchCanvas {
+  display: block;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  min-width: 0;
+  min-height: 0;
+  box-shadow:
+    0 0 0 1px #140f0c,
+    0 0 0 2px #cdad6e,
+    0 0 0 4px #442b1d,
+    0 0 0 5px #95613a,
+    0 0 1.1em 4px #0a0008;
+  cursor: crosshair;
+  touch-action: none;
+}
+#stitchCanvas:focus-visible {
+  outline-offset: 5px;
+}
+#window:not(.inspecting) #content .stitch-room .showpiece {
+  position: relative;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto 2.92em / minmax(0, 1fr);
+  padding: 1.1em 0.97em 0.94em;
+  gap: 0.35em;
+  min-width: 0;
+  min-height: 0;
+  align-self: stretch;
+  text-align: center;
+  isolation: isolate;
+  background: linear-gradient(#070d12cf, transparent 24%, transparent 68%, #030911fa 91%), var(--vestry);
+  box-shadow: inset 0 1px 37px 6px #02090bed;
+}
+.stitch-heading {
+  text-shadow: 0 1px 4px #000;
+  padding-inline: 2em;
+}
+#window:not(.inspecting) .stitch-room #mannequin {
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  outline-offset: -2px;
+}
+#window:not(.inspecting) .stitch-room #mannequin:active {
+  cursor: grabbing;
+}
+#window.inspecting #content .stitch-room .rotate button {
+  line-height: 1;
+  padding: 0;
+}
+#window:not(.inspecting) #content .stitch-room .rotate {
+  margin: 0.18em auto;
+  gap: 0.88em;
+  font: 0.94em var(--serif);
+  color: #f4e2bf;
+  text-shadow: 0 1px 4px #000;
+}
+#window:not(.inspecting) #content .stitch-room .rotate button {
+  width: 2.28em;
+  height: 2.28em;
+  font-size: 1em;
+  color: #ffdf9a;
+  background: #161718bf;
+}
+#window.inspecting .stitch-room > :not(.showpiece),
+#window.inspecting .stitch-room :is(.stitch-views, .stitch-heading) {
+  display: none;
+}
+.stitch-footer {
+  grid-column: 1/-1;
+  grid-template-columns: 7em 8em minmax(0, 1fr) 8em 12em;
+  gap: 0.75em;
+  border-top: 1px solid #a4875359;
+  padding-top: 0.65em;
+}
+.stitch-note {
+  align-self: center;
+  text-align: center;
+  color: #a9d9c9;
+  line-height: 1.35;
+}
+#content .stitch-room button[data-act^="stitch"].primary {
+  border-color: #dbac66;
+  background: linear-gradient(#9a512c9c, #522410de), var(--leather);
+  color: #ffe1a2;
+  box-shadow:
+    inset 0 0 0 1px #291302,
+    inset 0 0 1em #3a0d05db;
+}
+#content .stitch-room button[data-act^="stitch"]:enabled:is(:focus-visible, :hover) {
+  color: #fff0c6;
+  border-color: #ffd589;
+  box-shadow: inset 0 0 1.24em #f7bb7a38;
+}
+.stitch-dialog {
+  width: min(34em, 92vw);
+  padding: 1.61em;
+  background: linear-gradient(154deg, #223237ee, #081520ef 70%), var(--leather);
+  color: #dfd0b8;
+  border: 1px solid #b78a4f;
+  box-shadow:
+    0 1em 4em #01060aab,
+    inset 0 0 0 2px #070e12,
+    inset 0 0 0 3px #ffd0964a;
+  margin: auto;
+  font: 1.1em/1.55 var(--sans);
+}
+.stitch-dialog::backdrop {
+  background: #030711c4;
+}
+.stitch-dialog strong,
+.stitch-dialog label {
+  display: block;
+}
+.stitch-dialog label {
+  margin: 1em auto 0.46em;
+}
+#content .stitch-dialog p {
+  font: inherit;
+  margin: 0.5em auto 0.9em;
+  color: #ded2c0;
+}
+.stitch-dialog div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.72em;
+}
+#content .stitch-room .stitch-dialog button {
+  flex: none;
+  padding: 0.55em 1.2em;
+}
+.stitch-dialog input,
+.stitch-dialog textarea {
+  min-width: 0;
+  background: #030b13;
+  color: #f7dda9;
+  padding: 0.65em;
+  font: 1em/1.4 monospace;
+  border: 1px solid #dbc89e75;
+  resize: none;
+  user-select: text;
+  width: 100%;
+}
+#content #stitchResult {
+  font-size: 0.92em;
+  color: #aacfc2;
+}

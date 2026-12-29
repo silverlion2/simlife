@@ -53,6 +53,16 @@
     <link rel="stylesheet" href="css/depot.css" />
     <link rel="stylesheet" href="css/nightdesk.css" />
     <link rel="stylesheet" href="css/crossroads.css" />
+    <link rel="stylesheet" href="css/tour.css" />
+    <link rel="stylesheet" href="css/stitch.css" />
+    <link rel="stylesheet" href="css/windpost.css" />
+    <link rel="stylesheet" href="css/courier.css" />
+    <link rel="stylesheet" href="css/rival.css" />
+    <link rel="stylesheet" href="css/footrace.css" />
+    <link rel="stylesheet" href="css/gale.css" />
+    <link rel="stylesheet" href="css/moot.css" />
+    <link rel="stylesheet" href="css/flagstaff.css" />
+    <link rel="stylesheet" href="css/pennants.css" />
     <link rel="stylesheet" href="css/prism.css" />
     <link rel="stylesheet" href="css/abbey.css" />
     <link rel="stylesheet" href="css/raid.css" />
@@ -207,6 +217,23 @@
           </svg>
           <strong></strong><b></b><span></span><i></i>
         </button>
+        <aside id="mootOrders" aria-label="会猎战旗与夺旗目标" hidden>
+          <button class="mh-seal" data-go="mootField" title="会猎手札 · M 暂停查看">
+            <b></b><kbd>M</kbd><span class="mh-cue"></span>
+          </button>
+          <button class="mh-action" data-act="flagCast" title="掷向敌人，落地后再按主动收旗">
+            <span class="mh-sigil"></span><strong class="mh-strike"></strong><kbd class="mh-bind">Z</kbd>
+            <span class="mh-clock"></span>
+          </button>
+          <button class="mh-lift" title="点按移向脚下，长按 C 用鼠标选位置。每面旗一次，寿命不变。" data-act="flagLift" hidden>
+            <span>信隼移旗</span><kbd>C</kbd>
+          </button>
+          <button class="ty-live" data-go="mootField" title="引航灯 · 按 M 查看远猎规则" hidden><b></b><span></span></button>
+          <span class="mh-note" hidden></span>
+          <button class="mh-rival" data-act="raceToggle" hidden title="切换幻影和仅计时">
+            <span></span><i></i><strong></strong>
+          </button>
+        </aside>
         <aside id="raidOrders" aria-label="守仓号令" hidden>
           <button data-go="raidField" title="查看战时街图"><kbd>M</kbd><span></span></button>
           <button data-act="raidTie"><kbd>Z</kbd><span></span></button>
@@ -234,6 +261,7 @@
             <i></i><span></span><i></i>
           </output>
           <nav id="chartLinks" aria-label="港口海图">
+            <button id="mootLink" data-go="moot" title="风旗会猎 · 掷旗、选猎技、夺王缨 (Shift + T)"><i aria-hidden="true"></i>会猎</button>
             <button class="chart-handle" id="chart" data-go="atlas" title="打开航海图 (N)">航海图 <kbd>N</kbd></button>
             <button id="helmLink" data-act="pilot" title="七帆之约 · 驾船探索近海">掌舵 <kbd data-keycap="8">X</kbd></button>
             <button id="sailing" data-go="trade" title="四海航会 (F7)" hidden><span></span> <kbd>F7</kbd></button>
@@ -256,6 +284,13 @@
           </button>
         </section>
         <button class="worldLabel" id="enter" data-go="gates">秘境之门</button>
+        <button id="windSign" class="worldLabel" data-go="windpost" title="风旗来信 · 会猎与飞递（Shift + M）" hidden>
+          <svg viewBox="0 0 36 30" width="28" height="24" aria-hidden="true">
+            <path fill="#eac982" d="M10 23 2 3h29l3 20z"/><path d="M3 3l16 12L31 3M9 22l8-9m16 9L21 13" fill="none" stroke="#563726" stroke-width="1.4"/>
+            <path fill="#98332a" d="M16 14h7l3 15-6-4-5 4z"/><circle fill="#b34235" stroke="#f5b55d" stroke-width="1.2" cx="19" cy="15" r="5.6"/><path fill="#ffe492" d="m19 11 2 4-2 4-2-4z"/>
+          </svg>
+          <span>风旗来信</span>
+        </button>
         <button id="hail" data-act="hail" hidden aria-label="交谈"></button>
         <button class="worldLabel" id="postSign" data-go="depot" hidden>北境驿亭</button>
         <button class="worldLabel" id="smith" data-go="forge">铁匠铺</button>
@@ -586,6 +621,7 @@
     <script src="js/frost/arsenal.js"></script>
     <script src="js/frost/wake-log.js"></script>
     <script src="js/frost/winter-log.js"></script>
+    <script src="js/frost/pacesetter.js"></script>
     <script src="js/frost/journal.js"></script>
     <script src="js/frost/lattice.js"></script>
     <script src="js/frost/windlass.js"></script>
@@ -676,9 +712,24 @@
     <script src="js/frost/waylay.js"></script>
     <script src="js/frost/caravan.js"></script>
     <script src="js/frost/tideworks.js"></script>
+    <script src="js/frost/pennants.js"></script>
     <script src="js/frost/dispatches.js"></script>
     <script src="js/frost/atelier.js"></script>
     <script src="js/frost/sequence.js"></script>
+    <script src="js/frost/flagstaff.js"></script>
+    <script src="js/frost/streamer.js"></script>
+    <script src="js/frost/transposition.js"></script>
+    <script src="js/frost/moot.js"></script>
+    <script src="js/frost/tidewall.js"></script>
+    <script src="js/frost/gale.js"></script>
+    <script src="js/frost/stitch.js"></script>
+    <script src="js/frost/tour.js"></script>
+    <script src="js/frost/rival.js"></script>
+    <script src="js/frost/battleflag.js"></script>
+    <script src="js/frost/wayfire.js"></script>
+    <script src="js/frost/airmail.js"></script>
+    <script src="js/frost/roost.js"></script>
+    <script src="js/frost/flight-log.js"></script>
     <script src="js/frost/model.js"></script>
     <script src="js/frost/vault.js"></script>
     <script src="js/frost/records.js"></script>
@@ -954,6 +1005,19 @@
     <script src="js/frost/prism-art.js"></script>
     <script src="js/frost/boarding-deck.js"></script>
     <script src="js/frost/boarding-fx.js"></script>
+    <script src="js/frost/falcon.js"></script>
+    <script src="js/frost/skyway.js"></script>
+    <script src="js/frost/courier-art.js"></script>
+    <script src="js/frost/flagstaff-art.js"></script>
+    <script src="js/frost/streamer-art.js"></script>
+    <script src="js/frost/pacer-art.js"></script>
+    <script src="js/frost/flag-relay-art.js"></script>
+    <script src="js/frost/wayfire-art.js"></script>
+    <script src="js/frost/battleflag-art.js"></script>
+    <script src="js/frost/headland.js"></script>
+    <script src="js/frost/devourer.js"></script>
+    <script src="js/frost/tidewall-art.js"></script>
+    <script src="js/frost/gale-art.js"></script>
     <script src="js/frost/view.js"></script>
     <script src="js/frost/sentries.js"></script>
     <script src="js/frost/scenic.js"></script>
@@ -1075,6 +1139,18 @@
     <script src="js/frost/handbook.js"></script>
     <script src="js/frost/interlude.js"></script>
     <script src="js/frost/threshold.js"></script>
+    <script src="js/frost/courier-ui.js"></script>
+    <script src="js/frost/pennants-ui.js"></script>
+    <script src="js/frost/flagstaff-ui.js"></script>
+    <script src="js/frost/rival-ui.js"></script>
+    <script src="js/frost/stitch-ui.js"></script>
+    <script src="js/frost/assay-ui.js"></script>
+    <script src="js/frost/windpost-ui.js"></script>
+    <script src="js/frost/moot-ui.js"></script>
+    <script src="js/frost/hunt-audio.js"></script>
+    <script src="js/frost/gale-ui.js"></script>
+    <script src="js/frost/footrace-ui.js"></script>
+    <script src="js/frost/tour-ui.js"></script>
     <script src="js/frost/play.js"></script>
   </body>
 </html>

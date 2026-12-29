@@ -358,7 +358,7 @@ const FrostRegalia = (() => {
     g.zone >= 0 &&
     g.zone < 3 &&
     g.wave === 3 &&
-    (g.rank >= 2 || !!g.kindling) &&
+    (g.rank >= 2 || !!g.kindling || !!g.moot) &&
     !g.practice &&
     !g.siege &&
     !g.wreck &&

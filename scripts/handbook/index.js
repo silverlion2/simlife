@@ -115,7 +115,7 @@ function build(root, folder) {
   }
   let banner = "";
   if (parts[0].title.includes("霜港")) {
-    banner = `<img src="${use("screenshots/raid-break.webp", "铁角冲车在桥面解体")}" alt="">`;
+    banner = `<img src="${use("screenshots/cape-ray.webp", "沉帆海岬，巨鳐撞上战旗")}" alt="">`;
   }
   const links = parts
     .slice(1)
@@ -127,6 +127,10 @@ function build(root, folder) {
   const quick = [];
   for (const [label, name] of [
     ["选兵器", "在东码头选兵器"],
+    ["读来信", "广场的三封风旗来信"],
+    ["去会猎", "会猎出发与掷旗"],
+    ["放信隼", "信隼飞递与移旗"],
+    ["战巨鳐", "沉帆海岬的吞帆鳐"],
     ["造街区", "南堤营造所"],
     ["升建筑", "建筑升级与定业"],
     ["开粮仓", "常平仓与七夜粮路"],

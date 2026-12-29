@@ -1,6 +1,16 @@
 "use strict";
 // The two games share this model. It has no dependencies on Three, the DOM, or a wall clock.
 const Frost = (() => {
+  const stitch = typeof module !== "undefined" ? require("./stitch") : FrostStitch;
+  const tour = typeof module !== "undefined" ? require("./tour") : FrostTour;
+  const wayfire = typeof module !== "undefined" ? require("./wayfire") : FrostWayfire;
+  const roost = typeof module !== "undefined" ? require("./roost") : FrostRoost;
+  const pennants = typeof module !== "undefined" ? require("./pennants") : FrostPennants;
+  const flagstaff = typeof module !== "undefined" ? require("./flagstaff") : FrostFlagstaff;
+  const gale = typeof module !== "undefined" ? require("./gale") : FrostGale;
+  const moot = typeof module !== "undefined" ? require("./moot") : FrostMoot;
+  const streamer = typeof module !== "undefined" ? require("./streamer") : FrostStreamer;
+  const battleflag = typeof module !== "undefined" ? require("./battleflag") : FrostBattleflag;
   const kindling = typeof module !== "undefined" ? require("./kindling") : FrostKindling;
   const arena = typeof module !== "undefined" ? require("./arena") : FrostArena;
   const raid = typeof module !== "undefined" ? require("./raid-combat") : FrostRaidCombat;
@@ -351,6 +361,13 @@ const Frost = (() => {
       vigil: nightfall.initial(),
       pilot: seaway.initial(),
       bookmark: 0,
+      moot: moot.initial(),
+      gale: gale.initial(),
+      tour: tour.initial(),
+      stitch: stitch.initial(),
+      roost: roost.initial(),
+      pennants: pennants.initial(),
+      flagstaff: flagstaff.initial(),
       kindling: kindling.initial(),
       abbey: abbey.initial(),
       prism: prism.initial(),
@@ -418,6 +435,17 @@ const Frost = (() => {
     if (!raw) return initial(now);
     const s = JSON.parse(raw);
     arsenal.migrate(s);
+    if (s && typeof s === "object" && s.moot === undefined) s.moot = moot.initial();
+    if (s?.moot?.version===1){
+      if(s.moot.reserve===undefined)s.moot.reserve=null;
+      if(s.moot.letters===undefined)s.moot.letters=0;
+    }
+    if (s && typeof s === "object" && s.gale === undefined) s.gale = gale.initial();
+    if (s && typeof s === "object" && s.tour === undefined) s.tour = tour.initial();
+    if (s && typeof s === "object" && s.stitch === undefined) s.stitch = stitch.initial();
+    if (s && typeof s === "object" && s.roost === undefined) s.roost = roost.initial();
+    if (s && typeof s === "object" && s.pennants === undefined) s.pennants = pennants.initial();
+    if (s && typeof s === "object" && s.flagstaff === undefined) s.flagstaff = flagstaff.initial(true);
     if (s && typeof s === "object" && s.fights === undefined) s.fights = journal.initial();
     if (s && typeof s === "object" && s.canto === undefined) s.canto = canto.initial();
     if (s && typeof s === "object" && s.vigil === undefined) s.vigil = nightfall.initial();
@@ -578,6 +606,13 @@ const Frost = (() => {
       !canto.valid(s) ||
       (s.callSign !== undefined && !writ.validName(s.callSign)) ||
       !ok(s.bookmark, 5) ||
+      !moot.valid(s) ||
+      !gale.valid(s) ||
+      !pennants.valid(s) ||
+      !roost.valid(s) ||
+      !flagstaff.valid(s) ||
+      !tour.valid(s) ||
+      !stitch.valid(s) ||
       !kindling.valid(s) ||
       !prism.valid(s) ||
       !abbey.valid(s) ||
@@ -631,6 +666,7 @@ const Frost = (() => {
     /** @type {ReturnType<typeof caravan.state>|null} */ caravan = null;
     /** @type {ReturnType<typeof curfew.state>|null} */ vigil = null;
     /** @type {ReturnType<typeof boarding.begin>|null} */ boarding = null;
+    /** @type {ReturnType<typeof moot.create>|null} */ moot = null;
     /** @type {ReturnType<typeof kindling.begin>|null} */ kindling = null;
     /** @type {ReturnType<typeof arena.profile>|null} */ arena = null;
     /** @type {ReturnType<typeof raid.prepare>} */ raid = null;
@@ -833,6 +869,7 @@ const Frost = (() => {
         const treasure = relicRuns.tally(s, route(s), n);
         const batch = this.shipment(route(s), n, treasure);
         dispatches.record(this, route(s), n, batch, away, span);
+        pennants.deposit(s, route(s), n, away, batch);
         if (treasure) s.relics.sites[route(s)] = treasure.next;
         s.laps += company.credit(s.laps, n);
         this.gain(batch.cargo);
@@ -1146,6 +1183,8 @@ const Frost = (() => {
       this.vigil = null;
       this.boarding = null;
       this.kindling = null;
+      this.moot = null;
+      this.gale = null;
       this.arena = null;
       this.prism = null;
       this.raid = null;
@@ -1362,7 +1401,32 @@ const Frost = (() => {
       if (!winter.can(this.s, rank, lead)) return false;
       return this.enter(bastion.zone, rank, -1, false, lead);
     }
-    enter(zone, rank = 1, fork = -1, seek = false, lead = -1) {
+    enterGale(rank, standard, picks) {
+      if (!gale.can(this, rank, standard, picks)) return false;
+      this.home();
+      this.zone = 2;
+      this.rank = rank;
+      this.wave = 3;
+      this.intro = 1;
+      this.h.z = 4.63;
+      this.h.angle = Math.PI;
+      this.gale = gale.begin(this, standard, picks);
+      battleflag.start(this);
+      this.recall();
+      this.provisionShip();
+      this.h.hp = this.attributes.hp;
+      this.h.pots = this.attributes.pots;
+      this.summary = { kills: 0, gear: 0, gold: 0, xp: 0, core: 0, scales: 0, glass: 0 };
+      journal.mark(this);
+      return true;
+    }
+    enterMoot(zone, rank = 1, standard = 0, hard = false, keep = -1) {
+      return this.enter(zone, rank, -1, false, -1, { standard, hard, keep });
+    }
+    /** @param {{standard:number,hard:boolean,keep:number}|null} hunt */
+    enter(zone, rank = 1, fork = -1, seek = false, lead = -1, hunt = null) {
+      if (hunt !== null && (!hunt || seek || fork !== -1 || lead !== -1 ||
+        !moot.request(this, zone, rank, hunt.standard, hunt.hard, hunt.keep))) return false;
       if (lead !== -1 && (zone !== bastion.zone || fork !== -1 || seek || !winter.can(this.s, rank, lead)))
         return false;
       if(seek && (fork !== -1 || zone >= 3)) return false;
@@ -1372,7 +1436,8 @@ const Frost = (() => {
       this.home();
       this.leg = leg;
       if(seek)this.kindling=kindling.begin(zone);
-      if (zone < 3 && !leg) this.arena = arena.profile(zone, rank, seek);
+      if (hunt) this.moot = moot.create(this, zone, rank, hunt);
+      if (zone < 3 && !leg) this.arena = arena.profile(zone, rank, seek || !!hunt);
       this.provisionShip();
       if (zone !== canto.zone) this.ration = civic.depart(this);
       this.zone = zone;
@@ -1397,6 +1462,7 @@ const Frost = (() => {
       }
       this.spawn();
       this.recall();
+      if (this.moot) journal.mark(this);
       return true;
     }
     spawn() {
@@ -1459,6 +1525,10 @@ const Frost = (() => {
         });
       }
       if(this.kindling)kindling.deploy(this);
+      if (this.moot) {
+        battleflag.start(this);
+        streamer.deploy(this);
+      }
       this.emit("wave", this.wave);
     }
     say(text) {
@@ -1649,7 +1719,7 @@ const Frost = (() => {
     use(i, point, charge = 0) {
       const h = this.h,
         skill = skills[i];
-      if (this.result || !skill || h.cd[i] > 0 || h.dash > 0) return;
+      if (this.result || this.moot?.draft || !skill || h.cd[i] > 0 || h.dash > 0) return;
       if (
         i === 0 &&
         (channel.occupied(this) || this.practice?.shooting?.trials.length === fencing.archery.limit)
@@ -1728,6 +1798,7 @@ const Frost = (() => {
         this.evading = 0.42;
         h.dash = 0.18;
         heritage.dash(this);
+        if (this.moot) battleflag.dodge(this);
       } else if (fixture || (i === 2 && point)) h.angle = bearing(h, point);
       else if (i === 3) {
         const prime = temper.next(this, h, new Set());
@@ -1848,7 +1919,7 @@ const Frost = (() => {
           (crit ? stats.critDamage : 1) *
           (0.92 + this.random() * 0.16),
       );
-      const n = this.raid ? raid.A.damage(this,e,damage,origin) : this.prism ? prism.damage(this,damage) : this.boarding ? boarding.damage(this,e,damage) : this.vigil ? curfew.damage(this,e,damage) : this.finale ? canto.damage(this.finale, damage) : fleet.guard(this, e, Math.max(1, damage));
+      const n = this.gale ? gale.damage(e, damage, origin) : this.raid ? raid.A.damage(this,e,damage,origin) : this.prism ? prism.damage(this,damage) : this.boarding ? boarding.damage(this,e,damage) : this.vigil ? curfew.damage(this,e,damage) : this.finale ? canto.damage(this.finale, damage) : fleet.guard(this, e, Math.max(1, damage));
       const dealt = Math.min(n, e.hp);
       if (this.practice && this.practice.started < 0) this.practice.started = this.time;
       this.tally.hits++;
@@ -1909,6 +1980,7 @@ const Frost = (() => {
               ? stats.weapon.force
               : 1);
       lattice.expire(this, e);
+      const crouching = !!(this.moot && e.creature === 1 && e.hunt && e.hunt.time > 0);
       const contact = impact.blow(
         this,
         e,
@@ -1957,6 +2029,10 @@ const Frost = (() => {
       if (this.siege || this.practice?.sluice) bastion.contact(this, e, contact);
       if (!this.practice && contact.broken) neighbors.record(this.s, "break");
       this.emit("hit", { unit: e, n, crit, contact });
+      if (this.moot) {
+        if (!this.gale) streamer.hit(this, e, dealt, source, crouching);
+        battleflag.hit(this, e, dealt, source, combo);
+      }
       if (pulse) this.emit("starBurst", { unit: e, id: pulse.id, n: extra, contact });
       if (e.hp <= 0) this.down(e);
       if (pulse) lattice.burst(this, e, pulse);
@@ -2007,6 +2083,7 @@ const Frost = (() => {
           return;
         }
         if (this.raid) return raid.down(this, e);
+        if (this.gale) return gale.down(this, e);
         if (this.abbey) return abbey.down(this, e);
         if (this.prism) return prism.down(this,e);
         if (this.boarding) return boarding.down(this,e);
@@ -2030,6 +2107,7 @@ const Frost = (() => {
       if (this.town || this.practice || this.result || this.rewarded.has(e) || foreignDuelist(this,e)) return;
       // An unfinished boarding can be retried from the same gangway.
       if (this.raid && (!this.raid.granted || !raid.own(this,e))) return;
+      if (this.gale && (!this.gale.granted || this.gale.owner !== e)) return;
       if (this.prism && !this.prism.granted) return;
       if (this.abbey && (!this.abbey.granted || this.abbey.owner !== e)) return;
       if (this.boarding && !this.boarding.granted) return;
@@ -2197,6 +2275,12 @@ const Frost = (() => {
       if (this.practice) return;
       if (this.town || this.result) return;
       if (win && this.trail?.night && !knell.settle(this)) return;
+      if (this.gale) {
+        if (win) {
+          if (!gale.settle(this)) return;
+          this.reward(this.gale.owner, true);
+        } else this.gale.failed = true;
+      } else if (win && this.moot && !moot.resolve(this)) return;
       if (this.raid) {
         if (win && !raid.settle(this)) return;
         if (!win) this.raid.failed=true;
@@ -2258,8 +2342,8 @@ const Frost = (() => {
           this.s.tide.kills = Math.min(1e9, this.s.tide.kills + 1);
           this.summary.scales = company.credit(this.s.tide.scales, this.rank);
           this.s.tide.scales += this.summary.scales;
-        } else if (!this.delve && !this.vigil && !this.raid && !this.boarding && !this.prism && !this.abbey) this.s.wins[this.zone] = Math.min(1e9, this.s.wins[this.zone] + 1);
-        this.summary.core = this.raid ? this.rank*2 : this.abbey ? abbey.core(this.abbey) : this.prism ? 3*this.rank+this.prism.returned : this.boarding ? 4*this.rank : this.vigil ? (this.vigil.chapter+2)*this.rank : this.caravan ? (this.zone+3)*this.rank : this.finale ? this.rank * 5 : this.wreck
+        } else if (!this.delve && !this.vigil && !this.raid && !this.boarding && !this.prism && !this.abbey && !this.gale) this.s.wins[this.zone] = Math.min(1e9, this.s.wins[this.zone] + 1);
+        this.summary.core = this.gale ? this.rank * 4 + moot.count(this.moot) : this.raid ? this.rank*2 : this.abbey ? abbey.core(this.abbey) : this.prism ? 3*this.rank+this.prism.returned : this.boarding ? 4*this.rank : this.vigil ? (this.vigil.chapter+2)*this.rank : this.caravan ? (this.zone+3)*this.rank : this.finale ? this.rank * 5 : this.wreck
           ? this.rank + this.wreck.count
           : this.siege
             ? this.rank
@@ -2279,6 +2363,7 @@ const Frost = (() => {
       fleet.resolve(this, win);
       this.result = win ? "victory" : "defeat";
       if(win&&this.vigil)nightfall.settle(this);
+      if (win && this.moot?.tour) tour.finish(this);
       journal.record(this, win);
       this.emit("end", this.result);
     }
@@ -2288,7 +2373,7 @@ const Frost = (() => {
       source = "direct",
       owner = /** @type {Foe|undefined} */ (undefined),
     ) {
-      if (this.result) return;
+      if (this.result || this.moot?.draft) return;
       if (this.h.inv > 0) {
         if (!this.town && this.evading > 0) {
           this.evading = 0;
@@ -2316,6 +2401,7 @@ const Frost = (() => {
           : arsenal.mitigation(stats, combatZone, this.rank, impact.typeFor(source, this.vigil ? this.zone : combatZone));
       if (this.practice?.mode === 2 && this.practice.started < 0) this.practice.started = this.time;
       const manual = fencing.defend(this, origin, source, owner);
+      if (manual < 1 && this.moot) battleflag.counter(this);
       if (!manual) {
         journal.deflect(this, 0);
         talismans.parry(this);
@@ -2352,7 +2438,8 @@ const Frost = (() => {
       this.art.barrier -= frost;
       const ward = Math.min(n - shell - soul - frost, this.h.ward);
       const field = gadgets.absorb(this, n - shell - soul - frost - ward, origin, source);
-      const blocked = shell + soul + frost + ward + field;
+      const banner = this.moot ? battleflag.absorb(this, n - shell - soul - frost - ward - field) : 0;
+      const blocked = shell + soul + frost + ward + field + banner;
       this.h.ward -= ward;
       if (blocked) this.emit("absorb", blocked);
       this.tally.absorbed += blocked;
@@ -2489,6 +2576,7 @@ const Frost = (() => {
       }
       if (this.raid) return raid.ai(this,e,dt,prior);
       if (impact.step(this, e, dt, true, prior)) return;
+      if (this.gale) return gale.ai(this, e, dt, prior);
       if (this.abbey) return abbey.ai(this, e, dt, prior);
       if (this.prism) return prism.ai(this, e, dt, prior);
       if (e.knell) return knell.ai(this, e, dt, impact.prepare);
@@ -2617,12 +2705,13 @@ const Frost = (() => {
       talismans.collision(this, e, other, speed);
     }
     step(dt) {
-      if (this.result) return;
+      if (this.result || this.moot?.draft) return;
       const h = this.h;
       journal.mark(this);
       const previous = missiles.poses(this, dt);
       const gadgetPoses = gadgets.capture(this, previous);
-      const lightStep=(this.kindling||this.prism||this.abbey||this.trail?.night)?{x:h.x,z:h.z}:null;
+      const lightStep = this.kindling || this.prism || this.abbey || this.trail?.night || this.moot
+        ? { x:h.x, z:h.z, dash:h.dash } : null;
       const incoming = this.siege || this.practice?.sluice ? bastion.capture(this) : null;
       const prior = this.raid ? raid.A.pack(this) : this.enemies.some(
         (e) =>
@@ -2788,6 +2877,12 @@ const Frost = (() => {
         prism.tick(this, dt, lightStep);
         if (this.result) return;
       } else if(lightStep&&this.kindling)kindling.tick(this,dt,lightStep);
+      if (this.moot && lightStep) {
+        if (!this.gale) streamer.tick(this, dt, lightStep);
+        battleflag.tick(this, dt);
+        if (this.moot.tour && !this.result) wayfire.tick(this, dt, lightStep);
+        if (this.result) return;
+      }
       if (this.trail) {
         trails.scout(this,dt,lightStep);
         if(this.result)return;
@@ -2829,7 +2924,7 @@ const Frost = (() => {
         if (this.practice) return;
         if (this.siege?.relief && bastion.relief.pending(this)) return;
         if (this.raid) return raid.quiet(this,dt);
-        if (this.prism || this.abbey) return this.finish(true);
+        if (this.prism || this.abbey || this.gale) return this.finish(true);
         if (this.boarding) {
           if (this.boarding.finished) this.finish(true);
           return;
@@ -2871,14 +2966,27 @@ const Frost = (() => {
           gadgets.reset(this);
           trails.clear(this);
         } else if (this.wave === 3) this.finish(true);
-        else this.spawn();
+        else if (this.moot) {
+          // Clear held inputs and pending strikes at the same boundary as
+          // a new wave. Pending choices cannot be skipped by extra ticks.
+          melee.interrupt(this);
+          channel.interrupt(this);
+          shots.clear(this);
+          heritage.clear(this);
+          talismans.clear(this);
+          gadgets.reset(this);
+          fencing.cancel(this);
+          fencing.cancelChange(this);
+          fencing.lower(this);
+          moot.camp(this);
+        } else this.spawn();
         return;
       }
       physics.advance(this, dt);
       fleet.current(this, dt);
       formation.arrange(this, dt);
       warband.step(this, dt);
-      for (const e of this.enemies) if (e.hp > 0 && !this.result) this.ai(e, dt, this.prism || this.abbey ? lightStep : prior);
+      for (const e of this.enemies) if (e.hp > 0 && !this.result) this.ai(e, dt, this.prism || this.abbey || this.gale ? lightStep : prior);
       if (sweep && !this.result) fencing.crossings(this, dt, sweep);
       fencing.resolve(this, dt);
       physics.settle(this, dt);

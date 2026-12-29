@@ -37,6 +37,13 @@ const FrostThreshold = (() => {
           : q?.[1] || "打开守灯人手记，看看港里还需要什么。",
       ];
     }
+    if (g.gale) return ["sea", "沉帆海岬　·　" + g.gale.t.name, g.gale.owner.name,
+      "将战旗投到冲锋路线上。吞帆鳐撞旗后铜甲会裂开，趁它伏地时追斩。"];
+    if (g.moot) {
+      const path = typeof module !== "undefined" ? require("./streamer") : FrostStreamer;
+      return ["hunt", (g.moot.hard ? "险猎" : "会猎") + "　·　第 " + r + " 阶", n.boss,
+        "首阵夺旗　" + path.briefs[z][0] + " 夺旗后可立即再次掷旗。"];
+    }
     if (g.raid) return ["night", Raid.title + "　·　" + Raid.tiers[g.raid.level].name,
       Raid.B.address(g.raid.at)+" 常平仓","站在金色车道上，按左上角标出的键架索。冲车被绊住时绕到侧后方拆车。"];
     if (g.abbey) return [

@@ -1,0 +1,1201 @@
+/* The hunting standard. Battle HUD and desktop pages. */
+
+#game {
+  --mh-scenes: url("../assets/frost/hunting-grounds.webp");
+  --mh-arts: url("../assets/frost/hunting-arts.webp");
+  --mh-brass: #dab379;
+  --mh-edge: #b494616f;
+  --mh-dark: #091118;
+}
+#transition[data-vista="hunt"] .threshold-vista {
+  height: clamp(100%, 47cqw, 124%);
+  width: max(100%, 210cqh);
+  inset: 50% 41% auto auto;
+  transform: translate(41%, -50%);
+  background: var(--mh-scenes) center var(--cut) / 100% 304% no-repeat;
+}
+.mh-icon {
+  display: inline-block;
+  width: var(--side, 1.4em);
+  aspect-ratio: 1;
+  background: var(--mh-arts) var(--ix) var(--iy) / 400% 400% no-repeat;
+  box-shadow: inset 0 0 0.52em #08090a99;
+  vertical-align: middle;
+}
+.mh-tint {
+  color: var(--tone);
+}
+.mh-vane {
+  vertical-align: middle;
+  display: inline-block;
+  margin-inline: 2px;
+  width: 0.85em;
+  height: 1.12em;
+  background: #66737a;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 73%, 0 100%);
+}
+.mh-vane.is-lit {
+  background: linear-gradient(125deg, #fff, var(--tone) 36%, var(--tone) 72%, #745936);
+}
+#window.wide:not(.inspecting):is(
+    [data-page="moot"],
+    [data-page="mootTour"],
+    [data-page="mootField"],
+    [data-page="mootDraft"]
+  ) {
+  --gap: clamp(8px, 1.38cqh, 17px);
+  --text: clamp(13px, min(1.51cqw, 1.75cqh), 17px);
+  width: min(1170px, 94vw);
+  height: clamp(544px, 92cqh, 872px);
+  max-height: 95cqh;
+  padding: clamp(14px, 1.9cqh, 24px) clamp(19px, 2cqw, 29px) clamp(18px, 2.52cqh, 25px);
+  background:
+    radial-gradient(ellipse at 22% 0, #81583840, transparent 57%),
+    linear-gradient(167deg, #1d2c33, #101921 58%, #10161d);
+  display: grid;
+  grid-template-rows: clamp(37px, 5.64cqh, 62px) minmax(0, 1fr);
+  gap: var(--gap);
+  font: var(--text) / 1.51 var(--sans);
+}
+#window.wide:not(.inspecting)[data-page^="moot"] header {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--mh-edge);
+}
+#window.wide:not(.inspecting)[data-page^="moot"] #title {
+  font-size: clamp(21px, 2.87cqh, 30px);
+  padding-left: 6px;
+  gap: 12px;
+}
+#window.wide:not(.inspecting)[data-page^="moot"] #title:before {
+  width: 33px;
+}
+#window.wide:not(.inspecting)[data-page^="moot"] #title:after {
+  width: 56px;
+}
+#window.wide:not(.inspecting)[data-page^="moot"] #close {
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+}
+#window.wide:not(.inspecting)[data-page^="moot"] #wallet {
+  display: none;
+}
+#window.wide:not(.inspecting)[data-page^="moot"] #content {
+  padding: 3px;
+  margin: -3px;
+  font-size: var(--text);
+  line-height: 1.5;
+}
+#window:not(.inspecting)[data-page^="moot"] #content :is(h2, h3, p, small) {
+  margin: 0;
+}
+#window:not(.inspecting)[data-page^="moot"] #content h2 {
+  font-size: 1.25em;
+  line-height: 1.4;
+}
+#window:not(.inspecting)[data-page^="moot"] #content p {
+  color: #e2dac9;
+  font-size: 1.02em;
+}
+#window:not(.inspecting)[data-page^="moot"] #content small {
+  font: 1em/1.56 var(--sans);
+  color: #c6c9c8;
+}
+#window:not(.inspecting)[data-page^="moot"] #content button {
+  font: 600 1.08em/1.45 var(--serif);
+  border: 1px solid #aa97666b;
+  color: #f2dfbc;
+  background: linear-gradient(160deg, #29343a, #141c25);
+  padding: 0.43em 1.23em;
+}
+#window:not(.inspecting)[data-page^="moot"] #content button[aria-pressed="true"] {
+  background: linear-gradient(155deg, #624634, #33251f);
+  color: #ffdfa3;
+  border-color: var(--mh-brass);
+}
+#window:not(.inspecting)[data-page^="moot"] #content button.mh-go {
+  font-size: 1.24em;
+  padding: 0.65em 1.8em;
+  letter-spacing: 0.09em;
+  color: #ffedc8;
+  background: linear-gradient(#995930, #69321e);
+  border-color: #dda75e;
+  box-shadow:
+    inset 0 0 0 2px #431d1a,
+    inset 0 0 16px #d97e274d;
+}
+#window:not(.inspecting)[data-page^="moot"] #content button:enabled:is(:hover, :focus-visible) {
+  border-color: #ffe6b8;
+  filter: brightness(1.18);
+}
+#window:not(.inspecting)[data-page^="moot"] #content button:disabled {
+  color: #c5c1b8;
+  opacity: 0.83;
+  filter: grayscale(0.77);
+}
+#window:not(.inspecting)[data-page^="moot"] #content button:focus-visible {
+  outline: 2px solid #ffe5a9;
+  outline-offset: 1px;
+}
+.mh,
+.mh-ready,
+.mh-draft,
+.mh-field {
+  height: 100%;
+  display: grid;
+  gap: var(--gap);
+  font-variant-numeric: tabular-nums;
+}
+.mh {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.mh-nav,
+.mh-nav nav,
+.mh-stock,
+.mh-route,
+.mh-step,
+.mh-arm,
+.mh-send > div,
+.mh-next,
+.mh-brief,
+.mh-checkout,
+.mh-coins,
+.mh-count,
+.mh-taken,
+.mh-skills {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+}
+.mh-nav nav {
+  gap: 0;
+}
+.mh-nav i {
+  color: #ffe19d;
+  font-style: normal;
+}
+.mh-nav span {
+  font-family: var(--sans);
+  font-weight: 500;
+  font-size: 0.93em;
+}
+.mh-stock {
+  margin-left: auto;
+  gap: 0.52em;
+  --side: 2.27em;
+  color: #e5d7bf;
+}
+.mh-stock .mh-icon {
+  border-radius: 50%;
+}
+.mh-stock b span {
+  font-size: 1.13em;
+  font-weight: 700;
+  color: #ffe3b0;
+  padding-right: 0.4em;
+}
+.mh-ready {
+  grid-template-rows: minmax(144px, 1fr) auto auto auto;
+}
+.mh-scene {
+  display: grid;
+  align-items: center;
+  grid-template-rows: auto 1fr auto;
+  container-type: size;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid #c2a26f98;
+  background: #121b22;
+  box-shadow: 0 3px 12px #03070840;
+}
+.mh-scene:before,
+.mh-scene:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.mh-scene:before {
+  background: var(--mh-scenes) 50% var(--iy) / 100% 302% no-repeat;
+  width: max(100%, 304cqh);
+  height: max(100%, 33cqw);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.mh-scene:after {
+  background:
+    linear-gradient(90deg, #060d13ef, #040a12b0 32%, #0b182229 66%, transparent),
+    linear-gradient(#08131e66, transparent 30%, transparent 53%, #050c15b0);
+  box-shadow: inset 0 0 2.5em #05090e8a;
+}
+.mh-scene nav {
+  display: flex;
+  align-self: start;
+  gap: 0.49em;
+  margin: var(--gap) 1.2em 0;
+}
+#window #content .mh-scene nav button {
+  background: #0a151dc9;
+  padding: 0.31em 1.3em;
+}
+.mh-lock {
+  display: inline-block;
+  width: 0.68em;
+  height: 0.58em;
+  background: currentColor;
+  border-radius: 1px;
+  position: relative;
+  margin-right: 0.45em;
+}
+.mh-lock:before {
+  content: "";
+  border: 1px solid currentColor;
+  border-radius: 6px 6px 0 0;
+  position: absolute;
+  bottom: 97%;
+  left: 19%;
+  width: 42%;
+  height: 65%;
+}
+.mh-region {
+  max-width: 68%;
+  padding-left: 1.8em;
+  text-shadow: 0 1px 4px #000;
+}
+#window.wide[data-page="moot"] #content .mh-region h2 {
+  font-size: clamp(25px, min(4cqw, 16cqh), 47px);
+  color: #ffedc9;
+  letter-spacing: 0.13em;
+  text-shadow:
+    1px 2px 4px #2e1716,
+    2px 3px 13px #341d10;
+  line-height: 1.46;
+}
+#window.wide[data-page="moot"] #content .mh-region small {
+  color: #ffdba4;
+}
+#window.wide[data-page="moot"] #content .mh-region p {
+  color: #f6ede0;
+  font-size: 1.04em;
+}
+.mh-route {
+  background: linear-gradient(90deg, #0c151bf2, #0b151de6 78%, #08111bae);
+  border-top: 1px solid var(--mh-edge);
+  padding: 0.57em 1.26em;
+  color: #e8dfcf;
+}
+.mh-step {
+  gap: 0.71em;
+  white-space: nowrap;
+  font-size: 1.05em;
+}
+#window #content .mh-route button {
+  white-space: nowrap;
+  padding: 0.28em 1em;
+  font-size: 1em;
+}
+#window #content .mh-step button {
+  padding: 0;
+  width: 1.95em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+#window #content .mh-route .mh-risk[aria-pressed="true"] {
+  border-color: #ff9658;
+  background: linear-gradient(#8b3c23, #592523);
+  color: #ffe0ac;
+}
+.mh-route .mh-risk[aria-pressed="true"] + span {
+  color: #ffc398;
+}
+.mh-arm {
+  gap: 2em;
+}
+.mh-arm > span {
+  color: #dfd9c8;
+}
+.mh-flags {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+#window #content .mh-flags button,
+#window #content .mh-grid button,
+#window #content .mh-goods button {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  text-align: left;
+  padding: 0 0.8em 0 0;
+  background: linear-gradient(110deg, #21242b, #0d161d);
+  border: 1px solid #937f5c85;
+  --side: clamp(60px, 9.72cqh, 106px);
+  overflow: hidden;
+}
+#window #content .mh-flags button[aria-pressed="true"],
+#window #content .mh-grid button[aria-pressed="true"],
+#window #content .mh-hand button[aria-pressed="true"] {
+  background: linear-gradient(130deg, color-mix(in srgb, var(--tone) 27%, #10141d), #151f26);
+  border-color: var(--tone);
+  box-shadow: inset 0 -3px var(--tone);
+}
+.mh-flags button > span {
+  flex: 1;
+}
+.mh-flags strong {
+  font-size: 1.28em;
+  letter-spacing: 0.08em;
+  color: var(--tone);
+}
+.mh-flags kbd {
+  float: right;
+  margin-top: 0.2em;
+}
+.mh-flags button:enabled:hover .mh-icon {
+  filter: brightness(1.18);
+}
+.mh-send {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.24em 1em;
+  align-items: center;
+}
+#window:not(.inspecting)[data-page^="moot"] #content .mh-next small {
+  margin-left: auto;
+}
+#content .mh-earned .best-drop .drop-turn button {
+  height: 29px;
+  font-size: 20px;
+  line-height: 1;
+}
+#window #content .mh-send > div button {
+  font-size: 1.05em;
+  padding: 0.59em 0.8em;
+}
+.mh-send > div span {
+  font: 0.93em/1.42 var(--sans);
+  color: #bfd3da;
+}
+#window #content .mh-send button.mh-warn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: 1em/1.55 var(--sans);
+  color: #f4c679;
+  justify-self: start;
+}
+.mh-send > .mh-go {
+  grid-row: 1/3;
+  grid-column: 2;
+  min-width: 13.75em;
+}
+
+/* Hunt ledger, remembered skill and the last outfitter's offer. */
+.mh-library {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  gap: var(--gap);
+}
+.mh-library > section:first-child,
+.mh-read,
+.mh-piece,
+.mh-field section {
+  background: linear-gradient(112deg, #151f29ed, #0a131cb3);
+  border: 1px solid var(--mh-edge);
+  padding: 1.15em;
+}
+.mh-library > section:first-child {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: 0.41em;
+}
+.mh-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 0.52em;
+}
+#window #content .mh-grid button {
+  --side: clamp(39px, min(4.95cqw, 6.81cqh), 76px);
+  padding: 0;
+  gap: clamp(5px, 0.67cqw, 11px);
+  line-height: 1.24;
+}
+#window #content .mh-grid button small {
+  font-size: 0.88em;
+}
+.mh-grid button:not(.mh-found) .mh-icon {
+  filter: grayscale(0.62) brightness(0.8);
+}
+.mh-grid button.mh-found {
+  color: var(--tone) !important;
+}
+.mh-read {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.61em;
+  justify-content: space-evenly;
+}
+.mh-read .mh-icon {
+  flex-shrink: 0;
+  --side: clamp(66px, 13.1cqh, 153px);
+  box-shadow:
+    0 0 0 1px #111,
+    0 0 0 2px var(--tone),
+    0 0 29px color-mix(in srgb, var(--tone) 14%, transparent);
+}
+#window #content .mh-read h2 {
+  color: var(--tone);
+  font-size: 1.56em;
+}
+#window #content .mh-read h2 small {
+  display: inline;
+  font-size: 0.68em;
+}
+#window #content .mh-read button {
+  font-size: 1.05em;
+  padding: 0.46em 1em;
+}
+.mh-bond {
+  display: block;
+  font: 1em/1.52 var(--sans);
+  color: #f4e4cb;
+}
+.mh-bond b {
+  color: var(--tone);
+  padding-right: 0.67em;
+}
+.mh-recs {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: #0d1721;
+  border: 1px solid var(--mh-edge);
+  color: #daced0;
+}
+.mh-recs > div {
+  padding: 0.75em 1.2em;
+}
+.mh-recs > div + div {
+  border-left: 1px solid var(--mh-edge);
+}
+.mh-recs b {
+  font: 600 1.14em/1.81 var(--serif);
+  margin-right: 1.6em;
+  color: #ffdfa5;
+}
+.mh-recs div > span:nth-last-child(-n + 2) {
+  display: block;
+  line-height: 1.66;
+}
+.mh-market {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--gap);
+}
+.mh-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.15em;
+  background: radial-gradient(ellipse at center, #885b3133, #191b1e99 36%, #0a131e);
+  border: 1px solid var(--mh-edge);
+}
+.mh-empty .mh-icon {
+  --side: min(22cqh, 16cqw);
+  border-radius: 50%;
+  box-shadow:
+    0 0 27px #ed973535,
+    0 0 0 2px #b893585e;
+}
+#window #content .mh-empty button {
+  font-size: 1.12em;
+  padding: 0.6em 1.6em;
+  margin: 0 0.34em;
+}
+.mh-ledger {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 2em;
+  padding: 0.41em 0;
+}
+.mh-goods {
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+#window #content .mh-goods button {
+  padding-left: 0.67em;
+  gap: 0.94em;
+}
+.mh-goods button .arm-icon {
+  width: clamp(52px, min(7.6cqw, 10.1cqh), 103px);
+  height: auto;
+  aspect-ratio: 1;
+}
+#window #content .mh-goods button[aria-pressed="true"] {
+  border-color: #ecc482;
+  background: radial-gradient(ellipse at left, #754831, #392c22);
+  box-shadow: inset 3px 0 #ecc482;
+}
+#window #content .mh-goods button small {
+  font-size: 0.92em;
+  margin-top: 0.31em;
+}
+.mh-piece {
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #937f5e transparent;
+}
+#window #content .mh-piece h2 {
+  font-size: 1.17em;
+  margin-bottom: 0.36em;
+}
+#window #content .mh-piece p,
+.mh-piece > strong {
+  display: block;
+  font-size: 1em;
+  padding: 0.26em 0;
+}
+.mh-piece strong {
+  color: #f5dab6;
+}
+.mh-mods {
+  border-top: 1px solid var(--mh-edge);
+  margin-top: 0.47em;
+  padding-top: 0.44em;
+  font-size: 1em;
+  line-height: 1.88;
+  color: #bce3eb;
+}
+.mh-mods > span {
+  display: block;
+}
+#window #content .mh-mods small {
+  font-size: 0.9em;
+  display: inline;
+  color: #c5b49d;
+}
+#window #content .mh-piece .trial-stats {
+  font-size: 1em;
+  display: grid;
+  gap: 0.4em;
+  text-align: left;
+  line-height: 1.5;
+  margin: 1em 0 0.6em;
+}
+.mh-piece details summary {
+  cursor: pointer;
+  color: #efc982;
+}
+.mh-checkout {
+  grid-column: 1/-1;
+}
+#mhCart {
+  margin-left: auto;
+}
+.mh-coins > span {
+  color: #f1ca8e;
+  letter-spacing: 0.025em;
+}
+#window #content .mh-market .mh-go {
+  font-size: 1.1em;
+  padding: 0.56em 1.51em;
+}
+/* Three clear picks, one per school, with the resonance this choice adds. */
+#window.wide[data-page="mootDraft"] {
+  width: min(1040px, 92vw);
+  height: clamp(529px, 88cqh, 825px);
+}
+.mh-draft {
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: calc(1.21 * var(--gap));
+}
+.mh-brief {
+  justify-content: space-between;
+  color: #ebdcbe;
+  font-size: 1.05em;
+}
+.mh-brief > b {
+  font: 600 1.14em/1.47 var(--serif);
+}
+.mh-hand {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--gap) * 1.5);
+}
+#window #content .mh-hand button {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(86px, 1fr) 10.22em;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  font: inherit;
+  background: linear-gradient(160deg, #14212b, #0c141d);
+  border-color: color-mix(in srgb, var(--tone) 60%, #0d151d);
+}
+.mh-cut {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--tone);
+  display: grid;
+  place-items: center;
+}
+.mh-cut .mh-icon {
+  --side: 100%;
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+}
+.mh-cut kbd,
+.mh-cut > span {
+  position: absolute;
+  left: 1em;
+  top: 0.79em;
+  padding: 0.13em 0.64em 0.14em;
+  color: #fff0c8;
+  background: #071320ed;
+  border: 1px solid #f1ce8eba;
+  font-size: 1.02em;
+}
+.mh-cut > span {
+  left: auto;
+  right: 0.84em;
+  top: 0.88em;
+  font-size: 0.96em;
+  border-color: #ecd1a57e;
+}
+.mh-copy {
+  padding: 0.67em 1.12em 0.83em;
+  display: grid;
+  align-content: start;
+  gap: 0.55em;
+  margin: 0;
+}
+.mh-copy strong {
+  font: 700 1.5em/1.31 var(--serif);
+  letter-spacing: 0.08em;
+  color: var(--tone);
+}
+.mh-copy strong i {
+  font: 500 0.73em/1.38 var(--sans);
+  padding-left: 0.8em;
+  letter-spacing: 0.03em;
+}
+#window #content .mh-copy small {
+  font-size: 1em;
+  line-height: 1.48;
+  min-height: 2.96em;
+  color: #f3ecdf;
+}
+.mh-copy > .mh-tint {
+  font-size: 0.98em;
+}
+.mh-study {
+  color: #d2c5ac;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+}
+.mh-study > div + div {
+  color: #fedaa4;
+}
+.mh-next {
+  padding-top: var(--gap);
+  border-top: 1px solid var(--mh-edge);
+}
+.mh-next small,
+.mh-next > span {
+  margin-left: auto;
+  color: #d3c2a5;
+}
+#window #content .mh-next .mh-go {
+  padding: 0.5em 1.32em;
+}
+#window #content .mh-field .mh-go {
+  margin-left: auto;
+}
+#window.wide[data-page="mootField"] {
+  height: auto;
+  min-height: clamp(431px, 66cqh, 674px);
+  width: min(1040px, 94vw);
+}
+.mh-field {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr auto;
+}
+.mh-field section {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 1em;
+}
+.mh-field ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75em;
+}
+.mh-field li {
+  padding: 0.64em 1em;
+  background: #18252e;
+  color: #d2d4cc;
+}
+.mh-field li b {
+  margin-left: 0.8em;
+  color: #f9d590;
+}
+.mh-field li span {
+  display: block;
+  margin-top: 0.25em;
+}
+.mh-field li.mh-now {
+  border-left: 2px solid #ffcc7d;
+  background: linear-gradient(90deg, #603729, #27211e);
+}
+.mh-field .mh-next {
+  grid-column: 1/-1;
+}
+.mh-skill {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  --side: 3.8em;
+}
+.mh-skill > .mh-icon {
+  flex-shrink: 0;
+  border: 1px solid var(--tone);
+}
+.mh-record,
+.mh-earned {
+  text-align: left;
+}
+.mh-count {
+  --side: 3.99em;
+  color: #ecd6a6;
+  margin-top: 1em;
+}
+.mh-taken {
+  --side: 2.56em;
+  gap: 0.55em;
+}
+.mh-taken .mh-icon {
+  border: 1px solid var(--tone);
+}
+.mh-skills {
+  gap: 1.31em;
+  flex-wrap: wrap;
+  padding-block: 0.64em;
+}
+
+/* Mounted above the battle edge, not above an enemy's warning. */
+#chartLinks #mootLink {
+  margin: 4px 0 0;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  color: #ffe5b5;
+  padding: 2px 10px 2px 6px;
+  font: 600 14px/1.3 var(--serif);
+  background: linear-gradient(150deg, #62311ee6, #351918dc);
+  border: 1px solid #d19a59;
+  white-space: nowrap;
+}
+#mootLink i {
+  width: 1.45em;
+  aspect-ratio: 1;
+  background: var(--mh-arts) 100% 0/400% 400%;
+  border-radius: 50%;
+}
+#content .cross-board button.cross-moot {
+  font: 600 var(--cross-type) / 1.45 var(--serif);
+  border: 1px solid #c18a51;
+  padding: 2px clamp(6px, 0.7cqw, 13px);
+  color: #ffe2b2;
+  white-space: nowrap;
+  background: linear-gradient(160deg, #603b25, #341e18);
+}
+#chartLinks #mootLink:hover,
+#content .cross-board button.cross-moot:hover {
+  filter: brightness(1.24);
+  border-color: #ffdc93;
+}
+/* The encounter notice starts at y=121. Leave 7px after the actual
+   stack, including optional controls. Fall back until first layout. */
+#game:has(#mootOrders:not([hidden])) #notice {
+  --order-space: calc(var(--mh-stack, 147px) + 18px);
+}
+#hud #mootOrders {
+  --top: 132px;
+  --soul: 0px;
+  --side: 3.15em;
+  position: absolute;
+  top: calc(var(--top) + var(--soul));
+  left: var(--kit-left, 24px);
+  display: grid;
+  gap: 5px;
+  font: clamp(13px, 1.61cqh, 17px) / 1.5 var(--sans);
+  width: clamp(184px, 15em, 23.1cqw);
+  color: #f6e3bf;
+  font-variant-numeric: tabular-nums;
+}
+#hud:has(#soulTrack:not([hidden])) #mootOrders {
+  --soul: 37px;
+}
+#mootOrders button,
+#mootOrders .mh-note {
+  background: linear-gradient(120deg, #111c24f2, #0b111ae6);
+  border: 1px solid #b7925a82;
+  box-shadow: 1px 3px 12px #02080e44;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  color: #ffe0a2;
+  padding: 0.39em 0.7em;
+  gap: 0.05em 0.32em;
+  font: inherit;
+}
+#mootOrders .mh-action {
+  grid-template-columns: var(--side) 1fr auto;
+  padding: 0.26em 0.75em 0.26em 0.3em;
+  gap: 0.05em 0.74em;
+  border-color: color-mix(in srgb, var(--tone) 65%, #141d26);
+  border-left: 2px solid var(--tone);
+}
+.mh-sigil {
+  grid-row: 1/3;
+}
+.mh-cue {
+  grid-column: 1/-1;
+  color: #f7f1e5;
+  text-wrap: pretty;
+}
+#mootOrders .mh-seal {
+  border-left: 2px solid currentColor;
+}
+#mootOrders .mh-seal.mh-got {
+  color: #8ef8cd;
+}
+#mootOrders :is(b, strong) {
+  font: 600 1.09em/1.4 var(--serif);
+}
+#mootOrders .mh-strike {
+  color: var(--tone);
+  white-space: nowrap;
+}
+#mootOrders kbd {
+  font-size: 0.96em;
+}
+#mootOrders .mh-action kbd {
+  grid-column: 3;
+  grid-row: 1/3;
+}
+#mootOrders .mh-action[aria-disabled="true"] .mh-icon {
+  filter: saturate(0.31) brightness(0.79);
+}
+.mh-clock {
+  color: #f7ede1;
+  grid-column: 2;
+}
+#mootOrders .mh-note {
+  display: block;
+  font-weight: 600;
+  padding: 0.24em 0.7em;
+  color: #bde9ee;
+  border-color: #bcdbd455;
+}
+#mootOrders .mh-note.mh-danger {
+  color: #ffe6bc;
+  border-color: #ffac65;
+  background: #6c2118ed;
+}
+#mootOrders button:is(:hover, :focus-visible) {
+  filter: brightness(1.21);
+  border-color: #ffdd8c;
+}
+@media (max-width: 1300px), (max-height: 740px) {
+  #hud #mootOrders {
+    --top: 117px;
+    left: 17px;
+  }
+  #game:has(#mootOrders:not([hidden])) #notice {
+    --order-space: calc(var(--mh-stack, 144px) + 3px);
+  }
+}
+@media (max-width: 1060px), (max-height: 650px) {
+  #hud #mootOrders {
+    --top: 105px;
+    left: 13px;
+    --side: 2.88em;
+    gap: 3px;
+    font-size: 13px;
+    width: 187px;
+  }
+  #mootOrders .mh-action {
+    gap: 0.03em 0.47em;
+  }
+  #mootOrders .mh-note {
+    font-size: 13px;
+  }
+  #game:has(#mootOrders:not([hidden])) #notice {
+    --order-space: calc(var(--mh-stack, 136px) - 9px);
+  }
+  #chartLinks #mootLink {
+    font-size: 13px;
+    padding-inline: 5px 7px;
+  }
+  #content .cross-board button.cross-moot {
+    padding-inline: 6px;
+  }
+  #window:not(.inspecting)[data-page^="moot"] #content .mh-send button:not(.mh-go) {
+    padding: 0.58em 0.68em;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #mootOrders .mh-action[aria-disabled="false"] .mh-sigil {
+    animation: mh-rise 0.32s ease-out;
+  }
+  .mh-scene:before {
+    animation: mh-light 0.31s ease-out;
+  }
+  .mh-flags .mh-icon,
+  .mh-cut .mh-icon {
+    transition: filter 0.2s ease;
+  }
+  .mh-hand button:enabled:hover .mh-icon {
+    filter: saturate(1.13);
+  }
+}
+@keyframes mh-rise {
+  0% {
+    filter: brightness(1.84);
+  }
+  100% {
+    filter: none;
+  }
+}
+@keyframes mh-light {
+  from {
+    opacity: 0.73;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* The broker keeps a whole rack on hold. An unpurchased piece is a
+   fitting-room preview only, never an owned item in the armoury. */
+#window #content .mh-market :is(.mh-ledger, .as-to, .as-plan) button {
+  font: 600 1em/1.44 var(--sans);
+  padding: 0.47em 0.84em;
+}
+.mh-market .mh-ledger {
+  gap: 1em;
+  flex-wrap: nowrap;
+  padding: 0.14em 0;
+}
+.mh-market .mh-ledger > small,
+.mh-market .mh-ledger > strong {
+  margin-right: auto !important;
+}
+.mh-market .mh-ledger b {
+  color: #f5dba8;
+}
+.mh-market .mh-ledger.as-warning {
+  padding-left: 1em;
+  color: #ffdc9c;
+  background: linear-gradient(100deg, #70451b75, transparent);
+}
+.mh-market :is(.mh-ledger > div, .as-to) {
+  display: flex;
+  align-items: stretch;
+  white-space: nowrap;
+}
+#window #content .mh-market .mh-ledger button[disabled] {
+  opacity: 0.54;
+}
+.as-hold {
+  grid-column: 1/-1;
+  text-align: center;
+  font-size: 1em;
+  padding: 0.6em 0.5em;
+  color: #dfc890;
+}
+.as-plan {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  justify-content: space-between;
+  gap: 0.54em;
+  overflow: auto;
+}
+.as-cuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(4, 1fr);
+  flex: 1;
+  gap: 0.42em;
+}
+#window #content .mh-market .as-cuts button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 700 1.1em/1.43 var(--serif);
+  padding: 0.36em 0.61em;
+}
+#window #content .mh-market .as-cuts button small {
+  font-size: 0.77em;
+  line-height: 1.15;
+  color: #a3d5c7;
+}
+#window #content .mh-market .as-cuts button small.as-missing {
+  color: #e0bd8b;
+}
+#window #content .mh-market .as-plan h2 {
+  font-size: 1.1em;
+}
+#window #content .mh-market .as-plan h2 small {
+  font-size: 0.9em;
+}
+#window #content .mh-market .as-plan > small {
+  font-size: 0.94em;
+}
+.mh-market.as-fitting {
+  grid-template-columns: 1fr 1.02fr 1.16fr;
+}
+.as-stage {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  background: radial-gradient(ellipse at center, #45616f 0, #0e1b26 70%);
+  border: 1px solid #b3925b82;
+}
+#window:not(.inspecting) .as-stage #mannequin {
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  min-width: 0;
+  display: block;
+  cursor: grab;
+  object-fit: contain;
+}
+#window .as-stage #mannequin:active {
+  cursor: grabbing;
+}
+.as-stage .as-caption {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 0.95em;
+  pointer-events: none;
+  padding: 0.38em;
+  color: #ffebc7;
+  background: linear-gradient(0deg, #0b171ee8, #0d161dcc 70%, transparent);
+}
+#window #content .mh-market .as-summary .as-new {
+  color: #93d2bd;
+  display: block;
+}
+#window #content .mh-market.as-fitting .as-summary {
+  font-size: 0.97em;
+}
+#window #content .mh-market.as-fitting .as-summary h2:not(:first-child) {
+  border-top: 1px solid #dcc19e54;
+  margin-top: 0.57em;
+  padding-top: 0.52em;
+}
+#window #content .mh-market .mh-checkout button {
+  white-space: nowrap;
+}
+#window #content .mh-market .mh-checkout #mhClothRun {
+  font: 600 1em/1.46 var(--sans);
+  padding: 0.46em 0.82em;
+}
+@container (max-width: 990px) {
+  #window #content .mh-market :is(.mh-ledger, .as-to, .as-plan) button {
+    padding: 0.37em 0.56em;
+  }
+  #window #content .mh-market .mh-ledger {
+    gap: 0.69em;
+  }
+  #window #content .mh-market .as-cuts button {
+    padding: 0.37em;
+  }
+  #window #content .mh-market .mh-checkout .mh-coins button {
+    padding: 0.4em 0.86em;
+  }
+  #window #content .mh-market #mhClothRun {
+    font-size: 0.95em;
+  }
+}
+
+#window:not(.inspecting) .as-stage .studio-tools,
+#window.inspecting .as-stage .as-caption {
+  display: none;
+}
+#window.inspecting .as-stage .studio-tools {
+  display: flex;
+}
+#window:not(.inspecting) .as-stage.showpiece {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: 0;
+  height: auto;
+}
+#window:not(.inspecting) #content .as-stage .loupe {
+  padding: 0.31em 0.38em;
+  display: grid;
+  place-items: center;
+}
+
+#mootOrders .mh-lift {
+  color: #b8eee7;
+  border-left: 2px solid #92dbce;
+  padding: 0.18em 0.7em;
+  font-weight: 600;
+}
+#mootOrders .mh-lift[aria-disabled="true"] {
+  color: #adbfcb;
+  cursor: default;
+  border-left-color: #7f9ba3;
+}
+#mootOrders .mh-lift span:before {
+  content: "";
+  display: inline-block;
+  margin: 0 0.62em 0 0.14em;
+  width: 0.66em;
+  height: 1.08em;
+  vertical-align: -0.12em;
+  border-radius: 100% 3% 70%;
+  background: linear-gradient(145deg, #8fa4b6, #f7f6ec 47%, #8ebdc7 53%, #3e746e);
+  transform: rotate(12deg);
+}
+
+/* Give the shared studio the entire dialog while fitting. Inventory and
+   purchase controls must be out of view and out of the tab order. */
+#window.inspecting .mh,
+#window.inspecting .mh-market {
+  display: block;
+  height: auto;
+}
+#window.inspecting .mh > :not(.mh-market),
+#window.inspecting .mh-market > :not(.as-stage) {
+  display: none;
+}

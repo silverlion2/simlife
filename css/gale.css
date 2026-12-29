@@ -1,0 +1,352 @@
+/* Headland chart and the battle cabinet. */
+
+#window[data-page="moot"] #content .mh-nav button.mh-cape {
+  background: linear-gradient(150deg, #143746, #0d1d2a);
+  border-color: #82c6c490;
+  color: #bce3e3;
+}
+#window[data-page="moot"] #content .mh-arm button {
+  padding: 0.22em 0.85em;
+  font-size: 1em;
+  margin-left: auto;
+}
+#window.wide[data-page="gale"]:not(.inspecting) {
+  --gap: clamp(8px, min(1.44cqh, 1.15cqw), 16px);
+  width: min(1245px, 94cqw);
+  height: clamp(538px, 92cqh, 846px);
+  max-height: 95cqh;
+  display: grid;
+  gap: var(--gap);
+  grid-template-rows: clamp(35px, 5.2cqh, 59px) minmax(0, 1fr);
+  padding: clamp(13px, 1.96cqh, 21px) clamp(18px, 2.1cqw, 31px) clamp(16px, 2.33cqh, 24px);
+  font: clamp(13px, min(1.38cqw, 1.72cqh), 17px) / 1.52 var(--sans);
+  background:
+    radial-gradient(ellipse at 3% 25%, #47737755, transparent 66%),
+    linear-gradient(145deg, #162128ef, #0f161ff5 74%), var(--leather);
+}
+#window[data-page="gale"]:not(.inspecting) header {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--mh-edge);
+}
+#window[data-page="gale"] #title {
+  font-size: 1.591em;
+  gap: 0.6em;
+  padding-left: 0.31em;
+}
+#window[data-page="gale"] #title:before,
+#window[data-page="gale"] #title:after {
+  width: 2.31em;
+}
+#window[data-page="gale"]:not(.inspecting) #close {
+  top: 50%;
+  transform: translateY(-50%);
+  right: 0;
+}
+#window[data-page="gale"] #wallet {
+  display: none;
+}
+#window[data-page="gale"]:not(.inspecting) #content {
+  padding: 3px;
+  margin: -3px;
+  font: inherit;
+}
+#window:not(.inspecting) #content .gl-desk {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+  gap: calc(1.78 * var(--gap));
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+#window:not(.inspecting) #content .gl-desk .showpiece {
+  display: grid;
+  position: relative;
+  align-self: stretch;
+  isolation: isolate;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 1.4em 1.33em 1.19em;
+  border: 1px solid #988969a8;
+  background:
+    radial-gradient(ellipse at 58% 41%, #a7f4e244, #b6d3f308 60%, #02101d9e),
+    linear-gradient(113deg, #06121e00 30%, #65979524 30.1%, #97c5ed0b 42%, transparent 64%),
+    linear-gradient(119deg, transparent 38%, #739b9127 39%, transparent 67%),
+    linear-gradient(170deg, #041422, #173943 44%, #15272c 66%, #06131d);
+  box-shadow: inset 0 0 4em #061321;
+}
+#window:not(.inspecting) .gl-desk #mannequin {
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  min-width: 0;
+  display: block;
+  cursor: grab;
+  object-fit: contain;
+}
+#window .gl-desk #mannequin:active {
+  cursor: grabbing;
+}
+#window:not(.inspecting) .gl-desk .studio-tools,
+#window.inspecting .gl-desk .showpiece :is(.gl-name, .gl-story) {
+  display: none;
+}
+#window.inspecting .gl-desk .studio-tools {
+  display: flex;
+}
+.gl-desk .gl-name {
+  display: flex;
+  align-items: baseline;
+  gap: 1.18em;
+  color: #cedfdf;
+  pointer-events: none;
+}
+.gl-desk .gl-name b {
+  color: #ffe1a9;
+  letter-spacing: 0.14em;
+  font: 700 1.74em/1.34 var(--serif);
+}
+.gl-story {
+  color: #e0d9c9;
+  font: 1.06em/1.73 var(--serif);
+  text-wrap: pretty;
+  border-top: 1px solid #a28b664f;
+  padding-top: 0.9em;
+  text-align: justify;
+}
+.gl-right,
+.gl-pack,
+.gl-lesson {
+  display: grid;
+  min-height: 0;
+  min-width: 0;
+  gap: var(--gap);
+}
+.gl-right {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.gl-right > *,
+.gl-pack > *,
+.gl-lesson > * {
+  min-width: 0;
+}
+.gl-tier,
+.gl-colors,
+.gl-history > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.gl-tabs,
+.gl-stitch,
+.gl-slot,
+.gl-depart,
+.gl-keys,
+.gl-notes {
+  display: flex;
+  gap: var(--gap);
+  align-items: center;
+}
+.gl-tier,
+.gl-slot,
+.gl-depart {
+  font-variant-numeric: tabular-nums;
+}
+#window #content .gl-right :is(p, small) {
+  font: 1em/1.51 var(--sans);
+  color: #d5d3c8;
+  margin: 0;
+}
+#window #content .gl-right button {
+  color: #f1dbb3;
+  font: 600 1.06em/1.41 var(--serif);
+  padding: 0.53em 0.87em;
+  border: 1px solid #bba07180;
+  background: linear-gradient(144deg, #243440, #101c26);
+  white-space: nowrap;
+}
+#window #content .gl-right button[aria-pressed="true"] {
+  color: #ffdea1;
+  border-color: #ecbf7e;
+  background: linear-gradient(145deg, #724529, #48281c);
+}
+#window #content .gl-right button:enabled:is(:hover, :focus-visible) {
+  border-color: #fde5ac;
+  filter: brightness(1.18);
+}
+#window #content .gl-right button:disabled {
+  opacity: 0.78;
+  color: #bbbcb4;
+  filter: grayscale(0.76);
+}
+#window #content .gl-right button.mh-go {
+  border-color: #efb569;
+  background: linear-gradient(#965430, #592819);
+  color: #ffeccc;
+  font-size: 1.19em;
+  padding: 0.66em 1.08em;
+  letter-spacing: 0.064em;
+  box-shadow: inset 0 0 0 2px #4e2a20;
+}
+.gl-tabs > span,
+.gl-slot > span:last-child,
+.gl-depart > button:last-child,
+.gl-stitch > button {
+  margin-left: auto;
+}
+.gl-tabs > span,
+.gl-slot > span,
+.gl-keys > span,
+.gl-stitch > span,
+.gl-history {
+  color: #cfdddf;
+}
+.gl-tabs {
+  padding-bottom: var(--gap);
+  border-bottom: 1px solid var(--mh-edge);
+}
+#window #content .gl-tabs button {
+  font-size: 1em;
+  padding: 0.38em 1em;
+}
+.gl-pack {
+  grid-template-rows: auto auto auto 1fr auto;
+}
+#window #content .gl-colors button,
+#window #content .gl-gems button {
+  text-align: left;
+  padding: 0 0.57em 0 0;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 0.49em;
+  background: #0c171e;
+}
+#window #content :is(.gl-colors, .gl-gems) button[aria-pressed="true"] {
+  color: var(--tone);
+  border-color: var(--tone);
+  background: linear-gradient(133deg, color-mix(in srgb, var(--tone) 23%, #0f1820), #0b121a);
+  box-shadow: inset 0 -2px var(--tone);
+}
+.gl-colors {
+  --side: clamp(42px, min(5.32cqw, 7cqh), 74px);
+}
+.gl-colors kbd {
+  margin-left: auto;
+}
+#window #content .gl-stitch button {
+  padding: 0.27em 0.68em;
+  font-size: 1em;
+}
+.gl-slot b,
+.gl-help b,
+.gl-history b {
+  color: #f2cf92;
+  font: bold 1.18em/1.53 var(--serif);
+}
+.gl-gems {
+  --side: clamp(30px, min(4.11cqw, 5.55cqh), 67px);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: calc(0.76 * var(--gap));
+}
+#window #content .gl-gems button {
+  gap: clamp(5px, 0.68cqw, 8px);
+  padding-right: 0.13em;
+  font-size: 1.02em;
+}
+#window #content .gl-gems button small {
+  font-size: 0.93em;
+  line-height: 1.3;
+  margin-top: 0.1em;
+}
+.gl-note {
+  padding: 0.6em 0.92em;
+  background: #0a131a;
+  line-height: 1.6;
+  min-height: 4.42em;
+  color: #e6d6bc;
+}
+.gl-note .mh-bond {
+  line-height: 1.6;
+}
+.gl-lesson {
+  grid-template-rows: auto 1fr auto auto auto;
+}
+#window #content .gl-notes button {
+  flex: 1;
+  padding: 0.4em 0.12em;
+  font-size: 1em;
+}
+.gl-help {
+  padding: 0.61em 1.13em;
+  background: #2440455e;
+  border-left: 2px solid #79bfc2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.32em;
+}
+#window #content .gl-help p {
+  font-size: 1.09em;
+  color: #edf4ef;
+}
+.gl-keys {
+  gap: 1.7em;
+}
+.gl-history {
+  display: grid;
+  gap: 0.57em;
+  background: linear-gradient(130deg, #0a151c, #101822);
+  border: 1px solid var(--mh-edge);
+  padding: 0.8em 1.16em 1em;
+}
+#window #content .gl-history p {
+  color: #f5daad;
+}
+#window #content .gl-history button {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  font-size: 1em;
+  padding: 0.43em 0.34em;
+}
+.gl-depart {
+  border-top: 1px solid var(--mh-edge);
+  padding-top: 1.01em;
+}
+#window #content .gl-depart small {
+  max-width: 22em;
+}
+@media (max-height: 662px), (max-width: 1052px) {
+  #window #content .gl-depart small {
+    max-width: 16em;
+    font-size: 13px;
+  }
+  #window #content .gl-depart button.mh-go {
+    padding-inline: 0.82em;
+  }
+  #window #content .gl-tier button {
+    padding-block: 0.43em;
+  }
+  #window #content .gl-stitch button {
+    font-size: 13px;
+    padding: 0.22em 0.58em;
+  }
+  #window #content .gl-slot b,
+  .gl-slot > span {
+    font-size: 13px;
+  }
+  #window[data-page="moot"] #content .mh-nav button {
+    padding-inline: 0.9em;
+  }
+  .gl-note {
+    padding: 0.37em 0.7em;
+    min-height: 3.97em;
+  }
+  .gl-story {
+    font-size: 13px;
+  }
+}

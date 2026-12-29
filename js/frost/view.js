@@ -260,6 +260,7 @@ const FrostView = (() => {
     reset() {
       FrostVitality.clear();
       FrostCadence.reset(this);
+      if (this.pacer) FrostPacerArt.clear(this);
       this.garrison?.release();
       this.garrison = null;
       this.arrivalDay = null;
@@ -301,6 +302,8 @@ const FrostView = (() => {
         this.carillon = null;
         this.tidewheel = null;
         this.tribute = null;
+        this.flagstaff = null;
+        this.headland = null;
 
         this.sun.shadow.dispose();
         this.scene.environment?.dispose();
@@ -400,7 +403,7 @@ const FrostView = (() => {
         this.scene.add(this.monuments);
       }
       if (this.game.wreck) this.planSignature = "distress/" + this.game.wreck.port;
-      const terrain = this.game.raid ? Art.raidCity.scene(this.game) : this.game.abbey ? Art.abbeyShore.scene(this.game) : this.game.prism ? Art.mirrorCourt.scene(this.game) : this.game.boarding ? Art.prizeDeck.scene(this.game) : this.game.vigil ? Art.vigilCity.scene(this.game) : this.game.caravan?Art.upland.scene(this.game):this.game.finale
+      const terrain = this.game.gale ? Art.headland.scene(this.game) : this.game.raid ? Art.raidCity.scene(this.game) : this.game.abbey ? Art.abbeyShore.scene(this.game) : this.game.prism ? Art.mirrorCourt.scene(this.game) : this.game.boarding ? Art.prizeDeck.scene(this.game) : this.game.vigil ? Art.vigilCity.scene(this.game) : this.game.caravan?Art.upland.scene(this.game):this.game.finale
         ? Art.aurora.shore()
         : this.game.delve
           ? Art.canals.scene(this.game)
@@ -420,7 +423,7 @@ const FrostView = (() => {
       if (this.game.delve && !this.software) this.monuments.userData.aperture(terrain);
       this.landscape.add(terrain);
       this.paving = terrain.userData.paving;
-      this.fire = this.paving && !this.game.raid && !this.game.prism ? Art.braziers(zone, terrain.userData.firepots, this.software && this.quality !== "fine") : null;
+      this.fire = this.paving && !this.game.gale && !this.game.raid && !this.game.prism ? Art.braziers(zone, terrain.userData.firepots, this.software && this.quality !== "fine") : null;
       if (this.fire) this.scene.add(this.fire);
       this.seaTime = terrain.userData.seaTime;
       this.roadSurface = terrain.userData.roadSurface;
@@ -443,6 +446,9 @@ const FrostView = (() => {
         this.lamps = [light(-4.3, 2.5, -3.7, 0xff9038, 27, 6), light(4.65, 2, 1.92, 0xff8d32, 39, 5.8)];
         for (const l of this.lamps) l.userData.strength = l.intensity;
         this.city();
+      } else if (this.game.gale) {
+        this.headland = terrain;
+        Art.headland.light(this, light);
       } else if(this.game.abbey){
         Art.abbeyShore.light(this, light);
         this.capstans = Art.capstans.create(this);
@@ -543,6 +549,13 @@ const FrostView = (() => {
       this.scene.add(this.ring);
       this.garrison = Art.garrison(this.game);
       this.waylight=Art.waylight.create(this);
+      this.battleflag = this.galeFx = null;
+      if (this.game.gale) FrostGaleArt.mount(this);
+      if (this.game.moot) {
+        if (!this.game.gale) FrostStreamerArt.mount(this);
+        FrostBattleflagArt.mount(this);
+        if (this.game.moot.tour) FrostWayfireArt.mount(this);
+      }
       this.duelLights=Art.prism.create(this);
       this.focus = { x: this.game.h.x, z: this.game.h.z };
       if (!town && this.lens3.enabled) FrostPursuit.start(this);
@@ -630,7 +643,7 @@ const FrostView = (() => {
       if (this.actorsByArms.has(key)) return this.actorsByArms.get(key);
       const actor = this.forgeKnight(equip);
       let outline = null;
-      if (this.game.zone >= 3 || this.game.delve || this.game.caravan || this.game.boarding || this.game.abbey || this.game.prism) {
+      if (this.game.zone >= 3 || this.game.delve || this.game.caravan || this.game.boarding || this.game.abbey || this.game.gale || this.game.prism) {
         // Draw a sparse silhouette only where an obstruction already filled
         // the depth buffer. Visible fragments are painted by the knight last.
         actor.traverse((o) => {
@@ -709,6 +722,7 @@ const FrostView = (() => {
         Art.seasonal.stamp(s) +
         Art.carillon.stamp(s) +
         Art.tidewheel.stamp(s) +
+        (s.flagstaff?.level ? "/quay-arm" : "") +
         (fleet ? "/fleet/" + fleet.proa + "/" + fleet.lamp : "");
       return fleet;
     }
@@ -790,6 +804,7 @@ const FrostView = (() => {
       this.stampCrowd();
       Art.posthouse.install(this);
       Art.tributes.install(this);
+      FrostFlagstaffArt.install(this);
       if (this.chimneys) release(this.chimneys);
       this.chimneys = new T.Group();
       this.scene.add(this.chimneys);
@@ -1156,7 +1171,8 @@ const FrostView = (() => {
       const deep = foe?.deep,
         resident = foe?.hollow;
       const folio = foe?.folio;
-      const subject = badge ? Art.raidBadge.model(badge) : foe?.plunder===2 ? Art.siegeRam.create(foe.level,true) :
+      const subject = foe?.gale ? FrostGaleUI.model(foe,this) :
+        badge ? Art.raidBadge.model(badge) : foe?.plunder===2 ? Art.siegeRam.create(foe.level,true) :
         foe?.plunder!=null ? Art.blackguard.create(foe.plunder,true) :
         wagon ? Art.relief.build(blueprint.relief,true) : foe?.abbey != null ? Art.penitent.create(foe.abbey, true) :
         folio ? Art.tactics.create(folio) : mechanism ? FrostFX.gadgets.study(mechanism) : foe?.whale
@@ -1265,7 +1281,7 @@ const FrostView = (() => {
       subject.traverse((o) => {
         if (o.isMesh && o.castShadow) frame.expandByObject(o, true);
       });
-      const radius = foe?.plunder!=null ? [1.38,1.21,2.1][foe.kind] : folio ? folio.radius :
+      const radius = foe?.gale ? 2.76 : foe?.plunder!=null ? [1.38,1.21,2.1][foe.kind] : folio ? folio.radius :
         resident != null
           ? [1.68, 1.426, 1.79, 2.528, 3.637, 2.724][resident]
           : deep != null
@@ -1305,7 +1321,7 @@ const FrostView = (() => {
       const releaseShadow = mannequin && figure && !fitting
         ? Art.dais.cast(this.studio, scene, this.quality)
         : undefined;
-      const center = folio ? folio.center : face ? face.center :
+      const center = foe?.gale ? 1.35 : folio ? folio.center : face ? face.center :
         resident != null
           ? [1.243, 1.337, 0.839, 1.904, 2.174, 2.363][resident]
           : deep != null
@@ -1329,7 +1345,7 @@ const FrostView = (() => {
                               ? 1.579
                               : 1.336
                             : frame.max.y * 0.35;
-      const height = badge ? 1.82 * Math.max(1, canvas.height/canvas.width) : foe?.plunder!=null ? Math.max([3.45,2.91,3.98][foe.kind], [2.02,1.93,3.54][foe.kind]*canvas.height/canvas.width) : folio ? folio.height : face ? face.height :
+      const height = foe?.gale ? Math.max(4.32,7.08*canvas.height/canvas.width) : badge ? 1.82 * Math.max(1, canvas.height/canvas.width) : foe?.plunder!=null ? Math.max([3.45,2.91,3.98][foe.kind], [2.02,1.93,3.54][foe.kind]*canvas.height/canvas.width) : folio ? folio.height : face ? face.height :
         resident != null
           ? [3.414, 3.41, 3.666, 5.413, 7.285, 7.47][resident]
           : deep != null
@@ -1384,7 +1400,8 @@ const FrostView = (() => {
                       : 8.45),
         figure ? 12 : 16,
       );
-      if (face) cam.position.y = center + 0.46;
+      if (foe?.gale) cam.position.y = center + 6.13;
+      else if (face) cam.position.y = center + 0.46;
       else if (wagon) cam.position.y = center + 6.25;
       else if (blueprint?.post) cam.position.y = center + 2.43;
       cam.lookAt(0, center, 0);
@@ -1440,7 +1457,7 @@ const FrostView = (() => {
       let zoom = 1,
         offset = 0,
         dragging = null;
-      const maxZoom = figure || pier || foe?.whale || foe?.abbey != null || foe?.plunder != null || folio ? 5 : 2.5;
+      const maxZoom = figure || pier || foe?.gale || foe?.whale || foe?.abbey != null || foe?.plunder != null || folio ? 5 : 2.5;
       if ((rack || face) && Number.isFinite(crop?.zoom) && Number.isFinite(crop.offset)) {
         zoom = Frost.clamp(crop.zoom, 1, maxZoom);
         offset = crop.offset;
@@ -1981,6 +1998,8 @@ const FrostView = (() => {
               ? Math.max(Art.vespers.galleryHeight, Math.min(22, 13.6 / aspect)) / g.s.zoom
             : g.raid
               ? Math.max(15.3,20.62/aspect) / g.s.zoom
+            : g.gale
+              ? Math.max(17.5,22.4/aspect)/g.s.zoom
             : g.abbey
               ? Math.max(15.66, 22.04/aspect)/g.s.zoom
             : g.prism
@@ -2024,6 +2043,11 @@ const FrostView = (() => {
         const weight=(p===g.raid.door?.112:.346)*(1-Frost.clamp((g.s.zoom-1)*1.26,0,.86));
         tx+=Frost.clamp((p.x-g.h.x)*weight,-w*.32,w*.32);
         tz+=Frost.clamp((p.z-g.h.z)*weight-1.16,-h*.505,h*.265);
+      } else if (g.gale) {
+        const p = boss || g.gale.owner;
+        const weight = 1 - Frost.clamp((g.s.zoom - 1) * 1.34, 0, .84);
+        tx += Frost.clamp((p.x-g.h.x)*.416*weight, -w*.35, w*.35);
+        tz += Frost.clamp((p.z-g.h.z)*.431*weight-1.08, -h*.584, h*.365);
       }else if(g.abbey){
         const p = boss || g.abbey.owner, a = g.abbey.action;
         const aim = 1 - Frost.clamp((g.s.zoom-1) * 1.42, 0, .883);
@@ -2420,7 +2444,32 @@ const FrostView = (() => {
         m.material.opacity = 1 - t;
       });
     }
+    // A killing strike can open the draft before poseUnits ever sees the
+    // fallen enemy. Retire the outgoing wave immediately on resumption.
+    // Keep the floor, unclaimed drops, hero, camera, and preloaded models.
+    nextHuntWave() {
+      FrostRewind.forget(this);
+      FrostVitality.clear();
+      FrostCadence.reset(this);
+      for (const actor of this.units.values()) {
+        if (actor.userData.cinders) FrostFX.cinders.remove(actor);
+        if (actor.userData.rime) FrostFX.rime.thaw(this, actor);
+        if (actor.userData.binding) release(actor.userData.binding);
+        if (actor.userData.trace) release(actor.userData.trace);
+        release(actor);
+      }
+      this.units.clear();
+      for (const effect of this.fx) release(effect.o);
+      this.fx.length = this.text.length = 0;
+      if (this.chase) this.chase.lastBlow = this.chase.follow = null;
+      this.hold = this.freeAt = 0;
+      this.floorHit = this.guardArc = this.flare = this.finishStroke = this.impulse = null;
+    }
     event(type, p) {
+      if (type === "wave" && p > 1 && this.game.moot) this.nextHuntWave();
+      if (type === "gale" && this.game.gale) return FrostGaleArt.event(this,p);
+      if (type === "flagArt" && this.game.moot) return FrostBattleflagArt.event(this,p);
+      if (type === "streamer" && this.game.moot) return FrostStreamerArt.event(this,p);
       if (type === "groundStrike") {
         this.floorHit = p;
         return;
@@ -2639,6 +2688,7 @@ const FrostView = (() => {
           const model = this.garrison?.take(e) ?? Art.contours.actor(() =>
             e.plunder === 2 ? Art.siegeRam.create(g.raid.level) :
             e.plunder != null ? Art.blackguard.create(e.plunder) :
+            e.gale ? FrostDevourer.actor(e,this) :
             e.chainbearer ? Art.penitent.create(g.abbey.level) :
             e.lookingGlass ? Art.backlight.create(g.prism.level) :
             e.boarder != null ? Art.boarding.create(e.boarder) :
@@ -2749,6 +2799,7 @@ const FrostView = (() => {
       Art.laurels.step(this);
       if (this.south) return FrostSouth.draw(this, dt);
       if (this.game.town) Art.picket.refresh(this);
+      if (this.game.town) FrostFlagstaffArt.step(this);
       if (this.stroll) return FrostPromenade.draw(this, dt);
       const t = this.t,
         g = this.game,
@@ -2923,12 +2974,21 @@ const FrostView = (() => {
         }
         this.fire.userData.time.value = t;
       }
-      this.weather.visible = !this.build && !this.seasonal && !g.raid && !g.vigil && !g.boarding && !g.prism && !g.abbey;
+      this.weather.visible = !this.build && !this.seasonal && !g.gale && !g.raid && !g.vigil && !g.boarding && !g.prism && !g.abbey;
       if (this.weather.visible) this.weather.userData.advance(t, this.feedback, this.quality);
       const rain = this.scene.userData.rain;
       if (rain) rain.set(+this.weather.visible, this.feedback && this.quality !== "fast" ? t : 0);
       if (!g.result) this.treads.contact(this.hero, true);
       this.objects(dt, posed);
+      if (g.moot) {
+        if (g.gale) {
+          Art.headland.step(this,dt);
+          FrostGaleArt.update(this);
+        } else FrostStreamerArt.update(this,dt);
+        FrostBattleflagArt.update(this);
+        if (g.moot.tour) FrostWayfireArt.update(this);
+        if (g.moot.rival || this.pacer) FrostPacerArt.update(this,dt);
+      }
       this.treads.update();
       if (FrostRewind.encounter(this)) FrostRewind.record(this);
       if (sample) return;
@@ -2974,6 +3034,7 @@ const FrostView = (() => {
     }
     get surfaceKey() {
       if(Art.vespers.arena(this.game))return 'apse/'+this.game.zone;
+      if(this.game.gale)return "headland";
       if(this.game.abbey)return "abbey/"+this.game.abbey.level;
       if(this.game.prism)return "prism/"+this.game.prism.level;
       if (this.game.boarding) return "boarding";
@@ -3336,6 +3397,7 @@ const FrostView = (() => {
       FrostFX.warband.labels(this, label);
       const drawn = g.enemies.length || this.text.length ? FrostPursuit.visors(this) : [];
       const bars = FrostVitality.layout(this, drawn);
+      if (g.moot && !g.gale) FrostStreamerArt.paint(this,c,bars,drawn);
       for (const { e, x, y, w } of bars) {
         if (g.practice?.relay && e === FrostRelay.active(g)) {
           const move = FrostThreat.moves[e.tutor].name;

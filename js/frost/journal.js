@@ -6,6 +6,7 @@ const FrostJournal = (() => {
   const cargo = typeof module !== "undefined" ? require("./crates") : FrostCrates;
   const log = typeof module !== "undefined" ? require("./wake-log") : FrostWakeLog;
   const convoy = typeof module !== "undefined" ? require("./winter-log") : FrostWinterLog;
+  const pace = typeof module !== "undefined" ? require("./pacesetter") : FrostPacesetter;
   const limit = 6,
     capacity = 40;
   const counters = [
@@ -65,7 +66,7 @@ const FrostJournal = (() => {
     "school",
   ];
   const names = [...counters, ...extra];
-  const bound = { crest: 3, zone: 8, mode: 12, result: 2, grip: 6, band: 5, crit: 1000, school: 3 };
+  const bound = { crest: 3, zone: 8, mode: 14, result: 2, grip: 6, band: 5, crit: 1000, school: 3 };
   const num = (n, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(n) && n >= 0 && n <= max;
   const size = (a, n) => Array.isArray(a) && a.length === n;
   const positive = (v) =>
@@ -385,6 +386,7 @@ const FrostJournal = (() => {
     if (!b.start) b.start = loadout(g);
     const ms = positive(g.time * 1000);
     if (g.trail) log.note(g, ms, end);
+    if (g.moot) pace.note(g, end);
     if (!end && ms < b.next) return;
     const t = g.tally;
     const row = [ms, hp(g), positive(sum(t.dealt)), positive(sum(t.wounds)), g.breaks, t.gaps, grip(g)];
@@ -406,6 +408,53 @@ const FrostJournal = (() => {
     a.push(row);
     b.next = (Math.floor(ms / b.delta) + 1) * b.delta;
   }
+  // Keep launch settings and ordered picks. The tail contains at most
+  // three [art, trigger count] pairs. Tide crossings add three fixed
+  // counters to a cape receipt. A defeat may precede any draft.
+  function huntRecord(g) {
+    const m = g.moot;
+    return [
+      // The upper school bit announces one trailing relay count.
+      // A fight with no lift has its original byte representation.
+      m.standard+(m.relays?3:0), Number(m.hard), m.score.reduce((v, on, i) => v | (Number(on) << i), 0),
+      m.marks, m.casts, m.recalls, m.damage, m.heals, m.shielded, m.aid,
+      m.order + 1, Number(m.lace), g.gale?.breaks || 0,
+      ...m.learned.flatMap((id) => [id, m.effects[id]]),
+      ...(g.gale?.waves ? [g.gale.waves, g.gale.splits, g.gale.sheltered] : []),
+      ...(m.relays?[m.relays]:[]),
+    ].map(positive);
+  }
+  function readHunt(a) {
+    const moved=a[0]>=3;
+    const relays=moved?a.at(-1):0;
+    if(moved)a=a.slice(0,-1);
+    const [school, hard, mask, marks, casts, recalls, damage, heals, absorbed, aid, order, lace, breaks] = a;
+    const standard=school-(moved?3:0);
+    const picks = [];
+    const tide = a.length >= 20;
+    const [waves, splits, sheltered] = tide ? a.slice(-3) : [0,0,0];
+    for (let i = 13; i < a.length - (tide ? 3 : 0); i += 2) picks.push({ id: a[i], times: a[i + 1] });
+    const flags = [1, 2, 4].filter((bit) => mask & bit).length;
+    return { standard, hard, mask, marks, casts, recalls, damage, heals, absorbed,
+      aid, order:order - 1, lace, breaks, flags, picks, waves, splits, sheltered, relays };
+  }
+  function validHunt(r) {
+    const a = r.hunt;
+    if (!Array.isArray(a) || a.length>23 || !Array.from(a).every((n) => num(n)))return false;
+    const base=a.length-Number(a[0]>=3);
+    if(![13,15,17,19,20,22].includes(base))return false;
+    const m = readHunt(a), cape = r.mode === 14;
+    const ids = m.picks.map((pick) => pick.id);
+    return m.standard < 3 && m.mask < 8 && m.hard <= (cape ? 0 : 1) && m.lace < 2 &&
+      m.relays<=m.casts && (a[0]<3||m.relays>0) &&
+      m.recalls <= m.casts && m.order < 3 && m.aid <= Math.min(m.casts, m.order < 0 ? 0 : cape ? 1 : 3) &&
+      (cape ? m.breaks >= m.flags && !!m.flags === !!m.breaks : !m.breaks) &&
+      (base < 20 || (cape && m.waves > 0 && m.waves <= (r.tier - 1) * 2 &&
+        m.sheltered <= m.splits && m.splits <= m.waves && (!m.splits || m.casts > 0))) &&
+      m.marks <= (r.result ? m.flags + (cape ? 1 + r.tier : 1 + m.hard) : 0) &&
+      (ids.length >= 2 || (!cape && !r.result)) &&
+      ids.every((id) => id < 12) && ids.length === new Set(ids).size;
+  }
   function receipt(g, win) {
     mark(g, true);
     const t = g.tally,
@@ -414,7 +463,7 @@ const FrostJournal = (() => {
     const r = {
       ...b.start,
       zone: g.zone,
-      mode: g.raid ? 12 : g.abbey ? 11 : g.prism ? 10 : g.boarding ? 9 : g.vigil ? 8 : g.caravan ? 7 : g.finale ? 6 : g.delve ? 5 : g.wreck ? 4 : g.siege ? 3 : g.leg ? 2 : g.trail ? 1 : 0,
+      mode: g.gale ? 14 : g.moot ? 13 : g.raid ? 12 : g.abbey ? 11 : g.prism ? 10 : g.boarding ? 9 : g.vigil ? 8 : g.caravan ? 7 : g.finale ? 6 : g.delve ? 5 : g.wreck ? 4 : g.siege ? 3 : g.leg ? 2 : g.trail ? 1 : 0,
       tier: g.leg?.depth ?? g.rank,
       result: win ? 1 : g.delve?.left ? 2 : 0,
       ms: b.frames.at(-1)[0],
@@ -438,6 +487,8 @@ const FrostJournal = (() => {
       guard: guardRecord(g),
       ...(g.trail ? { survey: log.receipt(g) } : {}),
       ...(g.siege ? { wall: wallRecord(g) } : {}),
+      ...(g.moot ? { hunt: huntRecord(g), pace: pace.receipt(g) } : {}),
+      ...(g.moot?.tour ? {tour:[g.moot.tour.leg, g.moot.tour.lights, Number(!!g.moot.tour.echo)]} : {}),
       ...(g.raid ? { raid: [
         g.raid.at, g.raid.door.hp, g.raid.door.max, g.raid.lost, g.raid.tripped, g.raid.paid[0],
         g.raid.paid[1], g.raid.parries, g.raid.reward, g.raid.fell.length,
@@ -494,12 +545,20 @@ const FrostJournal = (() => {
       Object.keys(r).length !==
         names.length +
           4 +
-          ["padding", "edging", "guard", "pact", "wall", "arrows", "night", "deck", "prism", "survey", "abbey", "raid"].filter((key) => r[key] !== undefined)
+          ["padding", "edging", "guard", "pact", "wall", "arrows", "night", "deck", "prism", "survey", "abbey", "raid", "hunt", "pace", "tour"].filter((key) => r[key] !== undefined)
             .length ||
       (r.guard !== undefined && (!validGuard(r) || (r.mode === 3) !== (r.wall !== undefined))) ||
       (r.pact !== undefined && (!r.guard || !validPact(r.pact, r))) ||
       (r.arrows !== undefined && (!r.guard || !validArrows(r))) ||
       (r.wall !== undefined && (!r.guard || !validWall(r.wall,r.result===1))) ||
+      ((r.hunt !== undefined) !== (r.mode === 13 || r.mode === 14)) ||
+      (r.hunt !== undefined && !validHunt(r)) ||
+      (r.pace !== undefined && !pace.valid(r)) ||
+      (r.tour !== undefined && (!r.hunt || !r.pace || r.tier > 3 ||
+        !Array.isArray(r.tour) || r.tour.length !== 3 ||
+        Array.from(r.tour).some(n=>!num(n)||n>3) || r.tour[2]>1 ||
+        (r.tour[0]===3)!==(r.mode===14) ||
+        r.hunt[1]!==Number(r.tour[0]<3 && (r.tier===3 || (r.tier===2 && r.tour[0]===2))))) ||
       ((r.raid !== undefined) !== (r.mode === 12)) ||
       (r.raid !== undefined && (!raidCrew(r.raid) || !r.raid.every(n=>num(n)) ||
         r.raid[0]>=221 || r.raid[1]>r.raid[2] || r.raid[2]<100 || r.raid[2]>152 ||
@@ -546,13 +605,13 @@ const FrostJournal = (() => {
     )
       return false;
     if (
-      r.zone > [4, 2, 4, 5, 6, 2, 7, 2, 8, 2, 2, 2, 2][r.mode] ||
+      r.zone > [4, 2, 4, 5, 6, 2, 7, 2, 8, 2, 2, 2, 2, 2, 2][r.mode] ||
       (r.mode === 3 && r.zone !== 5) ||
       (r.mode === 4 && r.zone !== 6) ||
       (r.mode === 6 && (r.zone !== 7 || r.tier > 3)) ||
       (r.mode === 7 && r.tier > 3) ||
       (r.mode === 8 && (r.tier > 3 || r.zone !== 8)) ||
-      ((r.mode === 9 || r.mode === 10) && (r.tier > 3 || r.zone !== 2)) ||
+      ((r.mode === 9 || r.mode === 10 || r.mode === 14) && (r.tier > 3 || r.zone !== 2)) ||
       ((r.mode === 11 || r.mode === 12) && r.tier !== r.zone + 1) ||
       (r.result === 2 && r.mode !== 5)
     )
@@ -610,6 +669,7 @@ const FrostJournal = (() => {
     pointLimit,
     deflect,
     readPoint,
+    readHunt,
     initial,
     begin,
     mark,

@@ -2,6 +2,10 @@
 
 ## Frost Harbor
 
+The seven local WebP illustrations for the 2.5 hunt were generated for this project using ImageGen. `hunting-grounds.webp` and `hunting-arts.webp` are 1254 × 1254 sheets for three landscape crops and sixteen square icons. `hunting-chart.webp` is a 1448 × 1086 illustration used behind the route controls. `wind-letter.webp` is a 1024 × 1536 portrait plate. `skyway-0.webp` through `skyway-2.webp` are 2172 × 724 panoramas in the falcon routes. Labels, paths, timers, rings, player markings and collision tests run in the game.
+
+The flags, cloth, pennants, coast, giant ray, falcons, lamp sockets and flame effects use original in-project geometry, painted or procedural surfaces, and skeletons. The chase figure reuses the player's rig with a separate presentation material. The hunt effects are synthesised locally. The [capture notes](hunt-pc.md) distinguish rendered footage, interface screenshots and test setups. The movie and animated WebP files in the documentation are excluded from the game package.
+
 The warehouse gables, foundry stacks, bell towers, lancets and submerged doors come from the original meshes in `js/frost/belfries.js`. They reuse the project's existing masonry and ashlar atlases. The ground relief in `flagstones.js`, sky haze in `woodline.js` and the rain in `paving.js` use local geometry, seeded paths or shaders. They require no downloaded textures.
 
 

@@ -16,6 +16,8 @@ const FrostPhysics = (() => {
     mage = [0.393, 0.774, 1.18, 1.451, 0.341];
   const knight = [0.424, 1.324, 1.26, 1.518, 0.41],
     elite = [0.538, 1.563, 1.378, 1.734, 0.484];
+  const ray = [0.937, 4.6, 1.34, 1.64, 0.821],
+    restingRay = [0.937, 4.6, 0.82, 1.056, 0.821];
   const lord = [0.899, 4.08, 1.793, 2.319, 0.741],
     dragon = [1.519, 9, 2.16, 2.768, 1.35];
   const wild = [
@@ -140,6 +142,7 @@ const FrostPhysics = (() => {
   ];
   function profile(g, u) {
     if (u === g.h) return knight;
+    if (u.gale) return u.motion === "break" ? restingRay : ray;
     if (u.plunder != null) return plunderers[u.plunder];
     if (u.chainbearer) return [0.64, 3.123, 1.586, 1.991, 0.597];
     if (u.lookingGlass) return [0.611, 2.67, 1.426, 1.772, 0.542];
@@ -186,7 +189,7 @@ const FrostPhysics = (() => {
   const materials = ["plate", "cloth", "bone", "plate", "bronze", "crystal"];
   const core = ["leather", "cloth", "bone", "bronze", "stone", "cloth"];
   function backing(g, e, raw, side) {
-    if (e === g.h || e.anchor) return raw;
+    if (e === g.h || e.anchor || e.gale) return raw;
     const outer = e.hollow != null ? materials[e.hollow] : raw;
     const exposed = armor.gone(e, armor.slot(side));
     if (!exposed) return outer;
@@ -618,6 +621,7 @@ const FrostPhysics = (() => {
     }
   }
   function hardSurface(g, x, z) {
+    if (g.gale) return "stone";
     if (g.raid) return z < -1.86 ? "wood" : "stone";
     if (g.boarding) return (typeof module !== "undefined" ? require("./boarding-course") : FrostBoardPath).material(x,z);
     if (training(g))

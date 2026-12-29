@@ -195,7 +195,7 @@ const FrostReview = (() => {
       panel = $("reviewHead");
     bar.hidden = panel.hidden = !r;
     if (!r) return;
-    panel.querySelector("span").textContent = r.tape.field ? "秘境回看" : "演武回看";
+    panel.querySelector("span").textContent = view.game.gale ? "海岬回看" : view.game.moot ? "会猎回看" : r.tape.field ? "秘境回看" : "演武回看";
     r.speed = 1;
     const clips = r.tape.clips;
     const start = clips[0].time;

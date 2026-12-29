@@ -9,6 +9,8 @@ const FrostStill = (() => {
   const center = new T.Vector3(),
     offset = new T.Vector3();
   function site(g) {
+    if (g.gale) return FrostGale.title + " · " + g.gale.t.name;
+    if (g.moot) return (g.moot.hard ? "险猎 · " : "会猎 · ") + Frost.zones[g.zone].name;
     if (g.siege?.relief) return FrostWinter.title + " · " + FrostBastion.fronts[g.rank-1].name;
     if (g.raid) return FrostRaid.title + " · " + FrostRaid.tiers[g.raid.level].name;
     if (g.abbey) return FrostAbbey.title + " · " + g.abbey.q.name;
@@ -21,6 +23,7 @@ const FrostStill = (() => {
   }
   function name(g, e, decorated = true) {
     if (e === g.h) return "烬誓骑士";
+    if (e.gale) return e.name;
     if (e.handcart) return FrostBastion.names[e.lane] + " · " + FrostRelief.names[e.load] + (e.outcome === "lost" ? "残骸" : "");
     if (e.knell) return FrostKnell.regions[g.zone].name;
     if (e === g.pet) return FrostQuarry.beasts[e.id].name + " · Lv." + e.rank;
@@ -49,7 +52,8 @@ const FrostStill = (() => {
     const guard = boss ? FrostRegalia.read(e) : null;
     const raised =
       guard?.zone === 2 && (FrostRegalia.running(guard) || guard.phase === "recover" || p.review?.active);
-    const profile = e.handcart
+    const ray = e.gale && p.solo;
+    const profile = ray ? { radius: 1.76, centre: 1.63 } : e.handcart
       ? { radius: p.solo ? 0.872 : 1.017, centre: 0.92 }
       : raised ? { radius: 1.781, centre: 2.618 } : FrostChase.framing(g, e);
     const r =
@@ -68,9 +72,9 @@ const FrostStill = (() => {
     p.radius = 5.27 * r;
     // Approach the bearer of the last light from the free hand. From
     // the staff side the lifted glass sphere can hide the whole face.
-    const shoulder = e.hollow === 5 ? 0.62 : -0.62;
+    const shoulder = ray ? -0.46 : e.hollow === 5 ? 0.62 : -0.62;
     p.yaw = e.handcart ? 0 : e === g.h ? FrostChase.wrap(e.angle + 0.684) : e.angle + shoulder;
-    p.pitch = 0.205;
+    p.pitch = ray ? 0.357 : 0.205;
     p.x = e.x;
     p.y =
       profile?.centre ??
@@ -113,8 +117,9 @@ const FrostStill = (() => {
       p.x = q.x;
       p.z = q.z;
       const yaw = q.angle + (e === g.h ? 0.684 : shoulder);
-      Object.assign(p, FrostChase.portrait(g, e, yaw, p.radius, p.y, pose, foreground));
-    } else Object.assign(p, FrostChase.portrait(g, e, p.yaw, p.radius, p.y, undefined, foreground));
+      if (ray) p.yaw = yaw;
+      else Object.assign(p, FrostChase.portrait(g, e, yaw, p.radius, p.y, pose, foreground));
+    } else if (!ray) Object.assign(p, FrostChase.portrait(g, e, p.yaw, p.radius, p.y, undefined, foreground));
     if (g.boarding && e.boarder != null) Art.boarding.portrait(view, e, p);
     if (!entering && (e.knell || Art.vespers.arena(g))) Art.portraitArc(view, e, p);
     p.panX = p.panY = 0;
@@ -149,6 +154,7 @@ const FrostStill = (() => {
       guard: view.guardArc?.visible,
       companion: view.companion?.mark.visible,
       silhouette: !!view.silhouette?.visible,
+      pacer: !!view.pacer?.root.visible,
       beacons: view.watches?.lights.map(({ obj, cropped, shown }) => ({ obj, shown: cropped ? shown : obj.visible })),
       hidden: false,
     });
@@ -164,6 +170,7 @@ const FrostStill = (() => {
     if (view.guardArc) view.guardArc.visible = false;
     if (view.companion) view.companion.mark.visible = false;
     if (view.silhouette) view.silhouette.visible = false;
+    if (view.pacer) view.pacer.root.visible = false;
     reset(view, true);
     // Start exactly on the combat camera if the player was already using
     // it. Orbit about the visible aim point instead of snapping to a face.
@@ -219,6 +226,7 @@ const FrostStill = (() => {
     if (view.guardArc) view.guardArc.visible = p.guard;
     if (view.companion) view.companion.mark.visible = p.companion;
     if (view.silhouette) view.silhouette.visible = p.silhouette;
+    if (view.pacer) view.pacer.root.visible = p.pacer;
     view.frozen = null;
     $("stillHud").hidden = true;
     $("hud").hidden = false;
@@ -432,7 +440,7 @@ const FrostStill = (() => {
     view.vigilCity?.mask(cam, view.game.h, view.game.enemies, p.all[p.index]);
     view.boardDeck?.mask(cam, p.all[p.index]);
     beacons(view, p, cam, x, y, z);
-    if (view.game.wreck) for (const o of view.units.values()) o.userData.occlude?.(view.game.h, 0);
+    if (view.game.wreck || view.game.gale) for (const o of view.units.values()) o.userData.occlude?.(view.game.h, 0);
     render(view);
   }
   function press(view, e) {

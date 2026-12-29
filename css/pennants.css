@@ -1,0 +1,354 @@
+/* The new desk shares the P key theatre, including the 960 × 600 window. */
+#content .party-actions:has(#pennantDoor) {
+  grid-template-columns: 1.22fr 1.19fr minmax(196px, 2.48fr) repeat(5, 1fr);
+}
+#content .party-actions:has(#pennantDoor):has(.lock-door) {
+  grid-template-columns: 1.22fr 1.19fr minmax(196px, 2.48fr) repeat(6, 1fr);
+}
+#content #pennantDoor {
+  order: 1;
+  color: #ffdf9c;
+  border-color: #ac8250;
+  background: linear-gradient(180deg, #47351c, #29201a);
+}
+/* The receipt label grows when a hidden window returns with a delivery. */
+#window[data-page="party"] #content .party-actions:has(#pennantDoor) .new-receipt {
+  min-width: 0;
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 1.33;
+}
+#supplyReport .pn-quote {
+  display: block;
+  color: #96e7d6;
+  white-space: nowrap;
+}
+#window[data-page="pennants"] {
+  width: min(1180px, 95cqw, max(880px, calc(238cqh - 550px)));
+  max-height: 96cqh;
+  padding: 17px 20px 19px;
+}
+#pennantDesk {
+  display: grid;
+  gap: 12px;
+  line-height: 1.5;
+  color: #e6dcc8;
+}
+.pn-live,
+.pn-company {
+  display: grid;
+  gap: 10px;
+}
+.pn-live {
+  grid-template-columns: minmax(0, 1fr) 29%;
+}
+.pn-scene,
+.pn-docket,
+.pn-card {
+  border: 1px solid #977045;
+  box-shadow:
+    inset 0 0 0 3px #110f0b,
+    inset 0 0 0 4px #cc9d6036;
+  min-width: 0;
+}
+.pn-scene {
+  display: flex;
+  flex-direction: column;
+  background: #0d151b;
+}
+#pennantStage {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5/2;
+}
+.pn-line,
+.pn-stock,
+.pn-stock > span,
+.pn-next > div,
+.pn-foot,
+.pn-foot > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pn-line {
+  flex: 1;
+  border-top: 1px solid #74583b;
+  padding: 9px 15px;
+  background: linear-gradient(90deg, #2b2318, transparent 45%);
+  font-size: 14px;
+}
+.pn-line b {
+  color: #fae3ac;
+}
+.pn-line span {
+  color: #ccdccb;
+}
+.pn-docket {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: 6px 17px;
+  background:
+    radial-gradient(ellipse at bottom, #60594435, transparent 60%),
+    repeating-linear-gradient(110deg, #dfbf6d06 0 1px, transparent 1px 4px), #151514;
+}
+.pn-stock {
+  gap: 6px;
+  border-bottom: 1px solid #d2a7684a;
+  padding: 11px 0;
+  font: 700 15px var(--serif);
+  color: #f8ddaf;
+}
+.pn-stock > span {
+  gap: 5px;
+}
+.pn-stock b {
+  font:
+    700 26px Georgia,
+    serif;
+  color: #ffe1a4;
+}
+#content .pn-stock small {
+  margin: 0;
+  font:
+    14px Georgia,
+    serif;
+  color: #dfca9d;
+}
+.pn-corners i {
+  display: block;
+  width: 15px;
+  height: 20px;
+  background: #b9915a;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.pn-corners i::before {
+  content: "";
+  display: block;
+  margin: 1px;
+  height: 16px;
+  background: #2c2923;
+  clip-path: inherit;
+}
+.pn-corners .pn-full::before {
+  background: linear-gradient(110deg, #9a6422, #ffe49d 52%, #b78840);
+}
+.pn-next {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  text-align: center;
+  gap: 7px;
+  padding-block: 9px;
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--pn) 13%, transparent),
+    transparent 72%
+  );
+}
+.pn-next > div {
+  color: #cebfaa;
+  font-size: 14px;
+}
+.pn-next em {
+  font-style: normal;
+}
+.pn-next strong {
+  color: var(--pn);
+  font: 800 28px/1.45 var(--serif);
+  letter-spacing: 0.07em;
+  text-shadow: 0 2px 4px #050907;
+}
+.pn-next strong::before,
+.pn-next strong::after {
+  content: "";
+  display: inline-block;
+  height: 9px;
+  width: 9px;
+  border: 1px solid currentColor;
+  transform: translateY(-5px) rotate(45deg);
+  margin-inline: 15px;
+}
+.pn-next b {
+  color: var(--pn);
+  margin: 0 4px;
+}
+.pn-take {
+  padding: 11px 0;
+  border-top: 1px solid #d2a7684a;
+  text-align: center;
+  color: #d1c1a7;
+  font-size: 14px;
+}
+.pn-take b {
+  display: block;
+  font: 700 17px/1.7 var(--serif);
+  color: #fee1a0;
+}
+.pn-company {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pn-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 14px;
+  border-color: #735e45;
+  background:
+    radial-gradient(ellipse at 15% 5%, color-mix(in srgb, var(--pn) 14%, transparent), transparent 58%),
+    linear-gradient(125deg, #212022, #171b1f);
+}
+.pn-card.pn-preferred {
+  border-color: var(--pn);
+}
+.pn-preferred::after {
+  content: "可取帆角";
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  color: var(--pn);
+  font: 12px/1.5 var(--sans);
+}
+.pn-capped .pn-preferred::after {
+  content: "战术匹配";
+}
+.pn-crest {
+  padding: 5px;
+  color: var(--pn);
+  background: linear-gradient(130deg, #ffefae, #8f5c2b 35%, #dfb473 60%, #4e311f);
+  clip-path: polygon(0 0, 50% 8%, 100% 0, 91% 75%, 50% 100%, 9% 75%);
+}
+.pn-crest svg {
+  display: block;
+  width: 100%;
+  padding: 4px;
+  background: linear-gradient(90deg, #212321, #0c141a);
+  clip-path: inherit;
+}
+.pn-copy strong {
+  margin-right: 10px;
+  color: var(--pn);
+  font: 700 21px/1.7 var(--serif);
+}
+.pn-copy span {
+  color: #ffe9c0;
+  font-size: 15px;
+}
+#content .pn-copy small {
+  display: block;
+  color: #c0c7c6;
+  font: 14px/1.65 var(--sans);
+}
+.pn-actions {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 7px;
+}
+#content .pn-actions button {
+  flex: 1;
+  padding: 7px 3px;
+  font-size: 15px;
+}
+#content .pn-actions [aria-pressed="true"] {
+  border-color: var(--pn);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pn) 32%, #10191e), #101919);
+  color: #fff9d6;
+  box-shadow:
+    inset 0 0 0 2px #101a1b,
+    inset 0 0 0 3px color-mix(in srgb, var(--pn) 62%, #09171e);
+}
+#content .pn-actions [aria-pressed="true"]::before {
+  content: "◆";
+  margin-right: 5px;
+  font-size: 11px;
+  color: var(--pn);
+}
+#content .pn-actions button:focus-visible {
+  outline: 2px solid var(--pn);
+  outline-offset: 2px;
+}
+.pn-foot {
+  gap: 8px;
+  color: #d6c7b1;
+  font: 14px/1.65 var(--sans);
+}
+.pn-foot > div {
+  flex: none;
+  gap: 8px;
+}
+#content .pn-foot button {
+  min-width: 121px;
+}
+@media (max-width: 1119px), (max-height: 730px) {
+  #content .party-actions:has(#pennantDoor) {
+    gap: 3px;
+  }
+  #window[data-page="party"] #content .party-actions:has(#pennantDoor) button {
+    padding-inline: 2px;
+    font-size: 13px;
+  }
+  #window[data-page="pennants"] {
+    padding: 11px 16px 13px;
+  }
+  #window[data-page="pennants"] #content {
+    margin-top: 6px;
+  }
+  #pennantDesk,
+  .pn-live,
+  .pn-company {
+    gap: 8px;
+  }
+  .pn-live {
+    grid-template-columns: minmax(0, 1fr) 30%;
+  }
+  .pn-line,
+  .pn-take {
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+  .pn-docket {
+    padding: 4px 12px;
+  }
+  .pn-stock {
+    padding-block: 8px;
+    font-size: 13px;
+  }
+  .pn-stock b {
+    font-size: 22px;
+  }
+  .pn-next {
+    gap: 4px;
+    font-size: 13px;
+    padding-block: 4px;
+  }
+  .pn-next strong {
+    font-size: 24px;
+  }
+  .pn-take b {
+    font-size: 15px;
+  }
+  .pn-card {
+    padding: 11px;
+    grid-template-columns: 47px 1fr;
+    gap: 8px;
+  }
+  .pn-copy strong {
+    font-size: 18px;
+    margin-right: 6px;
+  }
+  .pn-copy span,
+  #content .pn-copy small,
+  .pn-foot {
+    font-size: 13px;
+  }
+  #content .pn-actions button {
+    font-size: 14px;
+    padding-block: 5px;
+  }
+  #content .pn-foot button {
+    min-width: 109px;
+    padding-block: 7px;
+  }
+}

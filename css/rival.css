@@ -1,0 +1,85 @@
+/* The race clock belongs only to the optional F9 challenge. */
+#content .jr-footer .rv-launch {
+  margin-left: auto;
+  background: linear-gradient(145deg, #174944, #102831);
+  color: #bdfff3;
+  border-color: #64bdaf;
+  white-space: nowrap;
+}
+#content .jr-footer .rv-launch + button {
+  white-space: nowrap;
+}
+#game:has(#mootOrders:not([hidden]) .mh-rival:not([hidden])) {
+  --mh-stack: 216px;
+}
+#hud #mootOrders .mh-rival {
+  color: #b8f8ea;
+  border-color: #80cfbf99;
+  border-left: 2px solid #8defde;
+  background: linear-gradient(120deg, #153635ed, #0d1925e8);
+  font-variant-numeric: tabular-nums;
+}
+#hud #mootOrders .mh-rival strong {
+  grid-column: span 2;
+  font: 500 1em/1.35 var(--sans);
+  color: #fff4dc;
+}
+#hud #mootOrders .mh-rival.rv-over strong {
+  color: #ffb58f;
+}
+#hud #mootOrders .mh-rival i {
+  font-size: 0.94em;
+  font-style: normal;
+  border-bottom: 1px dotted currentColor;
+}
+.rv-card,
+.rv-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.48em;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.rv-card {
+  border-top: 1px solid #ead3a648;
+  margin-top: 0.72em;
+  padding-top: 0.59em;
+  color: #c2f4e9;
+}
+.rv-summary {
+  font-size: 0.93em;
+  padding-block: 0.55em;
+  color: #ded0b2;
+}
+#window #content .rv-card .rv-go {
+  padding: 0.32em 0.76em;
+  border: 1px solid #75cbbe82;
+  color: #c7fff0;
+  background: linear-gradient(125deg, #18433f, #142430);
+  font-size: 0.94em;
+}
+#window #content .rv-card .rv-go:is(:focus-visible, :hover),
+#window #content .jr-footer .rv-launch:is(:focus-visible, :hover) {
+  border-color: #bdffef;
+  filter: brightness(1.2);
+}
+.rv-ahead {
+  color: #9ff6df;
+}
+.rv-behind {
+  color: #ffb692;
+}
+.rv-even {
+  color: #f5ddb0;
+}
+@media (max-width: 1300px), (max-height: 740px) {
+  #game:has(#mootOrders:not([hidden]) .mh-rival:not([hidden])) {
+    --mh-stack: 205px;
+  }
+}
+@media (max-width: 1060px), (max-height: 650px) {
+  #game:has(#mootOrders:not([hidden]) .mh-rival:not([hidden])) {
+    --mh-stack: 197px;
+  }
+}

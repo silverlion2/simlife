@@ -16,12 +16,15 @@ test("every help topic resolves its own keys against this PC's current bindings"
     return PC.hot(pc, i);
   }, 5);
   assert.equal(new Set(rows.map((row) => row.name)).size, rows.length);
-  assert.equal(new Set(rows.map((row) => row.part)).size, 9);
+  assert.equal(new Set(rows.map((row) => row.part)).size, 10);
   assert.equal(ids.size, pc.keys.length);
   assert.ok(rows.length >= 45);
   assert.ok(rows.every((row) => !row.body.match(/undefined|\[|\]|\{|\}/)));
   assert.match(H.find(rows, "  格挡   Numpad2 ")[0].body, /<kbd>N2<\/kbd>/);
   assert.match(H.find(rows, "闪避  右键")[0].body, /当前为 蓄力/);
+  assert.match(H.find(rows, "战术沙盘 追影")[0].body, /<kbd>F9<\/kbd>/);
+  assert.match(H.find(rows, "信隼飞递 截鸦")[0].body, /<kbd>7<\/kbd> 扑击/);
+  assert.match(H.find(rows, "飞递 接手")[0].body, /保留原成绩/);
   assert.deepEqual(
     H.find(rows, "j").map((row) => row.name),
     ["跟着粮车走"]
@@ -43,7 +46,7 @@ test("every help topic resolves its own keys against this PC's current bindings"
   assert.match(H.find(rows, "秘境回看 End")[0].body, /记录当前波次/);
   assert.match(H.find(rows, "航迹 词缀")[0].body, /<kbd>F9<\/kbd>/);
   assert.equal(H.find(rows, "０")[0].name, "随身机关");
-  assert.equal(H.find(rows, "７").length, 3);
+  assert.equal(H.find(rows, "７").length, 4);
   assert(H.find(rows, "F1").every((row) => row.keys.includes("f1")));
   assert.deepEqual(H.find(rows, "Space"), H.find(rows, "空格"));
   assert.deepEqual(H.find(rows, "ESCAPE"), H.find(rows, "Esc"));
@@ -73,6 +76,14 @@ test("pause reference selects the right chapter even when encounters share a zon
   for (const mode of ["siege", "vigil", "caravan"]) assert.equal(label({ [mode]: {} }), "守夜与驿路");
   for (const mode of ["wreck", "boarding"]) assert.equal(label({ [mode]: {} }), "掌舵与航会");
   for (const mode of ["delve", "leg", "trail", "finale"]) assert.equal(label({ [mode]: {} }), "秘境与归航");
+  assert.equal(label({ moot: {} }), "会猎与海岬");
+  assert.match(H.find(rows, "三旗远猎 航图")[0].body, /战败或撤回/);
+  assert.match(H.find(rows, "引航灯 绿灯")[0].body, /<kbd>Z<\/kbd>/);
+  assert.match(H.find(rows, "灯匠 订制券")[0].body, /点亮六盏/);
+  assert.match(H.find(rows, "织纹码 九曜")[0].body, /绣边/);
+  assert.equal(label({ gale: {} }), "会猎与海岬");
+  assert.match(H.find(rows, "疾步 雷矛")[0].body, /蓝圈/);
+  assert.match(H.find(rows, "烈火 霜潮 惊雷 掷旗")[0].body, /<kbd>Z<\/kbd>/);
   assert.equal(label({ practice: {} }), "战斗与走位");
   assert.equal(label({ zone: 0 }), "战斗与走位");
 });

@@ -144,7 +144,7 @@ Object.assign(
       }
       f.box(pine, x, y + h, z + w * 0.52, w * 1.12, w * 0.107, 0.045, 0, 0, 0.78);
     }
-    function lantern(f, x, z, y, tint = 0) {
+    function lantern(f, x, z, y, tint = 0, arm = null) {
       // Fluted cast iron between two bronze shoes. The flutes and braces
       // sit inside the old shaft's footprint and replace solid capped rings.
       const ferrule = (a, r, s) => {
@@ -181,9 +181,11 @@ Object.assign(
         1,
         8,
       );
+      const pillar = (angle, r, h, at) => [
+        (at?.x ?? x) + Math.sin(angle) * r, h, (at?.z ?? z) + Math.cos(angle) * r,
+      ];
       for (let k = 0; k < 6; k++) {
         const a = (k * tau) / 6;
-        const pillar = (angle, r, h) => [x + Math.sin(angle) * r, h, z + Math.cos(angle) * r];
         for (const d of [-1, 1]) {
           const b = a + (d * tau) / 12;
           // Alternate raised and recessed planes instead of a smooth tube.
@@ -201,9 +203,9 @@ Object.assign(
           f.face(
             bronze,
             [
-              pillar(a, 0.052, y - 0.346),
-              pillar(a, 0.176, y - 0.073),
-              pillar(a + 0.116 * d, 0.088, y - 0.132),
+              pillar(a, 0.052, y - 0.346, arm),
+              pillar(a, 0.176, y - 0.073, arm),
+              pillar(a + 0.116 * d, 0.088, y - 0.132, arm),
             ],
             undefined,
             [0.274, 1, 0.461],
@@ -218,9 +220,9 @@ Object.assign(
       }
       f.turn(
         iron,
-        x,
+        arm?.x ?? x,
         y,
-        z,
+        arm?.z ?? z,
         [
           [-0.272, 0.048],
           [-0.16, 0.098],
@@ -245,6 +247,28 @@ Object.assign(
         1,
         6,
       );
+      // Reach over the planting bed without moving the shoe or the
+      // mounting point for the chain of residents' lanterns.
+      if (arm) {
+        const point = (t, h) => [x + (arm.x - x) * t, y + h, z + (arm.z - z) * t];
+        const bend = (t, h, r) => [...point(t, h), r];
+        f.sweep(iron, [
+          bend(0, -1.316, 0.067), bend(0.091, -1.119, 0.061), bend(0.28, -1.007, 0.054),
+          bend(0.684, -0.929, 0.049), bend(0.89, -0.824, 0.047), bend(0.987, -0.666, 0.048),
+          bend(1, -0.386, 0.056), bend(1, -0.225, 0.066),
+        ]);
+        f.sweep(bronze, [
+          bend(0, -0.646, 0.043), bend(0.24, -0.509, 0.036), bend(0.513, -0.463, 0.028),
+          bend(0.758, -0.509, 0.032), bend(1, -0.646, 0.041),
+        ], 6);
+        f.beam(trim, point(0.507, -0.975), point(0.507, -0.464), 0.024);
+        f.rock(trim, ...point(0.507, -0.703), 0.142, 0.198, 0.142);
+        ferrule(y - 0.226, 0.106, 0.908);
+        f.tip(trim, x, y - 0.112, z, 0.136, 0.211, 0.136);
+        x = arm.x;
+        z = arm.z;
+        ferrule(y - 0.644, 0.087, 0.96);
+      }
       ferrule(y - 0.199, 0.119, 0.875);
       f.turn(
         trim,

@@ -1,0 +1,517 @@
+/* A hand-drawn chart doubles as the four-stop itinerary. Keep the path
+   independent of the hit targets so buttons stay keyboard-accessible. */
+#window:not(.inspecting)[data-page="moot"] #content .mh-nav > button.ty-access {
+  border-color: #97d3bd96;
+  color: #9aebc8;
+  background: linear-gradient(160deg, #20403c, #101f24);
+}
+#window:not(.inspecting)[data-page="moot"] #content .mh-nav button {
+  padding-inline: 0.83em;
+}
+.mh .mh-nav {
+  gap: 0.6em;
+}
+.ty-room {
+  --light: #8ef2cc;
+  --sea: #112426;
+  --vellum: #ebc887;
+  min-width: 0;
+}
+.ty-nav,
+.ty-nav nav,
+.ty-flags button,
+.ty-arts button,
+.ty-tail,
+.ty-hint,
+.ty-pay,
+.ty-border,
+.ty-summary h2 {
+  display: flex;
+  align-items: center;
+}
+.ty-nav {
+  gap: 0.65em;
+}
+.ty-nav strong,
+.ty-hint b,
+.ty-receipt {
+  color: var(--light);
+}
+.ty-nav strong {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  margin-left: auto;
+  margin-right: 0.4em;
+  font: 600 1.05em/1.5 var(--sans);
+}
+.ty-nav svg {
+  width: 1.6em;
+}
+.ty-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
+  gap: var(--gap);
+  min-height: 0;
+}
+.ty-chart,
+.ty-book,
+.ty-empty,
+.ty-frame {
+  border: 1px solid var(--mh-edge);
+  box-shadow: inset 0 0 1.2em #080d14;
+  background-color: #0d171e;
+}
+.ty-chart {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    linear-gradient(0deg, #08101693, transparent 19%),
+    url("../assets/frost/hunting-chart.webp") center/100% 100% no-repeat;
+  box-shadow:
+    inset 0 0 2.8em #080d14,
+    inset 0 0 0 0.21em #130a0066;
+}
+.ty-chart:before {
+  content: "";
+  position: absolute;
+  inset: 0.34em;
+  border: 1px solid #edce9f68;
+  pointer-events: none;
+}
+.ty-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ty-lines path {
+  fill: none;
+  stroke: #270d05c7;
+  stroke-width: 4.8;
+  vector-effect: non-scaling-stroke;
+}
+.ty-lines .ty-trail {
+  stroke: #ffd987;
+  stroke-width: 2.8;
+}
+.ty-lines .ty-ahead .ty-trail {
+  stroke: #c3ffe3;
+  stroke-dasharray: 6 6;
+  stroke-width: 2.4;
+}
+#window:not(.inspecting)[data-page="mootTour"] #content .ty-chart .ty-pin {
+  --accent: #f0d49c;
+  position: absolute;
+  transform: translate(-50%, 0);
+  background: none;
+  box-shadow: none;
+  border: none;
+  display: grid;
+  justify-items: center;
+  color: var(--accent);
+  font: 700 1.1em/1.36 var(--serif);
+  padding: 0;
+  min-width: 6.85em;
+  white-space: nowrap;
+  overflow: visible;
+}
+#window:not(.inspecting)[data-page="mootTour"] #content .ty-chart button[disabled] {
+  opacity: 1;
+  filter: saturate(0.62);
+}
+.ty-chart .ty-pin > i {
+  position: absolute;
+  bottom: 100%;
+  transform: translateY(50%);
+  width: 2.18em;
+  height: 2.18em;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: radial-gradient(circle, #483b27, #080e16);
+  box-shadow:
+    0 0 0 0.21em #0b1118a3,
+    0 0 1.1em #000;
+  display: grid;
+  place-items: center;
+  font: 700 1.05em/1 var(--serif);
+}
+.ty-chart .ty-pin span {
+  background: linear-gradient(#18222cf5, #08131bf5);
+  padding: 0.35em 0.75em;
+  border: 1px solid var(--accent);
+  margin-top: 1.65em;
+  box-shadow: 0 0.18em 0.42em #090e16d9;
+}
+#window:not(.inspecting)[data-page="mootTour"] #content .ty-chart .ty-pin[aria-pressed="true"] {
+  --accent: var(--light);
+}
+.ty-chart .ty-pin[aria-pressed="true"] > i {
+  background: radial-gradient(circle, #317769, #0b231c);
+  box-shadow:
+    0 0 0 0.25em #0a1818,
+    0 0 1em 0.58em #4dffc8b0;
+}
+.ty-chart .ty-pin[aria-pressed="true"] span {
+  background: linear-gradient(#173d37, #101b1b);
+}
+#window:not(.inspecting)[data-page="mootTour"] #content .ty-chart button.ty-pin.ty-sailed {
+  --accent: #eed19a;
+  filter: none;
+}
+#window #content .ty-chart .ty-pin small {
+  display: block;
+  font-size: 0.85em;
+}
+.ty-gem {
+  display: inline-block;
+  margin: 0.1em 0.18em;
+  width: 0.48em;
+  height: 0.48em;
+  transform: rotate(45deg);
+  border: 1px solid #c3c0aa94;
+  background: #0e171e;
+}
+.ty-gem.ty-hot {
+  background: #8af3bf;
+  border-color: #c1ffe5;
+  box-shadow: 0 0 0.56em #1df2c978;
+}
+.ty-sea {
+  position: absolute;
+  left: 50%;
+  bottom: 1.2em;
+  transform: translateX(-50%);
+  font-weight: 600;
+  color: #ffe5b7;
+  background: linear-gradient(90deg, transparent, #081118e8 11%, #081118e8 89%, transparent);
+  padding: 0.3em 3em;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px #000;
+}
+.ty-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 0.73em;
+  padding: 1.06em;
+  justify-content: space-between;
+  overflow: auto;
+  background:
+    radial-gradient(ellipse at top right, #20545740, transparent 55%),
+    linear-gradient(142deg, #172129, #0d141b);
+}
+.ty-frame > * {
+  flex-shrink: 0;
+}
+.ty-frame h2 {
+  display: flex;
+  align-items: center;
+  color: #f6d3a4;
+}
+.ty-frame h2 span {
+  margin-left: auto;
+  font-size: 0.79em;
+  color: #f1cc94;
+  border: 1px solid var(--mh-edge);
+  padding: 0.12em 0.69em;
+}
+#window #content .ty-room .ty-frame h2 small {
+  color: #b5c8c5;
+  font-size: 0.82em;
+}
+.ty-rank,
+.ty-sets,
+.ty-flags,
+.ty-arts,
+.ty-doorlist {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45em;
+}
+#window:not(.inspecting)[data-page="mootTour"]
+  #content
+  :is(.ty-rank, .ty-flags, .ty-arts, .ty-sets, .ty-doorlist)
+  button {
+  padding: 0.52em 0.43em;
+  gap: 0.44em;
+}
+#window[data-page="mootTour"] #content .ty-frame [disabled] {
+  opacity: 0.54;
+}
+.ty-flags button,
+.ty-arts button {
+  --side: 2.6em;
+  position: relative;
+  text-align: left;
+}
+.ty-flags button kbd {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  line-height: 1.1;
+  font: 0.75em var(--sans);
+  color: #fff1c8;
+  opacity: 0.68;
+}
+.ty-flags button span,
+.ty-arts button span {
+  color: var(--tone);
+}
+#window #content .ty-room :is(.ty-flags, .ty-arts, .ty-doorlist) button small {
+  font: 500 0.81em/1.3 var(--sans);
+  display: block;
+}
+#window:not(.inspecting)[data-page="mootTour"]
+  #content
+  .ty-frame
+  :is(.ty-arts, .ty-flags)
+  button[aria-pressed="true"] {
+  border-color: var(--tone);
+  background: linear-gradient(134deg, color-mix(in srgb, var(--tone) 29%, #191c20), #121c25 87%);
+  box-shadow: inset 0 -2px var(--tone);
+}
+#window #content .ty-room .ty-alert {
+  color: #efaf83;
+}
+#window:not(.inspecting)[data-page="mootTour"] #content .ty-frame .ty-red {
+  background: #592821;
+  border-color: #dc895d;
+}
+.ty-hint,
+.ty-help {
+  gap: 0.56em;
+  border-top: 1px solid #8ad5be5c;
+  border-bottom: 1px solid #8ad5be31;
+  background: linear-gradient(100deg, #163d3920, #123f3c68);
+  padding: 0.8em 0.52em;
+}
+.ty-hint svg {
+  width: 2.58em;
+  flex-shrink: 0;
+  color: var(--light);
+}
+.ty-tail {
+  gap: 1em;
+}
+.ty-tail .mh-go,
+.ty-tail .ty-red {
+  margin-left: auto;
+  flex-grow: 1;
+}
+.ty-frame .ty-arts button {
+  --side: 2.1em;
+}
+.ty-frame .ty-arts.ty-all button {
+  --side: 1.72em;
+}
+#window #content .ty-room .ty-arts.ty-all button {
+  padding: 0.3em 0.44em;
+}
+#window #content .ty-room .ty-combo {
+  color: var(--vellum);
+}
+.ty-intro p {
+  line-height: 1.9;
+}
+.ty-empty {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  background:
+    linear-gradient(135deg, #05151be3, #0a1119ac),
+    url("../assets/frost/hunting-chart.webp") 50% 64% / cover;
+}
+.ty-empty > div {
+  background: linear-gradient(#122729e0, #0d131d);
+  border: 1px solid var(--mh-edge);
+  padding: 1.5em 3em;
+  display: grid;
+  gap: 1.1em;
+  justify-items: center;
+  box-shadow: 0 0.5em 3em #070c16a6;
+}
+.ty-empty svg {
+  width: 3.7em;
+  color: var(--light);
+}
+.ty-pay {
+  margin-left: auto;
+  gap: 0.52em;
+}
+#window #content .ty-room .ty-vault .mh-ledger {
+  gap: 0.48em;
+  flex-wrap: wrap;
+}
+#window #content .ty-room .ty-vault .mh-ledger button {
+  padding: 0.38em 0.67em;
+}
+.ty-book {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 1em;
+  overflow: auto;
+  padding: 1.35em 2em;
+  background:
+    linear-gradient(110deg, #111a21f7, #0d1b23d9),
+    url("../assets/frost/hunting-chart.webp") center/cover;
+}
+.ty-book table {
+  margin: 0.52em 0 0;
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+  font-family: var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+.ty-book th,
+.ty-book td,
+.ty-book li {
+  padding: 0.37em 0.6em;
+  border-bottom: 1px solid #aa996944;
+  color: #f4ead7;
+}
+.ty-book th,
+.ty-summary li time {
+  color: #f1ce96;
+}
+.ty-book thead,
+.ty-summary li:nth-child(odd) {
+  background: #14292e88;
+}
+.ty-edges {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr) auto;
+  gap: 0.88em;
+}
+.ty-border {
+  gap: 0.5em;
+  padding: 0.6em;
+  background: #0a141bbb;
+  color: #c0c2be;
+  border: 1px solid #9079584a;
+}
+.ty-border svg {
+  width: 2.5em;
+}
+.ty-border small {
+  display: block;
+}
+.ty-border.ty-won {
+  color: var(--light);
+  background: linear-gradient(120deg, #144b4088, #0d1a21);
+  border-color: #8af3bf7d;
+}
+.ty-summary {
+  display: grid;
+  align-content: center;
+  gap: 0.73em;
+  justify-items: start;
+}
+.ty-summary h2,
+.ty-summary ol {
+  width: 100%;
+}
+.ty-summary h2 {
+  justify-content: space-between;
+}
+#window #content .ty-book .ty-summary h2 button {
+  font: 500 0.75em/1.5 var(--sans);
+  padding: 0.13em 0.72em;
+}
+.ty-chart .ty-sailed small {
+  white-space: nowrap;
+}
+#window #content .ty-room .ty-chart .ty-pin.ty-sailed span {
+  padding-inline: 0.54em;
+}
+#window #content .ty-room .ty-combo {
+  min-height: 1.5em;
+}
+.ty-summary ol {
+  padding: 0;
+  margin: 0;
+}
+.ty-summary li {
+  display: grid;
+  grid-template-columns: 1.5fr 0.85fr 2.1fr 0.66fr 0.55fr;
+}
+#window #content .ty-room .ty-summary h2 small {
+  font-size: 0.76em;
+}
+#hud #mootOrders button.ty-live {
+  border-color: #a3f4c669;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  color: #abf0d5;
+  font: 500 0.95em/1.63 var(--sans);
+  padding: 0.34em 0.6em;
+  background: linear-gradient(120deg, #0d3831f5, #0a161de8);
+}
+#hud #mootOrders button.ty-live b {
+  color: #a4ffd5;
+}
+#window #content .mh-field .ty-help {
+  font-size: 0.96em;
+  line-height: 1.56;
+  margin-top: 0.7em;
+}
+#window #content .ty-help b,
+#window #content .mh-record .ty-echo {
+  color: #a1f2d2;
+}
+.ty-help small {
+  display: block;
+}
+@media (max-width: 1120px), (max-height: 710px) {
+  #window:not(.inspecting)[data-page="moot"] #content .mh-nav button {
+    padding-inline: 0.53em;
+  }
+  .mh .mh-nav {
+    gap: 0.42em;
+  }
+  .ty-main {
+    grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+  }
+  .ty-frame {
+    gap: 0.62em;
+    padding: 0.8em;
+  }
+  .ty-frame .ty-flags button {
+    --side: 2.35em;
+  }
+  #window #content .ty-room .ty-frame :is(.ty-arts, .ty-flags) button {
+    padding: 0.38em 0.41em;
+    font-size: 1.01em;
+  }
+  #window #content .ty-room .ty-nav button {
+    padding-inline: 0.85em;
+  }
+  .ty-book {
+    gap: 0.75em;
+    padding: 0.78em 1.25em;
+  }
+  .ty-book th,
+  .ty-book td,
+  .ty-book li {
+    padding-block: 0.29em;
+  }
+  .ty-border {
+    padding: 0.45em;
+  }
+  .ty-intro p {
+    line-height: 1.62;
+  }
+  .ty-summary {
+    gap: 0.5em;
+  }
+  .ty-pay {
+    gap: 0.35em;
+  }
+  #window #content .ty-room .ty-vault :is(.ty-pay, .mh-ledger) button {
+    padding-inline: 0.52em;
+    font-size: 0.97em;
+  }
+}

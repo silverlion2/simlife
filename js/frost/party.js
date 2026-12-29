@@ -1598,6 +1598,7 @@ const Expedition = (() => {
     const leaving = !!trail && Q.itinerary.current(s).legs[0][2] === 1;
     const trace = Tales.signal(s);
     const badge = replay && s.badge !== undefined ? s.badge : Q.badge(s);
+    const command = chapter || replay?.trial ? -1 : FrostPennants.active(s);
     const key = [
       route,
       trail,
@@ -1618,6 +1619,9 @@ const Expedition = (() => {
       s.company.banner,
       s.company.weave?.ties,
       s.company.drill,
+      command,
+      command >= 0 && s.pennants.cloth,
+      command >= 0 && s.pennants.scraps,
       badge,
       s.company.wins[route] === Q.goals[0],
       s.quarry.tier,
@@ -1645,6 +1649,7 @@ const Expedition = (() => {
         plan,
         cast,
         incident: chapter ? null : FrostWayside.arrange(s, route, plan, cast),
+        order: command >= 0 ? FrostPennants.encounter(s, route, plan) : null,
         lap: l,
         landings: new Map(),
         tick: k,
@@ -1695,6 +1700,7 @@ const Expedition = (() => {
     canvas.dataset.captain = elite ? plan.name : "";
     canvas.dataset.incident = incident?.title || "";
     canvas.dataset.rescue = String(incident?.mode || 0);
+    canvas.dataset.pennant = String(scene.order?.id ?? -1);
     canvas.dataset.interceptor = String(incident?.main.id ?? -1);
     canvas.dataset.pairs = cast.pairs.map((p) => p.name).join(" ");
     canvas.dataset.beacon = cast.call?.skill || "";
@@ -1871,6 +1877,7 @@ const Expedition = (() => {
       else adversary(c, plan, ex, y - (rescueFrame?.lift ?? 0), t, p, walk, age, dead, last, x, stage);
     }
     duel(c, plan, x, y, t, p, walk, advance, cast.actors[0], stage);
+    if (scene.order) FrostPennantsUI.paint(c, scene.order, stage, plan.orders.offset, p, light);
     if (incident) rescue.front(c, incident, rescueFrame, x, y, plan.orders.offset, mini, feedback);
     if (chapter) Stage.ending(c, chapter, y);
     if (search) sentries.lamp(c, plan, route, y, x, t, p, stats, mini, tracking);
@@ -2037,6 +2044,7 @@ const Expedition = (() => {
       c.fillRect(975, 0, 225, search ? 55 : 51);
       text(c, "战术试演", 1087, 36, 24, "#ffcf8f");
     }
+    if (scene.order && !mini) FrostPennantsUI.caption(c, scene.order, p, !!hunt, text);
     c.restore();
   }
   // The miniature normally redraws less often than the world. Bring a

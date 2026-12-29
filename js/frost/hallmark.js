@@ -110,6 +110,9 @@ const FrostHallmark = (() => {
     !g.raid &&
     !g.abbey &&
     !g.prism &&
+    // A cape encounter borrows the court arena without advancing its
+    // victory counter. Its reward must not require a court receipt.
+    !g.gale &&
     !g.finale;
   function active(g) {
     const q = g.s.arsenal.hunt;

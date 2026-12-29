@@ -20,7 +20,7 @@ const FrostReports = (() => {
     return [h ? h + " 小时" : "", m ? m + " 分" : "", !h && r ? r + " 秒" : ""].filter(Boolean).join(" ");
   }
   const stamps = (things) => things.map((v) => `<span>${v}</span>`).join("　");
-  function town(record) {
+  function town(record, orders = null) {
     const details = record.delivered
       .map((amount, i) => (amount ? FrostCivic.goods[i] + " +" + quantity(amount) : ""))
       .filter(Boolean);
@@ -44,6 +44,10 @@ const FrostReports = (() => {
       for (const [i, n] of record.marks.entries())
         if (n) items.push(FrostQuarry.beasts[i].mark + " +" + quantity(n));
     }
+    if (orders?.issued) {
+      items.push("随队令 " + quantity(orders.won) + "/" + quantity(orders.issued));
+      items.push("帆布 +" + quantity(orders.cloth) + (orders.cloth < orders.won + orders.bonus ? "（满仓）" : ""));
+    }
     const loot = items.length ? `<small class="supply-extra">远征　${stamps(items)}</small>` : "";
     if (record.cityDays) details.push(record.cityDays + " 天 · 金库 +" + quantity(record.revenue));
     return loot + (details.length ? `<small class="supply-extra">城镇　${stamps(details)}</small>` : "");
@@ -65,6 +69,12 @@ const FrostReports = (() => {
     return `<div class="supply-grid">${Frost.jobs
       .map((j, i) => {
         const record = offers[i];
+        const n = Frost.runCount(record);
+        const loads = FrostPennants.tally(game.s, i, n, record);
+        const full = loads.cloth < loads.won + loads.bonus || record.capped;
+        const cloth = loads.issued
+          ? `<span class="pn-quote">帆布 +${quantity(loads.cloth)}${full ? " · 仓库受限" : ""}</span>`
+          : full ? " · 仓库受限" : "";
         return `<section class="supply-forecast ${i === active ? "current" : ""}">
         <div class="supply-art"><canvas data-route-art="${i}" width="840" height="336" aria-hidden="true"></canvas>
         <h3>${j.name} ${i === active ? "<small>当前路线</small>" : ""}</h3></div>
@@ -76,7 +86,7 @@ const FrostReports = (() => {
             return `<div${high ? ' class="supply-best" title="本项预计入库最多"' : ""}>${mark(c, resource)} <b>${high ? "◆ " : ""}${unit}</b></div>`;
           })
           .join("")}</div>
-        <small class="supply-laps">${quantity(Frost.runCount(record))} 战 · 首领 ${quantity(record.leaders)} 次${record.capped ? " · 仓库受限" : ""}</small>
+        <small class="supply-laps">${quantity(n)} 战 · 首领 ${quantity(record.leaders)} 次${cloth}</small>
       ${town(record)}</section>`;
       })
       .join("")}</div>
@@ -90,7 +100,7 @@ const FrostReports = (() => {
       )
       .join("");
   }
-  function receipt(record, tab, resource) {
+  function receipt(record, tab, resource, orders) {
     const n = record ? Frost.runCount(record) : 0;
     if (!n)
       return `<div class="supply-empty">
@@ -119,7 +129,7 @@ const FrostReports = (() => {
       </div>
       <table class="supply-table"><thead><tr><th scope="col">物资</th><th scope="col">已入库</th><th scope="col">其中商路</th></tr></thead>
       <tbody>${entries(record, resource)}</tbody></table>
-      ${town(record)}<small class="supply-note">${note}${record.capped ? " 仓库已满的部分未计入。" : ""}商路收入已经包含在入库量中。</small>`;
+      ${town(record, orders)}<small class="supply-note">${note}${record.capped ? " 仓库已满的部分未计入。" : ""}商路收入已经包含在入库量中。</small>`;
   }
   // One read-only view for an ordered mixed receipt. Every figure below
   // comes from the deposited batch, never the present formation or stock.
@@ -130,7 +140,7 @@ const FrostReports = (() => {
   }
   const segment = (part) => part.runs.findIndex((n) => n > 0);
   const caption = (i, n) => `${Frost.jobs[i].name} ${quantity(n)} 战`;
-  function archive(voyage, index, picks, resource) {
+  function archive(voyage, index, picks, resource, orders) {
     const whole = index < 0,
       part = whole ? voyage : voyage.legs[index];
     const i = whole ? voyage.runs.indexOf(Math.max(...voyage.runs)) : segment(part);
@@ -168,7 +178,7 @@ const FrostReports = (() => {
       </div>
       <table class="supply-table"><thead><tr><th scope="col">物资</th><th scope="col">${title}</th><th scope="col">其中商路</th></tr></thead>
       <tbody>${entries(part, resource)}</tbody></table>
-      ${town(part)}
+      ${town(part, whole ? orders : null)}
       <small class="supply-note">${part.capped ? "仓满部分未计入。" : ""}商路已含在入库量中。${picks ? "回放不重复结算。" : "旧账单仅可查阅入库记录。"}</small>
       </article>
     </section>`;
@@ -190,7 +200,7 @@ const FrostReports = (() => {
         return refresh(game, 1, resource, feedback);
       }
       pinned.showing = false;
-      root.innerHTML = archive(voyage, part, picks, resource);
+      root.innerHTML = archive(voyage, part, picks, resource, game.s.pennants.away);
       paintings(root);
       if (focus) root.querySelector(`[data-part="${part}"]`)?.focus({ preventScroll: true });
       root.onkeydown = (e) => {
@@ -249,7 +259,8 @@ const FrostReports = (() => {
     root.innerHTML =
       tab === 3
         ? forecast(game, resource)
-        : receipt([game.online, game.s.offline, game.support][tab], tab, resource);
+        : receipt([game.online, game.s.offline, game.support][tab], tab, resource,
+            tab === 0 ? FrostPennants.online(game.s) : tab === 1 ? game.s.pennants.away : null);
     paintings(root);
   }
   function panel(game, tab, { title, btn, resource, feedback }) {

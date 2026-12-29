@@ -991,3 +991,21 @@ The pure suite covers emergency portions and cut loaves, production or custody o
 - `node --test tests/frost/reef-motion.test.js` 检查冲刺在触壁、受击、眩晕、同帧反伤致死及下一次起手时的位置。
 - `node tests/frost/ranged-turn-rigs.js --source` 在 24、60、120 Hz 下检查贴身拉弓、举杖和改按蓄力。核对持握、勾弦、箭尖、发射位置和暂停重画。
 - `npm run test:frost:rigs` 追加剑、斧、锤的 36 次转身攻击，双刃的 200 次转身接触和战戟对移动猎狼的 18 次斜向出手。初始朝向、站距、连击段和对手是否举盾分别变化，沿用真实刃面、握把、对手装备和拖尾检查。双刃的相机重画必须停在原位。
+
+## 旗起霜港
+
+执行 `npm run test:frost:hunt`。该命令运行下列模块的纯逻辑测试和分离脚本的 PC 实机检查。用 `npm run build:web` 构建离线版后，在下列浏览器测试中去掉 `--source`，对同一个可执行游戏页面复查。
+
+| 入口 | 检查点 |
+| --- | --- |
+| `hunt-browser.js`、`windpost-browser.js` | 新档出发、三封信的前置和补领、实际掷收、取消、出牌暂停、双重结算保护、猎谱、海岬、战报和重载 |
+| `pennants-browser.js`、`flagstaff-browser.js` | 常驻和下次随队令、在线和离线结算、同一座城市的扣款、免费立旗、不同旗面和陈列、重复请求和返回 |
+| `devourer-rigs.js`、`headland-rigs.js`、`tidewall-rigs.js`、`hunt-audio.js` | 巨鳐关节和预警、相位变化、立旗挡浪和回潮、F3 回看、声音定位、静音和缓存复用 |
+| `rival-browser.js`、`pacer-art-rigs.js`、`footrace-browser.js` | F9 记录、经验证的轨迹、同场对比、暂停与重试、残影没有碰撞、无轨迹旧记录仍可读 |
+| `skyway-rigs.js`、`falcon-rigs.js`、`airmail-browser.js`、`flag-relay-browser.js` | 信隼三地飞递、逆风与练习、换羽、信隼接送时收旗和碰撞、移旗与原旗期限 |
+| `assay-browser.js` | 留货、替换、预览、移铸、背包或私库接收、交易后读档 |
+| `stitch-browser.js` | 落针、粗针、铺色、撤销、织纹码导入、未解锁绣边、取消、保存和复原 |
+| `tour-browser.js` | 除载入前的测试档外使用生产键鼠路径。从第一站起跑四战，长按投旗点灯，实际完成六次选技、三地攻坚和海岬终战。中途重载，撤销订制，再送往私库。换页和刷新后核对物品和券数 |
+| `tour-browser.js --shelves` | 全阶、全部六类券、十二招和三套试穿，切换两趟记录，放弃前后对照存档。加 `--wide` 检查 1600 × 900 |
+
+`tests/frost/tour.test.js` 另用短战斗覆盖六种地区顺序与六种旗序的笛卡尔积，保留落旗、换阵、猎技和回城逻辑。检查回城前后和旧档读取、失效收据、私库或背包放满、退场、三阶解锁、重复追影和异常输入。`wayfire.test.js` 与 `wayfire-art.test.js` 检查疾步扫过、拾取和交还顺序、先后落旗、移旗、收旗、巨鳐换阶段和表现层独立性。

@@ -55,7 +55,7 @@ const FrostPursuit = (() => {
         copy.onBeforeCompile = (shader, renderer) => {
           src.onBeforeCompile(shader, renderer);
           shader.uniforms.knight = { value: center };
-          shader.uniforms.district = { value: view.game.raid || view.game.abbey || view.game.prism || view.game.boarding || view.game.vigil || view.game.delve || view.game.caravan || view.game.trail ? 1 : 0 };
+          shader.uniforms.district = { value: view.game.raid || view.game.gale || view.game.abbey || view.game.prism || view.game.boarding || view.game.vigil || view.game.delve || view.game.caravan || view.game.trail ? 1 : 0 };
           shader.vertexShader =
             "varying vec3 vArchway;\n" +
             shader.vertexShader.replace(
@@ -153,6 +153,7 @@ const FrostPursuit = (() => {
       sky.userData.advance(0,2);
       return sky;
     }
+    if(g.gale)return Art.headland.backdrop(g);
     if(g.abbey)return Art.abbeyShore.backdrop(g);
     if(g.prism)return Art.mirrorCourt.backdrop(g);
     if (g.boarding) return Art.prizeDeck.backdrop(g);
@@ -206,7 +207,7 @@ const FrostPursuit = (() => {
       ortho: view.camera,
       sky,
       trim: cutaway(view),
-      clipped: view.software ? Art.depthPass.create(view.landscape, view, !!(g.raid||g.abbey||g.prism||g.boarding||g.vigil||g.delve||g.caravan||g.trail), sky) : null,
+      clipped: view.software ? Art.depthPass.create(view.landscape, view, !!(g.raid||g.gale||g.abbey||g.prism||g.boarding||g.vigil||g.delve||g.caravan||g.trail), sky) : null,
       pixel: view.gl.getPixelRatio(),
     });
     view.camera = cam;
@@ -304,13 +305,13 @@ const FrostPursuit = (() => {
     }
     cam.updateMatrixWorld();
     const fog = view.scene.fog;
-    fog.near = g.raid || g.abbey || g.prism || g.boarding || g.vigil ? 13 : g.siege || g.wreck || g.finale ? 13.74 : g.zone === 4 ? 13.64 : 9.82;
-    fog.far = g.delve ? 72 : g.raid || g.abbey || g.prism || g.boarding || g.vigil ? 62 : g.caravan?51:g.trail ? 64 : g.siege || g.wreck || g.finale ? 48.39 : g.zone === 4 ? 57 : 39.85;
+    fog.near = g.raid || g.gale || g.abbey || g.prism || g.boarding || g.vigil ? 13 : g.siege || g.wreck || g.finale ? 13.74 : g.zone === 4 ? 13.64 : 9.82;
+    fog.far = g.delve ? 72 : g.raid || g.gale || g.abbey || g.prism || g.boarding || g.vigil ? 62 : g.caravan?51:g.trail ? 64 : g.siege || g.wreck || g.finale ? 48.39 : g.zone === 4 ? 57 : 39.85;
     // The canals have a fixed coastline beyond the outermost houses.
     // Only follow the rider on the horizontal plane. The painted strait
     // lies below the live waves, 2.47 m down from a boarding deck.
-    if (g.raid || g.abbey || g.prism || g.boarding || g.caravan || g.vigil) c.sky.position.set(h.x, c.sky.position.y, h.z);
-    const still = (g.raid || g.abbey || g.prism || (g.zone === 0 && Art.vespers.arena(g))) && view.feedback === 0;
+    if (g.raid || g.gale || g.abbey || g.prism || g.boarding || g.caravan || g.vigil) c.sky.position.set(h.x, c.sky.position.y, h.z);
+    const still = (g.raid || g.gale || g.abbey || g.prism || (g.zone === 0 && Art.vespers.arena(g))) && view.feedback === 0;
     c.sky.userData.advance(still ? 0 : view.t, g.raid?2:g.prism?.level===1?0:g.boarding ? moods[7] : moods[g.zone]);
     eclipse(g,c.sky);
     c.trim.update(h, cam.position);

@@ -29,16 +29,18 @@ const FrostImpact = (() => {
               ? 74
               : 94);
   const typeFor = (source, zone) =>
-    source === "frost" || source === "iceEcho" || source === "frostGate" || source === "beastFrost"
+    source === "frost" || source === "bannerIce" || source === "iceEcho" || source === "frostGate" || source === "beastFrost"
       ? 2
       : source === "meteor" ||
           source === "afterburn" ||
+          source === "bannerFire" ||
           source === "starFire" ||
           source === "bombGate" ||
           source === "beastFire"
         ? 1
         : source === "chain" ||
             source === "discharge" ||
+            source === "bannerArc" ||
             ["spark", "splash", "gravity", "collapse", "starArc", "astral"].includes(source)
           ? 3
           : source === "spell" || source === "missile"
@@ -74,7 +76,8 @@ const FrostImpact = (() => {
     e.dents = damage + 1;
     return part;
   }
-  function armour(g, e) {
+  function armour(g, e, origin = g.h) {
+    if (e.gale) return (typeof module !== "undefined" ? require("./gale") : FrostGale).plated(e, origin) ? "bronze" : "scale";
     if (e.plunder != null) return e.plunder===2?(g.zone===0?"wood":"plate"):e.plunder===1?"leather":"plate";
     if (e.boarder != null) return e.boarder ? "leather" : "bronze";
     if (e.chainbearer) return "plate";
@@ -129,6 +132,7 @@ const FrostImpact = (() => {
     // the target out of reach. The last pass carries the full shove.
     const returning = pass && !pass.last;
     const muted =
+      source.startsWith("banner") ||
       source.endsWith("Gate") ||
       source.startsWith("soul") ||
       source === "beastFire" ||
@@ -224,7 +228,7 @@ const FrostImpact = (() => {
       pincer: origin.pincer,
       heat: origin.heat,
       wave: defender && source === "spell" ? origin.quake : null,
-      material: armour(g, e),
+      material: armour(g, e, origin),
       temper,
     };
     if (!muted && force > 0 && source !== "direct") {

@@ -467,6 +467,8 @@ function theatre() {
     FrostCompany: Q,
     FrostRelics: R,
     FrostQuarry: H,
+    FrostPennants: require("../../js/frost/pennants"),
+    FrostCadence: require("../../js/frost/cadence"),
     FrostTideworks: require("../../js/frost/tideworks"),
     Image,
     document: {
@@ -489,6 +491,7 @@ function theatre() {
     "sentries",
     "wayside",
     "rescue",
+    "pennants-ui",
     "party",
   ]) {
     const file = path.resolve(__dirname, "../../js/frost/" + name + ".js");
@@ -802,6 +805,47 @@ test("ordinary rescue choices affect both canvases and refresh a resting shot ex
   paint(stage, s, false, quiet);
   assert.equal(stage.dataset.rescue, "0");
   assert(!stage.inspect().commands.includes("escorts.webp"));
+});
+
+test("captain signals hold their pose across late orders, seeks and both resting canvases", () => {
+  const P = require("../../js/frost/pennants");
+  const { canvas, paint } = theatre();
+  const quiet = () => assert.fail("a resting or archived signal cannot create a contact");
+  for (const mini of [false, true]) for (const id of [0, 1, 2]) {
+    const s = F.initial(0), stage = canvas();
+    s.laps = 4 + 5 * id;
+    s.party = 4;
+    s.paused = true;
+    s.tick = 0.145;
+    const plan = H.fight(s, 0);
+    const draw = (film = null) => {
+      const before = JSON.stringify(s);
+      paint(stage, s, mini, quiet, id, film);
+      assert.equal(JSON.stringify(s), before);
+      return stage.inspect();
+    };
+    const old = draw();
+    assert.equal(stage.dataset.pennant, "-1");
+    assert(P.choose(s, id, true));
+    const order = P.encounter(s, 0, plan);
+    assert.notEqual(draw().commands, old.commands);
+    assert.equal(stage.dataset.pennant, String(id));
+    assert.equal(draw().commands, "");
+    s.tick = Scenic.tick(order.at + 0.08);
+    const impact = draw();
+    assert(impact.commands);
+    assert.equal(impact.labels.some((line) => line.startsWith(P.names[id] + " · ")), !mini);
+    assert(P.choose(s, (id + 1) % 3, true));
+    assert.equal(draw().commands, "", "a later order belongs to the following captain");
+    s.tick = Scenic.tick(order.finish + 0.1);
+    const end = draw();
+    assert.equal(end.labels.some((line) => line.includes("帆布 +1")), !mini);
+    s.tick = Scenic.tick(order.at + 0.08);
+    assert.deepEqual(draw(), impact);
+    draw({ trial: true, plan });
+    assert.equal(stage.dataset.pennant, "-1");
+    assert.deepEqual(draw(), impact);
+  }
 });
 
 test("a barracks seal travels with the original squad to rest frames, miniatures and archived field films", () => {

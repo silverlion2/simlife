@@ -5,6 +5,7 @@
 const FrostDispatches = (() => {
   const Q = typeof module !== "undefined" ? require("./company") : FrostCompany;
   const H = typeof module !== "undefined" ? require("./quarry") : FrostQuarry;
+  const P = typeof module !== "undefined" ? require("./pennants") : FrostPennants;
   const R = typeof module !== "undefined" ? require("./relics") : FrostRelics;
   const W = typeof module !== "undefined" ? require("./tideworks") : FrostTideworks;
   const B = typeof module !== "undefined" ? require("./ballads") : FrostBallads;
@@ -61,6 +62,7 @@ const FrostDispatches = (() => {
       paused: false,
       tick: 0,
       company: copy(s.company),
+      pennants: P.snapshot(s, i, 0),
       badge: Q.badge(s),
       wakeSignal: B.signal(s),
       quarry: { tier: s.quarry.tier.slice(), marks: s.quarry.marks.slice() },
@@ -116,6 +118,7 @@ const FrostDispatches = (() => {
     const i = s.route;
     const state = room(item, offset);
     state.company = copy(s.company);
+    state.pennants = P.snapshot(s, i, offset);
     state.company.wins[i] = Math.min(999999999, s.company.wins[i] + offset);
     state.quarry = copy(s.quarry);
     state.tideworks = copy(s.tideworks);

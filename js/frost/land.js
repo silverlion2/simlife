@@ -20,6 +20,7 @@ Object.assign(
       // Toggling the season does not compile four versions of every terrain.
       const pasture = zone === -1 ? { value: new T.Vector4(0.61, 0.78, 0.62, 0) } : null;
       const wet = pasture ? { value: new T.Color(0.367, 0.144, 0.046) } : null;
+      const eastLamp = pasture ? { value: new T.Vector2(2.83, 5.51) } : null;
       if (mask) m.addEventListener("dispose", () => mask.dispose());
       m.onBeforeCompile = (shader) => {
         shader.fragmentShader = shader.fragmentShader
@@ -139,8 +140,9 @@ Object.assign(
         if (pasture) {
           shader.uniforms.oldHarborGrass = pasture;
           shader.uniforms.wetLamp = wet;
+          shader.uniforms.eastLamp = eastLamp;
           shader.fragmentShader =
-            "uniform vec4 oldHarborGrass; uniform vec3 wetLamp;\n" +
+            "uniform vec4 oldHarborGrass; uniform vec3 wetLamp; uniform vec2 eastLamp;\n" +
             shader.fragmentShader
               .replace(
                 "#include <roughnessmap_fragment>",
@@ -154,7 +156,9 @@ Object.assign(
               vec3 walkEye=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
               vec3 shine=(vec4(reflect(-walkEye,normal),0.)*viewMatrix).xyz;
               vec2 waterMark=grid+vec2(shine.x,-shine.z)*2.478/max(shine.y,.19);
-              vec2 ray=abs(waterMark)-vec2(2.83,5.51);
+              // Plane UVs run north. Only the south-east lens can move.
+              vec2 source=waterMark.x>0.&&waterMark.y<0.?eastLamp:vec2(2.83,5.51);
+              vec2 ray=abs(waterMark)-source;
               float wisp=1.-smoothstep(.0,2.196,length(ray*vec2(1.09,.693)));
               float along=1.-clamp(abs(dot(walkEye,normal)),0.,1.);
               float silver=along*along*along;
@@ -172,6 +176,7 @@ Object.assign(
       ground.renderOrder = 2;
       if (pasture) {
         ground.userData.pasture = pasture;
+        ground.userData.eastLamp = eastLamp.value;
         ground.userData.streetGlow = (tint, amount) => {
           if (tint) wet.value.set(tint).multiplyScalar(amount * 0.416);
           else wet.value.setRGB(0.367, 0.144, 0.046).multiplyScalar(amount);
@@ -630,7 +635,10 @@ Object.assign(
       const road = pavement(zone);
       if (zone === 0) Art.churchyard.washed(group);
       if (zone === -1) {
-        if (group.userData.water) group.userData.water.streetGlow = road.userData.streetGlow;
+        if (group.userData.water) {
+          group.userData.water.streetGlow = road.userData.streetGlow;
+          group.userData.water.eastLamp = road.userData.eastLamp;
+        }
         // These are vertex colours on this patch of grass alone. The same
         // sprig atlas is also used in the wild and must stay untouched.
         const sprigs = waterfront(group);
