@@ -1,0 +1,2 @@
+e879b27fc02d3d8bb7881a16c94575d2966fb0b8f4166f5d436e30c00d713fae  FrostHarbor-Linux-x64.tar.gz
+5af21f6c7980c16d44f890a4115d4df298e4cbdc688916ca65b73a2546edefd2  FrostHarbor-Windows-x64.zip
