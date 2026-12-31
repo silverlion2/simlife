@@ -243,9 +243,9 @@
     "typescript": "7.0.2"
   },
   "overrides": {
-    "tar": "8.1.10",
-    "minimatch@^9.0.3": "11.0.22",
-    "minimatch@^10.2.5": "11.0.22",
+    "tar": "8.2.3",
+    "minimatch@^9.0.3": "11.0.31",
+    "minimatch@^10.2.5": "11.0.31",
     "app-builder-lib": {
       "semver": "7.8.6"
     }
