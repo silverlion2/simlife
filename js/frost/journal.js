@@ -7,6 +7,7 @@ const FrostJournal = (() => {
   const log = typeof module !== "undefined" ? require("./wake-log") : FrostWakeLog;
   const convoy = typeof module !== "undefined" ? require("./winter-log") : FrostWinterLog;
   const pace = typeof module !== "undefined" ? require("./pacesetter") : FrostPacesetter;
+  const orders = typeof module !== "undefined" ? require("./order-log") : FrostOrderLog;
   const limit = 6,
     capacity = 40;
   const counters = [
@@ -92,6 +93,9 @@ const FrostJournal = (() => {
   }
   // Board-local metres become signed millimetres. No pose is inferred
   // from an angle-only defence, nor from passive block on the armour.
+  // A strike just left of centre can round to -0. JSON stores it as
+  // 0, so record the canonical millimetre on first contact as well.
+  const millimetres = (m) => Math.round(m * 1000) || 0;
   function deflect(g, injury) {
     if (g.town || g.practice) return;
     const b = g.art.block;
@@ -108,8 +112,8 @@ const FrostJournal = (() => {
       positive(1000 * g.time),
       p.skin ?? b.shield,
       gear.edging.worn(g),
-      Math.round(1000 * p.x),
-      Math.round(1000 * p.y),
+      millimetres(p.x),
+      millimetres(p.y),
       p.edging ? 2 : p.rim ? 1 : 0,
       style,
       source,
@@ -459,6 +463,7 @@ const FrostJournal = (() => {
     mark(g, true);
     const t = g.tally,
       b = g.trace;
+    const order = orders.receipt(g);
     const stacks = cargo.stacks(g).filter((q) => !q.hp);
     const r = {
       ...b.start,
@@ -485,6 +490,7 @@ const FrostJournal = (() => {
       wounds: t.wounds.map(positive),
       frames: b.frames.map((row) => row.slice()),
       guard: guardRecord(g),
+      ...(order ? { orders: order } : {}),
       ...(g.trail ? { survey: log.receipt(g) } : {}),
       ...(g.siege ? { wall: wallRecord(g) } : {}),
       ...(g.moot ? { hunt: huntRecord(g), pace: pace.receipt(g) } : {}),
@@ -545,8 +551,9 @@ const FrostJournal = (() => {
       Object.keys(r).length !==
         names.length +
           4 +
-          ["padding", "edging", "guard", "pact", "wall", "arrows", "night", "deck", "prism", "survey", "abbey", "raid", "hunt", "pace", "tour"].filter((key) => r[key] !== undefined)
+          ["padding", "edging", "guard", "pact", "wall", "arrows", "night", "deck", "prism", "survey", "abbey", "raid", "hunt", "pace", "tour", "orders"].filter((key) => r[key] !== undefined)
             .length ||
+      (r.orders !== undefined && !orders.valid(r.orders,r.mode,r.ms)) ||
       (r.guard !== undefined && (!validGuard(r) || (r.mode === 3) !== (r.wall !== undefined))) ||
       (r.pact !== undefined && (!r.guard || !validPact(r.pact, r))) ||
       (r.arrows !== undefined && (!r.guard || !validArrows(r))) ||

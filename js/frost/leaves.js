@@ -31,6 +31,11 @@ const FrostLeaves = (() => {
       )
       .join("")}</div>`;
   }
+  function shortcut(page, s) {
+    if (page === 0 || page === 1) return { action: "leafOrders", label: "3D 秘境托管" };
+    if (page === 3) return { action: "leafFit", label: s.bag.length || s.kits.chest.length ? "自动配装" : "七兵试锋" };
+    return null;
+  }
   function panel(g, u, { title, btn, hot }) {
     if (!g.town && g.finale) return tips(g, { title, btn, hot });
     const s = g.s,
@@ -51,11 +56,12 @@ const FrostLeaves = (() => {
         ? `<button class="leaf-mark" data-act="leafMark" title="在城内标记这一页，按 F1 直接打开" aria-pressed="${pinned}"><svg width="14" height="18" viewBox="0 0 14 18" aria-hidden="true"><path d="M2 1h10v15l-5-3-5 3Z" fill="${pinned ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.5"/></svg>${pinned ? "已标记" : "标记此页"}</button>`
         : "";
     const rescued = current === 4 && s.saga.ending;
+    const quick = g.town && shortcut(current, s);
     const campaign = current===2 && g.town
       ? btn("winter", FrostWinter.title+"　·　"+(FrostWinter.chapters[FrostWinter.stage(s)] || "再守三闸")+"　›", "winter-entry")
       : current===7 && g.town
         ? btn("paint", "行旅画匣　·　P　›", "winter-entry")
-        : "";
+        : quick ? btn(quick.action, quick.label + "　·　Y　›", "winter-entry") : "";
     const marks =
       current === 0
         ? `<div class="leaf-line" aria-label="完成 ${B.progress(s)} 项，共 16 项">${Array.from({ length: 16 }, (_, i) => `<i class="${i < B.progress(s) ? "filled" : ""}"></i>`).join("")}</div>`
@@ -164,5 +170,5 @@ const FrostLeaves = (() => {
       false,
     );
   }
-  return { panel, lamps, tips, result };
+  return { panel, lamps, tips, result, shortcut };
 })();

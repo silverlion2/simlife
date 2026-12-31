@@ -1406,12 +1406,34 @@ const Art = (() => {
       const x = pos.array,
         y = nor.array;
       actor.userData.hitSurface.flexBow?.();
-      for (const { joint: node, offset, p, n } of parts) {
-        const a = joint.multiplyMatrices(inv, node.matrixWorld).elements;
+      let current = null;
+      const a = joint.elements;
+      for (let i = 0; i < parts.length; i++) {
+        const { joint: node, offset, p, n } = parts[i];
+        if (node !== current) {
+          joint.multiplyMatrices(inv, node.matrixWorld);
+          current = node;
+        }
         // A bent bow, dented plate or rewound pose supplies alternate
         // bind points. Follow those exact arrays until the rig restores them.
         if (fast && p.buffer === fast.buffer && n.buffer === fast.buffer) {
-          fast.apply(a, offset, p.length);
+          // A joint often carries several metal, cloth and enamel ranges.
+          // Keep their pick records distinct, but transform consecutive
+          // rigid spans together. Never sweep over a deformed neighbour.
+          let end = offset + p.length;
+          while (i + 1 < parts.length) {
+            const next = parts[i + 1];
+            if (
+              next.joint !== node ||
+              next.offset !== end ||
+              next.p.buffer !== fast.buffer ||
+              next.n.buffer !== fast.buffer
+            )
+              break;
+            end += next.p.length;
+            i++;
+          }
+          fast.apply(a, offset, end - offset);
           continue;
         }
         for (let j = 0, k = offset; j < p.length; j += 3, k += 3) {

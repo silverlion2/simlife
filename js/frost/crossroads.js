@@ -265,7 +265,7 @@ const FrostCrossroads = (() => {
         <button class="cross-abbey" data-act="abbey" data-hint="断链修院 · 引锤砸断绞盘，指定战利品部位与孔数。${s.wins[0]?"":"通关第一座秘境后可出战。"}">断链修院 <kbd>${hot(0)}</kbd></button>
         <button class="cross-pilot" data-act="pilot" data-hint="掌舵出海 · 营救、追逐、护航与登舰作战。首航由霜港借船。">${s.pilot.moored ? "继续登舰" : "掌舵出海"} <kbd>${hot(8)}</kbd></button>
       </div>${paths}</div>
-      <div class="cross-note"><span role="status">${hint}</span>${warning ? `<span class="cross-load">${warning}</span>` : "<span>方向键选择　Enter 确认</span>"}</div>
+      <div class="cross-note"><button type="button" class="cross-orders" data-act="abDepart" aria-keyshortcuts="Y" data-hint="先设战术、选部位和场次，确认后再进主线秘境。可随时接手。">托管与连战 <kbd>Y</kbd></button><span role="status">${hint}</span>${warning ? `<span class="cross-load">${warning}</span>` : "<span>方向键选择　Enter 确认</span>"}</div>
       <div class="cross-foot">${bottom}</div>
     </section>`;
   }
@@ -274,6 +274,8 @@ const FrostCrossroads = (() => {
     const note = board.querySelector('[role="status"]');
     const base = note.textContent;
     const write = (target) => {
+      const gate = target?.closest?.(".cross-enter:enabled");
+      if (gate) board.dataset.route = gate.dataset.act.split(":")[1];
       const text = target?.closest?.("[data-hint]")?.dataset.hint || base;
       if (note.textContent !== text) note.textContent = text;
     };
@@ -295,6 +297,7 @@ const FrostCrossroads = (() => {
       KeyJ: "abbey",
       KeyM: "close",
       KeyT: "close",
+      KeyY: "abDepart",
       KeyF: "moot",
       KeyN: "atlas",
       KeyH: "tide",
@@ -323,6 +326,20 @@ const FrostCrossroads = (() => {
     const valid = [...box.querySelectorAll(".cross-board button:enabled")];
     const first = box.querySelector(".cross-enter:enabled");
     const current = document.activeElement;
+    // The order button lives in a short row below the three wide
+    // destinations. Their centres can be closer to the next row than to
+    // this button on widescreen. Preserve an explicit vertical path.
+    if (dir[1] && valid.includes(current)) {
+      const gate = valid.filter((item) => item.matches(".cross-enter")).at(-1);
+      const orders = box.querySelector(".cross-orders:enabled");
+      const footer = box.querySelector(".cross-prep:enabled");
+      const lane = [gate, orders, footer].filter(Boolean);
+      const i = lane.indexOf(current);
+      if (i >= 0 && lane[i + dir[1]]) {
+        lane[i + dir[1]].focus({ preventScroll: true });
+        return true;
+      }
+    }
     let best = Infinity,
       target = null;
     if (current && valid.includes(current)) {

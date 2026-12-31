@@ -120,6 +120,7 @@ const FrostQuayside = (() => {
     };
     return `<div class="sq-filters">${btn("layers", sigil("layer") + (d.layer ? selected[1] : "服务图层") + "　▾", d.layer ? "on" : "", "切换服务图层 (Tab)")}
       ${d.layer ? btn("map:", "关闭 ×") : btn("comfort", d.view.game.s.civic.comfort?"安居模式":"标准模式","sq-policy","切换经营难度，查看夜间救济")}
+      ${!d.layer || door < 0 ? btn("works", "街区改善 " + key("I"), "sq-trek", "评估当前街区与未建图纸 (I)") : ""}
       ${door < 0 ? "" : btn("revisit", "回访 " + B.address(door) + " " + key("退格"), "sq-trek", "回到受访住户门口 (Backspace)")}
       ${d.layer ? `<span>${hints[d.layer] || "绿为送达 · 红为未送达"}</span>` : ""}</div>
       ${d.menu ? `<div class="sq-menu">${layers.map(([id, label]) => btn("map:" + id, label, d.layer === id ? "on" : "")).join("")}</div>` : ""}`;
@@ -501,7 +502,7 @@ const FrostQuayside = (() => {
               sigil("crane") + (q.afford ? "确认施工" : "查看短缺") + " " + key("↵"),
               "wide sq-primary",
             )
-          : btn("plans", sigil("paper") + "街区图纸", "wide")
+          : btn("plans", sigil("paper") + (d.stored ? "街区图纸 · 续建" : "街区图纸"), "wide")
       }
     </div>`;
   }
@@ -510,6 +511,8 @@ const FrostQuayside = (() => {
     <p>选「街道」拖动铺路，或点断路建筑，沿旧路接回 I1 桥头，优先少铺新路。按 U 沿已有街道拖动，沿最短街段铺石。蓝线指路，绿格施工。泥土路每格 1 脚程，石板路只要 0.5。</p>
     <p>井亭供水、街市分餐。谷田供小麦，面包窑用两袋小麦做三份面包。临水渔栈能补鲜鱼。南堤每户默认一份。治城令可改两岸同粮。</p>
     <h3>营造与扩建</h3>
+    <p>按 I 查看街区改善。用左右键比较接路、铺石和增建设施的入夜效果。回车把这一项加入图纸，按 I 可接着试算，Ctrl+Z 整项撤销。最终核价后才会施工。</p>
+    <p>未施工时按 F6 选「暂存回港」，可以去冒险、等远征送货。回港按 F6 续建，撤销和重做记录都会保留。每位角色本次游玩只暂存一张，读档或重载后失效。</p>
     <p>K 翻开营造图册看赠图。拖框选一片街区，按 R 转向，点击新址，按回车试铺。按 O 可读入别的图册。</p>
     <p>N 设计房屋、庭院、路面或门前。选中建筑按 N 只改这座，也能拿同款连刷。拖框铺庭院，拖线铺街。图纸可撤销，回车核对再施工。</p>
     <p>营造所按 G 绘门牌或花砖。左绘右擦，Z 近看。点「拓样」后切换到另一页，点「印上」沿用图案。G 返回构件。换战旗不会改变已建的街道。</p>
@@ -625,12 +628,301 @@ const FrostQuayside = (() => {
       })
       .join("")}</div>`;
   }
+  function supperBand(w, legend) {
+    const { base, week, report } = w;
+    if (base.length !== 7 || (w.pick && week?.length !== 7)) return legend;
+    const rows = week || base;
+    const now = report.draft ? "现图" : "现状";
+    const loss = week ? week.findIndex((r, i) => r.fed < base[i].fed) : -1;
+    const drop = rows.findIndex((r, i) => i > 0 && r.fed < rows[i - 1].fed);
+    const short = rows.findIndex((r) => r.fed < r.homes);
+    const alert = loss >= 0 ? loss : drop >= 0 ? drop : short;
+    const relief = rows.filter((r) => r.relief).length;
+    const day = (i) => (i ? "第" + (i + 1) + "夜" : "今夜");
+    const total = (i) => day(i) + " " + (week ? base[i].fed + " → " : "") + rows[i].fed + " 户";
+    let note = rows[6].dry ? "七夜足餐 · 第7夜仍有 " + rows[6].dry + " 户缺水" : "七夜均足餐";
+    if (!rows[0].homes) note = "沿街画民居后可查看配送";
+    if (alert >= 0) {
+      const row = rows[alert];
+      const gap =
+        loss >= 0
+          ? "比" + now + "少 " + (base[alert].fed - row.fed) + " 户"
+          : drop >= 0
+            ? "比上夜少 " + (rows[alert - 1].fed - row.fed) + " 户"
+            : row.homes - row.fed + " 户缺餐";
+      note = day(alert) + " " + gap + (row.issue ? " · " + row.issue : "");
+    }
+    const details = (r, i) =>
+      day(i) +
+      " · 足餐 " +
+      r.fed +
+      " / " +
+      r.homes +
+      " 户，有水有餐 " +
+      r.served +
+      " 户，领救济 " +
+      r.relief +
+      " 户。公共仓余小麦 " +
+      r.wheat +
+      "、面包 " +
+      r.bread +
+      "、鲜鱼 " +
+      r.fish +
+      (r.issue ? "。" + r.issue : "");
+    const line = (name, list, compare = false) =>
+      '<tr><th scope="row">' +
+      name +
+      "</th>" +
+      list
+        .map((r, i) => {
+          const color = !compare || r.fed === base[i].fed ? "" : r.fed > base[i].fed ? "good" : "short";
+          const info = details(r, i);
+          return `<td class="${color}" title="${info}" aria-label="${info}">${r.fed}</td>`;
+        })
+        .join("") +
+      "</tr>";
+    return `<section class="sq-works-week" id="sqWorkWeek" aria-label="南堤七夜足餐推演">
+        <div class="sq-works-explainer">
+          <div class="sq-works-sum"><b>足餐</b><span>${total(0)}</span><span>${total(6)}</span></div>
+          <p class="${loss >= 0 ? "short" : alert >= 0 ? "gold" : "good"}">${note}</p>
+          ${legend}
+        </div>
+        <div><table aria-label="逐夜足餐户数">
+          <thead><tr><th scope="col">夜次</th>${rows.map((_, i) => '<th scope="col" class="' + (i === alert ? "gold" : "") + '">' + (i + 1) + "</th>").join("")}</tr></thead>
+          <tbody>${line(now, base)}${week ? line("改善", week, true) : ""}</tbody></table>
+          <small>沿用当前路书、派工和仓规${relief ? " · 含救济 " + relief + " 夜" : ""}</small>
+        </div></section>`;
+  }
+  function improvement(d) {
+    const { report, pick, index, changed } = d.works;
+    const { before, offers, hall, locks } = report;
+    const swap = offers.length > 1;
+    const book = before
+      ? title("入夜试算", (report.draft ? "当前图纸" : "当前街区") + (pick ? " → 改善后" : ""))
+      : "";
+    const missing = locks.map((k) => B.types[k].name).join("、");
+    const locked =
+      (missing ? caption("议事厅 2 级解锁" + missing, "muted") : "") +
+      (report.idle.length
+        ? caption(
+            "可检查停工派单　" + report.idle.map((at) => B.address(at) + B.types[d.net.cells[at].k].name).join("、"),
+            "gold"
+          )
+        : "");
+    const numbers = (to) => {
+      const rows = [
+        ["cut", "断路建筑", "处"],
+        ["served", "有水有餐", "户"],
+        ["water", "送水", "户"],
+        ["fed", "足餐", "户"],
+        ["watch", "巡防覆盖", "户"],
+        ["risk", "高危未巡防", "处"],
+        ["fire", "夜末火情", "处"],
+        ["bath", "浴场", "户"],
+        ["school", "授课", "户"],
+        ["relief", "其中领救济", "户"],
+        ["pop", "南堤人口", "人"],
+        ["hands", "在岗", "人"],
+        ["spare", "余工", "人"],
+        ["missing", "缺工", "人"],
+      ];
+      return (
+        '<div class="sq-works-numbers">' +
+        rows
+          .map(([k, label, unit]) => {
+            const same = !to || before[k] === to[k];
+            if (
+              same &&
+              !["served", "spare", "hands"].includes(k) &&
+              (to || !["water", "fed", "cut", "watch", "risk", "fire", "missing"].includes(k))
+            )
+              return "";
+            return stat(
+              label,
+              before[k] + (same ? "" : " → " + to[k]) + " " + unit,
+              same ? "" : k === "hands" || k === "spare" || k === "relief" ? "gold" : "good"
+            );
+          })
+          .join("") +
+        "</div>"
+      );
+    };
+    let body = "",
+      legend = "";
+    if (pick) {
+      const o = pick,
+        at = B.address(o.at);
+      const roads = o.ops.filter((op) => op.op === "place" && !op.k).length;
+      const stones = o.ops.filter((op) => op.op === "rise").length;
+      const name =
+        o.kind === "start"
+          ? "桥头聚落"
+          : o.kind === "supply"
+            ? "补齐供餐"
+            : o.kind === "build"
+              ? "增建" + B.types[o.k].name
+              : [roads && "接路 " + roads + " 格", stones && "铺石 " + stones + " 格"].filter(Boolean).join(" · ");
+      const bill = (amounts) =>
+        amounts
+          .map((n, i) => (n ? ["木", "铁", "符文", "魂核", "金"][i] + (n < 0 ? " +" + -n : " " + n) : ""))
+          .filter(Boolean)
+          .join("　") || "无";
+      const short = o.payment.map((n, i) => Math.max(0, n - d.view.game.s.stock[i]));
+      const addresses = [...o.homes, ...o.sites].map(B.address).join(" · ");
+      const gains = [o.homes.length && o.homes.length + " 户", o.sites.length && o.sites.length + " 处设施"]
+        .filter(Boolean)
+        .join("、");
+      const explanation =
+        o.kind === "start"
+          ? "两户民居、井亭、街市、谷田、面包窑、望火楼和花园"
+          : o.kind === "supply"
+            ? o.ops.map((op) => B.address(op.at) + B.types[op.k].name).join(" · ")
+            : o.kind === "build"
+              ? at + " · " + (roads ? "含延街 " + roads + " 格" : "利用现有街道")
+              : stones
+                ? B.types[o.k].name + "可达 " + at
+                : "桥头可达 " + at;
+      const updated = changed ? caption("供需或报价已更新，请重新核对。", "gold") : "";
+      const left = o.after;
+      const pending = [
+        left.cut && "断路 " + left.cut + " 处",
+        left.homes - left.water && "缺水 " + (left.homes - left.water) + " 户",
+        left.homes - left.fed && "缺餐 " + (left.homes - left.fed) + " 户",
+        left.risk && "高危 " + left.risk + " 处",
+      ].filter(Boolean);
+      body =
+        updated +
+        '<div class="sq-works-name">' +
+        icon(o.kind === "build" || o.kind === "supply" ? o.k : o.kind === "start" ? 1 : 0) +
+        "<div><strong>" +
+        name +
+        "</strong><small>" +
+        explanation +
+        "</small></div></div>" +
+        caption("受益 " + gains + "　" + addresses, "gold") +
+        '<div class="sq-works-price">' +
+        stat("本项造价", bill(o.cost)) +
+        (report.draft ? stat("全图实付", bill(o.payment)) : "") +
+        (!o.afford ? stat("全图尚缺", bill(short), "short") : "") +
+        stat("议事厅 " + hall + " 级", o.required + " 级可建") +
+        "</div>" +
+        book +
+        numbers(o.after) +
+        (pending.length ? caption("仍有 " + pending.join(" · "), "gold") : "") +
+        locked +
+        caption("加入后按 I 再评估。Ctrl+Z 整项撤销，核价并确认施工后才扣款。", "muted");
+      legend =
+        '<div class="sq-works-legend"><b class="good">绿格 · 施工</b>' +
+        (o.paths.length ? "<b>蓝线 · 街道</b>" : "") +
+        '<b class="gold">金框 · 受益</b></div>';
+    } else if (before) {
+      const note =
+        report.issue ||
+        (report.blocked || before.missing
+          ? "当前派工紧张。先补足劳力，或暂停次要工坊后再试。"
+          : before.cut
+            ? "留出通往桥头的空地。城墙和烽塔需要接通城门。"
+            : report.idle.length
+              ? "附近有停工的设施。点选楼房，可恢复派工后再看效果。"
+              : !before.homes
+                ? "沿街画几户民居，再来核对供水与送餐。"
+                : before.fed < before.homes
+                  ? "未找到能补餐的空地或路段。按 Y 查看存粮、配送与预留。"
+                  : before.water < before.homes || before.risk
+                    ? "给井亭或望火楼留出临街空地，再检查派工。"
+                    : "现有住户水餐齐备。扩建街区后可重新评估。");
+      body = title("暂无合适的增建或接路") + caption(note) + locked + book + numbers(null);
+    } else body = caption(report.issue, "short");
+    const band = supperBand(d.works, legend);
+    return `<div class="sq-cardbox" role="dialog" aria-modal="true" aria-label="街区改善" data-name="works" ${band!==legend?'aria-describedby="sqWorkWeek"':""}>
+        <header><strong>街区改善</strong>${action("dismiss", "cross", "关闭 (Esc)")}</header>
+        ${
+          swap
+            ? '<div class="sq-works-steps">' +
+              action("worksStep:-1", "back", "上一项 (←)") +
+              "<b>方案 " +
+              (index + 1) +
+              " / " +
+              offers.length +
+              "</b>" +
+              action("worksStep:1", "arrow", "下一项 (→)") +
+              "</div>"
+            : ""
+        }
+        <main aria-live="polite">${body}</main><footer>
+        ${pick && !pick.afford ? btn("supply", "远征备料 " + key("R"), "sq-primary") : btn("dismiss", "返回 " + key("Esc"))}${pick ? btn("worksUse", "加入图纸 " + key("Enter"), "sq-primary", "", !pick.afford) : ""}
+        </footer></div>${band}`;
+  }
+  const draftLimit = "暂存只在本角色本次游玩有效。重载游戏或读档后失效。";
+  const stashButton = (d, main) => btn(
+    "stash",
+    (d.destination ? "暂存并离开" : "暂存回港") + (main ? " " + key("Enter") : ""),
+    main ? "sq-primary" : "",
+    "保留图纸和撤销记录，不施工、不扣料。" + draftLimit,
+    !!d.q.error
+  );
+  function drawing(day, steps, redo, q) {
+    return '<div class="sq-draft-summary">' +
+      title("第 " + (day + 1) + " 日图纸", "可撤销 " + steps + " 组　可重做 " + redo + " 组") +
+      caption("新建 " + q.built + "　改造 " + q.improved + "　搬迁 " + q.moved + "　拆除 " + q.removed) +
+      "</div>";
+  }
+  function recover(d) {
+    const p = d.paper;
+    if (!p) return { heading: "暂存已失效", text: caption("当前街区没有待恢复的图纸。"), buttons: btn("dismiss", "返回") };
+    const q = p.current, old = p.saved;
+    let text = drawing(p.day, p.steps, p.redo, old);
+    if (d.dialog === "dropDraft")
+      return {
+        heading: "放弃暂存图纸？",
+        text: text + caption("将清除这份暂存和撤销记录。已建街区和远征安排不变，放弃后无法找回。"),
+        buttons: btn("dropNow", "确认放弃", "short") + btn("dismiss", "保留图纸 " + key("Esc"), "sq-primary"),
+      };
+    if (d.dialog === "replaceDraft")
+      return {
+        heading: "替换原来的暂存图纸？",
+        text: title("原暂存", "替换后无法找回") + text +
+          title("当前图纸", "只暂存，不施工") + drawing(d.day, d.history.length, d.futureOps.length, d.q) +
+          caption(draftLimit, "muted"),
+        buttons: btn("replaceNow", d.destination ? "替换并离开" : "替换并回港", "short") +
+          btn("dismiss", "继续编辑 " + key("Esc"), "sq-primary"),
+      };
+    if (q && !q.built && !q.improved && !q.moved && !q.removed) {
+      text += caption("当前没有待建项目。续建后按 Ctrl+Y 恢复已撤销的修改。", "gold");
+    } else if (q) {
+      const short = q.payment.map((n, i) => n > d.view.game.s.stock[i]
+        ? Frost.resources[i] + " " + (n - d.view.game.s.stock[i]) : "").filter(Boolean);
+      if (old.payment.some((n, i) => n !== q.payment[i]))
+        text += stat("暂存时估价", moneyList(d, old.payment));
+      text += stat("按当前街区核算", moneyList(d, q.payment)) +
+        stat("预计迁出", old.displaced === q.displaced ? q.displaced + " 人" : old.displaced + " → " + q.displaced + " 人", q.displaced ? "short" : "") +
+        (q.capped ? caption("仓库余量有限，已扣除放不下的回收材料。", "short") : "") +
+        (short.length ? caption("尚缺 " + short.join("、") + "。续建后可按 Enter 核价，再按 R 备料。", "short") :
+          caption("物资已齐。续建后仍可编辑，确认施工才会扣料。", "good"));
+    } else {
+      text += caption("暂时无法续建 · " + p.error, "short") +
+        caption("原稿仍在，未套用任何修改。可以先查看街区，处理冲突后再试。");
+    }
+    return {
+      heading: "南堤有一张暂存图纸",
+      text: text + caption("选「暂不恢复」可从已建街区开始，稍后从「街区图纸」取回。" + draftLimit, "muted"),
+      buttons: btn("dropDraft", "放弃暂存", "short") + btn("dismiss", "暂不恢复 " + key("Esc")) +
+        btn("restore", sigil("paper") + "续建图纸 " + key("Enter"), "sq-primary", "", !q),
+    };
+  }
   function dialog(d) {
+    if (d.requisition) return FrostRequisitionUI.card(d, { btn, action, key });
     const q = d.q;
     let text = "",
       buttons = "",
       heading = "";
     switch (d.dialog) {
+      case "resume":
+      case "dropDraft":
+      case "replaceDraft":
+        ({ heading, text, buttons } = recover(d));
+        break;
+      case "works": return improvement(d);
       case "folio": return FrostFolioDesk.panel(d,{btn,key,sigil,money,action});
       case "studio": return FrostStudio.studio(d);
       case "advance": return FrostStudio.advance(d);
@@ -756,13 +1048,21 @@ const FrostQuayside = (() => {
           );
         else text += caption("已建街区可保留一份本机图纸，在其他角色或重建时使用。", "muted");
         text+=btn("folio",sigil("store")+"营造图册　·　赠图与换机　"+key("K"),"wide");
+        if (d.stored) text = (d.history.length || d.futureOps.length
+          ? caption("另有暂存图纸。离开后按 F6 可重新选择续建。", "gold")
+          : btn("resume", sigil("paper") + "续建暂存图纸", "wide sq-primary")) + text;
         break;
       }
       case "leave":
-        heading = "图纸尚未施工";
-        text = caption("未施工的修改只保留在本次编辑中。离开后将沿用上一次确认的街道和建筑。");
-        buttons = btn("dismiss", "继续编辑") + btn("discard", "放弃图纸并离开", "short");
-        if (q.afford) buttons += btn("confirm", "核对施工", "sq-primary");
+        heading = q.changed ? "图纸尚未施工" : "保留编辑记录？";
+        text = drawing(d.day, d.history.length, d.futureOps.length, q) +
+          (q.error ? caption("图纸已变化 · " + q.error + "。请先撤销失效的步骤。", "short") :
+            caption((d.view.game.s.paused ? "小队正在休整，暂存不会派出远征。" : "暂存后可等小队送货或先去冒险。") +
+              "街区按已建布局结算，回港按 F6 续建。")) +
+          (d.stored ? caption("已有另一张暂存图纸，替换前会请你确认。", "gold") : "") +
+          caption("只留草稿，不施工、不扣料。" + draftLimit, "muted");
+        buttons = btn("discard", "放弃本稿并离开", "short") + btn("dismiss", "继续编辑 " + key("Esc")) +
+          (q.afford && q.changed && !q.error ? btn("confirm", "核对施工") : "") + stashButton(d, true);
         break;
       case "confirm": {
         heading = q.afford ? "核对施工" : "物资不足";
@@ -805,6 +1105,8 @@ const FrostQuayside = (() => {
           ${caption("施工后立即存档，无法撤销。", "muted")}</div>`;
         buttons =
           btn("dismiss", "返回图纸") +
+          (q.changed && !q.error ? stashButton(d, false) : "") +
+          (!q.afford && q.changed ? btn("supply", "远征备料 " + key("R"), "sq-primary") : "") +
           (FrostRaidSurvey.has(d) ? btn("raid", "勘查粮道 " + key("B")) : "") +
           btn("build", sigil("crane") + "开始施工", "sq-primary", "", !q.afford || !q.changed);
         break;
@@ -851,7 +1153,9 @@ const FrostQuayside = (() => {
       if (content.get(box) === html) return;
       const scroll = box.querySelector(".sq-scroll,main");
       const before = scroll?.scrollTop || 0;
-      const same = d.current === d.selected && d.previousMode === d.mode;
+      const same = d.current === d.selected && d.previousMode === d.mode &&
+        (id !== "modal" || d.lastSupply === !!d.requisition) &&
+        (d.dialog !== "works" || id !== "modal" || d.previousOffer === d.works.index);
       box.innerHTML = html;
       content.set(box, html);
       const next = box.querySelector(".sq-scroll,main");
@@ -874,9 +1178,11 @@ const FrostQuayside = (() => {
     modal.hidden = !d.dialog;
     for (const o of root.children) if (o !== modal) o.inert = !!d.dialog;
     draw("modal", dialog(d));
+    d.lastSupply = !!d.requisition;
     if(d.dialog==="folio") FrostFolioDesk.mount(d);
     if(d.dialog==="studio" || d.dialog==="advance" || d.stand) FrostStudio.mount(d);
     d.previousMode = d.mode;
+    d.previousOffer = d.works?.index;
     d.current = d.selected;
   }
   return { setup, render, layers, skies, plotName };

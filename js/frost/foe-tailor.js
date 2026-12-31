@@ -215,6 +215,90 @@ Art.foeTailor = (() => {
     );
     upper.add(f.bake());
   }
+  // Carve light into the bind colours of the mask and leading arm.
+  // Keep the coloured enamel, spell stones and loose armour intact.
+  const horn = Art.horn(0).material,
+    hide = Art.hide(0).material,
+    steel = chased(0).material;
+  const casters = new WeakSet();
+  function facets(head, arm, p) {
+    if (p.mage) casters.add(arm);
+    const { iris, lids, gate } = head.userData.expression;
+    // The red guard wears dark iron. The ice guard already has pale silver.
+    const relief = p.zone === 1 ? 1.595 : p.zone === 0 ? 1.255 : 0.749;
+    function tint(o, region) {
+      if (!o.isMesh) return;
+      const metal = metals.has(o.material);
+      if (!metal && o.material !== horn && o.material !== hide) return;
+      const face = region === "mask",
+        tool = region === "weapon";
+      const socket = face && iris.includes(o.parent);
+      const brow = face && lids.includes(o.parent);
+      const { color, normal, position } = o.geometry.attributes;
+      const c = color.array,
+        n = normal.array,
+        pos = position.array;
+      for (let i = 0; i < c.length; i += 3) {
+        // Lift the midtones in linear colour. A single gain for all
+        // three channels keeps the dye hue even on saturated metal.
+        const tone = 0.2126 * c[i] + 0.7152 * c[i + 1] + 0.0722 * c[i + 2];
+        const peak = Math.max(c[i], c[i + 1], c[i + 2]);
+        const x = Math.abs(pos[i]),
+          y = pos[i + 1],
+          z = pos[i + 2];
+        const light = ease((n[i + 1] * 0.74 + n[i + 2] * 0.68 + 0.322) / 1.173);
+        const room = (1 - ease((tone - 0.136) / 0.355)) * (1 - ease((peak - 0.439) / 0.331));
+        const value = ease((tone - 0.01) / 0.052);
+        let gain;
+        if (socket) gain = metal ? 0.473 : 0.738;
+        else if (brow) gain = 0.378 + light * 0.482;
+        else if (face) {
+          const raised = 0.946 - 0.324 * light;
+          const depth = o.parent === gate ? 1 : ease((z + 0.046) / 0.215);
+          const orbit =
+            ease((z - 0.141) / 0.105) *
+            ease((0.057 - Math.abs(y + 0.017)) / 0.031) *
+            ease((0.164 - x) / 0.067) *
+            ease((x - 0.017) / 0.018);
+          gain =
+            (0.759 + value * (0.241 + room * raised * (0.242 + 0.891 * (depth * relief)))) *
+            (1 - 0.483 * orbit);
+        } else if (tool) {
+          const tip = ease((y - 0.165) / 0.339);
+          const plane = 0.449 + Math.abs(n[i + 2]) * 0.342 + 0.182 * (1 - light);
+          gain = metal ? 1 + room * plane * (0.689 + tip * 0.531) * ease((tone - 0.006) / 0.046) : 1.253;
+        } else gain = metal ? 1 + room * (0.879 - 0.204 * light) * value : 1.087;
+        gain *= 1 - 0.106 * ease((tone - 0.306) / 0.262);
+        if (peak > 0) gain = Math.min(0.793 / peak, gain);
+
+        // The existing polish channel catches room light. Leave enough
+        // headroom for the fast material's additive glint on the blade.
+        const bevel =
+          tool && y > 0.293 && (o.material === steel || (tone > 0.42 && Math.abs(c[i] - c[i + 2]) < 0.129));
+        const ridge =
+          face &&
+          !socket &&
+          !brow &&
+          z > 0.139 &&
+          y > -0.16 &&
+          y < 0.153 &&
+          tone > 0.068 &&
+          tone < 0.282 &&
+          n[i + 1] > 0.253;
+        if (metal && (bevel || ridge)) {
+          if (bevel && tone > 0) gain = Math.min(gain, 0.334 / tone);
+          const marks = (o.geometry.userData.polish ??= new Uint8Array(position.count));
+          marks[i / 3] = 1;
+        }
+        c[i] *= gain;
+        c[i + 1] *= gain;
+        c[i + 2] *= gain;
+      }
+    }
+    head.traverse((o) => tint(o, "mask"));
+    arm.weapon.traverse((o) => tint(o, "weapon"));
+    for (const o of arm.lower.children) tint(o, "cuff");
+  }
   function fit(actor, p, upper, head, arms, legs, cape) {
     visors.set(actor, head);
     const weight = p.mage ? 0.912 : p.boss ? 1.121 : p.elite ? 1.047 : 1;
@@ -240,6 +324,7 @@ Art.foeTailor = (() => {
       a.fist.scale.setScalar(0.73 * weight);
     }
     temper(actor, true);
+    if (!p.boss && !p.knell && !p.night && !p.elite) facets(head, arms[0], p);
     cape.position.set(0, 0.094, 0);
     cape.scale.set(0.696 * weight, 1.015, 0.72);
   }
@@ -388,6 +473,13 @@ Art.foeTailor = (() => {
       const weight = 1 - ease((unit.fall || 0) / 0.312);
       arms[0].upper.rotation.z -= 0.146 * weight;
       arms[0].weapon.rotation.z += 0.226 * weight;
+      // Begin the cast with the ferrule moving under the wrist. The
+      // bulb clears the face before the socket solver takes full control.
+      const wind = unit.wind;
+      if (wind?.orb && wind.max > 0 && !unit.fall && !unit.stun && casters.has(arms[0])) {
+        const t = 1 - wind.t / wind.max;
+        arms[0].weapon.rotation.z += 0.414 * ease(t / 0.349) * ease((0.783 - t) / 0.369);
+      }
       return;
     }
     for (let i = 0; i < 2; i++) {

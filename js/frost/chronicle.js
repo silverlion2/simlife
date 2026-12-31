@@ -429,7 +429,7 @@ const FrostChronicle = (() => {
   }
   // Keep the physical spoils, combat trace and concurrent expedition on
   // one unbroken sheet. Only the footer leaves the completed encounter.
-  function report(game, { btn, hot, portrait, prize, spoils, title }) {
+  function report(game, { btn, hot, portrait, prize, spoils, title, orders = "", series="" }) {
     const win = game.result === "victory",
       m = game.summary,
       s = game.s;
@@ -452,18 +452,20 @@ const FrostChronicle = (() => {
                   ? "长夜破晓"
                   : "秘境净化"
             : "战斗失利",
-      `<div class="center outcome" style="--aura:${zones[game.zone].color}"><div class="combat-spread" tabindex="0" aria-keyshortcuts="PageUp PageDown Home End" data-scroll role="region" aria-label="本场奖励与战斗记录"><section>
+      `<div class="center outcome" style="--aura:${zones[game.zone].color}">${series}<div class="combat-spread" tabindex="0" aria-keyshortcuts="PageUp PageDown Home End" data-scroll role="region" aria-label="本场奖励与战斗记录"><section>
       <div class="battle-heading"><div class="effigy">${game.wreck ? '<div class="co-medal"></div>' : portrait(game.zone)}</div><h2>${end.name}</h2>
       <p class="battle-purse"><span>击杀 <b>${m.kills}</b></span> <span>经验 <b>+${m.xp}</b></span> <span>金币 <b>+${m.gold}</b></span> <span>留存装备 <b>${spoils.total}</b></span> <span>魂核 <b>+${m.core}</b></span></p></div>
+      ${series ? prize : ""}
       ${game.kindling ? FrostCrossroads.report(game) : ""}
       ${game.trail ? "" : FrostSigils.notice(game)}
       ${game.triggers ? "<small>" + Frost.sigils[s.sigil].name + "　·　本场触发 " + game.triggers + " 次</small>" : ""}
-      ${prize}
+      ${series ? "" : prize}
       ${FrostDefense.recap(game)}
       ${game.siege?.relief ? FrostWinterUI.receipt(game,btn) : ""}
       ${m.scales ? '<b class="seaInk">龙鳞 +' + m.scales + "</b>" : ""}
       </section><section>
       ${FrostArmory.recap(game)}
+      ${orders}
       ${FrostReports.support(game)}
       ${end.summary}
       ${win && !game.leg && !game.trail && game.zone===0 && s.wins[0]===1 ? '<div class="winter-outcome"><span>暮林初胜</span>'+btn("chainFresh","断链修院 ›")+btn("winter","铁门之冬 ›")+"</div>" : ""}</section></div>${end.actions}</div>`,

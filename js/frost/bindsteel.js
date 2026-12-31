@@ -584,18 +584,49 @@ Art.bindSteel = (() => {
       point.lerp(carryTarget.applyQuaternion(upper.quaternion).add(upper.position), x);
     }
   }
-  // The fatal impact detaches the weapon in its last live frame. Keep
-  // the empty hand and the bracing hand on that same frame, then yield
-  // to the fall. Sample after grounding the feet, elbows and weapon.
-  // A second draw at the same time never advances the sample.
-  function handover(body, upper, head, arms) {
+  // A guard lets go at the last live pose. The mainland lords keep
+  // both weapons and can lose their preparation halfway through a cut.
+  // Sample after placing the feet, elbows and steel. A repeated draw at
+  // the same time must not advance the sample.
+  function handover(body, upper, head, arms, lord = false) {
     const joints = [body, upper, head, ...arms.flatMap((a) => [a.upper, a.lower, a.weapon])];
     const frame = () => ({ pose: joints.map(q), hip: v(), chest: v() });
-    let last, prior, owner;
-    let at = -1, dt = 0;
+    let last, prior, owner, stopped;
+    let at = -1, dt = 0, winding = false, cancel = -1;
+    function rotate(target, sample, i, weight, carry) {
+      const a = sample.pose[i];
+      if (!carry) return target.slerp(a, weight);
+      const turn = min(carry, 0.131 / max(0.001, a.angleTo(prior.pose[i])));
+      target.slerp(piece.copy(a).slerp(prior.pose[i], -turn), weight);
+    }
+    function blend(sample, trunk, hands, carry = 0) {
+      // Only a dead unit has yielded its stance. Keep the foot solver
+      // authoritative while a living attacker reels from a hit.
+      if (sample === last) {
+        body.position.lerp(sample.hip, trunk);
+        rotate(body.quaternion, sample, 0, trunk, carry);
+      }
+      upper.position.lerp(sample.chest, trunk);
+      rotate(upper.quaternion, sample, 1, trunk, carry);
+      rotate(head.quaternion, sample, 2, trunk, carry);
+      for (let i = 3; i < joints.length; i += 3) {
+        const shoulder = joints[i].quaternion, elbow = joints[i + 1].quaternion, hilt = joints[i + 2].quaternion;
+        // Take a single arc relative to the chest. Adding the shoulder,
+        // elbow and wrist arcs can flip a long haft over the head.
+        if (lord) oldHilt.copy(shoulder).multiply(elbow).multiply(hilt);
+        rotate(shoulder, sample, i, hands, carry);
+        rotate(elbow, sample, i + 1, hands, carry);
+        rotate(lord ? oldHilt : hilt, sample, i + 2, hands, carry);
+        if (lord) hilt.copy(shoulder).multiply(elbow).invert().multiply(oldHilt);
+      }
+    }
     return (u, t, active) => {
-      if (!(u.hp <= 0) || u.fall == null) {
-        if (!active && !u.wind && !(u.swing > 0 || u.buckler?.lift > 0)) {
+      // If a parry kills the attacker, show its measured stop before
+      // yielding to the fall. The killing blow may precede the first
+      // falling pose by a full display frame.
+      const dying = u.hp <= 0 && (u.fall != null || (lord && !(active && u.swing > 0)));
+      if (!dying) {
+        if (!lord && !active && !u.wind && !(u.swing > 0 || u.buckler?.lift > 0)) {
           owner = null;
           return;
         }
@@ -603,7 +634,26 @@ Art.bindSteel = (() => {
           last = frame();
           prior = frame();
         }
-        if (owner !== u || t < at || t - at > 0.1) {
+        const fresh = owner !== u || t < at || t - at > 0.1;
+        let caught = false;
+        if (lord) {
+          if (fresh || u.wind || active || u.swing > 0) cancel = -1;
+          else if (winding) {
+            // An interrupted preparation has no follow-through. Keep
+            // the chest and hands continuous as the hit takes over.
+            stopped ??= frame();
+            for (let i = 1; i < joints.length; i++) stopped.pose[i].copy(last.pose[i]);
+            stopped.chest.copy(last.chest);
+            cancel = t;
+          }
+          winding = !!u.wind?.lord;
+          if (cancel >= 0 && t - cancel < 0.205) {
+            const age = t - cancel;
+            blend(stopped, 1 - smooth(age / 0.143), 1 - smooth(age / 0.205));
+            caught = true;
+          }
+        }
+        if (fresh) {
           dt = 0;
           owner = u;
         } else if (t > at) {
@@ -614,24 +664,23 @@ Art.bindSteel = (() => {
         }
         at = t;
         for (let i = 0; i < joints.length; i++) last.pose[i].copy(joints[i].quaternion);
+        if (lord) {
+          for (let i = 3; i < joints.length; i += 3)
+            last.pose[i + 2].premultiply(last.pose[i + 1]).premultiply(last.pose[i]);
+        }
         last.hip.copy(body.position);
         last.chest.copy(upper.position);
-        return;
+        return caught;
       }
-      if (!owner || u.fall >= 0.206) return;
+      const fall = u.fall || 0;
+      // A deployed mechanism already owns the release of its rig.
+      if (!owner || fall >= 0.206 || (lord && FrostRegalia.read(owner))) return;
       // Use the fall clock, not the time since the last draw. A pause,
       // a skipped render or a held inspection cannot change the arc.
-      const carry = dt > 0 ? min(0.57, (u.fall * 0.921) / dt) * (1 - smooth(u.fall / 0.072)) : 0;
-      const trunk = 1 - smooth(u.fall / 0.164),
-        hands = 1 - smooth(u.fall / 0.206);
-      body.position.lerp(last.hip, trunk);
-      upper.position.lerp(last.chest, trunk);
-      for (let i = 0; i < joints.length; i++) {
-        const a = last.pose[i];
-        const turn = carry ? min(carry, 0.131 / max(0.001, a.angleTo(prior.pose[i]))) : 0;
-        const start = piece.copy(a).slerp(prior.pose[i], -turn);
-        joints[i].quaternion.slerp(start, i < 3 ? trunk : hands);
-      }
+      const carry = dt > 0 ? min(0.57, (fall * 0.921) / dt) * (1 - smooth(fall / 0.072)) : 0;
+      const trunk = 1 - smooth(fall / 0.164),
+        hands = 1 - smooth(fall / 0.206);
+      blend(last, trunk, hands, carry);
       return true;
     };
   }

@@ -4,7 +4,7 @@
 // slides with the shin and the split apron rides over the thigh.
 Art.panoply = (() => {
   const { pi, tau, alloy, hide, horn, lit, links, chased } = Art;
-  const { leaf, chain } = Art.craft;
+  const { leaf } = Art.craft;
   const { sin, cos } = Math;
   const both = [-1, 1],
     soot = alloy(0x201e29),
@@ -410,6 +410,46 @@ Art.panoply = (() => {
       );
     }
   }
+  // A single catenary connects the two pouch buckles. Lean its plane
+  // over the tassets and sample in arc length so the spacing stays
+  // uniform, including the lowest link. The whole chain rides the belt.
+  function pendant() {
+    const { Vector3, Quaternion, Matrix4, BufferGeometry, TorusGeometry } = Art.T;
+    const half = 0.218,
+      slack = 0.168,
+      tilt = 0.88;
+    const out = new Vector3(0, sin(tilt), cos(tilt));
+    const length = slack * Math.sinh(half / slack);
+    const seats = Array.from({ length: 11 }, (_, i) => {
+      const arc = length * (i / 5 - 1);
+      const sag = Math.hypot(slack, length) - Math.hypot(slack, arc);
+      return new Vector3(slack * Math.asinh(arc / slack), 1.087 - cos(tilt) * sag, 0.31 + sin(tilt) * sag);
+    });
+    // Extend both straight shanks without stretching the wire. Keep all
+    // six corners even in the software renderer or the end hole closes.
+    const link = new BufferGeometry().copy(new TorusGeometry(0.017, 0.005, 3, 6));
+    const p = link.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      p.setX(i, x + Math.sign(x) * 0.0209);
+    }
+    const path = seats.slice(1).map((v, i) => v.clone().sub(seats[i]).normalize());
+    const links = seats.map((pos, i) => {
+      const x = new Vector3().addVectors(path[i - 1] || path[i], path[i] || path[i - 1]).normalize();
+      const y = new Vector3().crossVectors(out, x).normalize();
+      y.applyAxisAngle(x, i % 2 ? -pi / 4 : pi / 4);
+      const z = new Vector3().crossVectors(x, y);
+      const q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, z));
+      return { pos, q };
+    });
+    return (f, paint) => {
+      for (const { pos, q } of links) f.mesh(link, paint, pos.x, pos.y, pos.z, 1, 1, 1, q);
+    };
+  }
+  const beltChain = pendant();
+  const nail = new Art.T.OctahedronGeometry(0.5, 0);
+  const pin = new Art.T.CylinderGeometry(0.5, 0.5, 1, 6);
+
   function harness(f, p, gown) {
     const t = palette(p);
     if (gown) habit(gown, p, t);
@@ -432,12 +472,24 @@ Art.panoply = (() => {
       // Round punch holes and an overstitched leather strap behind the buckle.
       f.box(t.skin, d * 0.193, 1.076, 0.226, 0.118, 0.111, 0.043, 0, d * 0.672);
       f.box(t.paint, d * 0.207, 1.108, 0.242, 0.134, 0.057, 0.029, 0, d * 0.714);
-      f.rock(t.trim, d * 0.218, 1.087, 0.261, 0.038, 0.035, 0.026);
+      if (p.boss || p.elite || p.mage) f.rock(t.trim, d * 0.218, 1.087, 0.291, 0.028, 0.026, 0.095);
+      else f.rock(t.trim, d * 0.218, 1.087, 0.261, 0.038, 0.035, 0.026);
       for (let k = 0; k < 5; k++) {
         // The pouch covers one punch. The furnace belt also has a flask.
         if (p.crowned && (k === 1 || (p.zone === 1 && k === 3))) continue;
         const a = d * (0.335 + 0.257 * k);
-        f.rock(k === 3 ? t.trim : t.band, 0.328 * sin(a), 1.113, 0.256 * cos(a), 0.021, 0.036, 0.026, 0, a);
+        f.mesh(
+          nail,
+          k === 3 ? t.trim : t.band,
+          0.328 * sin(a),
+          1.113,
+          0.256 * cos(a),
+          0.021,
+          0.036,
+          0.026,
+          0,
+          a,
+        );
       }
       for (let k = 0; k < 3; k++) {
         const start = [0.059 * d, 1.211 + 0.087 * k, 0.243 + 0.016 * k];
@@ -451,19 +503,15 @@ Art.panoply = (() => {
           ],
           5,
         );
-        f.rock(t.border, 0.156 * d, 1.223 + 0.088 * k, 0.226 + 0.013 * k, 0.022, 0.027, 0.02);
+        f.mesh(nail, t.border, 0.156 * d, 1.223 + 0.088 * k, 0.226 + 0.013 * k, 0.022, 0.027, 0.02);
       }
     }
     f.box(t.dark, 0, 1.108, 0.279, 0.134, 0.091, 0.016);
     f.rock(t.band, 0, 1.101, 0.298, 0.112, 0.115, 0.029);
     f.rock(t.border, 0, 1.104, 0.314, 0.067, 0.069, 0.024);
     f.rock(t.paint, 0, 1.106, 0.329, 0.05, 0.054, 0.022);
-    for (const d of both) f.rock(t.border, 0.07 * d, 1.108, 0.293, 0.021, 0.041, 0.02);
-    if (p.boss || p.elite || p.mage)
-      // Do not build the two links inside the right pouch. Keep the
-      // original spacing and twist as the chain emerges at the other end.
-      chain(f, t.trim, [0.041, 1.081, 0.301], [0.277, 1.161, 0.158], 0.147, 0.011, 9,
-        p.crowned ? [0.61, 0.83] : null);
+    for (const d of both) f.mesh(nail, t.border, 0.07 * d, 1.108, 0.293, 0.021, 0.041, 0.02);
+    if (p.boss || p.elite || p.mage) beltChain(f, t.trim);
     if (p.zone === 0) {
       f.box(t.skin, -0.295, 0.978, 0.136, 0.151, 0.213, 0.133, 0.196, -0.941, 0.068);
       f.box(t.paint, -0.333, 1.034, 0.168, 0.174, 0.1, 0.056, 0.078, -0.781, 0.067);
@@ -567,7 +615,7 @@ Art.panoply = (() => {
   }
   // The dark socket and luminous iris share one moving joint. Only
   // the front 240 degrees of the iris emerge from the socket.
-  const insetIris = new Art.T.SphereGeometry(0.5, 8, 8, -pi / 6, 4 * pi / 3);
+  const insetIris = new Art.T.SphereGeometry(0.5, 8, 8, -pi / 6, (4 * pi) / 3);
   function visor(mask, head, p, z, y, width, loops) {
     const t = palette(p),
       grove = p.zone === 0,
@@ -789,7 +837,9 @@ Art.panoply = (() => {
       const wince = !icy && !dead ? head.userData.expression.wince : null;
       const shock = wince
         ? Math.max(...wince.blink)
-        : pain ? sat((pain.hit.force || 1) * (1 - age) ** 1.42) : 0;
+        : pain
+          ? sat((pain.hit.force || 1) * (1 - age) ** 1.42)
+          : 0;
       const knock = wince?.knock ?? shock * (0.44 + 0.761 * sin(age * 6.217));
       const gasp = warm * 0.843 + attack * 0.638;
       const side = wince?.side ?? pain?.hit.side ?? 0;
@@ -856,11 +906,21 @@ Art.panoply = (() => {
     const top = kiln ? t.band : t.skin;
     const pos = (a, j, h) => point(a, j, h).slice(0, 3);
     for (const j of kiln ? [3, 7] : [4, 7]) {
-      const rim = Array.from({ length: 17 }, (_, i) => [
-        ...pos((i * tau) / 16, j, 0.004),
-        j === 7 ? 0.009 : 0.014,
-      ]);
-      f.sweep(j === 7 ? t.trim : top, rim, 5);
+      // A folded welt sewn into the mail. Its two exposed slopes meet
+      // on the original centreline. Both lips tuck under the backing.
+      const half = j === 7 ? 0.009 : 0.014;
+      Art.craft.relief(
+        (v) => new Art.T.Vector3().fromArray(v),
+        f,
+        j === 7 ? t.trim : top,
+        16,
+        2,
+        (i, k) => {
+          const [x, y, z, tone] = point((i * tau) / 16, j, k === 1 ? 0.004 + half : -0.005);
+          return [x, y + (k - 1) * half, z, [0.455, 1.178, 0.748][k] * (0.81 + 0.19 * tone)];
+        },
+        { wrap: true, normal: [16, 2], fast: [12, 2] },
+      );
     }
     if (kiln) {
       // The steel throat protector is slotted like the furnace visor.
@@ -929,8 +989,10 @@ Art.panoply = (() => {
           f,
           paint,
           4,
-          4,
-          (i, k) => {
+          row ? 4 : 3,
+          (i, station) => {
+            // The inner row emerges from beneath the outer guard hairs.
+            const k = row || !station ? station : station + 1;
             const along = k / 4,
               cross = i * 0.5 - 1;
             const ridge = (1 - cross * cross) * pattern[k];
@@ -1007,7 +1069,8 @@ Art.panoply = (() => {
           7,
         );
         for (let j = 0; j < 4; j++)
-          f.rod(
+          f.mesh(
+            pin,
             t.trim,
             d * (0.286 + 0.014 * j),
             1.763 + 0.021 * j,
@@ -1141,7 +1204,17 @@ Art.panoply = (() => {
         for (const y of [-0.297, -0.119])
           fore.rock(t.border, x + d * 0.009 * sin(a), y, z + 0.009 * cos(a), 0.027, 0.027, 0.026);
         if (j % 2)
-          fore.box(t.seed, x + d * 0.014 * sin(a), -0.216, z + 0.014 * cos(a), 0.011, 0.076, 0.013, 0, d * a);
+          fore.box(
+            t.seed,
+            x + d * 0.014 * sin(a),
+            -0.216,
+            z + 0.014 * cos(a),
+            0.011,
+            0.076,
+            0.013,
+            0,
+            d * a,
+          );
       }
     } else {
       for (let j = 0; j < 3; j++) {

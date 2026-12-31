@@ -389,3 +389,13 @@ The plaza's letter and hunt controls remain optional. A newcomer can equip a sta
 The voyage map uses real buttons over a static illustration. Solid gold connects secured stops. Dashes trace the proposed leg. Completed sites display their sequence, standard and three light sockets. Locked sites explain how to gain access. The reserve, replacement, voucher and abandon screens require a separate confirmation. Both outfitting paths use the same 3D preview, storage capacities and equipment comparison.
 
 The embroidery editor separates the editable grid from an orbiting live preview. Match the seven thread colors, blank cell, mirror, line, fill and erase behavior in keyboard and mouse paths. Opening the editor, sharing its code or rotating a flag must not commit an appearance or a construction payment. Verify at 960 × 600 and 1600 × 900 without a touch interface.
+
+## The field, the planning desk and the battle
+
+Keep the knight, the enemy's windup and the working end of the weapon visible together. The shoulder camera makes space for incoming attacks. Frame the lord below the health bars. In spectator mode leave the hero's life, current order, camera controls and optional travelling party visible. A changed view never changes the cursor mapping independently of the actual camera. Restore manual controls on the first intentional takeover.
+
+A departure has a destination, a tactic and an optional stopping rule. Show the current selection as text, focus and pressed state. Mark the chosen row independently from the fastest result. Keep the number of victories beside the sample count. Expose the slowest completion when comparing potion use. Label a preview as a rehearsal and let Escape cancel it. Show explicit, separate actions for starting, returning and accepting a one-time storage manifest.
+
+Store and fitting rows identify the source compartment and slot as well as the item. Keep the equipped outfit visible during paired trials. Constrain a chosen item without removing its alternatives from the player's inventory. Use the same frame ruler on both stages.
+
+On the borough desk, preview affected lots, the change in services and the supply gap before adding a suggestion. The material sheet distinguishes an existing dispatch from the proposed route. A saved drawing and actual construction have separate verbs. Present the affected address if the drawing cannot be restored.

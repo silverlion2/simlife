@@ -12,7 +12,18 @@ async function inspect() {
   const check = (ok, message) => {
     if (!ok) throw Error(message);
   };
-  const totals = { poses: 0, triangles: 0, probes: 0, releases: 0, controls: 0, contacts: 0 };
+  const totals = {
+    models: [],
+    links: 0,
+    chainProbes: 0,
+    chainPoses: 0,
+    poses: 0,
+    triangles: 0,
+    probes: 0,
+    releases: 0,
+    controls: 0,
+    contacts: 0,
+  };
   const a = new T.Vector3(),
     b = a.clone(),
     c = a.clone(),
@@ -51,13 +62,140 @@ async function inspect() {
       },
     };
   }
+  const face = new T.Box3();
+  // The small part comes first. Map both pieces into the same space before
+  // comparing triangle edges in both directions, including each back face.
+  function intersects(q, r) {
+    if (!q.box.intersectsBox(r.box)) return false;
+    const u = q.coords,
+      v = r.coords;
+    for (let j = 0; j < r.idx.length; j += 3) {
+      d.fromArray(v, 3 * r.idx[j]);
+      e.fromArray(v, 3 * r.idx[j + 1]);
+      f.fromArray(v, 3 * r.idx[j + 2]);
+      face.makeEmpty().expandByPoint(d).expandByPoint(e).expandByPoint(f);
+      if (!q.box.intersectsBox(face)) continue;
+      for (let k = 0; k < q.idx.length; k += 3) {
+        a.fromArray(u, 3 * q.idx[k]);
+        b.fromArray(u, 3 * q.idx[k + 1]);
+        c.fromArray(u, 3 * q.idx[k + 2]);
+        target.makeEmpty().expandByPoint(a).expandByPoint(b).expandByPoint(c);
+        if (!target.intersectsBox(face)) continue;
+        if (q.region === "chain") totals.chainProbes++;
+        else totals.probes++;
+        if (
+          edge(a, b, d, e, f) ||
+          edge(b, c, d, e, f) ||
+          edge(c, a, d, e, f) ||
+          edge(d, e, a, b, c) ||
+          edge(e, f, a, b, c) ||
+          edge(f, d, a, b, c)
+        )
+          return true;
+      }
+    }
+    return false;
+  }
+  // Recover the actual wire rings in bind space *after* fitting the coat.
+  // A neighbour should pass through the inside once without piercing the metal.
+  function inspectBelt(actor, zone) {
+    const { parts, geom } = actor.userData.hitSurface;
+    const index = geom.index.array,
+      shape = new T.TorusGeometry(1, 0.3, 3, 6);
+    const pattern = shape.index.array,
+      span = shape.attributes.position.array.length;
+    const links = [],
+      plates = [],
+      jackets = [];
+    for (const { joint, p: points, indexStart, indexCount, region, offset } of parts) {
+      if (region !== "躯干" && region !== "裙甲" && region !== "袍摆") continue;
+      const rest = [],
+        end = indexStart + indexCount;
+      for (let j = indexStart; j < end; ) {
+        const base = index[j] - pattern[0];
+        if (
+          joint.userData.flaps &&
+          j + pattern.length <= end &&
+          pattern.every((n, i) => index[j + i] === base + n)
+        ) {
+          const start = base * 3 - offset;
+          const mesh = points.subarray(start, start + span);
+          // Three vertices span the wire section. The fourth row and seventh column repeat the seams.
+          const midline = Array.from({ length: 6 }, (_, i) =>
+            new T.Vector3()
+              .fromArray(mesh, i * 3)
+              .add(a.fromArray(mesh, (i + 7) * 3))
+              .add(a.fromArray(mesh, (i + 14) * 3))
+              .multiplyScalar(1 / 3),
+          );
+          links.push({ midline, ...piece(joint, mesh, pattern, "chain", true) });
+          j += pattern.length;
+        } else {
+          rest.push(index[j] - offset / 3, index[j + 1] - offset / 3, index[j + 2] - offset / 3);
+          j += 3;
+        }
+      }
+      (region !== "躯干" ? plates : jackets).push(piece(joint, points, rest, region, true));
+    }
+    shape.dispose();
+    check(
+      links.length === 11 && plates.length >= 2,
+      "belt geometry " + [zone, links.length, plates.length],
+    );
+    actor.updateMatrixWorld(true);
+    for (const patch of jackets) patch.map();
+    for (const [i, link] of links.entries()) {
+      link.map();
+      for (const point of link.midline) point.applyMatrix4(link.joint.matrixWorld);
+      for (const patch of jackets)
+        if (intersects(link, patch)) throw Error("chain in coat " + [zone, i, ...p.toArray()]);
+      for (let j = 0; j < i; j++)
+        if (intersects(link, links[j])) throw Error("chain in chain " + [zone, j, i, ...p.toArray()]);
+      const loop = link.midline;
+      const centre = loop.reduce((sum, v) => sum.add(v), new T.Vector3()).multiplyScalar(1 / loop.length);
+      const pierces = (u, v) => loop.some((w, j) => edge(u, v, centre, w, loop[(j + 1) % loop.length]));
+      if (i === 0 || i === links.length - 1) {
+        // At least one edge of the stud must penetrate the hole. No
+        // triangle on the jacket may intersect the actual wire.
+        const pinned = jackets.some((patch) => {
+          if (patch.joint !== link.joint) return false;
+          const ids = patch.idx;
+          for (let j = 0; j < ids.length; j += 3) {
+            a.fromArray(patch.coords, ids[j] * 3);
+            b.fromArray(patch.coords, ids[j + 1] * 3);
+            c.fromArray(patch.coords, ids[j + 2] * 3);
+            if (pierces(a, b) || pierces(b, c) || pierces(c, a)) return true;
+          }
+          return false;
+        });
+        check(pinned, "floating chain " + [zone, i]);
+      }
+      if (!i) continue;
+      const prev = links[i - 1].midline;
+      let entries = 0;
+      for (let k = 0; k < prev.length; k++) if (pierces(prev[k], prev[(k + 1) % prev.length])) entries++;
+      check(entries === 1, "open chain " + [zone, i, entries]);
+    }
+    totals.links += links.length;
+    return (label) => {
+      totals.chainPoses++;
+      for (const link of links) link.map();
+      for (const plate of plates) {
+        plate.map();
+        for (const [i, link] of links.entries())
+          if (intersects(link, plate)) throw Error("chain in plate " + [zone, label, i, ...p.toArray()]);
+      }
+    };
+  }
   function test(actor, head, z, forged = false) {
     const { parts, draw, geom } = actor.userData.hitSurface;
     const partsInMotion = [],
       rest = [];
     const { iris, lids } = head.userData.expression;
     for (const { joint, p, indexStart, indexCount, offset, region } of parts) {
-      const movable = forged ? region === "前臂" || region === "盾牌" : joint.parent?.userData.diadem != null;
+      const movable = forged
+        ? region === "前臂" || region === "盾牌"
+        : joint.parent?.userData.diadem != null;
       if (forged) {
         if (!movable && !["胸甲", "躯干", "头部", "肩甲"].includes(region)) continue;
       } else if (movable) check(region === "头部", "missing contact region");
@@ -89,8 +227,7 @@ async function inspect() {
         );
       });
     check(partsInMotion.length >= 8, forged ? "missing guard" : "detached crown");
-    const limits = new T.Box3(),
-      hit = new T.Box3();
+    const limits = new T.Box3();
     return (label) => {
       actor.updateMatrixWorld(true);
       totals.poses++;
@@ -110,44 +247,19 @@ async function inspect() {
         r.map();
         for (const q of partsInMotion) {
           if (forged && q.region === "前臂" && r.region !== "胸甲") continue;
-          if (!q.box.intersectsBox(r.box)) continue;
-          const u = q.coords,
-            v = r.coords;
-          for (let j = 0; j < r.idx.length; j += 3) {
-            d.fromArray(v, 3 * r.idx[j]);
-            e.fromArray(v, 3 * r.idx[j + 1]);
-            f.fromArray(v, 3 * r.idx[j + 2]);
-            hit.makeEmpty().expandByPoint(d).expandByPoint(e).expandByPoint(f);
-            if (!q.box.intersectsBox(hit)) continue;
-            for (let k = 0; k < q.idx.length; k += 3) {
-              a.fromArray(u, 3 * q.idx[k]);
-              b.fromArray(u, 3 * q.idx[k + 1]);
-              c.fromArray(u, 3 * q.idx[k + 2]);
-              target.makeEmpty().expandByPoint(a).expandByPoint(b).expandByPoint(c);
-              if (!target.intersectsBox(hit)) continue;
-              totals.probes++;
-              if (
-                edge(a, b, d, e, f) ||
-                edge(b, c, d, e, f) ||
-                edge(c, a, d, e, f) ||
-                edge(d, e, a, b, c) ||
-                edge(e, f, a, b, c) ||
-                edge(f, d, a, b, c)
-              ) {
-                throw Error(
-                  [
-                    z,
-                    label,
-                    forged ? q.region : q.joint.parent.userData.diadem,
-                    r.region,
-                    ...head
-                      .worldToLocal(p)
-                      .toArray()
-                      .map((n) => +n.toFixed(3)),
-                  ].join("/"),
-                );
-              }
-            }
+          if (intersects(q, r)) {
+            throw Error(
+              [
+                z,
+                label,
+                forged ? q.region : q.joint.parent.userData.diadem,
+                r.region,
+                ...head
+                  .worldToLocal(p)
+                  .toArray()
+                  .map((n) => +n.toFixed(3)),
+              ].join("/"),
+            );
           }
         }
       }
@@ -228,7 +340,10 @@ async function inspect() {
       for (const span of [1.453, 2.31, 4.63]) {
         let posed = false;
         for (const angle of [-1.571, -0.814, -0.213, 0, 0.402, 0.814, 1.128, 1.28, 1.42, 2.384, Math.PI]) {
-          Object.assign(h, FrostRegalia.world(phase, Math.sin(angle) * span, Math.cos(angle) * span, owner));
+          Object.assign(
+            h,
+            FrostRegalia.world(phase, Math.sin(angle) * span, Math.cos(angle) * span, owner),
+          );
           if (span < 2.49 || !posed) {
             phase.before = { ...start, x: h.x, z: h.z };
             actor.userData.pose(owner, g.time, g);
@@ -272,7 +387,17 @@ async function inspect() {
     const f = actor.userData.hitSurface,
       triangles = f.geom.index.count / 3;
     totals.triangles += triangles;
-    check(triangles < [29540, 33534, 30622][zone] + 390, "triangle budget");
+    // Keep the full body under its original ceiling, including the mail collar.
+    check(triangles < [29540, 33534, 30622][zone] + 390, "triangle budget " + [zone, triangles]);
+    const count = (matches) =>
+      f.parts.reduce((n, part) => n + (matches(part) ? part.indexCount / 3 : 0), 0);
+    const crown = count((part) => joints.includes(part.joint.parent));
+    const torso = count((part) => part.region === "躯干");
+    const headCount = count((part) => part.region === "头部");
+    check(crown > 0 && crown < 390, "crown triangle budget " + [zone, crown]);
+    check(headCount <= [3252, 3648, 2578][zone], "head triangle budget " + [zone, headCount]);
+    check(torso > 0 && torso <= [6610, 5720, 7770][zone], "mail and collar budget " + [zone, torso]);
+    totals.models.push({ zone, triangles, crown, torso, head: headCount });
     const wing = (d) => joints.find((o) => o.userData.diadem === d);
     const locks = joints.filter((o) => !o.userData.diadem);
     check(wing(1) && wing(-1) && locks.length === 2, "mounts");
@@ -282,12 +407,14 @@ async function inspect() {
     actor.userData.pose(cast.e, t, cast.g);
     const initial = snapshot(),
       scan = test(actor, head, zone),
+      belt = inspectBelt(actor, zone),
       width = locks[1].position.x;
     function pose(c, label) {
       const u = c.e,
         gameplay = [u.x, u.z, u.hp, u.angle, u.dents, u.firstBreak, u.fasteners?.join("/")].join();
       actor.userData.pose(u, (t += 1 / 40), c.g);
       scan(label);
+      belt(label);
       check(
         [u.x, u.z, u.hp, u.angle, u.dents, u.firstBreak, u.fasteners?.join("/")].join() === gameplay,
         "simulation changed",
@@ -409,12 +536,37 @@ async function inspect() {
     Art.release(actor);
     for (const [kind, variant] of [
       [0, {}],
+      [0, { elite: zone + 1 }],
       [1, {}],
+      [1, { night: true, reflection: zone === 1 }],
       [2, { vault: true }],
       [2, { night: true }],
     ]) {
       const other = Art.warrior(kind, zone, [], false, null, variant);
       other.traverse((o) => check(o.userData.diadem == null, "unrelated helmet changed"));
+      if (kind || variant.elite) {
+        const belt = inspectBelt(other, [zone, kind, JSON.stringify(variant)]);
+        const unit = {
+          kind,
+          hp: 77,
+          max: 77,
+          x: 0,
+          z: -2.74,
+          angle: 0,
+          walk: 0,
+          stun: 0,
+          flash: 0,
+          swing: 0,
+          hot: 0,
+        };
+        for (let i = 0; i <= 40; i++) {
+          unit.walk = 0.49 * i;
+          unit.swing = 0.55 * (1 - (i % 21) / 20);
+          other.userData.pose(unit, 0.12 + i / 40, stroke.g);
+          other.updateMatrixWorld(true);
+          belt("control/" + i);
+        }
+      }
       Art.release(other);
       totals.controls++;
     }
@@ -426,6 +578,72 @@ async function inspect() {
   });
   inspectForge(forge, head);
   Art.release(forge);
+  // The small software-renderer buffers must never become the picking
+  // surface. Shoot the same rays at several poses before and after each
+  // switch and after temporarily restoring the full mesh for a photo.
+  function checkDetail(zone) {
+    const actor = Art.contours.actor(() => Art.warrior(2, zone));
+    const { draw, geom } = actor.userData.hitSurface;
+    const model = totals.models[zone];
+    const state = G.state();
+    G.open(state, "crown", zone);
+    const [cast, stroke] = G.lesson(state).moves;
+    const raycaster = new T.Raycaster();
+    const down = new T.Vector3(0, 0, -1);
+    const origin = new T.Vector3();
+    function sample() {
+      const out = [];
+      for (const y of [0.96, 1.5, 1.87, 2.04]) {
+        for (const x of [-0.13, 0, 0.13]) {
+          origin.set(x, y, 5).applyMatrix4(draw.matrixWorld);
+          raycaster.set(origin, down);
+          const hit = raycaster.intersectObject(draw, false)[0];
+          out.push(hit ? [hit.faceIndex, hit.distance] : null);
+        }
+      }
+      return out;
+    }
+    let hits = 0;
+    for (const move of [cast, stroke]) {
+      for (const frame of [0, 0.4, 0.8]) {
+        G.seek(move, frame * move.duration, frame ? 3 : 0);
+        actor.userData.pose(move.e, frame * move.duration + 0.2, move.g);
+        actor.updateMatrixWorld(true);
+        Art.contours.choose(draw, "fine");
+        check(draw.geometry === geom && geom.index.count === 3 * model.triangles, "changed full mesh");
+        const reference = sample();
+        hits += reference.filter(Boolean).length;
+        for (const level of ["auto", "fast"]) {
+          Art.contours.choose(draw, level);
+          const reduced = draw.geometry;
+          const triangles = reduced.index.count / 3;
+          const budget = level === "auto" ? [24700, 27900, 25300] : [18900, 22200, 19000];
+          check(
+            triangles <= budget[zone] && triangles > model.triangles / 2,
+            "display budget " + [zone, level, triangles],
+          );
+          check(reduced.attributes.position === geom.attributes.position, "separate contact vertices");
+          check(
+            JSON.stringify(sample()) === JSON.stringify(reference),
+            "changed pick " + [zone, level, frame],
+          );
+          check(draw.geometry === reduced, "picking left full draw active");
+          const restore = Art.contours.photo(actor);
+          check(draw.geometry === geom, "photo still simplified");
+          restore();
+          check(draw.geometry === reduced, "photo lost detail selection");
+          model[level] = triangles;
+        }
+      }
+    }
+    check(hits > 32, "not enough contacts in detail measurement " + [zone, hits]);
+    model.hits = hits;
+    Art.release(actor);
+  }
+  Art.configure(true);
+  for (let zone = 0; zone < 3; zone++) checkDetail(zone);
+  Art.configure(false);
+  check(totals.chainProbes > 0 && totals.chainPoses > 3000, "missing chain tests");
   check(totals.probes > 0, "no geometric tests");
   return totals;
 }
@@ -437,7 +655,7 @@ async function run() {
         r.fulfill({ status: 200, contentType: "text/javascript", body: "" }),
       );
       const page = await open();
-      console.log("Hinges and jaw catches", await page.evaluate(inspect));
+      console.log("Hinges, jaw catches and belt chains", await page.evaluate(inspect));
       check();
     },
     { rig: true, timeout: 240000 },

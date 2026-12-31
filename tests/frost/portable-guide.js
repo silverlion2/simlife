@@ -114,7 +114,7 @@ async function test() {
     await heraldry.locator('a.picture[href="screenshots/mosaic-needle.webp"]').click();
     await page.locator("dialog img").evaluate(i=>i.decode());
     await page.keyboard.press("Escape");
-    for (const [action,file] of [["试兵器","sparring-hit"],["配全身","sparring-auto"],["排六站","reach-itinerary"],["接街道","streets-link"],["翻手记","leaf-field"],["进屋看","lodge-door"],["收赠图","folio-fisher"],["访住户","hearth-status"],["修挂钟","dial-setting"],["挂幅画","album-night"],["画彩釉","kiln-close"],["走北门","reach-map"],["修驿道","reach-plan"],["追纸鸢","reach-wharf"],["去钓鱼","reach-sturgeon"],["逛渔市","market-counter"],["看走位","witness-wolf"],["读来信","windpost"],["去会猎","hunt-draft"],["放信隼","courier-sky"],["战巨鳐","cape-ray"]]) {
+    for (const [action,file] of [["试兵器","sparring-hit"],["配全身","sparring-auto"],["排六站","reach-itinerary"],["接街道","streets-link"],["托管一场","orders-start"],["选战术","orders-care"],["连战刷装","orders-chain"],["看建议","works-real"],["去备料","works-route"],["翻手记","leaf-field"],["进屋看","lodge-door"],["收赠图","folio-fisher"],["访住户","hearth-status"],["修挂钟","dial-setting"],["挂幅画","album-night"],["画彩釉","kiln-close"],["走北门","reach-map"],["修驿道","reach-plan"],["追纸鸢","reach-wharf"],["去钓鱼","reach-sturgeon"],["逛渔市","market-counter"],["看走位","witness-wolf"],["读来信","windpost"],["去会猎","hunt-draft"],["放信隼","courier-sky"],["战巨鳐","cape-ray"]]) {
       await page.locator(".quick a").filter({hasText:action}).click();
       const section=page.locator("section:target");
       await section.locator('a.picture[href="screenshots/'+file+'.webp"]').click();

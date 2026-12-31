@@ -94,6 +94,8 @@
     <link rel="stylesheet" href="css/wrought.css" />
     <link rel="stylesheet" href="css/glean.css" />
     <link rel="stylesheet" href="css/sparring.css" />
+    <link rel="stylesheet" href="css/auto-battle.css" />
+    <link rel="stylesheet" href="css/requisition.css" />
   </head>
   <body>
     <!-- Inverted silver, enamel and copper inlays stay crisp at any text size. -->
@@ -289,6 +291,10 @@
             <button data-act="still" id="stillButton" title="定格拍照　F3"><b>定格</b> <kbd>F3</kbd></button>
             <button data-act="chase" id="battleCam" aria-label="切换第三人称战斗视角" aria-pressed="false" title="切换战斗视角　F2"><b>近身</b> <kbd>F2</kbd></button>
             <button data-act="cycle" id="battleLock" title="Tab 锁定或切换目标。点击地面取消。近身视角中也能恢复跟随。"><b>锁定</b> <kbd>Tab</kbd></button>
+            <div id="battleAssist" hidden>
+              <button data-act="abToggle" id="autoBattle" aria-pressed="false" aria-keyshortcuts="F7" title="托管本场战斗　F7"><b>托管</b> <kbd>F7</kbd></button>
+              <button data-act="abPanel" id="battlePlan" aria-keyshortcuts="F8" aria-label="战术设置" title="选择战术与自动饮药时机　F8"><b>战术</b> <kbd>F8</kbd><span id="battleOrder" hidden></span></button>
+            </div>
           </div>
           <button data-go="menu" aria-label="暂停与设置" title="暂停与设置 (Esc)" id="settings">
             <svg viewBox="0 0 24 24">
@@ -443,6 +449,25 @@
           <div id="skills"></div>
           <div id="xp"><i></i></div>
         </section>
+        <aside id="watchDesk" aria-label="观战" hidden>
+          <button id="watchStrip" data-act="abPanel" title="战术设置　F8" aria-label="战术设置" aria-keyshortcuts="F8">
+            <svg viewBox="0 0 44 50" width="42" height="48" aria-hidden="true">
+              <path fill="#102828" stroke="#b89259" stroke-width="1.6" d="M22 3 40 11 37 32 22 47 7 32 4 11Z"/>
+              <path fill="none" stroke="#deb97d" d="M22 7 36 13 33 30 22 42 11 30 8 13Z"/>
+              <path fill="#f2d9a8" d="M9 23Q22 8 35 23Q22 37 9 23"/>
+              <circle cx="22" cy="23" r="6" fill="#143939"/>
+              <path fill="#8efee9" d="m22 18 2 5-2 5-2-5z"/>
+            </svg>
+            <span><span id="watchTactic"></span><kbd>F8</kbd></span>
+            <b id="watchOrder"></b>
+            <small id="watchResult"></small>
+          </button>
+          <div id="watchKeys">
+            <button data-act="chase" title="切换视角" aria-keyshortcuts="F2"><b id="watchLens">俯视</b><kbd>F2</kbd></button>
+            <button data-act="abWatch" title="退出观战，保持托管" aria-keyshortcuts="F10">界面<kbd>F10</kbd></button>
+            <button data-act="abToggle" title="交还控制权" aria-keyshortcuts="F7">接管<kbd>F7</kbd></button>
+          </div>
+        </aside>
         <nav id="nav"></nav>
       </div>
       <aside id="airHud" hidden aria-label="信隼巡野">
@@ -722,6 +747,7 @@
     <script src="js/frost/wake-log.js"></script>
     <script src="js/frost/winter-log.js"></script>
     <script src="js/frost/pacesetter.js"></script>
+    <script src="js/frost/order-log.js"></script>
     <script src="js/frost/gallery.js"></script>
     <script src="js/frost/journal.js"></script>
     <script src="js/frost/lattice.js"></script>
@@ -1054,6 +1080,10 @@
     <script src="js/frost/quaywalk.js"></script>
     <script src="js/frost/foundry.js"></script>
     <script src="js/frost/grainbook.js"></script>
+    <script src="js/frost/quay-works.js"></script>
+    <script src="js/frost/requisition.js"></script>
+    <script src="js/frost/requisition-ui.js"></script>
+    <script src="js/frost/quay-draft.js"></script>
     <script src="js/frost/grain-desk.js"></script>
     <script src="js/frost/quaypatterns.js"></script>
     <script src="js/frost/folio.js"></script>
@@ -1313,6 +1343,13 @@
     <script src="js/frost/counterplay.js"></script>
     <script src="js/frost/debrief.js"></script>
     <script src="js/frost/rhythm.js"></script>
+    <script src="js/frost/auto-battle.js"></script>
+    <script src="js/frost/sorties.js"></script>
+    <script src="js/frost/sorties-ui.js"></script>
+    <script src="js/frost/rehearsal.js"></script>
+    <script src="js/frost/rehearsal-ui.js"></script>
+    <script src="js/frost/spectator.js"></script>
+    <script src="js/frost/auto-battle-ui.js"></script>
     <script src="js/frost/salute.js"></script>
     <script src="js/frost/landing.js"></script>
     <script src="js/frost/dais.js"></script>
@@ -1347,6 +1384,7 @@
     <script src="js/frost/footrace-ui.js"></script>
     <script src="js/frost/tour-ui.js"></script>
     <script src="js/frost/sparring-ui.js"></script>
+    <script src="js/frost/outfitter-ui.js"></script>
     <script src="js/frost/play.js"></script>
   </body>
 </html>

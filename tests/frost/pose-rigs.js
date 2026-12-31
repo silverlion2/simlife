@@ -18,7 +18,35 @@ async function verify() {
     bends: 0,
     contacts: 0,
     recovery: 0,
+    rigidParts: 0,
+    batches: 0,
   };
+  // Audit the actual kernel boundary. One invocation may contain a
+  // mixture of finishes, but never two pivots or a temporarily bent part.
+  function measured(length, parts, face) {
+    const stream = factory(length, parts, face);
+    ensure(stream, "field pose kernel unavailable");
+    const place = stream.apply;
+    const at = new Map(parts.filter((part) => part.p.length).map((part) => [part.offset, part]));
+    const rigid = (part) => part.p.buffer === stream.buffer && part.n.buffer === stream.buffer;
+    stream.apply = (matrix, start, count) => {
+      const first = at.get(start);
+      ensure(first && count > 0, "invalid rigid range");
+      let i = start;
+      while (i < start + count) {
+        const part = at.get(i);
+        ensure(part?.joint === first.joint && rigid(part), "mixed joint or bent surface");
+        totals.rigidParts++;
+        i += part.p.length;
+      }
+      ensure(i === start + count, "partial rigid part");
+      const next = at.get(i);
+      ensure(next?.joint !== first.joint || !rigid(next), "split rigid batch");
+      totals.batches++;
+      place(matrix, start, count);
+    };
+    return stream;
+  }
   function create(id, fast, software) {
     let view,
       impacts = 0;
@@ -47,7 +75,7 @@ async function verify() {
     Art.configure(software);
     let hero, guard;
     try {
-      Art.poseStream = fast ? factory : null;
+      Art.poseStream = fast ? measured : null;
       hero = Art.contours.actor(() => Art.warrior(-1, -1, g.s.equip, false, g.s.tide, { likeness: look }));
       guard = Art.contours.actor(() => Art.warrior(0, 1));
     } finally {
@@ -131,6 +159,7 @@ async function verify() {
   }
   ensure(totals.actors === 28 && totals.contacts >= 7 && totals.faces === 3, "incomplete training set");
   ensure(totals.bends && totals.dents && totals.recovery, "missing bow or fitted armour deformation");
+  ensure(totals.batches > 0 && totals.rigidParts > totals.batches * 2, "missing joint batches");
   return totals;
 }
 inspect(verify, "Verified scalar and SIMD poses bit for bit").catch((e) => {

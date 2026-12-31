@@ -1099,9 +1099,20 @@
   padding: 0;
   width: 26px;
   height: 25px;
-  font:
-    23px/19px Georgia,
-    var(--serif);
+  display: inline-grid;
+  place-items: center;
+  font-size: 0;
+}
+#content .best-drop .drop-turn button::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  transform: translateX(-1.5px) rotate(45deg);
+}
+#content .best-drop .drop-turn [data-act="prizeCycle:-1"]::after {
+  transform: translateX(1.5px) rotate(-135deg);
 }
 #content .best-drop .drop-turn button:is(:hover, :focus-visible) {
   border-color: #f9d286;
@@ -1144,6 +1155,13 @@
 }
 #content .combat-spread + .pair .next-rank:hover {
   border-color: #99ecdf;
+}
+/* Keep the actual item and both town actions in view when the stats
+   column grows taller than the desktop window. */
+@media (max-width: 940px), (max-height: 790px) {
+  .outcome > .combat-spread > section:first-child:has(.best-drop) {
+    align-self: start;
+  }
 }
 @media (max-height: 790px) {
   .outcome > .combat-spread:has(.stats-block > :nth-child(18), .soul-awards > :nth-child(4)) {
@@ -2890,4 +2908,26 @@
   #content .armory .bench-tabs button {font-size:13px;padding:4px 5px}
   #content .armory .weight-bench .bench-bar .weight-actions button{padding:4px 8px;}
   #content .armory .weight-bench .bench-bar{gap:4px;}
+}
+
+#content .combat-spread .best-drop .drop-build {
+  display:block;
+  padding:4px 7px;
+  font-size:14px;
+  color:#c4f6dc;
+  border-color:#87815a;
+  background:linear-gradient(#294d46,#142b2c);
+  margin:4px auto 0;
+  white-space:nowrap;
+}
+#content .combat-spread .best-drop .drop-build:is(:hover,:focus-visible){
+  border-color:#fce2a6;
+  color:#ffe8b1;
+}
+@media (max-height:720px){
+  #content .combat-spread .best-drop :is(.drop-visit,.drop-build) {
+    margin-top:3px;
+    padding:2px 5px;
+    min-height:25px;
+  }
 }

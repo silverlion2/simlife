@@ -33,6 +33,8 @@ async function inspect() {
     shoe: 0,
     tumbles: 0,
     brake: 0,
+    facets: 0,
+    sightlines: 0,
   };
   const check = (ok, note) => {
     if (!ok) throw Error(note);
@@ -47,6 +49,87 @@ async function inspect() {
       for (let i = 0; i < array.length; i += 31) check(Number.isFinite(array[i]), "unbounded plate");
     }
     totals.samples++;
+  }
+  // Validate the actual articulated LOD. A polished bevel needs
+  // room for specular light. Eye sockets and spell colours must
+  // stay separate from the metal finish.
+  function facets(actor, kind, zone) {
+    const { hilt, hitSurface } = actor.userData;
+    const { draw, geom, parts, base } = hitSurface;
+    const { finish, polish } = geom.attributes;
+    const eyes = Art.foeTailor.visor(actor).userData.expression.iris;
+    const active = new Uint8Array(finish.count);
+    for (const i of draw.geometry.index.array) active[i] = 1;
+    const label = [zone, kind, Art.detail].join("/");
+    let iris = 0,
+      socket = 0,
+      rim = 0,
+      blade = 0,
+      mask = 0,
+      count = 0;
+    for (const { joint, region, p, offset } of parts) {
+      if (region !== "头部" && joint !== hilt) continue;
+      for (let j = 0, k = offset; j < p.length; j += 3, k += 3) {
+        const i = k / 3;
+        if (!active[i]) continue;
+        const metal = finish.getX(i) > 0.5 && finish.getX(i) < 1.42;
+        const light = finish.getX(i) > 1.5;
+        const mark = polish.getX(i);
+        const luma = 0.2126 * base[k] + 0.7152 * base[k + 1] + 0.0722 * base[k + 2];
+        check(!(light && mark), "polished light " + label);
+        if (eyes.includes(joint)) {
+          if (light && luma > 0.1) iris++;
+          if (metal && luma < 0.009) socket++;
+        } else if (metal && joint === hilt) {
+          if (mark === 1 && p[j + 1] > 0.315) {
+            check(luma < 0.41, "no highlight headroom " + label);
+            blade++;
+          }
+        } else if (metal && p[j + 2] > 0.07 && Math.abs(p[j + 1]) < 0.17) {
+          mask += luma;
+          count++;
+          if (mark === 1) rim++;
+        }
+      }
+    }
+    check(iris >= 8 && socket >= 48, "lost eye contrast " + label);
+    check(rim >= 20 && mask / count > 0.185 && mask / count < 0.39, "flat visor " + label);
+    if (kind === 0) check(blade >= 80, "missing blade bevel " + label);
+    totals.facets += blade + rim;
+  }
+  // The opening lift should clear the player's sight line to each
+  // eye, including the crook around the gemstone. The spell still
+  // has to leave the exact simulation socket.
+  function channel(actor, unit, zone) {
+    const game = new Frost.World(Frost.initial(0));
+    game.zone = zone;
+    const u = { ...unit, z: 0, walk: 0 };
+    game.enemies = [u];
+    Object.assign(game.h, { x: 0.17, z: 4.133, angle: Math.PI });
+    u.wind = FrostMissiles.channel(game, u);
+    const { x, y, z } = FrostMissiles.socket(u, u.wind.orb);
+    const target = new T.Vector3(x, y, z);
+    const { hitSurface, hilt } = actor.userData;
+    const shaft = hitSurface.parts.filter((a) => a.joint === hilt);
+    const eyes = Art.foeTailor.visor(actor).userData.expression.iris;
+    const tip = new T.Vector3(),
+      prev = new T.Quaternion();
+    const ray = new T.Ray(new T.Vector3(-3.06, 3.33, 6.85));
+    for (let k = 0; k <= 24; k++) {
+      u.wind.t = u.wind.max * (1 - k / 24);
+      sample(actor, u, 0.5 + (u.wind.max * k) / 24, game);
+      if (k) check(prev.angleTo(hilt.quaternion) < 0.19, "snapped casting wrist");
+      prev.copy(hilt.quaternion);
+      check(Art.motion.support(shaft) > 0.02, "grounded staff");
+      tip.set(0, FrostMissiles.gem, 0).applyMatrix4(hilt.matrixWorld);
+      if (k < 5 || k > 9) continue;
+      for (const joint of eyes) {
+        ray.direction.set(0, 0, 0.016).applyMatrix4(joint.matrixWorld).sub(ray.origin).normalize();
+        check(ray.distanceToPoint(tip) > 0.43, "staff blocking eyes " + [zone, Art.detail, k]);
+        totals.sightlines++;
+      }
+    }
+    check(tip.distanceTo(target) < 0.002, "detached orb");
   }
   // Work from the visible index buffer. Character picking deliberately
   // retains every triangle, even when a software display uses fewer.
@@ -747,6 +830,10 @@ async function inspect() {
           const span = origin.distanceTo(aim) / actor.scale.x;
           check(Math.abs(span - 0.428) < 0.002, "moving grip stretched");
           totals.reach = Math.max(totals.reach, span);
+        }
+        if (kind < 2 && !variant.elite && !variant.night) {
+          facets(actor, kind, zone);
+          if (kind === 1) channel(actor, unit, zone);
         }
         Art.release(actor);
       }

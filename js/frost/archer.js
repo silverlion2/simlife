@@ -870,6 +870,47 @@ Art.longarms = (() => {
     const x = Math.min(1, Math.max(0, t));
     return x * x * (3 - 2 * x);
   }
+  // The longbow rides on the shield arm. In a close guard the forearm
+  // turns across the body and the lower horn otherwise cuts through the
+  // boot. Read the solved wrist in actor space, even on a cancelled draw.
+  function carryBow(body, upper, arms) {
+    const arm = arms[1], weapon = arms[0].weapon;
+    hand.copy(body.quaternion).multiply(upper.quaternion);
+    elbow.copy(upper.position).applyQuaternion(body.quaternion).add(body.position);
+    elbow.add(v.copy(arm.upper.position).applyQuaternion(hand));
+    hand.multiply(arm.upper.quaternion);
+    elbow.add(v.copy(arm.lower.position).applyQuaternion(hand));
+    hand.multiply(arm.lower.quaternion);
+    grip.copy(arm.fist.position).applyQuaternion(hand).add(elbow);
+
+    // Yield to the shot as the hand reaches forwards. There is no
+    // separate timer to restart on an interruption or on a frozen frame.
+    const rest = ease((0.858 - grip.z) / 0.518) * ease((0.8 - grip.z) / 0.11);
+    if (!rest) return;
+    const tuck = ease((0.46 - grip.x) / 0.38);
+    const bend = ease((elbow.z - grip.z + 0.153) / 0.311);
+    const close = ease((0.31 - grip.z) / 0.35);
+    axis.set(
+      -0.065 + 0.165 * close - 0.223 * tuck - 0.044 * bend,
+      1,
+      0.321 + 0.035 * close + 0.108 * tuck - 0.048 * bend,
+    ).normalize();
+    ready.copy(hand).multiply(weapon.quaternion);
+    v.copy(up).applyQuaternion(ready);
+    ready.premultiply(orient.setFromUnitVectors(v, axis));
+
+    // Roll the string outside the sleeve. The guard can pass 180 degrees
+    // from the firing line, so keep the wrap behind the drawing shoulder.
+    const delta = inv.copy(ready).invert()
+      .multiply(orient.setFromUnitVectors(up, axis))
+      .multiply(orient.setFromAxisAngle(up, -0.484));
+    const roll = Math.atan2(2 * delta.w * delta.y, 1 - 2 * delta.y * delta.y);
+    ready.multiply(orient.setFromAxisAngle(up, (roll > 2.14 ? roll - tau : roll) * rest));
+    axis.lerp(v, 1 - rest).normalize();
+    ready.premultiply(orient.setFromUnitVectors(v.copy(up).applyQuaternion(ready), axis));
+    weapon.quaternion.copy(hand.invert().multiply(ready));
+    arm.fist.quaternion.copy(weapon.quaternion);
+  }
   const releasePull = (snap) => (snap.charge < 0 ? 1 : 0.39 + 0.61 * ease(snap.charge * 1.6));
   const freeTime = (snap, pull) => snap.age - (0.008 + 0.465 * pull) / snap.speed;
   function carryString(actor, weapon, snap) {
@@ -1017,6 +1058,12 @@ Art.longarms = (() => {
           brace * 0.643,
         -bounce * 0.45 - 0.104 * aim,
       );
+      // Shift the chest away from the shaft before solving the hands.
+      // The serving passes beside the cheek, clear of the bow arm.
+      if (archery && !studio && !u.showCut && aim) {
+        upper.rotation.x -= 0.045 * aim;
+        upper.quaternion.premultiply(orient.setFromAxisAngle(v.set(0, 0, 1), -0.079 * aim));
+      }
       head.rotation.y = -upper.rotation.y * (0.65 + 0.296 * aim) + sway;
       head.rotation.x = -0.049 + aim * 0.051 + moving * 0.137;
       body.position.y -= 0.07 * (brace + aim) + push * 0.023;
@@ -1029,7 +1076,7 @@ Art.longarms = (() => {
         const pass = studio ? 0.697 : 0.508;
         const x = 0.558 - extension * 0.781 - 0.536 * brace,
           y = 1.161 + 0.495 * extension + bounce + 0.289 * brace + 0.125 * pace + 0.084 * moving;
-        const z = pass + (1.024 - pass) * extension + 0.27 * brace - 0.15 * push - 0.17 * moving;
+        const z = pass + (1.024 - pass) * extension + 0.27 * brace - 0.15 * push - (0.069 + 0.101 * aim) * moving;
         const line = snap?.line ?? act?.nocked;
         const align = snap ? leave : line ? (act.held ? lift : ease(drawing / 0.91)) : 0;
         ready.setFromEuler(
@@ -1492,5 +1539,5 @@ Art.longarms = (() => {
     point.copy(grip);
     local.copy(hand);
   }
-  return { bow, staff, rig, carryString, bridgeDraw, cut, guard, grasp, constrain, stops, edgePoint, lead, recoil };
+  return { bow, staff, rig, carryBow, carryString, bridgeDraw, cut, guard, grasp, constrain, stops, edgePoint, lead, recoil };
 })();

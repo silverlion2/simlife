@@ -1436,6 +1436,7 @@ const FrostArmory = (() => {
         equip: proposalGear,
         label: tab === 3 ? "试锻" : bagItem ? "试穿" : "试装",
         single: !!bagItem,
+        preferred: bagItem,
         auto: g.town && (tab === 0 || tab === 1) && !editing && !grip?.changed && !state.revisit,
         restyle: tab === 0 && slot === 0,
         plan: kit,

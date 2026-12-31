@@ -793,3 +793,136 @@
     display: none;
   }
 }
+
+/* The specified item is a real inventory row. A brass edge distinguishes
+   that choice from the green button that keeps the piece being worn. */
+#sparring .sp-pins .sp-fixed[aria-pressed="true"],
+#sparring .sp-pins .sp-specify[aria-pressed="true"] {
+  border-color: #d8ae61;
+  color: var(--ivory);
+  background: linear-gradient(#60472e, #2c2217);
+}
+#sparring .sp-request {
+  position: absolute;
+  z-index: 10;
+  inset: 6px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: clamp(7px, 1.7cqh, 16px);
+  padding: clamp(12px, 2.8cqh, 30px) clamp(14px, 2.8cqw, 44px);
+  border: 1px solid #a88955;
+  box-shadow:
+    inset 0 0 0 4px #111518,
+    inset 0 0 0 5px #8a6e4563;
+  background: radial-gradient(ellipse at 38% -22%, #39423d 0%, #1a2325 46%, #0f151a 99%);
+}
+#sparring .sp-choice-head,
+#sparring .sp-choice-end {
+  display: flex;
+  gap: clamp(8px, 1.3cqw, 22px);
+  align-items: center;
+}
+.sp-choice-head h3 {
+  margin: 0;
+  color: #ffdf9d;
+  font: 600 clamp(20px, 2.3cqw, 32px) / 1.4 var(--serif);
+  letter-spacing: 0.12em;
+}
+.sp-choice-head span,
+.sp-choice-end i {
+  flex: 1;
+  color: var(--light);
+  font: clamp(13px, 1.15cqw, 16px) / 1.6 var(--sans);
+}
+#sparring .sp-request [aria-pressed="true"] {
+  background: linear-gradient(#2c544b, #163335);
+  border-color: #7da295;
+  color: #bbf8dc;
+}
+#sparring .sp-request [data-wish="run"]:enabled {
+  background: linear-gradient(#9d5127, #532717);
+  color: #ffe6b5;
+  border-color: #efbb74;
+}
+#sparring .sp-request button:hover:enabled {
+  border-color: #efcd8a;
+  color: white;
+}
+.sp-drawers {
+  display: grid;
+  gap: clamp(3px, 1cqh, 10px) clamp(9px, 2cqw, 32px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(6, minmax(51px, 1fr));
+  overflow: auto;
+}
+.sp-drawer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: 2px clamp(5px, 1cqw, 15px);
+  padding: clamp(2px, 0.6cqh, 8px) clamp(5px, 0.7cqw, 14px);
+  background: #0a0f137d;
+  border-left: 2px solid #a2855342;
+  align-content: center;
+}
+.sp-drawer[data-selected="held"] {
+  border-color: #74b5ad;
+  background: #183933bb;
+}
+.sp-drawer[data-selected="fixed"] {
+  border-color: #d4aa60;
+  background: #463620b0;
+}
+.sp-drawer.sp-invalid {
+  border-color: #ec8662;
+  background: #54221bdb;
+}
+.sp-drawer label {
+  grid-row: 1/3;
+  width: clamp(69px, 8.3cqw, 112px);
+  display: flex;
+  gap: clamp(5px, 0.75cqw, 9px);
+  align-items: center;
+  font: 600 clamp(13px, 1.25cqw, 17px) var(--serif);
+  color: #e5cea6;
+}
+#sparring .sp-drawer label > :first-child {
+  flex: none;
+  width: clamp(30px, 5.8cqh, 55px);
+  height: clamp(30px, 5.8cqh, 55px);
+  margin: 0;
+}
+#sparring .sp-request select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: clamp(25px, 4.7cqh, 40px);
+  width: 100%;
+  font-family: var(--sans);
+  font-weight: 500;
+  letter-spacing: normal;
+  padding-left: 0.5em;
+}
+#sparring .sp-drawer small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0;
+  padding-left: 6px;
+  font: clamp(12px, 1cqw, 15px) / 1.25 var(--sans);
+  color: #b3c9c4;
+}
+#sparring .sp-test-note {
+  color: #b5dfd5;
+  font: clamp(13px, 1.1cqw, 16px) / 1.5 var(--sans);
+}
+#sparring .sp-test-note[data-error="true"] {
+  color: #ffb18a;
+}
+@container (max-width:1120px) {
+  #sparring .sp-specify kbd {
+    display: none;
+  }
+  #sparring .sp-pins button {
+    padding-inline: 4px;
+  }
+}

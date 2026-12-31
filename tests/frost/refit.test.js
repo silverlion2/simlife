@@ -21,6 +21,8 @@ const context = vm.createContext({
   FrostArsenal: A,
   FrostBallistics: B,
   FrostFencing: D,
+  FrostSparring: require("../../js/frost/sparring"),
+  FrostSparringStage: {},
   FrostMelee: M,
   FrostLivery: L,
   FrostLikeness: N,
@@ -32,7 +34,7 @@ const context = vm.createContext({
   FrostReliquary: { shortcut: () => "" },
   document: { querySelector: (sel) => (sel === "#mannequin" ? canvas : null), querySelectorAll: () => [] },
 });
-for (const name of ["hallmark-ui", "soulbook", "likeness-ui", "livery-ui", "locker", "loot", "armory"]) {
+for (const name of ["hallmark-ui", "soulbook", "likeness-ui", "livery-ui", "locker", "loot", "armory", "sparring-ui"]) {
   const file = path.resolve(__dirname, "../../js/frost", name + ".js");
   vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
 }
@@ -78,6 +80,7 @@ function studio(g) {
   function draw() {
     U.panel(g, view, u, 0, 0, -1, 0, tools);
     unchanged();
+    assert.equal(html.match(/data-act="spar"/g)?.length, 1);
     return { html, pose: view.inspection };
   }
   return { u, view, draw, unchanged };

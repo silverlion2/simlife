@@ -935,18 +935,20 @@ const FrostFX = (() => {
       n = snow ? 756 : fire ? 371 : shower ? 49 : 284;
     const count = n + pots.length * 14;
     const attr = new T.BufferAttribute(new Float32Array(count * 3), 3);
-    const seeds = Array.from({ length: n }, () => [
-      rand() * 38 - 19,
-      rand() * 11,
-      rand() * 38 - 19,
-      0.63 + rand(),
-    ]);
-    const embers = Array.from({ length: count - n }, (_, i) => [
-      pots[i % pots.length],
-      rand(),
-      rand() * tau,
-      0.6 + rand() * 0.78,
-    ]);
+    // Preserve the seeded trajectory in double precision. The pot may
+    // move, but each spark always follows its own fixed radial direction.
+    const seeds = new Float64Array(n * 4);
+    for (let i = 0; i < seeds.length; i += 4) {
+      seeds[i] = rand() * 38 - 19;
+      seeds[i + 1] = rand() * 11;
+      seeds[i + 2] = rand() * 38 - 19;
+      seeds[i + 3] = 0.63 + rand();
+    }
+    const embers = Array.from({ length: count - n }, (_, i) => {
+      const start = rand(),
+        a = rand() * tau;
+      return { p: pots[i % pots.length], start, a, k: 0.6 + rand() * 0.78, dx: Math.sin(a), dz: Math.cos(a) };
+    });
     const geo = new T.BufferGeometry();
     const shades = new T.BufferAttribute(new Float32Array(count * 4), 4).setUsage(T.DynamicDrawUsage);
     geo.setAttribute("color", shades);
@@ -972,8 +974,11 @@ const FrostFX = (() => {
     points.userData.advance = (t, feedback, quality) => {
       shower?.userData.advance(t, feedback, quality);
       for (let i = 0; i < n; i++) {
-        const [x, y, z, k] = seeds[i],
-          u = t * k;
+        const j = i * 4,
+          x = seeds[j],
+          y = seeds[j + 1],
+          z = seeds[j + 2],
+          u = t * seeds[j + 3];
         const travel = (y + u * (fire ? 1.64 : snow ? 1.04 : 0.54)) % 11;
         attr.setXYZ(
           i,
@@ -983,14 +988,21 @@ const FrostFX = (() => {
         );
       }
       for (let i = 0; i < embers.length; i++) {
-        const [p, start, a, k] = embers[i],
+        const { p, start, a, k, dx, dz } = embers[i],
           u = (start + t * k * 0.73) % 1;
         const size = p.k ?? 1;
         const r = size * (0.282 + 0.141 * Math.sin(11 * u + a));
-        attr.setXYZ(i + n, p.x + Math.sin(a) * r + u * 0.234, p.y + u * 1.624 * size, p.z + Math.cos(a) * r);
+        attr.setXYZ(i + n, p.x + dx * r + u * 0.234, p.y + u * 1.624 * size, p.z + dz * r);
         shades.setXYZW(i + n, emberTint.r, emberTint.g, emberTint.b, 1 - u * u);
       }
-      attr.needsUpdate = shades.needsUpdate = true;
+      attr.needsUpdate = true;
+      if (embers.length) {
+        // Snow and ash keep their tint. A skipped paint may leave the
+        // previous upload pending, so replace the same tail each time.
+        shades.clearUpdateRanges();
+        shades.addUpdateRange(n * 4, embers.length * 4);
+        shades.needsUpdate = true;
+      }
     };
     return points;
   }

@@ -108,7 +108,26 @@ async function dimensions() {
     2: [[0.576, 1.285]],
     5: [[0.513, 2.418], [0.488, 2.554], [0.437, 2.688], [0.321, 2.818], [0.256, 2.886]],
   };
-  let faces = 0;
+  let faces = 0, blended = 0, jawSpan = 0, peakGrain = 0;
+  // Recompute a conservative upper bound from the assembled bind pose.
+  // A neck vertex needs a pigmented neighbour on the skull. Check distance
+  // in model space, independently of the sculptor's row traversal.
+  function checkSeam(p, mask, offset, local, tag) {
+    let nearest = Infinity;
+    for (let i = 0; i < offset; i += 3) {
+      if (mask[i / 3] <= 0) continue;
+      const d = (p[i] - p[local]) ** 2 + (p[i + 1] - p[local + 1]) ** 2 + (p[i + 2] - p[local + 2]) ** 2;
+      nearest = Math.min(nearest, d);
+    }
+    const radius = 0.039;
+    ensure(nearest < radius ** 2, "face pigment below jaw seam");
+    const t = Math.min(1, (1 - nearest / radius ** 2) / 0.914);
+    const cap = Math.round(127 * 0.563 * t * t * (3 - 2 * t));
+    ensure(tag <= cap && tag <= 40, "grain does not fade into throat " + [tag, cap]);
+    peakGrain = Math.max(peakGrain, tag);
+    jawSpan = Math.max(jawSpan, Math.sqrt(nearest));
+    blended++;
+  }
   function checkTool(actor, id) {
     if (!old[id]) return;
     const { hilt, hitSurface } = actor.userData;
@@ -160,11 +179,12 @@ async function dimensions() {
     // Folds, nose joins and individual beard roots sample the cheek.
     // They follow the throat in the buffer, outside the first skull grid.
     // Compare every assembled vertex against the original signed face mask
-    // while independently excluding the throat and every non-face material.
+    // and verify that only the jaw seam picks up grain on the neck.
     const mask = head.userData.skinGrain;
     const { offset, rows, cols } = head.userData.throat;
     const endNeck = offset + (cols + 1) * (rows + 1) * 3;
     ensure(mask?.length * 3 <= bone.p.length, "mask exceeds face mesh");
+    const before = blended;
     let detail = 0;
     const film = [0, 0];
     for (let j = 0; j < weight.count; j++) {
@@ -173,7 +193,7 @@ async function dimensions() {
       const expected = local >= 0 && local < 3 * mask.length ? mask[local / 3] : 0;
       ensure(tag === expected, "misaligned facial grain " + [face, j]);
       if (tag > 0) {
-        ensure(local < offset || local >= endNeck, "face pigment on throat");
+        if (local >= offset && local < endNeck) checkSeam(bone.p, mask, offset, local, tag);
         ensure(skin.geom.attributes.finish.getX(j) === -1, "skin coating outside face");
         ensure(skin.geom.attributes.polish.getX(j) === 0, "cosmetic changed physical slot");
         if (local >= endNeck) detail++;
@@ -181,12 +201,14 @@ async function dimensions() {
       if (tag >= 0) continue;
       ensure(tag === -64 || tag === -127, "unknown thin film");
       film[Number(tag === -64)]++;
-      ensure(3 * j >= bone.offset + head.userData.throat.offset && 3 * j < bone.offset + bone.p.length,
+      ensure(local >= endNeck && local < bone.p.length,
         "film outside moving face");
       ensure(skin.geom.attributes.polish.getX(j) === 0 && skin.geom.attributes.finish.getX(j) === -1,
         "eye or lip overwrote garment attributes");
     }
     ensure(film[0] === 2 * 33 * 11 && film[1] === 2 * 19 * 6, "missing eyes or lips " + film);
+    const count = blended - before;
+    ensure(count >= 10 && count <= 24, "jaw blend coverage " + [face, count]);
     ensure(detail > 0, "no grain on the facial details");
     ensure(actor.scale.equals(new T.Vector3(1, 1, 1)), "actor resized");
     actor.updateMatrixWorld(true);
@@ -347,6 +369,9 @@ async function dimensions() {
   ];
   return {
     variants: sample.length,
+    blended,
+    jawSpan,
+    peakGrain,
     faces,
     cutChecks,
     head: range(4),

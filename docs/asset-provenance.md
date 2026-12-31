@@ -2,6 +2,8 @@
 
 ## Frost Harbor
 
+The field, action and town comparisons in [the six regions](wild-shores.md) and [the motion gallery](pc-detail.md) are captures of this project's game. The comparison cameras use fixed input, time steps and model exposures. Before and after pairs show different revisions of the same local models. The gear, menus, rehearsal table, order receipts and borough previews in the [offline guide](desktop-guide.md) come from isolated desktop playthroughs. The PC motion clips use the live renderer. Sound where present comes from the project's own game effects. The order film uses the sound effect graph with the music level at zero. No third-party gameplay recordings or retail game models are included.
+
 The three new journal panels in `leaves-journey.webp` are an original 1024 × 1536 ImageGen triptych, with a hart crossing a stone bridge, a furnished harbor home and a hunt near the cape. These remain in the book. The outdoor world, interiors and battles are rendered in real time.
 
 The six 1392 × 783 `reach-*.webp` landscape thumbnails and the three 752 × 940 `storm-*.webp` guardian portraits come from the project's own real-time renderer. Exploration, the mobile camp, saddle, skiff, river, trail markings, courier animals, day cycle, terrain, weather effects and structure fronts are assembled from original geometry and materials. The metal, earthenware and stitching ornaments are projected onto their own meshes. Designs are bounded color indices stored in the player's save.

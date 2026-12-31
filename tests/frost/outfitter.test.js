@@ -196,3 +196,142 @@ test("wearing and undoing the chosen earned outfit preserves position, book, rol
   assert(layout(s).every((item, i) => item === refs[i]));
   round(s);
 });
+
+test("specified pieces are the exact bag or chest copy, even for a pair with identical rolls", () => {
+  const left = piece(0),
+    right = structuredClone(left);
+  const g = worn(left, piece(1)),
+    s = g.s;
+  s.kits.chest.push(right, piece(4));
+  const book = O.open(g),
+    pick = O.loose(),
+    inventory = O.describe(book);
+  assert.equal(inventory.room, 34);
+  assert.notEqual(O.identify(book, left), O.identify(book, right));
+  assert.equal(O.identify(book, structuredClone(left)), -1);
+  assert.equal(O.identify(book, s.equip[0]), -1);
+  assert.equal(O.describe({ ...book }), null);
+  pick[0] = O.identify(book, right);
+  const before = structuredClone(s);
+  const results = finish(O.search(book, 0, true, true, pick));
+  assert(results.exact);
+  assert.equal(results.plans.length, 4);
+  assert.equal(results.parts, 2);
+  assert.equal(results.plans[0].details.length, 1);
+  assert.deepEqual(
+    results.plans[0].details.map((r) => [r.slot, r.from, r.at]),
+    [[0, 2, 0]]
+  );
+  assert.deepEqual(before, s);
+  for (const tested of results.plans) {
+    const q = O.prepare(g, tested);
+    assert.equal(q.equip[0], right);
+    assert.notEqual(q.equip[0], left);
+  }
+  const ticket = T.apply(g, O.prepare(g, results.plans[0]));
+  assert(ticket);
+  assert.equal(s.equip[0], right);
+  assert.equal(s.bag[0], left);
+  round(s);
+  assert(T.undo(g, ticket));
+  assert.equal(s.kits.chest[0], right);
+  assert.deepEqual(s, before);
+  round(s);
+  // An equal roll inserted in place of the original no longer owns this offer.
+  s.kits.chest[0] = structuredClone(right);
+  assert.equal(O.prepare(g, results.plans[0]), null);
+});
+test("the constrained shortlist retains the requested-only baseline across both passes and all slots", () => {
+  const g = new F.World(locker(1)),
+    s = g.s;
+  const book = O.open(g),
+    pick = O.loose();
+  const before = structuredClone(s);
+  pick[5] = O.identify(book, s.kits.chest[5]);
+  pick[7] = O.identify(book, s.bag[7]);
+  const run = O.search(book, 1 << 11, true, false, pick);
+  assert(!run.next().done);
+  // A change in the UI draft cannot affect the already submitted job.
+  const sent = pick.slice();
+  pick[5] = -1;
+  const result = finish(run);
+  assert(!result.exact);
+  assert.equal(result.plans.length, 12 - 1);
+  assert.equal(result.plans[0].details.length, 2);
+  assert.deepEqual(result, finish(O.search(book, 1 << 11, true, false, sent)));
+  for (const plan of result.plans) {
+    const prepared = O.prepare(g, plan);
+    assert(prepared);
+    assert.equal(prepared.equip[5], s.kits.chest[5]);
+    assert.equal(prepared.equip[7], s.bag[7]);
+    assert.equal(prepared.equip[11], s.equip[11]);
+  }
+  assert.deepEqual(s, before);
+  const all = s.bag.slice(0, 12).map((p) => O.identify(book, p));
+  const locked = finish(O.search(book, 0, false, false, all));
+  assert(locked.exact);
+  assert.equal(locked.plans.length, 1);
+  assert.equal(locked.plans[0].details.length, 12);
+  const transfer = T.apply(g, O.prepare(g, locked.plans[0]));
+  assert(transfer);
+  assert.deepEqual(s.equip, before.bag.slice(0, 12));
+  round(s);
+  assert(T.undo(g, transfer));
+  assert.deepEqual(s, before);
+});
+test("an invalid request, locked gear, closed locker or competing pins can never fall back to another item", () => {
+  const g = worn(piece(0), piece(4));
+  g.s.bag[0].locked = true;
+  g.s.equip[4].locked = true;
+  g.s.kits.chest.push(piece(1));
+  const book = O.open(g),
+    pick = O.loose();
+  for (const [slot, source, why] of [
+    [0, g.s.bag[0], "locked"],
+    [4, g.s.bag[1], "worn"],
+    [1, g.s.kits.chest[0], "chest"],
+  ]) {
+    const lock = why !== "chest";
+    pick.fill(-1);
+    pick[slot] = O.identify(book, source);
+    assert.equal(O.validate(book, 0, lock, true, pick).issue, why);
+    assert.equal(finish(O.search(book, 0, lock, true, pick)), null);
+    assert.equal(O.validate(book, 1 << slot, true, false, pick).issue, "pin");
+    assert.equal(finish(O.search(book, 1 << slot, true, false, pick)), null);
+    assert(finish(O.search(book, 0, true, false, pick)).plans.length);
+  }
+  for (const bogus of [0, () => {}, null, {}, [], Array(12), pick.slice(1), pick.concat(-1)]) {
+    assert.equal(finish(O.search(book, 0, true, false, bogus)), null);
+  }
+  for (const n of [null, "12", -2, NaN, Infinity, {}, 1, 12.5, 13, 14, 120]) {
+    const arr = O.loose();
+    arr[0] = n;
+    assert.equal(finish(O.search(book, 0, true, false, arr)), null);
+  }
+});
+test("a fixed off-hand is costed before choosing a private weapon and cannot consume a second reserved space", () => {
+  const g = worn(),
+    s = g.s;
+  assert(K.save(g, 0, "战斗手位"));
+  while (s.bag.length < K.carry - 1) s.bag.push(piece(1));
+  s.kits.chest.push(piece(0), piece(9));
+  const book = O.open(g),
+    pick = O.loose();
+  pick[9] = O.identify(book, s.kits.chest[1]);
+  assert.equal(O.validate(book, 0, true, true, pick).reserved, 1);
+  const preferred = finish(O.search(book, 1 << 1, true, true, pick));
+  assert(preferred.exact);
+  assert.equal(preferred.plans.length, 1);
+  assert.equal(preferred.plans[0].details[0].slot, 9);
+  pick[0] = O.identify(book, s.kits.chest[0]);
+  assert.equal(O.validate(book, 0, true, true, pick).issue, "space");
+  assert.equal(finish(O.search(book, 0, true, true, pick)), null);
+  const before = structuredClone(s),
+    old = s.equip[9];
+  const ticket = T.apply(g, O.prepare(g, preferred.plans[0]));
+  assert(ticket);
+  assert.equal(s.bag.at(-1), old);
+  round(s);
+  assert(T.undo(g, ticket));
+  assert.deepEqual(s, before);
+});

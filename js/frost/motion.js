@@ -808,5 +808,5 @@ Art.motion = (() => {
       return;
     if (support(parts) < ground) restLimb(bone, parts, ground, 1);
   }
-  return { sample, person, handShock, transfer, arc, stagger, settle, support, edge, stopAtGround };
+  return { sample, person, handShock, transfer, arc, stagger, settle, support, edge, hinge, stopAtGround };
 })();

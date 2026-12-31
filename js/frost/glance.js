@@ -295,7 +295,7 @@ Art.glance = (() => {
     const weight = 0.359 + 0.054 * clamp((1.421 - palm.y) / 0.256, 0, 1) - Math.hypot(palm.x, max(0, palm.z));
     return max(0, guard, weight, max(bar, horn, fold) * extension);
   }
-  function fit(mark, body, upper, main, desired, reserve) {
+  function fit(mark, body, upper, main, desired, reserve, nearGuard = false) {
     const skin = mark.skin;
     const { normal, cloud, rare, lead, carry } = skin;
     socket.set(mark.x, mark.y, mark.z).sub(body.position);
@@ -377,7 +377,7 @@ Art.glance = (() => {
       if (out.lengthSq() < 1e-6) return;
       out.normalize();
       flat.crossVectors(out, axis);
-      if (length > 1.09) reachPoint();
+      if (!nearGuard && length > 1.09) reachPoint();
       const outer = l + sqrt(max(0, radius * radius - length * length + l * l + 0.11));
       if (outer < 0.497) return;
       const predicted = clamp(outer, 0.623, 1.875);
@@ -392,8 +392,9 @@ Art.glance = (() => {
       // Both grip stations use the same narrow cross-section of the
       // defence. Project each cell once, even when testing the end of
       // the reachable range as well as the wrist's preferred location.
-      const first = clamp(max(0.835, prefer.dot(axis)), t0, t1);
-      const second = t1 >= 1.44 && t1 - first >= 0.072;
+      const first = clamp(max(nearGuard ? 0.7 : 0.835, prefer.dot(axis)), t0, t1);
+      if (nearGuard && (first >= 0.835 || t1 <= 0.7)) return;
+      const second = !nearGuard && t1 >= 1.44 && t1 - first >= 0.072;
       let shift0 = width(first, rare) + 0.011;
       let shift1 = second ? width(t1, rare) + 0.011 : Infinity;
       for (let j = 0; j < cloud.length; j += 3) {
@@ -419,7 +420,7 @@ Art.glance = (() => {
         const t = pass ? t1 : first;
         const r = width(t, rare) + 0.011;
         const shift = pass ? shift1 : shift0;
-        if (shift > 0.361) continue;
+        if (shift > 0.361 || (nearGuard && shift > r + 0.015)) continue;
         hand.copy(socket).addScaledVector(out, shift).addScaledVector(axis, -t);
         const d = hand.distanceToSquared(arm);
         if (d > 0.841 ** 2 || d < 0.16 ** 2 || hand.z < -0.083 || (hand.z < 0.32 && abs(hand.x) < 0.473))
@@ -504,6 +505,13 @@ Art.glance = (() => {
       brace.position.copy(upper.position);
       brace.quaternion.copy(upper.quaternion).premultiply(tilt.setFromAxisAngle(north, -pitch));
       const trial = fit(mark, body, brace, main, desired, pitch);
+      if (trial && trial.risk < 0.039) best = trial;
+    }
+    // A turning plate can leave only a short section above the guard
+    // in reach on a backhand. Try just that section if both normal
+    // grips failed. Keep the same reach, clearance and marked facet.
+    if (!best && lead && !skin.overhead && skin.sign < 0) {
+      const trial = fit(mark, body, upper, main, desired, 0, true);
       if (trial && trial.risk < 0.039) best = trial;
     }
     skin.cloud = null;
@@ -598,8 +606,36 @@ Art.glance = (() => {
     const lift = blend(clamp((result.hand.y - 1.93) / 0.48, 0, 1));
     const reach = blend(clamp((at / cut.wind - 0.66) / 0.34, 0, 1));
     const opening = at * (0.61 + 0.31 * lift * reach);
+    const close = 1 - blend(clamp((mark.z - 1.81) / 0.45, 0, 1));
+    const highLine = close * blend(clamp((result.hand.y - 2.081) / 0.18, 0, 1));
+    // On a high, extended backhand the elbow is already forward.
+    // Lower the wrist across the visor and pivot the blade about a
+    // point one metre along the edge. Wind the palm onto this plane
+    // during the swing so the final solve need only correct the drift.
+    const follow =
+      cut.overhead || cut.sign > 0 || result.feint
+        ? 0
+        : highLine * blend(clamp((result.hand.z - 0.48) / 0.26, 0, 1));
+    const fold = follow * clamp(result.hand.y - 1.97, 0, 0.28);
+    let aim = result;
+    if (fold) {
+      axis.copy(result.axis);
+      axis.x -= fold;
+      axis.y += fold;
+      axis.normalize();
+      out.copy(skin.normal).projectOnPlane(axis);
+      if (out.lengthSq() > 1e-6) {
+        out.normalize();
+        flat.crossVectors(out, axis);
+        aim = {
+          axis: axis.clone(),
+          rotation: new T.Quaternion().setFromRotationMatrix(matrix.makeBasis(out, axis, flat)),
+        };
+      }
+    }
     previews.set(cut, {
       at, result, actor, point: spot.world.clone(), z: mark.z,
+      aim, close, highLine, fold, follow,
       chamber: { at, opening }, start: 0.14 * (1 - lift), early: 0.36 * lift * (1 - reach),
     });
   }
@@ -667,12 +703,11 @@ Art.glance = (() => {
     // A high, close deflection can move below the visor during
     // the windup. Lead with a bent elbow rather than reaching behind
     // the helmet for a position the guard may already have vacated.
-    const close = 1 - blend(clamp((forecast.z - 1.81) / 0.45, 0, 1));
-    const highLine = close * blend(clamp((result.hand.y - 2.081) / 0.18, 0, 1));
-    const high = highLine * ease;
+    const { close, highLine, follow, fold, aim } = forecast;
+    const high = highLine * ease * (1 - follow);
     const wide = c.overhead ? highLine * blend(clamp((result.hand.x + 0.588) / 0.522, 0, 1)) : 0;
-    guide.y -= max(0, guide.y - 1.78) * high;
-    guide.x -= max(0, guide.x + 0.693) * high;
+    guide.y -= max(0, guide.y - 1.78) * high + fold * ease;
+    guide.x += fold * ease - max(0, guide.x + 0.693) * high;
     guide.z += (0.27 - guide.z) * 0.78 * high;
     // If a close guard forces the overhead line behind the
     // shoulder, keep the forearm folded in front until impact.
@@ -691,7 +726,7 @@ Art.glance = (() => {
       guide.y += Math.max(0, 1.838 - guide.y) * outer * 0.71;
       guide.z -= 0.092 * outer;
     }
-    toward.copy(result.axis);
+    toward.copy(aim.axis);
     if (wide) {
       // If the forecast crosses the visor, chamber on the outside
       // shoulder. Redirect the blade about that grip until contact.
@@ -717,7 +752,7 @@ Art.glance = (() => {
       swing.y += plunge * max(0, -0.24 * Math.hypot(swing.x, swing.z) - swing.y);
     }
     swing.normalize();
-    guideRotation.copy(result.rotation).premultiply(guideTurn.setFromUnitVectors(result.axis, swing));
+    guideRotation.copy(aim.rotation).premultiply(guideTurn.setFromUnitVectors(aim.axis, swing));
     return { rotation: guideRotation, weight, extend, reserve: result.reserve * ease * weight };
   }
   const north = vec().set(1, 0, 0),
@@ -733,17 +768,17 @@ Art.glance = (() => {
   // Separate the signed twist about the hilt from the direction of the
   // point. Pick the equivalent cutting face closest to the resting palm.
   function orient(c, mark, ready, resting, b) {
-    const link = mark?.skin?.solved || previews.get(c)?.result;
+    const preview = previews.get(c)?.aim;
+    const link = mark?.skin?.solved || preview;
     if (!link) return;
     const start = roll(resting);
     const q = start > 1.47 ? start - 2 * Math.PI : start;
     const raw = roll(link.rotation);
-    // Both edges cut. Continue the roll already shown in the backswing
-    // when the true facet shifts across the seam between the two faces.
-    const preview = previews.get(c)?.result;
     // A guard can enter an unplanned cut from either side. Select
     // the cutting face nearest the roll of the free swing at impact.
     let target = preview ? -1.35 : c.overhead ? -Math.PI * 0.5 : FrostMelee.sample(c, mark.at, null).yaw;
+    // Both edges cut. Continue the roll already shown in the backswing
+    // when the true facet shifts across the seam between the two faces.
     if (preview && preview !== link) {
       const early = roll(preview.rotation);
       target = early + Math.round((target - early) / Math.PI) * Math.PI;

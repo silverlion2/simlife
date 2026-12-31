@@ -667,6 +667,33 @@ FrostFX.surface = (() => {
     else if (cut.id === 0) Art.glance.plan(g, cut, at, actor, p, spot);
     else Art.longarms.lead(g, cut, at, actor, spot);
   }
+  // When a plate breaks, a turning forearm can expose the far side
+  // of its cuff. Pose the already constrained cut once at impact and
+  // find the blade on the real mesh before placing sparks and wear.
+  function graze(view, actor, q, spot) {
+    const rig = view.hero?.userData;
+    if (!rig?.hilt || !rig.pose || !rig.hitSurface) return spot;
+    rig.pose(FrostFencing.pose(view.game), view.game.time, view.game);
+    const blade = (rig.bladeParts ??= rig.hitSurface.parts.filter((part) => part.joint === rig.hilt));
+    const steel = find(view.hero, { ...q, ...spot.world, exact: true, pad: 0.24 }, blade, false);
+    if (!steel || steel.local.y < 1.45) return spot;
+    const gap = steel.world.distanceTo(spot.world);
+    if (gap < 0.08) return spot;
+    // Only move to a closer point on this same piece of metal. Use
+    // the tip for the taper and the cutting edge for a broader sweep.
+    const edge = steel.local.y > 1.716 ? rig.hilt.localToWorld(V().set(0, 1.92, 0)) : steel.world;
+    const aim = { ...q, ...edge, exact: true, pad: min(0.13, gap - 0.03) };
+    const next = find(actor, aim, [spot.part], false);
+    if (
+      !next ||
+      next.part !== spot.part ||
+      next.world.distanceToSquared(spot.world) > 0.165 ** 2 ||
+      next.world.distanceToSquared(edge) > (gap - 0.03) ** 2
+    )
+      return spot;
+    const { finish } = actor.userData.hitSurface.geom.attributes;
+    return finish.getX(next.match / 3) === finish.getX(spot.match / 3) ? next : spot;
+  }
   function resolve(view, p) {
     const q = p.point;
     if (!q) return null;
@@ -796,7 +823,10 @@ FrostFX.surface = (() => {
       labels[relay.answers.length] =
         face.garment + " · " + (face.coating || FrostPhysics.labels[face.material]);
     }
-    attach(view, p, face, actor, spot);
+    const sleeve =
+      melee && q.arm === 0 && actor.userData.champion === false &&
+      p.broken && p.gap && !p.lethal && spot.part.site.joint === "elbow";
+    if (!sleeve) attach(view, p, face, actor, spot);
     if (p.plume)
       FrostFX.quills.stop(
         view,
@@ -819,14 +849,12 @@ FrostFX.surface = (() => {
       Art.creature.seat(p.incoming.bite, spot);
     } else if (p.defender && p.source === "claw")
       Art.bindSteel.intercept(view, p.fromX, p.fromZ, spot.world, p.angle, false, null, p.incoming);
-    Art.longarms.constrain(
-      view.game,
-      q,
-      spot.world,
-      Art.glance.capture(view.game, actor, p, spot),
-      actor,
-      spot,
-    );
+    const grip = Art.glance.capture(view.game, actor, p, spot);
+    Art.longarms.constrain(view.game, q, spot.world, grip, actor, spot);
+    if (sleeve) {
+      if (grip?.lead) spot = data.spot = graze(view, actor, q, spot);
+      attach(view, p, face, actor, spot);
+    }
     const { x, y, z } = spot.world;
     const mark = facet({ ...face, x, y, z }, spot.surface);
     if (melee) {

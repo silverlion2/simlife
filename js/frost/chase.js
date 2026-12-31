@@ -30,6 +30,10 @@ const FrostChase = (() => {
     lead: 1,
     offset: 0,
     shoulder: 0,
+    courtWeight: 0,
+    courtSide: 0,
+    courtPan: 0,
+    finishing: false,
     station: -1,
     hand: 1,
     aim: 1,
@@ -181,14 +185,14 @@ const FrostChase = (() => {
     }
     return cost;
   }
-  function escort(g, m, h, target, bearing, bias, dist) {
+  function escort(g, m, h, target, bearing, bias, dist, side = 0) {
     let packed = 0;
     for (const e of g.enemies)
       if (e !== target && valid(e)) packed += clamp((4.34 - reach(h, e)) * 0.51, 0, 1);
     const density = clamp(packed * 0.636, 0, 1) * clamp((4.81 - dist) / 1.96, 0, 1);
     if (!density) return null;
     const first = !m.kicked;
-    let pick = bearing + bias,
+    let pick = bearing + bias * (side || 1),
       best = Infinity;
     for (const hand of [1, -1]) {
       for (const angle of [bias, 1.046, 1.267, 1.473, 0.622]) {
@@ -196,7 +200,8 @@ const FrostChase = (() => {
         const turn = first ? 0 : Math.abs(wrap(yaw - m.yaw));
         const correction = turn * (0.524 + 0.821 * turn);
         const obstruction = cover(g, h, target, yaw) * density;
-        const penalty = (angle - bias) ** 2 * 0.412 + (hand === 1 ? 0 : 0.056);
+        const changeSide = hand === (side || 1) ? 0 : side ? 3.8 : 0.056;
+        const penalty = (angle - bias) ** 2 * 0.412 + changeSide;
         const margin = Math.max(0, 0.836 - dist * Math.sin(angle));
         const score = obstruction + correction + penalty + margin * margin * 2;
         if (score + 1e-5 < best) {
@@ -207,8 +212,53 @@ const FrostChase = (() => {
     }
     return { pick, density };
   }
-  /** @param {{x:number,z:number,kind:number,retreat:number}|null} residual */
-  function track(g, m, dt, magnification = 1, residual = null) {
+  // The three open courts have room for a longer arc than a passageway.
+  // At range look past the plume. As the fighters meet, let the sword
+  // hands cross in profile. Fade the arc out under direct steering.
+  function courtView(g, m, frame, dt, target, dist, zoom) {
+    const aspect = frame.w / frame.h;
+    const guided = target && !g.move?.x && !g.move?.z ? 1 : 0;
+    const weight = m.kicked ? mix(m.courtWeight ?? 0, guided, 1 - Math.exp(-dt * 5.5)) : guided;
+    m.courtWeight = weight;
+    const u = clamp((10.5 - dist) / 8.5, 0, 1);
+    const arc = mix(u * u * (3 - 2 * u), u, 0.28);
+    const lord = target?.kind === 2;
+    // Leave space above the north gate as the second company thins out.
+    // The same subject occupies more horizontal space in a narrow window.
+    const entrance = g.wave === 2 ? clamp((4 - g.enemies.length) * 0.4, 0, 1) * weight : 0;
+    const width = clamp(1.72 / aspect - 1, 0, 0.77) * 3.3;
+    // On short desktops the battle orders extend over the right shoulder.
+    // Reserve that strip at the gate, easing back into profile for melee.
+    const reserve = clamp((1280 - frame.w) / 320, 0, 1);
+    const margin = reserve * (lord ? weight * clamp((dist - 1.5) / 2.8, 0, 1) : entrance * entrance);
+    return {
+      weight,
+      entrance,
+      margin,
+      angle: lord ? 0.21 + 0.54 * arc : 0.365 + 1.3 * arc,
+      pull: entrance * 1.65 * zoom + weight * (width + (lord ? 0.62 : 0.14)),
+      lift: ((lord ? 0.1 : 1) * weight * (0.32 + 0.83 * arc) - 0.17 * entrance) / Math.sqrt(zoom),
+      aim: 0.38 * margin + 0.54 * entrance + (lord ? 0.36 * weight : 0),
+    };
+  }
+  // Pick a shoulder on acquisition, favouring the centre of the court.
+  // Keep it through the strike and the follow-through. Small changes in
+  // a stance must never send the camera around to the opposite side.
+  function courtSide(m, h, bearing, bias, changed, finishing) {
+    if (!finishing && (changed || !m.courtSide || m.finishing)) {
+      const centre = Math.atan2(h.x, h.z);
+      const cost = (angle) => Math.abs(wrap(angle - centre)) + 0.53 * Math.abs(wrap(angle - m.yaw));
+      m.courtSide = cost(bearing + bias) <= cost(bearing - bias) ? 1 : -1;
+    }
+    m.finishing = finishing;
+    return m.courtSide || 1;
+  }
+  /**
+   * @param {{x:number,z:number,kind:number,retreat:number}|null} residual
+   * @param {{w:number,h:number}|null} courtFrame
+   */
+  function track(g, m, dt, magnification = 1, residual = null, courtFrame = null) {
+    const previous = m.follow;
     m.follow = primary(g, m);
     const target = residual || m.follow,
       h = g.h;
@@ -241,6 +291,10 @@ const FrostChase = (() => {
     const dist = target ? reach(h, target) : 5;
     const close = clamp((7.6 - dist) / 6, 0, 1);
     const first = !m.kicked;
+    const zoom = clamp(magnification, 0.62, 1.55);
+    const court =
+      courtFrame && !m.free && !m.drag ? courtView(g, m, courtFrame, dt, target, dist, zoom) : null;
+    if (!court) m.courtWeight = m.courtSide = 0;
     const vessel=g.range?.skiff;
     if (vessel && first && !m.free) m.yaw = wrap(vessel.angle + Math.PI);
     const speed = first ? 1 : 1 - Math.exp(-dt * 6.2);
@@ -249,14 +303,28 @@ const FrostChase = (() => {
     // profile. Keep the horizontal offset on the same side across blows.
     let congestion = 0;
     if (target && !m.free && dist > 0.4) {
-      const bias = 0.083 + close * (g.gale && target === g.gale.owner ? 1.28 : g.abbey && target === g.abbey.owner ? 1.162 : g.prism && target === g.prism.owner ? 1.21 : boss ? 0.493 : 0.772);
+      const arc = g.gale && target === g.gale.owner ? 1.28
+        : g.abbey && target === g.abbey.owner ? 1.162
+        : g.prism && target === g.prism.owner ? 1.21
+        : boss ? 0.493 : 0.772;
+      let bias = 0.083 + close * arc;
+      if (court) bias = mix(bias, court.angle, court.weight);
       const bearing = heading(h, target);
+      const side =
+        court && g.wave === 2 ? courtSide(m, h, bearing, bias, previous !== m.follow, !!residual) : 0;
       const flank =
         !boss && !g.boarding && !residual && dist < 4.81 && g.enemies.length > 1
-          ? escort(g, m, h, target, bearing, bias, dist)
+          ? escort(g, m, h, target, bearing, bias, dist, side)
           : null;
       congestion = flank?.density || 0;
-      const diff = wrap((flank?.pick ?? bearing + bias) - m.yaw);
+      let goalYaw = flank?.pick ?? bearing + bias * (side || 1);
+      if (court?.entrance) {
+        // The third wave enters at (0, -4). Move the gate into the
+        // background while the last guard still has the player's lock.
+        const gate = wrap(Math.atan2(h.x, h.z + 4) - goalYaw);
+        goalYaw += clamp(gate, -1.47, 1.47) * court.entrance * Math.min(1, dist / 2.8) * 0.92;
+      }
+      const diff = wrap(goalYaw - m.yaw);
       if (first) {
         m.yaw = wrap(m.yaw + diff);
         m.spin = 0;
@@ -265,10 +333,12 @@ const FrostChase = (() => {
         // constantly steering the player's movement. Filter velocity in
         // seconds, not angular displacement in frames.
         const deflection = Math.sign(diff) * Math.max(0, Math.abs(diff) - 0.124 * congestion);
-        const rate = 3.694 - 1.277 * congestion;
+        const rate = court ? 2.85 - 0.47 * congestion : 3.694 - 1.277 * congestion;
         const goal = clamp((deflection * speed) / dt, -rate, rate);
-        const inertia = Math.exp(-dt * 14) * congestion;
-        m.spin = clamp(mix(goal, m.spin || 0, inertia), -rate, rate);
+        const inertia = court ? Math.exp(-dt * 24) : Math.exp(-dt * 14) * congestion;
+        const turn = clamp(mix(goal, m.spin || 0, inertia), -rate, rate);
+        // Brake the arm through zero when a new attack reverses the orbit.
+        m.spin = court ? clamp(turn, m.spin - dt * 28, m.spin + dt * 28) : turn;
         m.yaw = wrap(m.yaw + m.spin * dt);
       }
     } else if (!target && !m.free && !m.drag && g.range?.skiff && (g.range.skiff.goal || g.range.angling) && dt>0) {
@@ -289,9 +359,10 @@ const FrostChase = (() => {
       m.spin=mix(m.spin||0,turn,1-Math.exp(-dt*10.5));
       m.yaw=wrap(m.yaw+m.spin*dt);
     } else m.spin = 0;
-    const zoom = clamp(magnification, 0.62, 1.55);
-    const boom = (vessel ? 7.82 : 6.118) / zoom + size * 1.562 + (residual?.retreat || 0) * 1.09;
-    const rise = ((vessel ? 4.28 : 3.334) + 1.209 * congestion) / zoom + size * 0.612;
+    const boom =
+      (vessel ? 7.82 : 6.118) / zoom + size * 1.562 + (residual?.retreat || 0) * 1.09 + (court?.pull || 0);
+    const rise =
+      ((vessel ? 4.28 : 3.334) + 1.209 * congestion) / zoom + size * 0.612 + (court?.lift || 0);
     const turn = m.pitch;
     m.arm = mix(m.arm, Math.max(1.418, boom * Math.cos(turn) - rise * Math.sin(turn)), k);
     m.up = mix(m.up, Math.max(1.68, 1.176 + boom * Math.sin(turn) + rise * Math.cos(turn)), k);
@@ -307,7 +378,15 @@ const FrostChase = (() => {
       const middle = (across * 0.51 * (m.arm + m.lead)) / Math.max(2.6, m.arm + depth * 0.5);
       const centre = residual ? 1 : clamp((5.25 - dist) / 1.71, 0, 1);
       offset = mix(offset, clamp(middle, -2.206, 2.206), centre);
+      if (court) {
+        // Bisect the angle at the lens. A world-space midpoint gives
+        // too little room to the nearer shield at maximum zoom.
+        const angle = Math.atan2(across, Math.max(1.35, m.arm + depth));
+        const focus = Math.tan(angle * (boss ? 0.49 : 0.537)) * (m.arm + m.lead);
+        offset = mix(offset, clamp(focus, -2.1, 2.1), court.weight);
+      }
     }
+    if (court?.margin) offset += 0.24 * court.margin * (m.arm + m.lead);
     // A low chest disappears behind the hero when approached head-on.
     // Slide the boom to the approaching side, retaining it across the
     // centre line. Free orbit, combat and moving away return control.
@@ -339,8 +418,19 @@ const FrostChase = (() => {
     m.shoulder = mix(m.shoulder, (rest * m.hand) / Math.sqrt(zoom), speed);
     m.up += (k * rest * 1.371) / Math.sqrt(zoom);
     if (rest) offset = mix(offset, (m.hand * 0.683) / Math.sqrt(zoom), rest);
-    m.offset = mix(m.offset, offset, k);
-    m.aim = mix(m.aim, (vessel ? .49 : 1.073) + Math.min(1.527, size * 0.473) + 0.041 * close, k);
+    if (court && !first && dt > 0) {
+      // The look point may reverse while the arm continues in the same
+      // direction. Limit its acceleration separately, in units of boom length.
+      const span = dt * (m.arm + m.lead);
+      const pan = ((offset - m.offset) * (1 - Math.exp(-dt * 5.2))) / span;
+      m.courtPan = clamp(clamp(pan, -0.95, 0.95), m.courtPan - dt * 13, m.courtPan + dt * 13);
+      m.offset += span * m.courtPan;
+    } else {
+      if (!court || first) m.courtPan = 0;
+      m.offset = mix(m.offset, offset, k);
+    }
+    const aim = (vessel ? 0.49 : 1.073) + Math.min(1.527, size * 0.473) + 0.041 * close;
+    m.aim = mix(m.aim, aim + (court?.aim || 0), k);
     m.kicked = true;
     m.azimuth = wrap(m.yaw - Math.atan2(m.offset - 2.431 * m.shoulder, m.arm + m.lead));
     return m.follow;

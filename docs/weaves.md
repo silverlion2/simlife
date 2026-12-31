@@ -12,6 +12,14 @@
 
 想留一点自己的记号，可以打开「镜像」，按 **2** 选蜜金，给两侧各添一颗星。右键拆线，**Ctrl ＋ Z** 撤销。改完重新复制织纹码就能留住自己的版本。
 
+## 把旗样带到盾上
+
+回港按 **I**，点「穿戴中 → 纹章工坊 → 自绣纹章」。左侧点「取战旗针稿」，或者在下边的「织纹码」里粘贴这页的任意一张图。图案被复制到画布后，战旗仍会保留原样。按 **Ctrl ＋ S** 带回工坊，挑好佩戴部位再点「保存纹章」。
+
+| [![从旅行手记收集的六张针稿](screenshots/reach-silk.webp)](screenshots/reach-silk.webp) | [![弦月峰盾牌特写](screenshots/mosaic-shield.webp)](screenshots/mosaic-shield.webp) |
+| --- | --- |
+| 每走遍一地就多一幅。按 M、J 查[旅途手记](desktop-guide.md#旅途手记和六张针稿)。 | 想把配色一起分享，在[纹章工坊](desktop-guide.md#亲手绣一枚纹章)复制 FH 开头的纹章码。 |
+
 ## 银狮王冠
 
 ![霜潮旗试挂银狮王冠](screenshots/weave-lion.webp)

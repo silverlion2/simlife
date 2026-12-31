@@ -322,7 +322,7 @@ const FrostBattles = (() => {
       `<div class="jr-body">${navigation(list, u, btn)}
  <section class="jr-main" style="--jr-zone:${Frost.zones[r.zone].color}">
  ${heading(list, u, btn)}
- ${u.convoy ? FrostWinterUI.history(r,b,u.cart,btn) : u.chart ? FrostWakeChart.panel(r, b, g.s) : u.vigil ? FrostVigil.panel(r, b, compare) : u.gear ? wardrobe(g, u, r, b, btn) : figures(r, b) + timeline(r) + detail(r)}
+ ${u.convoy ? FrostWinterUI.history(r,b,u.cart,btn) : u.chart ? FrostWakeChart.panel(r, b, g.s) : u.vigil ? FrostVigil.panel(r, b, compare) : u.gear ? wardrobe(g, u, r, b, btn) : figures(r, b) + timeline(r) + FrostAutoBattleUI.history(r, b) + detail(r)}
  </section></div><div class="jr-footer"><small>${u.convoy ? "首辆车决定闸口次序，守城奖励与护送奖励分开结算。" : u.chart ? FrostWakeChart.hint(r) : b ? "差值为所选场次减去对照场次。" + (same(r, b) ? "" : "场地或难度不同，请结合出击条件比较。") : u.gear ? "差值为开战属性减去当前属性。" : "再次挑战同一地点与难度，可自动对照前一次战绩。"}</small>${r.pace ? btn("raceBook", "走位与追影　›", "rv-launch") : ""}${back}</div>`,
       true,
     );

@@ -21,6 +21,22 @@ function instance() {
   g.intro = 0;
   return { s, g, saved };
 }
+test("submillimetre blocks keep the same signed coordinates before and after saving", () => {
+  const { g } = instance();
+  for (const [x, y, dx, dy] of [
+    [-0.00048, -0.4732, 0, -473],
+    [0.00029, -0.00049, 0, 0],
+    [-0.00051, 0.0005, -1, 1],
+    [-0.002, 0.013, -2, 13],
+  ]) {
+    g.art.block = { shield: 0, stop: { x, y } };
+    J.deflect(g, 0);
+    const row = g.trace.guard.strikes.at(-1);
+    assert.deepEqual(row, JSON.parse(JSON.stringify(row)));
+    assert.deepEqual(row.slice(3, 5), [dx, dy]);
+  }
+});
+
 test("the saved receipt precedes the outcome notification and survives retries, reloads and refits", () => {
   const { s, g, saved } = instance();
   g.step(0.02);

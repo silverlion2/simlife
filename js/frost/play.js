@@ -52,6 +52,7 @@
     pc = PC.read(localStorage.getItem(pcKey));
   } catch {}
   const hot = (i) => PC.hot(pc, i);
+  const tactics = FrostAutoBattleUI.create(pcKey + ".tactics",$);
   const key = showcase ? "simlife.frost.showcase.v1" : "simlife.frost.v1";
   const vault = frostVault(Frost, key, !!showcase);
   const records = FrostRecords.create(key, vault);
@@ -156,6 +157,15 @@
     $("#notice").textContent = text;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => ($("#notice").textContent = ""), duration);
+  }
+  function sayMove(text,duration) {
+    say(text,duration);
+    const parts = text.split("　·　");
+    if (parts.length !== 2 || !$("#game").classList.contains("observing")) return;
+    const cue = document.createElement("span");
+    cue.className = "watch-cue";
+    cue.textContent = parts[1];
+    $("#notice").replaceChildren(document.createTextNode(parts[0]), cue);
   }
   let outsideSound;
   function audioOn() {
@@ -633,7 +643,7 @@
         note(1302,468,.164,"sine",.038);
         break;
       case "regalia":
-        FrostFX.regalia.message(p, say);
+        FrostFX.regalia.message(p, sayMove);
         if (s.sound && audio) FrostRegaliaAudio.play(audio, music.effects, p, game.h, view?.camera);
         break;
       case "warband":
@@ -923,7 +933,7 @@
         if (p === "victory") chime();
         else if (game.delve?.left) note(220, 440, 0.563);
         else note(180, 36, 0.96);
-        save();
+        FrostSorties.finish(game, save());
         break;
     }
   }
@@ -1147,7 +1157,7 @@
     return btn("rwReturn","回到旷野","rw-return")+button;
   }
   function result() {
-    const spoils = FrostLoot.spoils(game);
+    const spoils = FrostLoot.spoils(game, FrostSorties.current(game)?.match);
     const prize = FrostLoot.prize(game, { row, gear }, spoils);
     if (game.gale) return FrostGaleUI.result(game, {title, btn:roadButton, prize});
     if (game.moot) return FrostMootUI.result(game, {title, btn:roadButton, prize, hot});
@@ -1159,7 +1169,7 @@
     if (game.caravan) return FrostDepot.result(game, {title,btn,prize});
     if (game.finale) return FrostLeaves.result(game, { title, btn, prize });
     if (game.delve) return FrostCanalChart.result(game, { title, btn, prize });
-    FrostChronicle.report(game, { btn:roadButton, hot, portrait, prize, spoils, title });
+    FrostChronicle.report(game, { btn:roadButton, hot, portrait, prize, spoils, title, orders:FrostAutoBattleUI.receipt(game), series:FrostSortiesUI.receipt(game) });
   }
   const saveDetails = FrostArchives.details;
   const storageNotice = () => FrostArchives.warning(corrupt,storageError,extraFull);
@@ -1375,6 +1385,9 @@
   }
   function display() {
     switch (screen) {
+      case "tactics":
+        FrostAutoBattleUI.panel(game, tactics, { title, btn });
+        break;
       case "roamTent":
         FrostCampingUI.panel(game,roamPage,{title,btn});
         break;
@@ -1748,6 +1761,7 @@
     manualKey = null;
     if (screen === "courier") FrostCourierUI.leave(courierPage);
     if (screen === "design") FrostDrawing.leave(design);
+    if (screen === "tactics") FrostAutoBattleUI.returnToGate(tactics);
     if (screen === "district") FrostDistrict.start(game);
     if(view?.parley)return talk.stop();
     clearInput();
@@ -2011,6 +2025,7 @@
     if(view?.parley)return;
     if (game.result && name !== "result") return;
     if (game.moot?.draft && !["mootDraft","leave"].includes(name)) return;
+    if (name === "tactics" && !FrostAutoBattleUI.open(game, tactics, screen === "gates" ? origin : null)) return;
     if (name === "fishmarket" && !FrostFishmarketUI.open(game,counter)) return;
     if (name === "map" && game.range) name = "roam";
     if (screen==="roamTent" && name!=="roamTent") FrostCampingUI.dispose(game,roamPage);
@@ -2243,7 +2258,8 @@
       logTab = freshReceipt ? 1 : game.town ? 0 : 2;
       freshReceipt = false;
     }
-    if (name === "gates") rank = 1;
+    if (name === "gates")
+      rank = screen === "tactics" && game.accessible(origin?.zone, origin?.rank) ? origin.rank : 1;
     if (name === "trade") FrostCharter.open(game, trade, origin);
     if (name === "bastion") FrostDefense.open(game, wall, origin);
     if (
@@ -2296,7 +2312,10 @@
     display();
     el.content.scrollTop = 0;
     const plot = screen === "lot" && el.content.querySelector(".proof-board .proof-map button.is-on:enabled");
-    const target = plot || el.content.querySelector(".mh-default:enabled") || (screen === "result" && el.content.querySelector(".outcome > .combat-spread")) ||
+    const orders = screen === "tactics" && el.content.querySelector('.ab-gates [aria-pressed="true"]');
+    const fromGate = screen === "gates" && origin?.hero === game.h && el.content.querySelector(".cross-orders");
+    if (fromGate) fromGate.closest(".cross-board").dataset.route = String(origin.zone);
+    const target = plot || orders || fromGate || el.content.querySelector(".mh-default:enabled") || (screen === "result" && el.content.querySelector(".outcome > .combat-spread")) ||
       el.content.querySelector(".rest-resume,#folio") ||
       el.content.querySelector('#gangSheet,#eveMap') ||
       el.content.querySelector('.ra-tier[aria-pressed=true],.ra-field [data-act="close"]') ||
@@ -2312,6 +2331,7 @@
     });
   }
   function changeScene() {
+    tactics.director.release();
     if (game.town || game.range) roamPage.from=null;
     if (view.stroll) street.stop(view);
     view.build = false;
@@ -2602,6 +2622,17 @@
     if (cmd === "leafHarbor" && screen === "lamps") return close();
     if (cmd === "leafGo" && !game.town && param === "primary") return close();
     if (screen !== "fieldbook") return;
+    // Enter through the same panels as M → Y or I → Y → A. Opening
+    // a shortcut only makes a proposal, it never launches or equips.
+    if (game.town && cmd === FrostLeaves.shortcut(fieldbook.page, s)?.action) {
+      if (cmd === "leafOrders") {
+        show("gates");
+        return battleOrders("abDepart");
+      }
+      show("bag");
+      if (screen === "bag") return showSparring(null, true);
+      return;
+    }
     if (cmd === "leafPage" && game.town && FrostFieldbook.tabs[n]) {
       fieldbook.page = n;
       refreshLedger(true);
@@ -2694,18 +2725,131 @@
       el.content.querySelector('.loot-grid [data-act="select:' + pick.at + '"]')?.scrollIntoView({block:"nearest"});
     }
   }
+  function showSparring(reward = null, automatic = false) {
+    const button = el.content.querySelector('[data-act="spar"]');
+    if (!button || el.win.classList.contains("inspecting")) return;
+    return FrostSparringUI.open(game, view, button, ({ hit, facet }, side, camera) => {
+      if (!audio || !s.sound || !music) return;
+      music.impact(hit, side ? 0.35 : -0.35, 0, facet, camera.matrixWorld.elements, true);
+    }, returnTrial, reward, automatic);
+  }
+  function takeOver() {
+    if (FrostAutoBattle.stop(game)) {
+      FrostSorties.close(game);
+      tactics.director.release();
+      FrostAutoBattleUI.hud(game, $);
+    }
+  }
+  function nextSortie(){
+    if (screen !== "result" || conflict || stopped || document.hidden || FrostSortiesUI.paused(game)) return;
+    const moving = FrostSorties.depart(game,save);
+    if(moving||!game.result)changeScene();
+    else FrostSortiesUI.redraw(game,el.content);
+  }
+  function battleOrders(cmd, param) {
+    const auto = FrostAutoBattle, ui = FrostAutoBattleUI;
+    if (film || view.frozen || view.build) return;
+    if (cmd === "abDepart") {
+      if (screen !== "gates" || !game.town) return;
+      const zone = Number(el.content.querySelector(".cross-board")?.dataset.route);
+      return show("tactics", { zone, rank });
+    }
+    const gate = screen === "tactics" && tactics.offer;
+    if (!gate && !auto.available(game)) return;
+    const running = auto.current(game);
+    if (screen === "tactics") {
+      if(gate && (tactics.test || cmd==="abTry")){
+        const action=FrostRehearsalUI.action(game,tactics,cmd,Number(param));
+        if(action!=="launch"){
+          if(action){
+            display();
+            el.content.querySelector('[data-act="'+action+'"]')?.focus({preventScroll:true});
+          }
+          return;
+        }
+        cmd="abApply";
+      }
+      if (gate && cmd === "abBack" && tactics.risk) cmd = "abEdit";
+      if (gate && cmd === "abBag" && tactics.risk) {
+        ui.returnToGate(tactics);
+        return show("bag");
+      }
+      if (gate && cmd === "abBack") return show("gates", ui.returnToGate(tactics));
+      if (cmd === "abBack") return close();
+      if (gate && (cmd === "abApply" || (cmd === "abStow" && tactics.risk && tactics.cargo))) {
+        const phase = ui.depart(game, tactics, cmd === "abStow");
+        if (phase === "review") {
+          display();
+          el.content.querySelector('[data-act="abBag"]')?.focus({ preventScroll: true });
+          return;
+        }
+        if (phase !== "started") {
+          if (game.town) show("gates", ui.returnToGate(tactics));
+          else changeScene();
+          return say("出发条件已变，请重新选择。");
+        }
+        const saved = ui.save(tactics);
+        FrostSortiesUI.apply(game, tactics);
+        changeScene();
+        if (!saved) say("本次使用所选战术，未能保存到电脑。");
+        return;
+      }
+      if (cmd !== "abApply") {
+        if (ui.update(game, tactics, cmd, param)) {
+          display();
+          const hit = cmd + (param === undefined ? "" : ":" + param);
+          for (const b of el.content.querySelectorAll("button"))
+            if (b.dataset.act === hit) b.focus({ preventScroll: true });
+        }
+        return;
+      }
+      const saved = ui.save(tactics);
+      if (running) {
+        auto.revise(game, tactics.options);
+        FrostSorties.configure(game, tactics.plan);
+        FrostSortiesUI.apply(game, tactics);
+      }
+      close();
+      if (!saved) say("未能保存到电脑，这次仍会使用所选战术。");
+      if (running) return;
+    } else if (screen) return;
+    else if (cmd === "abWatch" && running) {
+      if(!tactics.director.preference(!tactics.director.enabled())) say("观战设置仅本次有效");
+      return;
+    }
+    else if (cmd === "abPanel") return show("tactics");
+    else if (cmd !== "abToggle") return;
+    else if (running) {
+      takeOver();
+      return say("已接管战斗", 1150);
+    }
+    if (held || view.rightPointer != null || view.walkPointer ||
+      [...keys].some(k => PC.defaults.includes(k) || k.startsWith("Arrow")) ||
+      !auto.start(game, tactics.options))
+      return say("先松开移动、战斗键或结束当前动作。");
+    if (cmd === "abApply") {
+      FrostSorties.configure(game, tactics.plan);
+      FrostSortiesUI.apply(game, tactics);
+    }
+    FrostSightline.clear(view);
+    ui.hud(game, $);
+    const series=FrostSorties.current(game);
+    say((series?"连战 "+series.plan.count+" 场":"本场托管")+" · 移动或攻击可接管",1450);
+  }
   function act(action) {
     const [cmd, param] = action.split(":"),
       n = Number(param);
     if (view?.sparring) return;
-    if (cmd === "spar" && (screen === "bag" || screen === "roamTalk")) {
-      const button = el.content.querySelector('[data-act="spar"]');
-      if (!button || el.win.classList.contains("inspecting")) return;
-      return FrostSparringUI.open(game, view, button, ({ hit, facet }, side, camera) => {
-        if (!audio || !s.sound || !music) return;
-        music.impact(hit, side ? 0.35 : -0.35, 0, facet, camera.matrixWorld.elements, true);
-      }, returnTrial);
+    if(screen==="result"){
+      if(cmd==="srNext")return nextSortie();
+      FrostSortiesUI.stop(game,el.content);
+      if(cmd==="srStop")return;
     }
+    if (["abPanel", "abToggle", "abMode", "abPot", "abFlag", "abReset", "abApply", "abBack",
+         "abSeries","abCount","abSlot","abQuality","abStore","abDepart","abZone","abBag","abEdit","abStow","abWatch","abWindow","abTry","abAim","abPick","abAccept"].includes(cmd))
+      return battleOrders(cmd, cmd === "abMode" || cmd === "abPot" ? n : param);
+    if (!screen && ["pact", "signal", "cycle", "gearworksUse"].includes(cmd)) takeOver();
+    if (cmd === "spar" && (screen === "bag" || screen === "roamTalk")) return showSparring();
     if (cmd === "paint") return paintFromHere();
     if (cmd==="fishOpen" && screen==="civic" && game.town) return show("fishmarket");
     if (cmd.startsWith("fish") && screen==="fishmarket") return FrostFishmarketUI.action(game,counter,cmd,param,{
@@ -3207,7 +3351,7 @@
       el.content.querySelector('[data-act="dressLens:0"]')?.focus({preventScroll:true});
       return;
     }
-    if (cmd === "markInspect" || cmd === "inspectPrize") {
+    if (cmd === "markInspect" || cmd === "inspectPrize" || cmd === "fitPrize") {
       if (screen !== "result") return;
       const prize = FrostLoot.spoils(game).inspect;
       if (!prize || (cmd === "markInspect" && (game.hunt?.gear !== prize || !prize.imprint?.hallmark))) return;
@@ -3215,6 +3359,7 @@
       changeScene();
       show("bag", {huntGear:prize});
       el.content.querySelector('.loot-grid .chosen')?.scrollIntoView({block:"nearest"});
+      if (cmd === "fitPrize") showSparring(prize);
       return;
     }
     if (cmd.startsWith("tailor") || (screen === "bag" && wardrobe.fitting && cmd === "outfit")) {
@@ -3706,6 +3851,7 @@
         if (screen || game.town || game.result || view.build) return;
         FrostMouseWalk.end(view);
         FrostSightline.clear(view);
+        tactics.director.manual();
         if (view.chase) FrostPursuit.stop(view, true);
         else FrostPursuit.start(view, true);
         mouse = null;
@@ -4887,6 +5033,7 @@
     $("#place small").textContent = info;
     $("#return").hidden = game.town;
     $("#combatCameras").hidden = game.town;
+    FrostAutoBattleUI.hud(game, $);
     if (!game.town) {
       $("#battleCam").setAttribute("aria-pressed", String(!!view.chase));
       $("#battleCam b").textContent = view.chase ? "俯视" : "近身";
@@ -5034,6 +5181,7 @@
       if (screen || view.frozen || view.build || game.town) return;
       const button = e.target.closest("button[data-arms]");
       if (button) {
+        takeOver();
         cancelGadget();
         FrostRhythm.clear(game);
         FrostKits.draw(game, Number(button.dataset.arms));
@@ -5151,12 +5299,21 @@
       audioOn();
       if (piloting) return;
       const button = e.target.closest("button");
+      // Pressing Stop before the deadline must win even when the mouse
+      // button is released after the last countdown frame.
+      if (screen === "result" && e.button === 0 && button?.dataset.act !== "srNext" && el.content.contains(e.target)) {
+        if (FrostSortiesUI.stop(game, el.content) && button?.dataset.act === "srStop") {
+          e.preventDefault();
+          return;
+        }
+      }
       if (button?.id==="boatFish" && !screen && e.button===0 && game.range?.skiff) {
         e.preventDefault();
         button.setPointerCapture(e.pointerId);
         FrostEstuary.cast(game);
         return
       }
+      if (!screen && e.button === 0 && (button?.dataset.steel || button?.dataset.skill != null)) takeOver();
       if (button?.dataset.steel && !screen && !view.build && e.button === 0) {
         FrostRhythm.clear(game);
         if (button.dataset.steel === "guard") {
@@ -5204,6 +5361,7 @@
       if (button.disabled) return;
       if(button.id==="boatFish"&&e.detail!==0)return;
       if (button.id === "expedition" && e.target.closest(".picture-key")) return watchKey(e);
+      if (!screen && !e.detail && (button.dataset.steel || button.dataset.skill != null)) takeOver();
       if (button.dataset.steel) {
         if (e.detail === 0 && !view.build && !screen) {
           FrostRhythm.clear(game);
@@ -5313,7 +5471,11 @@
         hud();
         return;
       }
-      if (view.chase && FrostPursuit.press(view, e)) return FrostSightline.clear(view);
+      if (view.chase && FrostPursuit.press(view, e)) {
+        tactics.director.manual();
+        return FrostSightline.clear(view);
+      }
+      if (e.button === 0 || e.button === 2) takeOver();
       if (game.range?.skiff && e.button===2) {
         e.preventDefault();
         if(game.range.angling)FrostShoals.cancel(game);
@@ -5455,6 +5617,9 @@
       if (handingOff(e)) return;
       if (e.target.closest?.("[data-steel],[data-skill]")) lift("bar" + e.pointerId, true);
     });
+    el.content.addEventListener("wheel",()=>{
+      if (screen==="result") FrostSortiesUI.stop(game,el.content);
+    },{passive:true});
     el.world.onwheel = (e) => {
       e = FrostViewport.pointer(view, e);
       if (view.south) return FrostSouth.zoom(view, e);
@@ -5472,6 +5637,7 @@
       }
       if (view.chase && !screen) {
         e.preventDefault();
+        tactics.director.manual();
         FrostPursuit.zoom(view, Math.sign(e.deltaY));
         return;
       }
@@ -5716,6 +5882,28 @@
       )
         return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
+      // The last hit can arrive just before F7. Accept a stop through
+      // the finishing animation, even before the receipt is mounted.
+      if (game.result && (!screen || screen === "result") && !e.isComposing &&
+          FrostSorties.current(game)?.phase === "wait") {
+        if (e.code === "F7" || e.code === "Escape") {
+          e.preventDefault();
+          if (!e.repeat) {
+            if (screen) FrostSortiesUI.stop(game, el.content);
+            else FrostSorties.halt(game);
+          }
+          return;
+        }
+        if (screen && (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(e.code) ||
+            (e.code === "Space" && e.target?.closest?.("button")?.dataset.act !== "srNext")))
+          FrostSortiesUI.stop(game, el.content);
+      }
+      if (screen === "result" && e.code === "KeyY" && !e.isComposing &&
+          el.content.querySelector('.best-drop [data-act="fitPrize"]')) {
+        e.preventDefault();
+        if (!e.repeat) act("fitPrize");
+        return;
+      }
       if (screen === "result" && FrostChronicle.reportKey(e, el.content)) return;
       if (e.repeat) {
         if (view.frozen?.review && (e.code === "ArrowLeft" || e.code === "ArrowRight")) {
@@ -5751,6 +5939,18 @@
         e.preventDefault();
         const command = FrostStill.commands[e.code];
         if (command) act("still:" + command);
+        return;
+      }
+      if (screen === "tactics" && FrostAutoBattleUI.key(e, act, tactics, game)) return;
+      if (!screen && e.code==="F10" && !e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing && FrostAutoBattle.current(game)) {
+        e.preventDefault();
+        if (!e.repeat) act("abWatch");
+        return;
+      }
+      if (!screen && !view.build && !e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing &&
+          (e.code === "F7" || e.code === "F8") && FrostAutoBattle.available(game)) {
+        e.preventDefault();
+        if (!e.repeat) act(e.code === "F7" ? "abToggle" : "abPanel");
         return;
       }
       if (!screen && e.code === "Backquote" && !e.isComposing) return watchKey(e);
@@ -5805,6 +6005,12 @@
         return;
       }
       if (screen === "fieldbook" && game.town) {
+        const quick = FrostLeaves.shortcut(fieldbook.page, s);
+        if (quick && e.code === "KeyY" && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing) {
+          e.preventDefault();
+          if (!e.repeat) act(quick.action);
+          return;
+        }
         if (/^(Digit|Numpad)[1-9]$/.test(e.code)) {
           e.preventDefault();
           return act("leafPage:" + (Number(e.code.slice(-1)) - 1));
@@ -6064,6 +6270,7 @@
         }
         return;
       }
+      if (PC.defaults.includes(k) || walk.includes(k)) takeOver();
       if ((k === "PageUp" || k === "PageDown") && FrostBrace.adjust(game, k === "PageUp")) {
         e.preventDefault();
         return;
@@ -6217,9 +6424,13 @@
       piloting?.blur();
       clearInput();
       if (screen === "controls") display();
-      if (!screen && !game.town && !game.result && !view.frozen) show("menu");
+      FrostSortiesUI.focus(game, el.content, false);
+      if (!screen && !game.town && !game.result && !view.frozen && !FrostSortiesUI.continues(game)) show("menu");
       save();
     };
+    window.addEventListener("focus", () => {
+      if (!conflict) FrostSortiesUI.focus(game, el.content, true);
+    });
     window.addEventListener("storage", (e) => {
       if (conflict || (e.key !== key && e.key !== null)) return;
       try {
@@ -6286,6 +6497,7 @@
   let stopped = false;
   const transition = $("#transition");
   function combatStep(step) {
+    FrostAutoBattle.step(game);
     if (keys.has("KeyJ") || held) cast(0);
     const sim = step * FrostSchool.tempo(game);
     game.step(sim);
@@ -6345,7 +6557,7 @@
     const dt = preparing || mustering ? 0 : clamp((now - last) / 1000, 0, film ? 0.486 : 0.18);
     last = now;
     if (!arrival?.fresh) {
-      game.designing = !!view.lodge || !!view.build || FrostSouth.designing(view.south);
+      game.designing = !!view.lodge || FrostSouth.designing(view.south, view.build);
       game.advance(Date.now());
     }
     if (view.sparring) {
@@ -6392,9 +6604,16 @@
       requestAnimationFrame(frame);
       return;
     }
+    if (screen==="result" && !conflict && transition.hidden &&
+        FrostSortiesUI.frame(game,el.content,dt)){
+      nextSortie();
+      requestAnimationFrame(frame);
+      return;
+    }
     let actionTime = dt;
     if (!screen && !view.build) {
-      if (!FrostMouseWalk.step(view, dt) && view.chase && (game.move.x || game.move.z)) syncMovement();
+      if (!FrostAutoBattle.current(game) && !FrostMouseWalk.step(view, dt) && view.chase && (game.move.x || game.move.z))
+        syncMovement();
       if (game.art.held && game.art.aim) game.art.aim = drawPoint();
       if (view.flagAim && !FrostBattleflag.aim(game, view.flagAim, now,
           mouse ? view.point(mouse.x, mouse.y) : null)) view.flagAim = null;
@@ -6406,6 +6625,7 @@
           requestAnimationFrame(frame);
           return;
         }
+        tactics.director.release();
         show("result");
       }
     }
@@ -6415,6 +6635,8 @@
       if (view.stroll) street.step(view, dt, keys, note);
       if (game.gadget?.aim) FrostGadgets.guide(game, mouse ? view.point(mouse.x, mouse.y) : null);
       FrostFX.regalia.warning(view, s.sound ? audio : null, music?.effects);
+      const pilot = FrostAutoBattle.current(game);
+      tactics.director.frame(view, pilot, pilot && FrostSortiesUI.tag(game,FrostAutoBattle.modes[pilot.options.mode].name));
       view.draw(actionTime);
       if (game.range?.scout) FrostFalconry.render(view);
       if (pc.meter) {
@@ -6462,6 +6684,11 @@
       FrostCourierUI.refresh(courierPage,dt);
     } else if (screen === "footrace") {
       FrostFootraceUI.refresh(racePage, dt);
+    } else if(screen==="tactics" && tactics.test) {
+      if(FrostRehearsalUI.progress(game,tactics,el.content)){
+        display();
+        el.content.querySelector('[data-act="abAim:0"], [data-act="abBack"]')?.focus({preventScroll:true});
+      }
     } else if (screen === "menu" && now - hudTime > 125) {
       FrostInterlude.frame(s);
       hudTime = now;

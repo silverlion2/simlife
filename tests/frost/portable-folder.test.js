@@ -41,6 +41,8 @@ test("the offline directory round-trips multibyte contents and keeps script orde
   assert(welcome.startsWith("\ufeff烬誓　第一座城　v"));
   assert(!welcome.replaceAll("\r\n", "").includes("\n"));
   assert.match(welcome, /演武场[\s\S]*F3[\s\S]*逐帧/);
+  assert.match(welcome, /M、Y、C[\s\S]*F7 出发[\s\S]*F10 观战[\s\S]*自动配装/);
+  assert.match(welcome, /六境旷野[\s\S]*街区改善[\s\S]*暂存回港/);
   assert.match(welcome, /导出存档[\s\S]*导入存档[\s\S]*选择存档文件[\s\S]*确认恢复/);
   for (const part of [entry, "FrostHarbor-Guide.html", "game"]) {
     assert(welcome.includes(part) && fs.existsSync(path.join(dir, part)));

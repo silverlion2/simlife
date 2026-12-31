@@ -5,12 +5,17 @@ const FrostSouth = (() => {
   const B = FrostBorough,
     C = FrostCivic,
     ui = FrostQuayside,
+    drafts = typeof FrostQuayDraft === "undefined" ? null : FrostQuayDraft,
     S = Art.survey;
   const keys = ["KeyW", "KeyS", "KeyA", "KeyD", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
-  function designing(d) {
+  function designing(d, baseBuilding = false) {
+    // F6 keeps the ordinary build camera on underneath the desk. Only use
+    // that flag for the old town, where there is no desk to inspect.
+    if (!d) return !!baseBuilding;
     // A move out and back (or laying then removing the same street) leaves
     // an undo history but no construction bill. Do not hold back the town.
-    return !!d && !d.sally && (["studio","advance"].includes(d.dialog) || d.mode !== "inspect" || !!d.q?.changed);
+    return !d.sally &&
+      (["studio", "advance", "works"].includes(d.dialog) || d.mode !== "inspect" || !!d.q?.changed);
   }
   function stockKey(s) {
     return s.stock.join("/") + "/" + s.civic.tick + "/" + Number(s.paused);
@@ -81,6 +86,8 @@ const FrostSouth = (() => {
       if (B.danger(l.t)) d.fires.now.push(l.at);
     }
     if (d.dialog === "goods") d.week = C.outlook(model, route, C.pace * 7 - c.tick).next.civic;
+    if (d.dialog === "works") reviewWorks(d);
+    if (d.dialog === "resume") d.paper = drafts?.preview(d.view.game);
     d.population = d.work.homes.reduce((n, l) => n + B.population(l.t), 0);
   }
   function update(d, force = false, staged = null) {
@@ -130,7 +137,9 @@ const FrostSouth = (() => {
   }
   function dialog(d, name) {
     release(d);
+    const leaving = d.dialog === "works" && name !== "works";
     d.menu = false;
+    d.requisition = null;
     d.dialog = name;
     if (name==="folio") {
       d.keys.clear();
@@ -141,11 +150,92 @@ const FrostSouth = (() => {
     d.preview = null;
     if(name!=="swapWard")d.wardStore=null;
     if(name!=="yard") d.yardNote=null;
-    if (name === "goods" || name === "confirm" || name === "yard" || name === "larder" || name === "survey") inspect(d);
+    if (["goods", "confirm", "yard", "larder", "survey", "works"].includes(name)) inspect(d);
     if (name !== "survey") d.survey = null;
     if (name !== "larder") d.grain = null;
-    if (name === "confirm") d.estimate = d.q;
+    if (name === "resume") d.paper = drafts?.preview(d.view.game);
+    else if (!["dropDraft", "replaceDraft"].includes(name)) d.paper = null;
+    d.estimate = name === "confirm" ? d.q : null;
     ui.render(d);
+    if (leaving) {
+      Object.assign(d, d.works.camera);
+      d.works = null;
+      S.position(d);
+    }
+  }
+  // Keep a stable address while the town advances. A quote or forecast
+  // that changed between display and key-down must be reviewed again.
+  const supplyKey = (s) => JSON.stringify([s.civic.goods, Frost.route(s), s.company?.itinerary]);
+  function workPage(d, index) {
+    const w = d.works,
+      report = w.report;
+    const pick = report.offers[index];
+    // Only simulate the week for the displayed offer. Cycling back to
+    // the same page reuses its rows until the town or a delivery changes.
+    if (pick && !w.weeks.has(index))
+      w.weeks.set(index, FrostQuayWorks.week(d.view.game.s, d.history.flat().concat(pick.ops)));
+    const week = w.weeks.get(index);
+    const check = JSON.stringify([
+      report.day,
+      report.revision,
+      report.hall,
+      report.before,
+      pick,
+      w.base,
+      week,
+    ]);
+    const changed = w.check !== undefined && check !== w.check;
+    Object.assign(w, { index, pick, week, check });
+    return changed;
+  }
+  function reviewWorks(d) {
+    const w = d.works,
+      s = d.view.game.s,
+      prior = d.history.flat();
+    const report = FrostQuayWorks.plan(s, prior);
+    const id = JSON.stringify(w.pick?.ops);
+    const index = Math.max(
+      0,
+      report.offers.findIndex((o) => JSON.stringify(o.ops) === id)
+    );
+    w.report = report;
+    w.supply = supplyKey(s);
+    w.base = FrostQuayWorks.week(s, prior);
+    w.weeks = new Map();
+    const changed = workPage(d, index);
+    if (changed) {
+      w.changed = true;
+      // During resupply the comparison strip is detached. Measuring its
+      // space now would crop the map on return to the improvement list.
+      if (!d.requisition) S.fit(d, "works");
+    }
+    return changed;
+  }
+  function works(d, cmd, step) {
+    if (cmd === "works") {
+      if (d.dialog || d.clean) return;
+      d.works = { camera: { pose: { ...d.pose }, fitMode: d.fitMode, follow: d.follow } };
+      dialog(d, "works");
+      Object.assign(d.pose, { pitch: 1.013, a: -0.251 });
+      return S.fit(d, "works");
+    }
+    const w = d.works;
+    if (d.dialog !== "works" || !w?.pick) return;
+    if (cmd === "worksStep" && Math.abs(step) === 1) {
+      const { offers } = w.report;
+      workPage(d, (w.index + step + offers.length) % offers.length);
+      w.changed = false;
+      return ui.render(d);
+    }
+    if (cmd !== "worksUse") return;
+    if (reviewWorks(d) || !w.pick?.afford) return ui.render(d);
+    const { ops, at } = w.pick;
+    dialog(d, "");
+    clear(d);
+    if (stage(d, ops, at)) {
+      S.fit(d, "plan");
+      d.api.say("已加入图纸 · I 继续改善 · Ctrl+Z 撤销 · Enter 核价");
+    }
   }
   function select(d, at, zoom = false, dispatch = null) {
     clear(d);
@@ -389,8 +479,53 @@ const FrostSouth = (() => {
   }
   function requestExit(d, destination = "") {
     d.destination = destination;
-    if (d.q.changed) return dialog(d, "leave");
+    if (d.q.changed || d.q.error || (d.resumed && d.futureOps.length)) {
+      if (d.clean) toggleClean(d);
+      return dialog(d, "leave");
+    }
     done(d);
+  }
+  function stash(d, replace = false) {
+    if (!drafts || !(replace ? d.dialog === "replaceDraft" : ["leave", "confirm"].includes(d.dialog))) return;
+    const g = d.view.game;
+    if (!replace && drafts.available(g)) {
+      d.paper = drafts.preview(g);
+      return dialog(d, "replaceDraft");
+    }
+    const error = drafts.store(g, d, replace ? d.paper?.id : 0);
+    if (error) {
+      d.destination = "";
+      dialog(d, "");
+      update(d, true);
+      return d.api.say(error);
+    }
+    done(d);
+    d.api.say("图纸已暂存 · " + (g.s.paused ? "小队仍在休整 · " : "") + "回港按 F6 续建 · 重载或读档后失效", 4200);
+  }
+  function resume(d, cmd) {
+    if (!drafts || d.history.length || d.futureOps.length) return;
+    const g = d.view.game;
+    if (cmd === "resume" && (!d.dialog || d.dialog === "plans")) {
+      if (drafts.available(g)) dialog(d, "resume");
+      return;
+    }
+    if (cmd === "dropDraft" && d.dialog === "resume") return dialog(d, "dropDraft");
+    if (cmd === "dropNow" && d.dialog === "dropDraft") {
+      const dropped = drafts.drop(g, d.paper?.id);
+      d.stored = drafts.available(g);
+      dialog(d, "");
+      return d.api.say(dropped ? "已放弃暂存图纸" : "暂存图纸已变化，请重新核对");
+    }
+    if (cmd !== "restore" || d.dialog !== "resume" || !d.paper || d.paper.error) return;
+    const sheet = drafts.resume(g, d.paper.id);
+    if (!sheet) return update(d, true);
+    // Always re-run the desk's inspection against the new day. The
+    // restored drawing has no approval, departure or active pointer.
+    clear(d);
+    Object.assign(d, sheet, { dialog: "", destination: "", estimate: null, paper: null, stored: false, resumed: true });
+    update(d, true);
+    S.fit(d, "plan");
+    d.api.say("图纸已恢复 · Ctrl+Z 撤销 · Enter 重新核价");
   }
   function done(d) {
     const { api, destination } = d;
@@ -470,12 +605,15 @@ const FrostSouth = (() => {
   function build(d) {
     const g = d.view.game;
     if (d.dialog !== "confirm" || !d.estimate) return;
+    const prior = d.b.tiles;
     if (!C.develop(g, d.estimate)) {
       dialog(d, "");
       update(d, true);
       d.api.say("布局、住户或库存已变化，请重新核对");
       return;
     }
+    if (d.stored) drafts?.built(g, prior, d.estimate.ops);
+    d.resumed = false;
     d.dialog = "";
     d.estimate = null;
     const market=d.marketStore;
@@ -509,15 +647,32 @@ const FrostSouth = (() => {
     else if (enlist) dialog(d, "sally");
   }
   function act(d, code) {
-    if (d.sally) return;
+    if (d.sally || d.view.south !== d || d.owner !== d.view.game || d.state !== d.owner.s) return;
     const [cmd, id] = code.split(":"),
       n = Number(id);
+    if (cmd === "stash") return stash(d);
+    if (d.requisition || cmd === "supply") {
+      FrostRequisitionUI.act(d, cmd, inspect, ui.render);
+      if (d.dialog === "works" && !d.requisition) S.fit(d, "works");
+      return;
+    }
     const t = d.net.cells[d.selected],
       at = t?.at;
     const v = d.view,
       g = v.game;
     if (cmd !== "layers") d.menu = false;
     switch (cmd) {
+      case "replaceNow":
+        return stash(d, true);
+      case "resume":
+      case "restore":
+      case "dropDraft":
+      case "dropNow":
+        return resume(d, cmd);
+      case "works":
+      case "worksStep":
+      case "worksUse":
+        return works(d, cmd, n);
       case "folio":
         if (!id || id === "desk") return dialog(d, "folio");
         return FrostFolioDesk.act(d,id,(list)=>blueprints(d,"blueprintUse",list),()=>dialog(d,""));
@@ -730,9 +885,11 @@ const FrostSouth = (() => {
         return requestExit(d, "bastion");
       case "dismiss":
         d.destination = "";
+        if (d.dialog === "dropDraft") return dialog(d, "resume");
         return dialog(d, "");
       case "discard":
-        return done(d);
+        if (d.dialog === "leave") done(d);
+        return;
       case "build":
         return build(d);
       case "confirm":
@@ -889,6 +1046,14 @@ const FrostSouth = (() => {
     if (k === "Space" && e.target.closest?.("button")) return;
     e.preventDefault();
     if (e.repeat && !(d.dialog==="studio" && FrostKiln.open(d.studio) && k.startsWith("Arrow"))) return;
+    if (d.requisition) {
+      if (k === "Escape" || k === "F6" || k === "KeyR") act(d, "supplyBack");
+      if (k === "Enter" || k === "NumpadEnter") {
+        const node = e.target.closest?.('[data-name="supply"] button[data-sq]');
+        act(d, node?.dataset.sq || "supplySend");
+      }
+      return;
+    }
     if (d.dialog==="folio") {
       const code=FrostFolioDesk.key(d,e);
       if(code)act(d,code);
@@ -902,6 +1067,21 @@ const FrostSouth = (() => {
     }
     if (d.dialog) {
       if (k === "Escape" || k === "F6") act(d, "dismiss");
+      else if ((k === "Enter" || k === "NumpadEnter") && ["leave", "resume", "dropDraft", "replaceDraft"].includes(d.dialog)) {
+        const focused = e.target.closest?.(".sq-modal button[data-sq]");
+        if (focused && !focused.disabled) act(d, focused.dataset.sq);
+        else if (d.dialog === "resume") act(d, "restore");
+        else if (d.dialog === "leave") act(d, "stash");
+      }
+      else if (k === "KeyR" && ["works", "confirm"].includes(d.dialog)) act(d, "supply");
+      else if (d.dialog === "works") {
+        if (k === "KeyI") act(d, "dismiss");
+        if (k === "ArrowLeft" || k === "ArrowRight") act(d, "worksStep:" + (k === "ArrowLeft" ? -1 : 1));
+        if (k === "Enter" || k === "NumpadEnter") {
+          const focused = e.target.closest?.('[data-name="works"] button[data-sq]');
+          act(d, focused?.dataset.sq || "worksUse");
+        }
+      }
       else if (k==="KeyB"&&(["larder","sally"].includes(d.dialog)||d.dialog==="confirm"&&FrostRaidSurvey.has(d))) act(d,"raid");
       else if (d.dialog==="survey" && k==="Space") act(d,"surveyPlay");
       else if (d.dialog==="survey" && k==="KeyB") act(d,"confirm");
@@ -909,7 +1089,10 @@ const FrostSouth = (() => {
       else if (k==="KeyO"&&d.dialog==="larder")act(d,"goods");
       else if (k === "KeyP" && d.dialog === "sally") act(d,"yard");
       else if (k === "F5" && d.dialog === "yard") act(d,"sally");
-      else if (k === "Enter" && d.dialog === "confirm") act(d, "build");
+      else if ((k === "Enter" || k === "NumpadEnter") && d.dialog === "confirm") {
+        const node = e.target.closest?.('[data-name="confirm"] button[data-sq]');
+        if (node || d.q.afford) act(d, node?.dataset.sq || "build");
+      }
       return;
     }
     if (keys.includes(k)) {
@@ -958,6 +1141,7 @@ const FrostSouth = (() => {
       KeyU: d.mode==="inspect" && B.deeds.supported(d.net.cells[d.selected]?.k) ? "advance" :
           d.mode==="inspect" && d.net.cells[d.selected]?.k===21 ? "improve" : "riser",
       KeyN: "studio",
+      KeyI: "works",
       Delete: "wreck",
       KeyR: d.mode === "inspect" ? "spin" : "rotate",
       Home: "fit",
@@ -987,14 +1171,15 @@ const FrostSouth = (() => {
     if (d.sally) return FrostSallyDesk.draw(d, dt);
     if (d.day !== c.day || d.revision !== (c.south?.revision || 0)) {
       update(d, true);
-    } else if (d.stockKey !== stockKey(s)) {
+    } else if (d.stockKey !== stockKey(s) || (d.dialog === "works" && d.works.supply !== supplyKey(s))) {
       d.stockKey = stockKey(s);
       d.q.afford = cost(d.q).every((n, i) => n <= s.stock[i]);
-      if (d.dialog === "goods" || d.dialog === "confirm" || d.dialog === "yard" || d.dialog === "larder") inspect(d);
+      if (["goods", "confirm", "yard", "larder", "works", "resume"].includes(d.dialog)) inspect(d);
       // Current stock can cross the affordability threshold while the
       // cart count, road coverage and home assignments are unchanged.
       ui.render(d, d.dialog ? "" : "stock");
     }
+    if (d.requisition) FrostRequisitionUI.tick(d);
     if (d.dialog === "survey") FrostRaidSurvey.tick(d,dt);
     if (h.size) {
       const x = Number(h.has("KeyD") || h.has("ArrowRight")) - Number(h.has("KeyA") || h.has("ArrowLeft")),
@@ -1010,6 +1195,9 @@ const FrostSouth = (() => {
     if (v.south || !v.game.town) return;
     const d = {
       view: v,
+      owner: v.game,
+      state: v.game.s,
+      stored: drafts?.available(v.game),
       root: document.querySelector("#southHud"),
       api,
       tab: 0,
@@ -1051,6 +1239,7 @@ const FrostSouth = (() => {
     };
     update(d, true);
     if (B.land(api.initialLot)) select(d, api.initialLot, true, api.dispatch);
+    else if (d.stored && api.visiting == null && !api.dispatch) resume(d, "resume");
   }
   function stop(v) {
     const d = v.south;

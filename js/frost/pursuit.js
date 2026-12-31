@@ -260,11 +260,17 @@ const FrostPursuit = (() => {
       g = view.game,
       h = g.h,
       cam = view.camera;
+    // Only a standard mainland encounter owns an arena profile. Raids
+    // reuse a zone number but keep their own streets and camera framing.
+    const court = !c.free && !c.drag && !!g.arena && !g.leg && !g.moot;
     const mark = c.lastBlow;
     let after = null;
     if (mark) {
       const age = view.t - mark.time;
-      if (c.drag || g.h.walk || g.h.dash > 0 || g.sight?.hp > 0 || g.lock?.hp > 0 || age > 0.591)
+      // A falling guard stays in the scene while the next wave enters.
+      // Hand the lens back to the live threat before the fall finishes.
+      const hold = court && g.wave === 3 ? 0.06 : court && g.wave === 2 ? 0.15 : 0.591;
+      if (c.drag || g.h.walk || g.h.dash > 0 || g.sight?.hp > 0 || g.lock?.hp > 0 || age > hold)
         c.lastBlow = null;
       else {
         const slide = Math.min(1, age * 4.827);
@@ -288,7 +294,7 @@ const FrostPursuit = (() => {
         };
       }
     }
-    C.track(g, c, dt, view.lens3.zoom, after);
+    C.track(g, c, dt, view.lens3.zoom, after, court ? view : null);
     // F2 on a stationary skiff at the fish market opens towards the
     // port. Never turn the actual boat or steer a moving or free lens.
     if (opening && !c.free && !c.drag && g.range?.skiff?.pace === 0 &&

@@ -136,20 +136,7 @@ def build(platform, destination, stage):
     start = (
         guide.splitlines()[0].lstrip("# ") + "　v" + json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"] + "\n\n" + intro
         + "\n使用键盘、鼠标与支持 WebGL 2 的显卡。本压缩包中的程序未签名。"
-        + "\n\n首次进港　按 1 至 7 选兵器，空格试招，按 Enter 确认。按 F1 查看接下来的任务。"
-        + "\n风旗来信　回港按 Shift + M。按 P 签随队令，按 Shift + P 放飞信隼。"
-        + "\n风旗会猎　Shift + T 配旗出猎。按 Z 掷旗和收旗，首航送达并立起猎旗台后按 C 移旗。"
-        + "\n沉帆海岬　三地会猎首胜后可以挑战吞帆鳐。按 F9 在会猎战报中打开「走位与追影」。"
-        + "\n三旗远猎　从会猎进入航图，三地各用一面旗。瞄准绿灯投旗，点亮六盏并通关可得传说订制券。"
-        + "\n织旗坊　在猎旗台手绘旗帜，右键拆线，Ctrl + S 保存。"
-        + "\n营造与扩建　按 F6 进南堤，按 N 自绘房屋与庭院。点一座民居或工坊按 U 查看升级。"
-        + "\n经营难度　南堤左上可选安居或标准。安居模式减慢火险增长，施工时暂缓入夜。"
-        + "\n亲自守仓　按 F6 进南堤，按 Y 建常平仓，再回街区按 B。"
-        + "\n逐户粮历　按 O 进城政厅，在治城令里选过冬推演，查看两岸每户的粮水和税收。"
-        + "\n换机续玩　先在旧电脑回到霜港，按 Esc → 存档管理 → 导出存档。"
-        + "\n把 JSON 文件复制到新电脑，点东码头右上角的「导入存档」，核对角色与物资后再确认。"
-        + "\n本地进度不会随下载自动转移。请把备份存放在游戏目录以外，妥善保管。"
-        + "\n图文手册　双击 FrostHarbor-Guide.html，按 / 搜索，点击图片放大。请保留旁边的 screenshots 文件夹。"
+        + "\n\n" + (ROOT / "scripts/handbook/start.txt").read_text(encoding="utf-8").strip()
         + "\n\n" + guide
     )
     (folder / "START-HERE.txt").write_text(start, encoding="utf-8-sig")

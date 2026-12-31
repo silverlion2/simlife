@@ -8,6 +8,8 @@ const F = require("../../js/frost/model");
 const wide = process.argv.includes("--wide");
 async function examine({ open, origin, key, context, ready, saved, shot, act, check }) {
   const s = wide ? opening({ farm: true }).s : F.initial(0);
+  // The wide fixture owns a physical trophy. A new knight should see the weapon comparison instead.
+  if (wide) s.bag.push(...require("./homecoming").voyage(1).s.bag.slice(0, 4));
   s.time = Date.now();
   s.sound = false;
   const p = await open(context, "empty");
@@ -59,6 +61,48 @@ async function examine({ open, origin, key, context, ready, saved, shot, act, ch
     assert.deepEqual(clips, []);
     await shot(p, label);
   };
+  await press("F1");
+  await page(1);
+  await photo("gate");
+  await see('[data-act="leafOrders"]');
+  await page(2);
+  await photo("orders");
+  await press("Shift+y");
+  await see('[data-act="leafOrders"]');
+  if (wide) await act(p, "leafOrders");
+  else await press("y");
+  await see('#window[data-page="tactics"] [data-act="abTry"]');
+  await press("Escape");
+  await see('#window[data-page="gates"]');
+  await press("Escape");
+  await none();
+  await press("F1");
+  await page(4);
+  assert.match(await p.textContent('[data-act="leafFit"]'), wide ? /自动配装/ : /七兵试锋/);
+  await photo("fitting");
+  if (wide) await press("y");
+  else await act(p, "leafFit");
+  if (wide) await see('#sparring [data-sp="auto"][aria-pressed="true"]');
+  else await see('#sparring [data-sp="pool"][aria-pressed="true"]');
+  await p.waitForFunction(() => document.querySelector(".sp-count span")?.textContent.startsWith("已完成"));
+  if (!wide) {
+    assert.match(await p.textContent("#sparring .sp-explain"), /暮林/);
+    assert.equal(await p.locator("#sparring tbody tr").count(), 7);
+  }
+  await shot(p, "first-outfit");
+  await press("Escape");
+  await see('#sparring [data-sp="pool"][aria-pressed="false"]');
+  if (!wide) {
+    assert.match(await p.textContent('#sparring [data-sp="auto"]'), /配装条件/);
+    await press("a");
+    await see('#sparring [data-sp="pool"][aria-pressed="true"]');
+    await press("Escape");
+  }
+  await press("Escape");
+  await p.locator("#sparring").waitFor({ state: "hidden" });
+  await see('#window[data-page="bag"]');
+  await press("Escape");
+  await none();
   await press("F1");
   await page(9);
   await photo("signal");
@@ -112,7 +156,7 @@ async function examine({ open, origin, key, context, ready, saved, shot, act, ch
     assert.deepEqual(city[name], s[name], name);
   check();
   console.log(
-    "Three visits and a persistent bookmark passed",
+    "Two shortcuts, three visits and a persistent bookmark passed",
     wide ? "across a working district" : "before first construction"
   );
 }

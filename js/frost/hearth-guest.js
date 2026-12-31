@@ -483,10 +483,151 @@ Art.hearthGuest = (() => {
       f.rock(light, 0.114, 0.21, -0.128, 0.03, 0.036, 0.022);
     }
   }
+  const saturate = (x) => min(1, max(0, x));
+  function ease(x) {
+    const t = saturate(x);
+    return t * t * (3 - 2 * t);
+  }
+  const pulse = (t, a, b, c, d) => ease((t - a) / (b - a)) * ease((d - t) / (d - c));
+  // Move the soft tissue from the neutral face, never the last rendered
+  // frame. The nose, ears and hair stay anchored while the mandible drops.
+  function tension(head, skin) {
+    const mesh = head.children.find((o) => o.material === skin.material);
+    const pos = mesh.geometry.attributes.position.array;
+    const normal = mesh.geometry.attributes.normal.array;
+    const data = [];
+    const moving = new Uint8Array(pos.length / 3);
+    for (const row of head.userData.motion)
+      if (row.paint === mesh.material) {
+        moving.fill(1, row.first / 3, (row.first + row.primary.length) / 3);
+      }
+    for (let k = 0; k < pos.length; k += 3) {
+      const x = pos[k],
+        y = pos[k + 1],
+        z = pos[k + 2],
+        a = abs(x);
+      if (y > 0 || y < -0.195 || z < 0.041 || a > 0.102) continue;
+      if (moving[k / 3]) continue;
+      const lip = pulse(y, -0.104, -0.092, -0.075, -0.061) * ease((0.058 - a) / 0.019);
+      const jaw = ease((-0.088 - y) / 0.043) * ease((z - 0.041) / 0.041) * ease((0.102 - a) / 0.039);
+      const smile = Math.exp(-(((a - 0.052) / 0.023) ** 2 + ((y + 0.036) / 0.026) ** 2));
+      if (max(lip, jaw, smile) < 0.025) continue;
+      const roll = pulse(y, -0.12, -0.097, -0.09, -0.081) * ease((0.043 - a) / 0.03);
+      data.push(k, x, y, z, lip, jaw, smile, roll, normal[k + 1], normal[k + 2]);
+    }
+    const points = new Float32Array(data);
+    return (voice, width, purse, raise) => {
+      for (let j = 0; j < points.length; j += 10) {
+        const k = points[j],
+          x = points[j + 1],
+          y = points[j + 2],
+          z = points[j + 3];
+        const lip = points[j + 4],
+          hinge = points[j + 5] * voice,
+          lift = points[j + 6] * raise;
+        pos[k] = x * (1 + width * lip + 0.009 * lift);
+        const turn = 0.039 * hinge;
+        pos[k + 1] = y + 0.00171 * lift - (z - 0.02) * turn - 0.00387 * voice * points[j + 7];
+        pos[k + 2] = z + purse * lip + 0.00081 * lift + (y + 0.045) * turn;
+        const ny = points[j + 8],
+          nz = points[j + 9];
+        normal[k + 1] = ny - turn * nz;
+        normal[k + 2] = nz + turn * ny;
+      }
+    };
+  }
+  // The shared town sculpt already has a speaking jaw, a moving iris
+  // and fitted lids. The close conversation adds vertical gaze and lets
+  // the upper lid start its sweep ahead of the lower margin.
+  function detail(head, eyes, chin, skin, eye) {
+    const flex = tension(head, skin);
+    const optics = eyes.children.find((o) => o.material === skin.material).geometry.attributes;
+    const iris = optics.position.array,
+      color = optics.color.array;
+    const face = head.children.find((o) => o.material === skin.material).geometry.attributes.position.array;
+    const pupils = eyes.userData.motion.filter((a) => a.motion === "gaze");
+    const lids = head.userData.motion.filter((a) => a.motion === "lid");
+    // Continue the roll of the lower lip into the cheek so it retains
+    // its thickness when the jaw opens.
+    for (const { primary, next } of chin.userData.motion) {
+      for (let j = 0; j < primary.length; j += 3)
+        next[j + 1] *= 1 - 0.569 * ease((0.043 - abs(primary[j])) / 0.03);
+    }
+    // A smaller hearth reflection sits below the skylight catchlight.
+    // Both travel on the same corneal surface as the iris.
+    for (const { first, primary } of pupils) {
+      let left = Infinity,
+        right = -Infinity;
+      for (let j = 0; j < primary.length; j += 3) {
+        left = min(left, primary[j]);
+        right = max(right, primary[j]);
+      }
+      const center = (left + right) * 0.5,
+        d = Math.sign(center);
+      for (let j = 0; j < primary.length; j += 3) {
+        const dx = primary[j] - center + d * 0.00054 + 0.00291;
+        const dy = primary[j + 1] - eye.y - d * 0.00069 - 0.00414;
+        const shine = 0.679 * Math.exp(-((dx / 0.00147) ** 2 + (dy / 0.00156) ** 2));
+        color[first + j] += shine;
+        color[first + j + 1] += 0.903 * shine;
+        color[first + j + 2] += 0.711 * shine;
+      }
+    }
+    const axis = eye.y - 0.0017;
+    let previous = 0;
+    return (shut, look, voice, width, purse, lift) => {
+      if (shut !== previous) {
+        for (const { first, primary, next } of lids) {
+          for (let j = 1; j < next.length; j += 3) {
+            const step = shut + shut * (1 - shut) * (next[j] < 0 ? 0.138 : -0.296);
+            face[first + j] = primary[j] + step * next[j];
+            face[first + j + 1] = primary[j + 1] + step * next[j + 1];
+          }
+        }
+        previous = shut;
+      }
+      // Keep the iris round until it has actually passed under a lid.
+      const globe = 1 + 0.88 * (1 / eyes.scale.y - 1);
+      for (const { first, primary, next } of pupils) {
+        for (let j = 0; j < next.length; j += 3)
+          iris[first + j + 1] = axis + (primary[j + 1] + look * next[j] - axis) * globe;
+      }
+      flex(voice, width, purse, lift);
+    };
+  }
+  // Brief closures, occasional double blinks and a longer reopening.
+  // Each resident starts in a different part of the sequence.
+  const blinkOffsets = [0, 3.12, 8.91, 5.82, 10.14, 2.07];
+  function blink(time, id) {
+    const t = (time * (1 + 0.019 * id) + blinkOffsets[id]) % 14.418;
+    return (
+      pulse(t, 1.18, 1.236, 1.254, 1.376) +
+      pulse(t, 4.689, 4.75, 4.777, 4.912) +
+      0.84 * pulse(t, 7.817, 7.869, 7.877, 7.962) +
+      pulse(t, 8.192, 8.251, 8.269, 8.373) +
+      pulse(t, 12.793, 12.862, 12.883, 13.024)
+    );
+  }
   function portrait(parent, p) {
     const { i, skin, hair, shine, coat, band, iris } = p;
-    const parts = Art.neighbor.traits(true), f = new Form();
+    const parts = Art.neighbor.traits(true),
+      f = new Form();
     Art.visage.face(f, i, [skin, hair, shine, coat, band, 0x221826, iris], parts);
+    // A little reflected light reaches the incisors and tongue.
+    // The lip surfaces themselves mask this band as the jaw closes.
+    const oral = parts.mouth.parts.get(skin.material);
+    const pigment = oral.c;
+    const ivory = new T.Color(0xffebd8),
+      rose = new T.Color(0xad5850);
+    for (let k = 0; k < oral.p.length / 3; k++) {
+      const x = oral.p[3 * k],
+        v = oral.uv[2 * k + 1];
+      const tip = 0.426 * ease((0.021 - abs(x)) / 0.008) * Math.exp(-(((v - 0.681) / 0.117) ** 2));
+      const tongue = 0.216 * Math.exp(-((x / 0.025) ** 2 + ((v - 0.164) / 0.169) ** 2));
+      pigment[3 * k] += tip * ivory.r + tongue * rose.r;
+      pigment[3 * k + 1] += tip * ivory.g + tongue * rose.g;
+      pigment[3 * k + 2] += tip * ivory.b + tongue * rose.b;
+    }
     hairline(f, p);
     const head = joint(parent, f, "resident-head", 0, p.height * 0.669, 0.022);
     const h = Art.neighbor.cuts[i][5];
@@ -495,30 +636,123 @@ Art.hearthGuest = (() => {
     const brows = joint(head, parts.brows, "resident-brows");
     const mouth = joint(head, parts.mouth, "resident-mouth");
     const chin = joint(head, parts.chin, "resident-chin");
-    const speak = Art.visage.expressions(head, eyes, chin, mouth);
     const eye = vec(0, [0.008, 0.011, 0.009, 0.01, 0.017, 0.009][i], 0.117);
-    function pose(time, yaw, pitch, voice, greet, speech) {
+    const accents = detail(head, eyes, chin, skin, eye);
+    const speak = Art.visage.expressions(head, eyes, chin, mouth);
+    function pose(time, yaw, pitch, voice, greet, speech, vowel, breath, pause) {
       const t = time + i * 1.618;
-      const nod = sin(t * 6.36) * 0.058 + sin(t * 9.46 + 0.2) * 0.024;
-      const amplitude = 0.934 + 0.066 * cos(t * 13);
-      const glance = 0.19 * sin(t * 2.7) + 0.137 * sin(t * 4.27);
-      const tilt = (i === 2 ? 0.058 : 0.019) * sin(t * 1.412) - 0.047 * greet;
-      head.rotation.set(-0.898 * pitch - parent.rotation.x + speech * nod + 0.018 * sin(t * 1.98)
-        + greet * 0.051, yaw * 0.739 + 0.037 * glance + speech * 0.028 * cos(t * 5.3), tilt, "YXZ");
-      const tick = (time + 0.934 + i * 1.36) % (5.91 + i * 0.38);
-      const shut = 0.5 + 0.5 * cos(pi * min(1, min(abs(tick - 0.315), abs(tick - 3.606)) * 9));
+      const urge = (time * (1 + 0.047 * i) + i * 1.219) % 6.294;
+      const ask = pulse(urge, 0.21, 0.62, 0.841, 1.639) + 0.56 * pulse(urge, 3.31, 3.568, 3.83, 4.729);
+      const beat =
+        pulse(urge, 0.649, 1.063, 1.16, 1.696) +
+        0.71 * pulse(urge, 2.377, 2.622, 2.699, 3.259) +
+        0.56 * pulse(urge, 3.963, 4.314, 4.52, 5.243);
+      const nod = speech * (0.067 * beat - 0.032 * ask + 0.012 * sin(t * 5.412)) + 0.032 * pause;
+      const tilt =
+        (i === 2 ? 0.038 : 0.017) * sin(t * 1.412) - 0.038 * greet + 0.019 * ask * speech * (i % 2 ? 1 : -1);
+      const sway = 0.013 * breath + 0.008 * sin(t * 2.131);
+      head.rotation.set(
+        -0.898 * pitch - parent.rotation.x + nod + sway + 0.042 * greet,
+        yaw * 0.739 + 0.011 * sin(t * 1.036) + speech * (0.028 * ask - 0.018 * beat),
+        tilt,
+        "YXZ",
+      );
+      // Short saccades interrupt quiet fixation. Counter-rotate the eyes
+      // against a nod so the speaker keeps contact with the visitor.
+      const cue = (time * (1 + 0.019 * i) + i * 1.326) % 10.47;
+      const up = pulse(cue, 1.12, 1.181, 1.516, 1.611);
+      const aside = pulse(cue, 4.327, 4.407, 5.113, 5.197);
+      const down = pulse(cue, 7.89, 7.981, 8.347, 8.44);
+      const dx = (i % 2 ? 1 : -1) * (0.177 * up - 0.516 * aside + 0.119 * down) + 0.034 * sin(t * 1.56);
+      const gaze = 0.606 * yaw + dx - 0.215 * speech * (ask - beat);
+      const vertical = 0.392 * pitch + 0.241 * up - 0.417 * down - 0.078 * aside + 3.279 * (nod + sway);
+      const shut = 1 - (1 - blink(time, i)) * (1 - 0.083 * pause);
+      const air = 0.024 * ease(0.57 + 0.51 * breath) * (1 - speech);
+      const open = voice * (0.955 + 0.045 * cos(t * 9.8)) + air * (1 - voice);
+      const width = -0.068 * vowel + 0.014 * open;
+      const purse = 0.00196 * max(0, vowel) - 0.00061 * max(0, -vowel);
       Art.visage.slit(eyes, i, 1 - 0.924 * shut);
-      speak(shut, 0.569 * yaw + glance, voice * amplitude);
-      brows.position.y = 0.004 * speech * (0.67 + 0.33 * sin(t * 4.79)) + 0.002 * voice + 0.004 * greet - 0.0021 * shut;
-      brows.rotation.z = 0.026 * speech * sin(t * 5.13);
+      speak(shut, max(-0.95, min(0.95, gaze)), open);
+      mouth.scale.x = chin.scale.x = 1 + width;
+      mouth.position.z = purse - 0.00062 * ease(1 - open / 0.251);
+      chin.position.z = purse + 0.00029 * open;
+      const lift = 0.697 * greet + 0.164 * open + speech * (0.244 * ask + 0.157 * beat) + 0.119 * shut;
+      accents(shut, max(-0.61, min(0.61, vertical)), open, width, purse, lift);
+      brows.position.y =
+        -0.00083 * pause +
+        0.0042 * speech * ask +
+        0.00129 * voice +
+        0.00316 * greet -
+        0.00173 * shut +
+        0.00054 * breath;
+      brows.rotation.z = 0.022 * speech * (ask - beat) * (i % 2 ? 1 : -1) + 0.0064 * sin(t * 1.73);
     }
     return { head, eye, pose };
   }
   // Hands point along +Z in repose, with the thumb towards the seam of
   // the coat. They open at the wrist, showing the palm during a greeting.
+  // Bend the fingers together with the nails and the two creases. Keep
+  // the roots on the palm and the rings fixed around the first joint.
+  function digits(palm, material, ranges) {
+    const mesh = palm.children.find((o) => o.material === material);
+    const { position, normal } = mesh.geometry.attributes;
+    const p = position.array,
+      n = normal.array;
+    for (const range of ranges) {
+      const { start, end } = range;
+      range.bind = p.slice(start, end);
+      range.light = n.slice(start, end);
+    }
+    let quiet = true;
+    return (wave, accent, t) => {
+      const rest = wave === 0 && accent === 0;
+      if (rest && quiet) return;
+      quiet = rest;
+      for (let j = 0; j < ranges.length; j++) {
+        const { start, end, bind, light, x } = ranges[j];
+        if (rest) {
+          p.set(bind, start);
+          n.set(light, start);
+          continue;
+        }
+        const bend =
+          accent * (0.086 + 0.054 * j + 0.064 * sin(5.09 * t - j * 0.71)) -
+          wave * (0.193 + 0.041 * cos(6.312 * t - j * 0.85));
+        const fan = x * (wave * 3.18 + accent * 1.09);
+        const cB = cos(bend),
+          sB = sin(bend),
+          cF = cos(fan),
+          sF = sin(fan);
+        for (let k = start, u = 0; k < end; k += 3, u += 3) {
+          const z = bind[u + 2],
+            w = ease((z - 0.077) / 0.029);
+          const dx = bind[u] - x,
+            dy = bind[u + 1] - 0.003,
+            dz = z - 0.089;
+          if (!w) continue;
+          const co = w === 1 ? cB : cos(w * bend),
+            si = w === 1 ? sB : sin(w * bend);
+          const c = w === 1 ? cF : cos(w * fan),
+            s = w === 1 ? sF : sin(w * fan);
+          const depth = si * dy + co * dz;
+          p[k] = x + c * dx + s * depth;
+          p[k + 1] = 0.003 + co * dy - si * dz;
+          p[k + 2] = 0.089 + c * depth - s * dx;
+          const nx = light[u],
+            ny = light[u + 1],
+            nz = light[u + 2],
+            nz1 = si * ny + co * nz;
+          n[k] = c * nx + s * nz1;
+          n[k + 1] = co * ny - si * nz;
+          n[k + 2] = c * nz1 - s * nx;
+        }
+      }
+    };
+  }
   function hand(parent, p, d) {
     const f = new Form(), { skin } = p;
     const nails = Art.complexion(blend(skin.tint, 0xf2d1b9, 0.274));
+    const ranges = [];
     const rows = [
       [-0.008, 0.028, 0.021], [0.008, 0.031, 0.022], [0.028, 0.039, 0.021],
       [0.056, 0.043, 0.02], [0.079, 0.041, 0.016], [0.089, 0.035, 0.014],
@@ -547,6 +781,7 @@ Art.hearthGuest = (() => {
     }
     for (let j = 0; j < 4; j++) {
       const off = j - 1.5, x = d * off * 0.02, tip = x + d * off * 0.006;
+      const start = f.parts.get(skin.material).p.length;
       const z = [0.164, 0.174, 0.165, 0.143][j], r = j === 3 ? 0.0081 : 0.0098;
       const y = -0.015 - 0.0031 * sin(p.i + j * 1.69) - (j === 0 ? 0.009 : 0);
       f.sweep(skin, [
@@ -562,6 +797,7 @@ Art.hearthGuest = (() => {
           y0 - r * scale * cos(a), at, a ? 0.00041 : 0.00088]), 4);
       }
       f.rock(nails, tip, y + 0.0087, z - 0.012, r * 1.13, 0.0047, 0.014, 0.42);
+      ranges.push({ start, end: f.parts.get(skin.material).p.length, x });
       if (j === 2 && p.i % 2 === 1 && d < 0)
         f.hoop(light, x, 0.003, 0.092, 0.01, 0.00187, 0.006, d * 0.136, 0, 12);
     }
@@ -572,7 +808,8 @@ Art.hearthGuest = (() => {
       [-d * 0.061, -0.026, 0.092, 0.001],
     ], 9);
     f.rock(nails, -d * 0.066, -0.018, 0.079, 0.008, 0.007, 0.015, 0.33);
-    return joint(parent, f, "seated-hand");
+    const palm = joint(parent, f, "seated-hand");
+    return { palm, move: digits(palm, skin.material, ranges) };
   }
   function sleeve(parent, p, length, upper) {
     const { linen, coat, band, leather } = p;
@@ -623,13 +860,22 @@ Art.hearthGuest = (() => {
   // Solve shoulder / elbow / wrist in the fixed seat frame. A wrist at
   // rest is planted on the leg, even while the sitter leans into a word.
   function arm(parent, p, d, body, { rest, slope }) {
-    const { i, height: h } = p, dominant = i === 1 || i === 3 ? d > 0 : d < 0;
-    const upper = 0.298 * h, lower = 0.245 * h;
-    const arm = sleeve(parent, p, upper, true), cuff = sleeve(parent, p, lower, false);
-    const palm = hand(parent, p, d);
+    const { i, height: h } = p,
+      dominant = i === 1 || i === 3 ? d > 0 : d < 0;
+    const upper = 0.298 * h,
+      lower = 0.245 * h;
+    const arm = sleeve(parent, p, upper, true),
+      cuff = sleeve(parent, p, lower, false);
+    const { palm, move } = hand(parent, p, d);
     const socket = vec(d * p.width, 0.452 * h, 0.018);
-    const shoulder = arm.position, elbow = cuff.position, wrist = palm.position;
-    const axis = vec(), bend = vec(), up = vec(), right = vec(), normal = vec();
+    const shoulder = arm.position,
+      elbow = cuff.position,
+      wrist = palm.position;
+    const axis = vec(),
+      bend = vec(),
+      up = vec(),
+      right = vec(),
+      normal = vec();
     const frame = new T.Matrix4();
     // The forearm can point straight up in mid-greeting. A shortest
     // rotation from down would then spin the cuff around its long axis.
@@ -645,27 +891,45 @@ Art.hearthGuest = (() => {
     const weight = (dominant ? 1 : 0.384) * lift;
     return (time, speaking, greet, breath) => {
       const t = time * (1.014 + i * 0.047) + i * 2.761 + d;
-      const accent = weight * speaking * (0.453 + 0.312 * sin(t * 3.672 + sin(t)) + 0.226 * cos(t * 5.38));
+      // A gesture has a preparation, a held stroke and a slower return.
+      // The second hand answers late, independent of the jaw syllables.
+      const phase = (time * (1 + 0.047 * i) + i * 1.219 + (dominant ? 0 : 5.813)) % 6.294;
+      const accent =
+        weight *
+        speaking *
+        (0.892 * pulse(phase, 0.184, 0.729, 0.975, 1.921) +
+          0.543 * pulse(phase, 2.047, 2.546, 2.816, 3.387) +
+          0.817 * pulse(phase, 3.472, 4.104, 4.437, 5.513));
       const wave = dominant ? greet : 0;
-      shoulder.copy(socket).applyQuaternion(body.quaternion).add(body.position);
-      const sway = sin(t * 9.03) * wave;
-      wrist.set(mix(rest.x + d * accent * 0.033, d * (0.201 + 0.008 * sway), wave),
-        rest.y + mix(0.138 * accent, (0.29 + 0.157 * lift) * h + 0.009 * sway, wave),
-        rest.z + mix(0.093 * accent, 0.104 + 0.011 * breath, wave) + 0.076 * sin(pi * wave));
+      shoulder.copy(socket).multiply(body.scale).applyQuaternion(body.quaternion).add(body.position);
+      // Keep the palm beside the cheek and nearer the shoulder. A reach
+      // toward the lens obscures the eyes and enlarges the hand.
+      const sway = sin(t * 7.13 + sin(t * 0.739)) * wave;
+      wrist.set(
+        mix(rest.x + d * accent * 0.033, d * (0.219 + 0.013 * sway), wave),
+        rest.y + mix(0.138 * accent, (0.253 + 0.129 * lift) * h + 0.009 * sway, wave),
+        rest.z + mix(0.079 * accent, 0.018 + 0.011 * breath, wave) + 0.051 * sin(pi * wave),
+      );
       axis.subVectors(wrist, shoulder);
       const reach = axis.length();
       axis.multiplyScalar(1 / reach);
       const along = (upper * upper - lower * lower + reach * reach) / (2 * reach);
       const depth = sqrt(max(0, upper * upper - along * along));
-      bend.set(d * (0.222 - 0.104 * wave), -1, -0.809 + 0.517 * wave).projectOnPlane(axis).normalize();
+      bend
+        .set(d * (0.222 - 0.194 * wave), -1, -0.809 + 0.517 * wave)
+        .projectOnPlane(axis)
+        .normalize();
       elbow.copy(shoulder).addScaledVector(axis, along).addScaledVector(bend, depth);
       align(arm, elbow);
       align(cuff, wrist);
-      palm.quaternion.setFromEuler(angles.set(slope - 0.548 * accent,
-        -d * (0.058 + 0.318 * accent), d * (0.025 + accent * 1.217)));
-      salute.setFromEuler(angles.set(-1.27 - 0.208 * lift + 0.081 * cos(9.19 * t),
-        d * 0.099, d * (-0.027 + 0.173 * sway)));
+      palm.quaternion.setFromEuler(
+        angles.set(slope - 0.548 * accent, -d * (0.058 + 0.318 * accent), d * (0.025 + accent * 1.217)),
+      );
+      salute.setFromEuler(
+        angles.set(-1.27 - 0.208 * lift + 0.081 * cos(9.19 * t), d * 0.172, d * (-0.058 + 0.177 * sway)),
+      );
       palm.quaternion.slerp(salute, wave);
+      move(wave, accent * (1 - wave), t);
     };
   }
   function create(id, dye, kind) {
@@ -677,12 +941,29 @@ Art.hearthGuest = (() => {
     const bake = Art.articulate(g, false, {
       local: true, bounds: new T.Sphere(vec(0, 0.743, 0.181), 0.988),
     });
-    g.userData.pose = (time, yaw = 0, pitch = 0, voice = 0, greet = 0, speaking = voice) => {
+    g.userData.pose = (
+      time,
+      yaw = 0,
+      pitch = 0,
+      voice = 0,
+      greet = 0,
+      speaking = voice,
+      vowel = 0,
+      pause = 0,
+    ) => {
       const t = time + id * 0.94;
-      const breath = sin(t * (1.671 + id * 0.072)) + 0.236 * sin(0.928 * t + 0.49);
-      torso.rotation.set(p.lean + 0.011 * breath + 0.019 * speaking * sin(4.7 * t) + 0.028 * greet,
-        0.192 * yaw + 0.012 * sin(1.129 * t), 0.013 * sin(t * 1.279) + 0.007 * speaking * cos(t * 4.71), "YXZ");
-      face.pose(time, yaw, pitch, voice, greet, speaking);
+      const cycle = t * (1.671 + id * 0.072);
+      const breath =
+        0.258 * pause +
+        (sin(cycle + 0.169 * sin(cycle)) + 0.178 * sin(0.928 * t + 0.49)) * (1 - 0.377 * speaking);
+      torso.scale.set(1 + 0.004 * breath, 1 + 0.003 * breath, 1 + 0.018 * breath);
+      torso.rotation.set(
+        p.lean + 0.011 * breath + 0.019 * speaking * sin(4.7 * t) + 0.028 * greet,
+        0.192 * yaw + 0.012 * sin(1.129 * t),
+        0.013 * sin(t * 1.279) + 0.007 * speaking * cos(t * 4.71),
+        "YXZ",
+      );
+      face.pose(time, yaw, pitch, voice, greet, speaking, vowel, breath, pause);
       for (const move of arms) move(time, speaking, greet, breath);
       bake();
     };

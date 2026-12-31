@@ -187,8 +187,15 @@
   font:500 var(--cross-type)/1.6 var(--sans);color:#e1dac9;
   min-height:clamp(35px,5.25vh,54px);gap:10px;
 }
-.cross-note span:first-child{display:flex;align-items:center;gap:9px}
-.cross-note span:first-child:before{
+#content .cross-board .cross-orders {
+  flex:none;gap:.6em;min-height:30px;height:clamp(30px,4.2vh,42px);
+  padding:0 1em;font:600 var(--cross-type)/1.1 var(--serif);
+  color:#ffe5ad;border-color:#a18859;
+  background:linear-gradient(#264343f7,#152628f7);
+}
+#content .cross-board .cross-orders kbd{color:#acf3d6}
+.cross-note [role=status]{display:flex;align-items:center;gap:9px;margin-right:auto}
+.cross-note [role=status]:before{
   content:"";display:block;width:4px;height:4px;margin-left:3px;flex:none;
   border:1px solid #e2c38f;transform:rotate(45deg);
 }

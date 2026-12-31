@@ -690,21 +690,34 @@ FrostFX.regalia = (() => {
   }
   function settle(actor, e, arms) {
     const r = rig.get(actor);
-    if (!r?.mounts) return;
+    // Mainland lords retain their weapons even without a mechanism.
+    // Detached guard weapons have a separate ballistic trajectory.
+    if (!r?.mounts && !e.landing) return;
     const ground = (0.011 - 2.6 * actor.userData.resting.sink) * actor.scale.y;
-    if (r.disk?.visible && !r.joined) {
+    if (r?.disk?.visible && !r.joined) {
       const limb = arms[1].lower;
       if (!limb.userData.sole) Art.motion.stopAtGround(actor, limb, ground);
       limb.userData.sole.push(...pieces(r.disk));
       r.joined = true;
     }
     for (const a of arms) {
+      if (e.landing && !a.hasShield) {
+        // Give the grip room before turning the haft on its butt.
+        // Otherwise the maul can alternate between two buried ends
+        // and jerk the entire forearm back and forth.
+        const clearance = ground + 0.228 * actor.scale.y;
+        a.weapon.getWorldPosition(wrist);
+        if (wrist.y < clearance) Art.motion.hinge(a.upper, wrist, clearance, 1, 0.554);
+        Art.motion.stopAtGround(actor, a.weapon, ground);
+        a.fist.quaternion.copy(a.weapon.quaternion);
+      }
       for (let i = 0; i < 3; i++) {
         Art.motion.stopAtGround(actor, a.lower, ground);
         if (Art.motion.support(a.lower.userData.sole) >= ground - 0.004) break;
         Art.motion.stopAtGround(actor, a.upper, ground);
       }
     }
+    if (!r?.mounts) return;
     for (const { o } of r.mounts) Art.motion.stopAtGround(actor, o, ground);
     const delta = ground - Art.motion.support(r.support);
     if (delta > 0) {

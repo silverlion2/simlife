@@ -15,6 +15,10 @@ async function inspect() {
     rigs: 0,
     hinges: 0,
     bezels: 0,
+    bows: 0,
+    bowTurn: 0,
+    hooks: 0,
+    clearance: Infinity,
     frozen: 0,
     clasp: 0,
     warp: 0,
@@ -108,6 +112,102 @@ async function inspect() {
         report.hinges++;
       }
     };
+  }
+  // Inspect the drawn faces after the real close guard and walking IK.
+  // At rest a straight string must clear both the pauldron and the shield.
+  function bowClearance(actor, armour, name) {
+    const { hilt, hitSurface, pose, saddleRig } = actor.userData;
+    const { arms, legs, cape } = saddleRig();
+    const g = new Frost.World({ ...Frost.initial(0), equip: armour }, () => {}, () => 0.41);
+    ensure(FrostFencing.practice(g, 0, 1), "bow practice");
+    const e = g.enemies[0];
+    g.enemies = [e];
+    g.sight = e;
+    g.intro = 0;
+    Object.assign(e, { x: 0, z: 1.926, angle: Math.PI, kind: 0, cool: 40, buckler: null, elite: 0 });
+    Object.assign(g.h, { x: 0, z: 0, angle: 0, walk: 0, dash: 0 });
+    g.time += 1 / 24;
+    pose(FrostFencing.pose(g), g.time, g);
+    actor.updateMatrixWorld(true);
+    const [a, b] = hilt.userData.lines.map((l) => actor.worldToLocal(l.getWorldPosition(new T.Vector3())));
+    const ray = new T.Ray(a, b.clone().sub(a).normalize());
+    const { index, attributes } = hitSurface.draw.geometry;
+    const v = new T.Vector3(), points = [v.clone(), v.clone(), v.clone()];
+    let horn = Infinity, boot = -Infinity, checked = 0;
+    for (const { joint, p, indexStart, indexCount, offset } of hitSurface.parts) {
+      const isBoot = legs.some((l) => joint === l.shoe);
+      const isBow = joint === hilt;
+      const sleeve = joint === arms[1].upper || joint === arms[1].lower || joint === actor.userData.buckler;
+      if (!isBoot && !isBow && !sleeve) continue;
+      for (let i = indexStart; i < indexStart + indexCount; i += 3) {
+        for (let j = 0; j < 3; j++) {
+          const k = index.getX(i + j);
+          points[j].fromBufferAttribute(attributes.position, k);
+          if (isBoot) boot = Math.max(boot, points[j].x);
+          if (isBow && p[3 * k - offset + 1] < -1) horn = Math.min(horn, points[j].x);
+        }
+        if (sleeve) {
+          checked++;
+          const hit = ray.intersectTriangle(...points, false, v);
+          ensure(!hit || hit.distanceTo(a) > a.distanceTo(b), "bowstring through arm " + name);
+        }
+      }
+    }
+    const gap = horn - boot;
+    ensure(checked && Number.isFinite(gap) && gap > 0.04, "bow through boots " + name + " " + gap);
+    report.bows++;
+    report.clearance = Math.min(report.clearance, gap);
+
+    // Turn through both flank guards at 120 Hz. Poses live in different
+    // world frames, so compare the wrist and the horn relative to the belt.
+    const local = new T.Matrix4(), rotation = new T.Quaternion(), hornTip = v.clone();
+    const previous = rotation.clone(), last = v.clone();
+    const lower = hilt.userData.lines[0], cloth = cape.geometry;
+    for (let i = 0; i <= 84; i++) {
+      g.h.angle = 1.63 * Math.sin(i * Math.PI / 42);
+      g.h.walk += 7.05 / 120;
+      g.time += 1 / 120;
+      pose(FrostFencing.pose(g), g.time, g);
+      actor.updateMatrixWorld(true);
+      local.copy(actor.matrixWorld).invert().multiply(hilt.matrixWorld);
+      rotation.setFromRotationMatrix(local);
+      hornTip.set(0, -1.14, -0.256).applyMatrix4(local);
+      if (i) {
+        const roll = rotation.angleTo(previous), step = hornTip.distanceTo(last);
+        ensure(roll < 0.72 && step < 0.31, "bow turn " + [name, i, roll, step]);
+        report.bowTurn = Math.max(report.bowTurn, roll);
+      }
+      previous.copy(rotation);
+      last.copy(hornTip);
+      // A cord can pass through a fold even when its vertices are clear.
+      cape.worldToLocal(lower.getWorldPosition(ray.origin));
+      cape.worldToLocal(b.set(0, 1, 0).applyMatrix4(lower.matrixWorld));
+      ray.direction.subVectors(b, ray.origin).normalize();
+      const length = ray.origin.distanceTo(b);
+      for (let k = 0; k < cloth.index.count; k += 3) {
+        for (let j = 0; j < 3; j++)
+          points[j].fromBufferAttribute(cloth.attributes.position, cloth.index.getX(k + j));
+        const hit = ray.intersectTriangle(...points, false, v);
+        ensure(!hit || hit.distanceTo(ray.origin) > length, "string through cape " + [name, i]);
+      }
+    }
+    // The first fully raised frame of a light draw has less extension
+    // than a charged shot. Both must put the serving in the draw hand.
+    g.art.valor = 100;
+    ensure(FrostFencing.wind(g), "missing charge " + name);
+    for (let i = 0; i < 16; i++) {
+      g.step(1 / 24);
+      const u = FrostFencing.pose(g);
+      pose(u, g.time, g);
+      if (!u.action?.held || Art.measure.raised(3, u.action) < 1) continue;
+      actor.updateMatrixWorld(true);
+      arms[0].fist.getWorldPosition(a);
+      for (const line of hilt.userData.lines) {
+        v.set(0, 1, 0).applyMatrix4(line.matrixWorld);
+        ensure(v.distanceTo(a) < 1e-4, "lost string " + [name, i, v.distanceTo(a)]);
+      }
+      report.hooks++;
+    }
   }
   const axis = new T.Vector3(),
     hinge = axis.clone(),
@@ -389,8 +489,10 @@ async function inspect() {
         }
         report.rigs++;
       }
+      if (weapon === 3) bowClearance(actor, armour, name);
       Art.release(actor);
     }
+  ensure(report.bows === 3 && report.hooks >= 36, "missing bow wardrobe " + [report.bows, report.hooks]);
   ensure(report.ground > 0.019 && report.warp < 1.045, "floor or warp " + JSON.stringify(report));
   ensure(
     report.neckFrames > 8400 && report.base<1e-6 && report.nape<1e-6 && Number.isFinite(report.extension),

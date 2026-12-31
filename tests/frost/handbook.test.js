@@ -9,6 +9,13 @@ test("first outings explain both gate choices, return from water and the actual 
   assert(PC.assign(pc, 9, "Numpad0"));
   const rows = H.index((i) => PC.hot(pc, i), pc.right);
   assert.match(H.find(rows, "改绑")[0].body, /键鼠与战场/);
+  assert.match(H.find(rows, "七兵试锋")[0].body, /<kbd>F1<\/kbd>.*3D 秘境托管.*<kbd>4<\/kbd>.*自动配装/);
+  assert.match(H.find(rows,"托管出发")[0].body, /<kbd>M<\/kbd>.*<kbd>Y<\/kbd>.*F7.*背包/);
+  assert.match(H.find(rows,"战术试演")[0].body, /<kbd>C<\/kbd>.*五场.*F7.*不消耗/);
+  assert.match(H.find(rows, "本场托管")[0].body, /<kbd>F7<\/kbd>.*<kbd>F8<\/kbd>.*接管/);
+  assert.match(H.find(rows, "自动规划")[0].body, /<kbd>F6<\/kbd>.*<kbd>I<\/kbd>.*核价/);
+  assert.match(H.find(rows,"同阶连战")[0].body, /<kbd>R<\/kbd>.*F7.*F7.*F9/);
+  assert.match(H.find(rows,"远征备料")[0].body, /<kbd>R<\/kbd>.*路书.*暂存回港.*F6.*重载/);
   assert.deepEqual(H.find(rows, "手记直达")[0].keys, ["f1", "7", "8", "9"]);
   assert.deepEqual(H.find(rows, "行旅画匣")[0].keys.slice(-3), ["1", "6", "enter"]);
   assert.match(H.find(rows, "出北门散心")[0].body, /「出城」.*出城后.*F1.*「续探」/);
@@ -17,6 +24,7 @@ test("first outings explain both gate choices, return from water and the actual 
   const trip = H.find(rows, "续探 回城")[0];
   assert.equal(trip.chapter, "旷野与水路");
   assert.match(H.find(rows, "双台试锋")[0].body, /<kbd>1<\/kbd>.*<kbd>4<\/kbd>.*<kbd>B<\/kbd>.*九场/);
+  assert.match(H.find(rows, "回城配装")[0].body, /<kbd>Y<\/kbd>.*<kbd>X<\/kbd>.*1 号/);
   assert.match(H.find(rows, "自动配装")[0].body, /<kbd>I<\/kbd>.*<kbd>Y<\/kbd>.*<kbd>A<\/kbd>.*撤销/);
   assert.match(H.find(rows, "接路 石板")[0].body, /<kbd>1<\/kbd>.*<kbd>U<\/kbd>.*核价/);
   assert.match(H.find(rows, "多站 路线")[0].body, /<kbd>R<\/kbd>.*六站.*<kbd>X<\/kbd>.*拉开距离/);
@@ -81,7 +89,8 @@ test("every help topic resolves its own keys against this PC's current bindings"
   assert.match(H.find(rows, "秘境回看 End")[0].body, /记录当前波次/);
   assert.match(H.find(rows, "航迹 词缀")[0].body, /<kbd>F9<\/kbd>/);
   assert.equal(H.find(rows, "０")[0].name, "随身机关");
-  assert.equal(H.find(rows, "７").length, 6);
+  assert.equal(H.find(rows, "７").length, 7);
+  assert(H.find(rows, "７").some((r) => r.name === "本场托管"));
   assert(H.find(rows, "７").some((r) => r.name === "踏印追斩"));
   assert(H.find(rows, "７").some((r) => r.name === "手记直达"));
   assert(H.find(rows, "F1").every((row) => row.keys.includes("f1")));

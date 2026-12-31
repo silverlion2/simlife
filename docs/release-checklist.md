@@ -164,3 +164,12 @@ Record version, owner, timestamp, artifact path or PR URL, evidence, and rollbac
 - Check 960 × 600 and 1600 × 900. Run the keyboard-only cape entry after changing a skill. Test an untaught C command with ice armour to verify the message does not cover the lantern row. Compare battle, portrait and embroidered material. Confirm replay drills do not issue courier rewards.
 - Run the two SOP gates with the production manifest on a clean source candidate. Compare reconstructed offline output and the native archives. Check the guide's local images and the old campaign at the point of import and on next start.
 - After publishing, compare the offline archive file by file with the staged tree and verify the two LFS object IDs, checksums, release tag and source revision. Describe platform execution separately from archive inspection.
+
+## PC · Reach, orders and storage
+
+- Exercise the town journal before finding spare gear and again after the first victory. Check the weapon comparison, automatic outfit, manual override and exact item identities. Enter and leave the two comparison stages repeatedly.
+- Rehearse an ordinary encounter and cancel. Set a target, opt into a series and check both storage choices separately. Interrupt an order by mouse and keyboard, then inspect the fight report and reload. No pending attack or pending transfer may survive a reload.
+- Run `npm run test:frost:desktop-orders` on a desktop with a window manager. Check the held countdown after switching windows, one explicitly permitted visible order, minimized time, three results and a clean next order. Repeat against the freshly packaged `resources/app.asar`.
+- Travel through six destinations. Edit the district, check a quote, dispatch the independent team, leave for a battle, restore the plan and undo a suggestion. Confirm that planning did not charge anything twice.
+- Build one clean PC candidate. Run the two SOP gates and the grouped desktop checks. Inspect logs for interrupted tests, elapsed time and build changes. Package only the campaign, its locally referenced resources, the desktop help and required license files. Verify the shared directions in `scripts/handbook/start.txt` in both formats.
+- Validate the published archive against its file manifest and the PC branch against the source revision. Verify both native archives against their own checksums, disclose unsigned binaries and distinguish Windows file checks from Linux runtime tests. For rollback retain the previous tagged downloads, an exported pre-upgrade save and the previous program directory.

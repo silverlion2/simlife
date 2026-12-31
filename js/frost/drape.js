@@ -197,7 +197,8 @@ Art.drape = (() => {
     const a = new T.Vector3(),
       b = a.clone(),
       c = a.clone();
-    const contacts = new Float32Array(8 * 8);
+    const lowerString = fitted && mesh.userData.harness && arms[0].weapon.userData.lines?.[0];
+    const contacts = new Float32Array((lowerString ? 10 : 8) * 8);
     const floor = new Float32Array(4);
     let last = -Infinity,
       previous = null;
@@ -221,6 +222,15 @@ Art.drape = (() => {
         mark(c, arm.lower, -0.352, 0.027);
         F.capsule(contacts, slot++, a, b, fitted ? 0.133 : 0.178);
         F.capsule(contacts, slot++, b, c, fitted ? 0.11 : 0.137);
+      }
+      if (lowerString) {
+        // The free hem can sweep between the recurved limb and its cord.
+        // Follow the moving tie and the lower part of the drawn string.
+        mark(a, arms[0].weapon, -0.55, -0.048);
+        mark(b, lowerString);
+        mark(c, lowerString, 0.59);
+        F.capsule(contacts, slot++, a, b, 0.114);
+        F.capsule(contacts, slot++, b, c, 0.083);
       }
     }
     function floorPlane() {

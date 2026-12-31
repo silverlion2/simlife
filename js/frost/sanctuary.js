@@ -17,7 +17,7 @@ Object.assign(
       const stone = tile(4, 0x363848, 0.84);
       const gem = new T.Color(color).multiplyScalar(0.45);
       const at = (a, r, y) => {
-        const p = polar(8.53, angle, y);
+        const p = polar(8.53, angle, y * 0.3);
         p[0] += Math.sin(angle + a) * r;
         p[2] += Math.cos(angle + a) * r;
         return p;
@@ -50,7 +50,8 @@ Object.assign(
         hot = zone === 1;
       const trim = [0xb7bc8d, 0xe7945c, 0xc7dfef][zone];
       const border = [0x4f7260, 0x5f413d, 0x4b698b][zone];
-      // Worn curbs in concentric courses. Only recessed channels and the eight keystones emit.
+      // A standing sole rests 11 mm above the reference plane. Keep the
+      // whole setting below 9 mm, including the outside paving markers.
       for (const [r, w, n] of [
         [3.12, 0.28, 36],
         [6.37, 0.16, 64],
@@ -58,48 +59,96 @@ Object.assign(
         [9.05, 0.26, 64],
         [10.27, 0.51, 84],
       ]) {
-        band(f, 0x141219, r - 0.025, r + w + 0.025, 0.009, n);
-        band(f, () => tile(4, border, 1.14 + rand()), r, r + w, 0.013, n, 0.016, [0.8, 0.78, 1, 1]);
-        band(f, tile(5, trim, 1.8), r, r + 0.046, 0.015, n, 0.024);
+        band(f, 0x141219, r - 0.025, r + w + 0.025, 0.0016, n);
+        band(f, () => tile(4, border, 1.14 + rand()), r, r + w, 0.0031, n, 0.014, [0.8, 0.78, 1, 1]);
+        band(f, tile(5, trim, 1.8), r, r + 0.046, 0.0044, n, 0.024);
         if (n === 56 || hot)
           band(
             f,
             lit(new T.Color(color).multiplyScalar(hot ? 0.68 : 0.36)),
             r + w + 0.062,
             r + w + 0.079,
-            0.015,
+            0.0043,
             84,
-            0.07,
+            0.07
           );
       }
-      const inlay = tile(5, trim, 2.89),
-        dye = lit(new T.Color(color).multiplyScalar(0.38));
+      // A hairline of coloured glass set into dark metal. Only the centre
+      // catches light continuously. Individual sockets keep their worn lips.
+      const metal = tile(5, trim, 2.32);
+      const bronze = tile(5, hot ? 0xbd7947 : 0xae905f, 1.7);
+      const enamel = lit(new T.Color(color).multiplyScalar(0.492));
+      const patina = tile(5, border, 1.48);
+      const distress = random(84702 + zone);
       for (const [r, s] of [
         [3.055, 3.086],
         [3.391, 3.431],
-      ])
-        band(f, dye, r, s, 0.024, 60, 0.089);
+      ]) {
+        band(f, patina, r - 0.012, s + 0.012, 0.0053, 60, 0.035, [0.41, 1.03, 0.83, 0.46]);
+        for (let i = 0; i < 60; i++) {
+          const a = ((i + 0.082) * tau) / 60,
+            b = ((i + 0.918) * tau) / 60;
+          const q = 0.62 + 0.35 * distress();
+          const inner = polar(r, a, 0.0065),
+            outer = polar(s, a, 0.0065);
+          const innerB = polar(r, b, 0.0065),
+            outerB = polar(s, b, 0.0065);
+          const ridge = polar(r + (s - r) * q * 0.6, a, 0.0078),
+            end = polar(r + (s - r) * 0.615, b, 0.0078);
+          f.face(enamel, [inner, ridge, end, innerB], undefined, [0.18, q * 1.47, 0.86, 0.27]);
+          f.face(metal, [ridge, outer, outerB, end], undefined, [1.16, 0.45, 0.48, 0.84]);
+        }
+      }
       for (let i = 0; i < 48; i++) {
-        const a = (tau * i) / 48;
-        const mark = i % 6 === 0;
-        const w = mark ? 0.039 : 0.012;
-        f.face(mark ? dye : inlay, [
-          polar(3.14, a, 0.026),
-          polar(3.25, a - w, 0.026),
-          polar(3.367, a, 0.026),
-          polar(3.25, a + w, 0.026),
-        ]);
+        const a = (i * tau) / 48,
+          major = i % 6 === 0;
+        const tip = (r, da, y) => polar(r, a + da, y);
+        const w = major ? 0.037 : 0.0115;
+        const corners = [
+          tip(3.127, 0, 0.0054),
+          tip(3.25, -w, 0.0054),
+          tip(3.368, 0, 0.0054),
+          tip(3.25, w, 0.0054),
+        ];
+        if (major) {
+          // Eight coloured lozenges survive as the battle bearings.
+          // A continuous bronze rim encloses the four facets of each stone.
+          const inset = [
+            tip(3.156, 0, 0.0066),
+            tip(3.25, -0.026, 0.0066),
+            tip(3.341, 0, 0.0066),
+            tip(3.25, 0.026, 0.0066),
+          ];
+          const centre = tip(3.231, -0.004, 0.0089);
+          for (let j = 0; j < 4; j++) {
+            const k = (j + 1) % 4;
+            f.face(
+              j & 1 ? bronze : metal,
+              [corners[j], corners[k], inset[k], inset[j]],
+              undefined,
+              [0.34, 0.73, 1.33, 1.16]
+            );
+            f.face(enamel, [inset[j], inset[k], centre], undefined, [
+              0.23,
+              0.49,
+              [0.77, 1.32, 1.08, 0.46][j],
+            ]);
+          }
+        } else {
+          f.face(metal, [corners[0], corners[1], corners[2]], undefined, [0.61, 1.55, 0.75]);
+          f.face(bronze, [corners[0], corners[2], corners[3]], undefined, [0.42, 0.84, 0.74]);
+        }
       }
       for (let i = 0; i < 32; i++) {
         const a = (i * tau) / 32;
         if (!(i % 4)) waymark(f, a, color);
         for (const s of [-1, 1]) {
           const at = a + s * 0.062;
-          f.face(inlay, [
-            polar(8.39, at - 0.01, 0.019),
-            polar(8.78, at - 0.002, 0.019),
-            polar(8.78, at + 0.007, 0.019),
-            polar(8.39, at + 0.001, 0.019),
+          f.face(metal, [
+            polar(8.39, at - 0.01, 0.0057),
+            polar(8.78, at - 0.002, 0.0057),
+            polar(8.78, at + 0.007, 0.0057),
+            polar(8.39, at + 0.001, 0.0057),
           ]);
         }
       }

@@ -1,0 +1,181 @@
+/* Same ink and cut edges as the construction desk. The small live
+   battle belongs to the party on the road, even before changing course. */
+.sq-cardbox[data-name="supply"] {
+  width: min(836px, 94vw);
+}
+.sq-cardbox[data-name="supply"] main {
+  padding-right: 0;
+}
+.rq-store {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0;
+  background: #06111c66;
+  border-block: 1px solid #ab94674d;
+}
+.rq-store > div {
+  min-width: 106px;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  flex: 1 0 auto;
+}
+.rq-store > div + div {
+  border-left: 1px solid #ad97604f;
+}
+.rq-store small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 20px;
+}
+.rq-store i:not(.resource) {
+  color: #b0afa9;
+  font: inherit;
+}
+.rq-store b {
+  line-height: 1.2;
+  color: var(--sq-pale);
+}
+.rq-overview {
+  display: grid;
+  grid-template-columns: 1.24fr 1fr;
+  align-items: center;
+  gap: 19px;
+}
+.rq-live {
+  border: 1px solid #aa8e59;
+  position: relative;
+  box-shadow: 0 2px 8px #041121bf;
+  background: #09111c;
+}
+.rq-live canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 840/288;
+}
+.rq-place {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 19px;
+  color: #ffeccc;
+  text-shadow:
+    0 1px 4px #100901,
+    0 1px 1px #000;
+  background: radial-gradient(90% 92% at 5% 0%, #020b10ef, transparent);
+}
+#southHud .rq-place small {
+  color: #fff1ca;
+}
+.rq-meter {
+  background: #08131a;
+  height: 4px;
+}
+.rq-meter i {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  background: linear-gradient(to right, #468b88, #ccffe9);
+}
+.rq-brief {
+  display: grid;
+  gap: 5px;
+  align-content: center;
+}
+.rq-brief p {
+  color: var(--sq-faint);
+  font-size: 13px;
+}
+.rq-brief .rq-vs {
+  color: var(--sq-pale);
+}
+#southHud .rq-eta {
+  display: flex;
+  gap: 11px;
+  align-items: baseline;
+  font-size: 13px;
+  line-height: 1.2;
+}
+#southHud .rq-eta strong {
+  font: 600 27px/1.1 var(--sans);
+  color: var(--sq-green);
+  font-variant-numeric: tabular-nums;
+}
+.rq-legs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+}
+.rq-legs li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: linear-gradient(90deg, #16313b, #040e1759);
+  padding: 6px 15px;
+  border-left: 2px solid var(--rq-dye);
+}
+.rq-legs .party-art {
+  width: 25px;
+}
+.rq-legs li > b {
+  color: var(--rq-dye);
+  margin-right: 12px;
+  letter-spacing: 0.075em;
+}
+.rq-legs li > div {
+  margin-left: auto;
+  display: flex;
+  gap: 15px;
+}
+.rq-legs li > div span {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-width: 68px;
+}
+.rq-hint {
+  text-align: right;
+}
+@media (max-height: 675px) {
+  .sq-cardbox[data-name="supply"] {
+    padding: 10px 16px 14px;
+  }
+  .sq-cardbox[data-name="supply"] header {
+    padding-bottom: 5px;
+  }
+  .sq-cardbox[data-name="supply"] :is(main, footer) {
+    gap: 6px;
+    margin-top: 7px;
+  }
+  .rq-store {
+    padding: 4px 0;
+  }
+  .rq-overview {
+    grid-template-columns: 1.02fr 1fr;
+  }
+  .rq-brief {
+    gap: 4px;
+  }
+  .rq-legs li {
+    padding-block: 3px;
+  }
+  .rq-legs .party-art {
+    width: 22px;
+  }
+  #southHud .sq-cardbox[data-name="supply"] footer button {
+    min-height: 32px;
+  }
+}
+#southHud .sq-cardbox[data-name="works"] footer:has([data-sq="supply"]) {
+  gap: 6px;
+}
+#southHud .sq-cardbox[data-name="works"] footer:has([data-sq="supply"]) button {
+  flex: 1;
+  padding-inline: 5px;
+  font-size: 13px;
+}

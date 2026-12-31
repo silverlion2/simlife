@@ -54,7 +54,7 @@ const FrostSparringUI = (() => {
          <div class="sp-count"><span role="status"></span><progress max="1"></progress></div>
          ${button("pool", "回到双台", "返回刚才的时间点")}
        </div>
-       <div class="sp-pins" hidden><span>保留部位</span>
+       <div class="sp-pins" hidden>${button("fix", "指定实物" + keycap("X"), "从背包或私库指定实物，其余部位交给试锋", "sp-specify")}
        ${A.slots.map((n, i) => button("pin:" + i, n, "保留身上" + n + "，再次点击可更换")).join("")}<i></i>
        ${button("chest", "使用私库", "同时比较私库里的实物")}${button("protect", "保护锁定", "保留身上已锁定的装备，不借用其他锁定物品")}</div>
        <p class="sp-explain"></p>
@@ -170,15 +170,20 @@ const FrostSparringUI = (() => {
     });
   }
 
-  function open(g, host, source, hear, carry) {
+  function open(g, host, source, hear, carry, reward = null, automatic = false) {
     if (host.sparring || !source || source.disabled || !source.isConnected) return false;
     const request = requests.get(source)?.();
     if (!request) return false;
     const menu = S.options(g, request);
     if (!menu) return false;
     const book = request.auto && FrostOutfitter.open(g);
+    const empty = request.auto && !book && !g.s.bag.length && !g.s.kits.chest.length;
     const mixed = { title: "自动配装", items: [] };
-    const mix = { chest: true, protect: true, pins: 0, result: null };
+    const mix = { chest: true, protect: true, pins: 0, result: null, chosen: FrostOutfitter.loose() };
+    const catalogue = book && FrostOutfitter.describe(book).groups.flat();
+    const wanted = book && catalogue.find((r) => r.id === FrostOutfitter.identify(book, reward));
+    if (wanted) mix.chosen[wanted.slot] = wanted.id;
+    let picking = null;
     const fixed = menu.entries.length;
     if (book) menu.groups.push(mixed);
     const dialog = document.createElement("dialog");
@@ -466,10 +471,34 @@ const FrostSparringUI = (() => {
         input.onchange = () => seat(i, menu.entries[Number(input.value)]);
       }
     }
+    function editWish(preview = mix) {
+      if (!book || picking) return;
+      picking = FrostOutfitterUI.open(dialog, book, preview, request.preferred, (draft) => {
+        picking = null;
+        if (draft) {
+          Object.assign(mix, draft);
+          refreshMix();
+        }
+        controls("fix").focus({ preventScroll: true });
+      });
+    }
     function filter(filter, index) {
-      if (filter === "pin") mix.pins ^= 1 << index;
+      if (filter === "pin") {
+        if (mix.chosen[index] >= 0) mix.chosen[index] = -1;
+        else mix.pins ^= 1 << index;
+      }
       if (filter === "chest") mix.chest = !mix.chest;
       if (filter === "protect") mix.protect = !mix.protect;
+      if (FrostOutfitter.validate(book, mix.pins, mix.chest, mix.protect, mix.chosen).issue) {
+        // Keep the selected item and ask for an explicit alternative.
+        const preview = { ...mix };
+        if (filter === "chest") mix.chest = !mix.chest;
+        if (filter === "protect") mix.protect = !mix.protect;
+        return editWish(preview);
+      }
+      refreshMix();
+    }
+    function refreshMix() {
       mix.result = null;
       mixed.items = [];
       menu.entries.length = fixed;
@@ -484,7 +513,7 @@ const FrostSparringUI = (() => {
       set(count.firstChild, "正在筛选");
       set(get(".sp-explain"), "点选要保留的部位。从身上、背包和可用私库里挑选实物，最多十二套参加试锋。");
       listing = false;
-      job = { search: FrostOutfitter.search(book, mix.pins, mix.chest, mix.protect) };
+      job = { search: FrostOutfitter.search(book, mix.pins, mix.chest, mix.protect, mix.chosen) };
       grid.replaceChildren();
     }
     function shortlist(end) {
@@ -532,12 +561,21 @@ const FrostSparringUI = (() => {
     function batch() {
       sourceList.value = String(menu.groups.indexOf(list));
       const auto = list === mixed;
-      controls("auto").setAttribute("aria-pressed", String(auto));
+      controls("auto").setAttribute("aria-pressed", String(auto || (empty && list === menu.arms)));
       get(".sp-pins").hidden = !auto;
       table.classList.toggle("fitting", auto);
       if (auto) {
-        for (const [i, b] of all('[data-sp^="pin:"]').entries())
-          b.setAttribute("aria-pressed", String(!!(mix.pins & (1 << i))));
+        const picks = mix.chosen.filter((id) => id >= 0);
+        controls("fix").setAttribute("aria-pressed", String(!!picks.length));
+        controls("fix").firstChild.textContent = picks.length ? "已指定 " + picks.length : "指定实物";
+        for (const [i, b] of all('[data-sp^="pin:"]').entries()) {
+          const selected = mix.chosen[i] >= 0;
+          b.classList.toggle("sp-fixed", selected);
+          b.title = selected
+            ? FrostOutfitterUI.label(catalogue.find((r) => r.id === mix.chosen[i])) + " · 点击取消指定"
+            : "点击保留身上" + A.slots[i] + "，再次点击取消";
+          b.setAttribute("aria-pressed", String(selected || !!(mix.pins & (1 << i))));
+        }
         controls("chest").setAttribute("aria-pressed", String(mix.chest));
         controls("protect").setAttribute("aria-pressed", String(mix.protect));
         controls("chest").disabled = !book.chest;
@@ -557,7 +595,9 @@ const FrostSparringUI = (() => {
               ? "每件单独试穿，不领取奖励。"
               : "使用保存的装备和随附的训练、符阵与遗器。";
       get(".sp-explain").textContent = !auto
-        ? rule + "　每格取九场均值，点击均值回看首场。" + about
+        ? empty && list === menu.arms
+          ? "暂时没有替换装备。按同一把武器的属性试七种兵型，每格取九场均值。暮林首胜后按 Y 回城自动配装。"
+          : rule + "　每格取九场均值，点击均值回看首场。" + about
         : !mix.result.plans.length
           ? "没有符合条件的替换装备。试试放开部位或使用私库。"
           : rule +
@@ -565,6 +605,21 @@ const FrostSparringUI = (() => {
             "，含原装共 " +
             mixed.items.length +
             " 套。每格九场均值。点套名查明细，选右台核对换装。";
+      if (auto && mix.chosen.some((id) => id >= 0)) {
+        const picks = mix.chosen
+          .filter((id) => id >= 0)
+          .map((id) => FrostOutfitterUI.label(catalogue.find((r) => r.id === id)));
+        const detail = get(".sp-explain");
+        detail.textContent =
+          "指定" +
+          (picks.length === 1 ? "「" + picks[0] + "」" : picks.length + " 件") +
+          "。1 号只换指定装备，原装作对照。" +
+          (mix.result.exact ? "全试" : "筛选 " + txt(mix.result.visits) + " 种") +
+          "，共 " +
+          mixed.items.length +
+          " 套实测。";
+        detail.title = rule + "　每格取九场均值。" + picks.join("　");
+      } else get(".sp-explain").title = "";
       grid.replaceChildren();
       for (const row of job.rows) {
         const tr = document.createElement("tr");
@@ -663,14 +718,16 @@ const FrostSparringUI = (() => {
         n = Number(arg),
         v = Number(arg2);
       if (cmd === "close") return close();
+      if (cmd === "fix" && job && list === mixed) return editWish();
       if (cmd === "carry" && carry && players[1].preview) {
         close();
         carry(players[1]);
         return;
       }
-      if (cmd === "auto" && book) {
-        if (job && list === mixed) return action("pool");
-        list = mixed;
+      if (cmd === "auto" && (book || empty)) {
+        const compare = book ? mixed : menu.arms;
+        if (job && list === compare) return action("pool");
+        list = compare;
         if (job) batch();
         else togglePool(true);
         return;
@@ -742,6 +799,13 @@ const FrostSparringUI = (() => {
     function key(e) {
       e.stopPropagation();
       if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing || e.code === "F11") return;
+      if (picking) {
+        if (e.code === "Escape") {
+          e.preventDefault();
+          if (!e.repeat) picking.cancel();
+        }
+        return;
+      }
       if (e.code === "Escape") {
         e.preventDefault();
         if (!e.repeat) action(job ? "pool" : "close");
@@ -761,6 +825,7 @@ const FrostSparringUI = (() => {
         Digit0: "home",
         KeyB: "pool",
         KeyA: "auto",
+        KeyX: "fix",
         ArrowUp: "prior",
         ArrowDown: "next",
         Digit1: "mode:0",
@@ -822,7 +887,7 @@ const FrostSparringUI = (() => {
       if (track.hasPointerCapture(e.pointerId) && e.buttons & 1) scrub(e);
     };
     function frame(dt) {
-      if (disposed) return;
+      if (disposed || picking) return;
       try {
         if (job) return work();
         if (failed) return;
@@ -859,13 +924,18 @@ const FrostSparringUI = (() => {
         if (job) batch();
         else start();
       };
-      controls("auto").hidden = !book;
+      controls("auto").hidden = !book && !empty;
+      if (empty) {
+        controls("auto").firstChild.textContent = "配装条件";
+        controls("auto").title = "获得备用装备后可自动配装。现在可以试七种兵型。";
+      }
       dialog.onclick = click;
       dialog.onkeydown = key;
       dialog.onkeyup = (e) => e.stopPropagation();
       dialog.onwheel = (e) => e.stopPropagation();
       dialog.oncancel = (e) => {
         e.preventDefault();
+        if (picking) return picking.cancel();
         action(job ? "pool" : "close");
       };
       dialog.onclose = close;
@@ -875,7 +945,18 @@ const FrostSparringUI = (() => {
       observer.observe(stage);
       host.sparring = { frame, close, halt };
       start();
-      controls("mode:0").focus({ preventScroll: true });
+      if (wanted) {
+        if (FrostOutfitter.validate(book, mix.pins, mix.chest, mix.protect, mix.chosen).issue) {
+          // Locked reward or worn gear: show the issue before solving.
+          const preview = { ...mix };
+          mix.chosen = FrostOutfitter.loose();
+          action("auto");
+          editWish(preview);
+        } else action("auto");
+      } else if (automatic) {
+        action(book || empty ? "auto" : "pool");
+        if (book) controls("auto").focus({ preventScroll: true });
+      } else controls("mode:0").focus({ preventScroll: true });
       return true;
     } catch (error) {
       close();

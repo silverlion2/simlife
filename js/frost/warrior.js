@@ -2484,8 +2484,8 @@ Art.warrior = (() => {
       : null;
     const soles = Art.footing.bind(actor, body, legs, boss || p.knell ? null : upper, fieldMotion);
     const handover =
-      kind === 0 && !studio && !p.knell && !p.night && !p.vault
-        ? Art.bindSteel.handover(body, upper, head, arms)
+      (kind === 0 || boss) && !studio && !p.knell && !p.night && !p.vault
+        ? Art.bindSteel.handover(body, upper, head, arms, boss)
         : null;
     const load = studio ? null : Art.loadpath.bind(actor, body, upper, head, arms, p);
     const attend = hero && !studio ? Art.watchful(head, kit[0].skin) : null;
@@ -2821,6 +2821,10 @@ Art.warrior = (() => {
         Art.polearms.setEdge(unit.cut, upper, arms);
       if (hero && unit.cut?.id === 6 && !unit.fall && !studio && !crossing)
         Art.sabers.pose(unit.cut, actor, upper, arms, unit.angle);
+      // The saddle blends from this grip. Deferring the mesh bake must
+      // not change the wrist or the string contact that drives the cape.
+      if (p.bow && !studio && !unit.fall && !unit.spell && !unit.showCut)
+        Art.longarms.carryBow(body, upper, arms);
       // Apply terrain clearance after planting the heels. Rotating at
       // the elbow keeps the wrist straps, grip and fingers in one frame.
       if (!unit.fall && fieldMotion && !p.pole) {

@@ -473,3 +473,18 @@ test("the whole-bag confirmation reports exactly how many hidden pieces are incl
     [5, 6, 7],
   );
 });
+
+test("the matched piece is the same one offered for fitting, and paging overrides it",()=>{
+ const g=P.run(3);
+ clear(g);
+ const p=L.spoils(g),baseline=structuredClone(g.s);
+ assert(p.pages);
+ const target=p.retained.at(-1);
+ assert.notEqual(target,p.best);
+ assert.equal(L.spoils(g,target).best,target);
+ assert.equal(L.spoils(g).inspect,target);
+ assert.equal(L.spoils(g).at,p.total-1);
+ assert(L.cycle(g,1));
+ assert.equal(L.spoils(g,target).inspect,p.best);
+ assert.deepEqual(g.s,baseline);
+});

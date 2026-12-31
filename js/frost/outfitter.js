@@ -28,22 +28,74 @@ const FrostOutfitter = (() => {
     papers.set(book, { proof, mirror, catalogue });
     return book;
   }
-  // Exact inventory costs are evaluated against the same rows as manual
-  // fitting. For example, replacing a bound shield from the chest can cost
-  // the last free slot that was needed for a bound weapon.
-  function* search(book, pins = 0, locker = true, protect = true) {
-    const paper = papers.get(book);
+  // References to live items stay private to the original ticket. Two
+  // equal-looking drops can have different owners in saved equipment sets.
+  const loose = () => worn.map(() => -1);
+  function identify(book, item) {
+    return papers.get(book)?.proof.all.find((row) => row.item === item && row.from)?.id ?? -1;
+  }
+  function describe(book) {
+    const c = papers.get(book)?.catalogue;
+    if (!c) return null;
+    return {
+      room: c.room,
+      groups: c.bySlot.map((items) =>
+        items.map(({ slot, id, item, from, at, reserve }) => ({
+          id,
+          slot,
+          from,
+          at,
+          reserve,
+          locked: !!item.locked,
+          name: F.gearName(item),
+          tier: item.tier,
+          main: A.statText(slot, F.power(item) + A.sharedBonus(item)),
+          secondary: item.bonus && !A.sharedBonus(item) ? A.statText(item.attr, item.bonus) : "",
+          kit: !!item.kit,
+        }))
+      ),
+    };
+  }
+  function validate(book, pins, locker, protect, chosen) {
+    const c = papers.get(book)?.catalogue;
     if (
-      !paper ||
+      !c ||
       !Number.isInteger(pins) ||
       pins < 0 ||
       pins >= 1 << worn.length ||
       typeof locker !== "boolean" ||
-      typeof protect !== "boolean"
+      typeof protect !== "boolean" ||
+      !Array.isArray(chosen) ||
+      chosen.length !== worn.length
     )
-      return null;
+      return { issue: "invalid", slot: -1 };
+    let reserved = 0,
+      specified = 0;
+    for (const i of worn) {
+      const id = chosen[i];
+      if (id === -1) continue;
+      const part = Number.isInteger(id) && id >= worn.length && c.all[id];
+      if (!part || part.slot !== i || !part.from) return { issue: "invalid", slot: i };
+      if (pins & (1 << i)) return { issue: "pin", slot: i };
+      if (protect && c.worn[i].item.locked) return { issue: "worn", slot: i };
+      if (protect && part.item.locked) return { issue: "locked", slot: i };
+      if (!locker && part.from === 2) return { issue: "chest", slot: i };
+      if (part.reserve && ++reserved > c.room) return { issue: "space", slot: i };
+      specified++;
+    }
+    return { issue: "", slot: -1, reserved, specified };
+  }
+  // Exact inventory costs are evaluated against the same rows as manual
+  // fitting. For example, replacing a bound shield from the chest can cost
+  // the last free slot that was needed for a bound weapon.
+  function* search(book, pins = 0, locker = true, protect = true, chosen = loose()) {
+    const check = validate(book, pins, locker, protect, chosen);
+    if (check.issue) return null;
+    const paper = papers.get(book);
     const { catalogue: c, mirror: g } = paper;
+    const start = chosen.map((id, i) => (id < 0 ? i : id));
     const lists = c.bySlot.map((items, i) => {
+      if (start[i] !== i) return [c.all[start[i]]];
       const current = c.worn[i];
       if (pins & (1 << i) || (protect && current.item.locked)) return [current];
       return items.filter(
@@ -89,7 +141,10 @@ const FrostOutfitter = (() => {
       cache.set(key, trial);
       return trial;
     }
-    const seed = review(worn, c.room);
+    // Start with just the requested pieces substituted. Charge space for
+    // both hands before exploring other slots and never offer a row that
+    // removes a requested item, including on the reverse shortlist pass.
+    const seed = review(start, c.room - check.reserved);
     const tie = (a, b) =>
       b.value[4] - a.value[4] ||
       a.move.length - b.move.length ||
@@ -163,8 +218,11 @@ const FrostOutfitter = (() => {
       }
     }
     const choices = current.filter((r) => r !== seed);
-    const exact = !pruned && choices.length < finalists;
-    const ranked = narrow(choices, finalists - 1);
+    // The unmodified reference is always a separate row. Include a
+    // direct comparison for just the requested gear even in a full chest.
+    const only = check.specified ? [seed] : [];
+    const exact = !pruned && choices.length + only.length < finalists;
+    const ranked = [...only, ...narrow(choices, finalists - 1 - only.length)];
     function offer(r, i) {
       const family = r.counted.indexOf(Math.max(...r.counted)) || 1;
       const count = r.counted[family];
@@ -192,6 +250,6 @@ const FrostOutfitter = (() => {
     if (!proposal?.changes.length || JSON.stringify(proposal.equip) !== ticket.sample) return null;
     return proposal;
   }
-  return { open, search, prepare, finalists };
+  return { open, search, prepare, finalists, describe, identify, loose, validate };
 })();
 if (typeof module !== "undefined") module.exports = FrostOutfitter;

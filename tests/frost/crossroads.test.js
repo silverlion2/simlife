@@ -18,7 +18,9 @@ function assertSafe(g,rank=1){
   assert.equal([...html.matchAll(/data-boss=/g)].length,3);
   assert.equal([...html.matchAll(/class="cross-go /g)].length,8);
   const acts=[...html.matchAll(/data-act="([^"]+)"/g)].map(m=>m[1]);
-  assert.equal(acts.length,23);
+  assert.equal(acts.length,24);
+  assert(acts.includes("abDepart"));
+  assert(html.includes("托管与连战 <kbd>Y</kbd>"));
   assert(acts.includes("rwRoam"));
   assert(html.includes(g.s.range.where ? "续探旷野" : "北门旷野"));
   assert(acts.includes("moot"));

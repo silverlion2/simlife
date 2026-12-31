@@ -132,16 +132,20 @@ Art.survey = (() => {
   }
   function measures(d) {
     const v = d.view;
-    const panel = d.root.querySelector(".sq-panel");
+    const comparing = d.dialog === "works";
+    const panel = d.root.querySelector(comparing ? '[data-name="works"]' : ".sq-panel");
     const bottom = d.root.querySelector(".sq-dock");
     const top = d.root.querySelector(".sq-top");
     const rail = d.root.querySelector(".sq-rail");
     const gutter = d.clean ? 0 : (panel?.offsetWidth || 0) + 24;
-    const foot = d.clean ? 0 : (bottom?.offsetHeight || 0) + 19;
+    const outlook = comparing && d.root.querySelector(".sq-works-week");
+    const foot = d.clean ? 0 : comparing
+      ? outlook ? v.h - outlook.offsetTop + 12 : 44
+      : (bottom?.offsetHeight || 0) + 19;
     const head = d.clean ? 0 : (top?.offsetHeight || 0) + 15;
     // Pan and zoom share a fixed centre. Reserve the right-hand tools
     // on both sides of that axis, avoiding a shift on the first drag.
-    const side = d.clean ? 33 : (rail?.offsetWidth || 55) + (panel?.offsetLeft || 10) + 5;
+    const side = d.clean || comparing ? 33 : (rail?.offsetWidth || 55) + (panel?.offsetLeft || 10) + 5;
     return {
       gutter,
       foot,
@@ -156,8 +160,11 @@ Art.survey = (() => {
       z = origin,
       w = B.width * B.cell,
       h = B.height * B.cell;
-    if (range === "plan" && d.net) {
-      const listed = B.ground.filter((i) => d.net.cells[i]).map(B.point);
+    if ((range === "plan" || range === "works") && d.net) {
+      // Keep the landmarks fixed when comparing different sites, even
+      // when one candidate extends beyond the current town.
+      const proposed = range === "works" && new Set(d.works.report.offers.flatMap(o => o.marks));
+      const listed = B.ground.filter((i) => d.net.cells[i] || (proposed && proposed.has(i))).map(B.point);
       const X = listed.map((q) => q.x),
         Z = listed.map((q) => q.z);
       x = (Math.max(...X) + Math.min(...X)) * 0.5;
@@ -545,8 +552,9 @@ Art.survey = (() => {
       ctx.fillStyle = color;
       ctx.fillText(s, x, y + 4.1);
     };
-    const map = d.layer;
-    if (d.grid || d.mode !== "inspect")
+    const comparing = d.dialog === "works";
+    const map = comparing ? "" : d.layer;
+    if (!comparing && (d.grid || d.mode !== "inspect"))
       for (const i of B.ground) {
         const t = net.cells[i];
         if (!t) tint(i, "#eddba9", 0.028, 0.688, 0.012);
@@ -614,7 +622,7 @@ Art.survey = (() => {
     };
     for (const l of work.stages) {
       const risk = B.danger(l.t);
-      const color = map ? heat(l) : risk || !l.linked ? coral : "";
+      const color = comparing ? "" : map ? heat(l) : risk || !l.linked ? coral : "";
       if (color) for (const j of l.taken) tint(j, color, 0.192, 1.37, 0.039);
       if (d.veil.has(l.at)) for (const j of l.taken) tint(j, "#dcbe90", 0.133, 0.763, 0.062);
     }
@@ -643,6 +651,31 @@ Art.survey = (() => {
         ctx.lineWidth = 1.23;
         ctx.stroke();
       }
+    }
+    if (comparing) {
+      const o = d.works.pick;
+      if (o) {
+        const label = (i, text, color) => {
+          const pos = B.point(i), at = project(d, pos.x, pos.z);
+          const w = 16 + text.length * 12;
+          if (!annotated.some(a => Math.abs(at.x-a.x) < (w+a.w)/2+2 && Math.abs(at.y-a.y)<24)) {
+            tag(at.x, at.y, text, color);
+            annotated.push({x:at.x,y:at.y,w});
+          }
+        };
+        for (const i of o.marks) tint(i, jade, 0.32, 2, 0.026);
+        for (const path of o.paths) line(path.map(B.point), blue, 2.4, true);
+        for (const op of o.ops) {
+          if (op.op === "rise") tint(op.at, blue, 0.21, 2.44, 0.083);
+          else if (op.k && op.k !== 1) label(op.at, B.types[op.k].name, jade);
+        }
+        for (const i of [...o.homes, ...o.sites]) {
+          for (const j of net.by.get(i)?.taken || [i]) tint(j, copper, 0.159, 2.4, 0.02);
+          label(i, B.address(i), copper);
+        }
+      }
+      ctx.restore();
+      return;
     }
     // Special cart trips keep their own dispatch budget and street
     // path. A citizen can be served by a warehouse while off market.

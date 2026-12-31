@@ -110,11 +110,14 @@ Art.flagstones = (() => {
 
   // Pairs of iron lock plates over refractory brick. Every fourth run
   // has a narrow firebox underneath it, seen through the worn slots.
+  const millAngle = 0.157,
+    millSpan = 1.457,
+    millRise = 1.109;
   function mill(c, rng) {
     c.save();
-    c.rotate(0.157);
-    const size = 1.457,
-      rise = 1.109;
+    c.rotate(millAngle);
+    const size = millSpan,
+      rise = millRise;
     for (let j = -11; j <= 10; j++) {
       const v = j * rise;
       for (let i = -9; i <= 8; i++) {
@@ -135,13 +138,51 @@ Art.flagstones = (() => {
           [u, v + 0.077],
         ];
         bed(c, corners, lift, tone, 0.059);
+        // The upper end of the batch channel is reserved for forged iron.
+        // Anchor a pair of stepped keepers on opposite edges of each slab.
+        for (const d of [-1, 1]) {
+          const vertical = (i + 3 * j) & 1;
+          const bar = (a, b) =>
+            vertical ? [d < 0 ? u + b : x - b, v + a * rise] : [u + a * size, d < 0 ? v + b : y - b];
+          const strap = path(
+            [
+              bar(0.066, 0.077),
+              bar(0.105, 0.071),
+              bar(0.161, 0.098),
+              bar(0.837, 0.098),
+              bar(0.895, 0.071),
+              bar(0.934, 0.077),
+              bar(0.934, 0.146),
+              bar(0.895, 0.177),
+              bar(0.841, 0.158),
+              bar(0.161, 0.158),
+              bar(0.105, 0.177),
+              bar(0.066, 0.146),
+            ],
+            true
+          );
+          stroke(c, strap, face(109, 124), 0.067);
+          c.fillStyle = face(207, 228);
+          c.fill(strap);
+          stroke(c, strap, face(171, 210), 0.023);
+          stroke(c, path([bar(0.177, 0.114), bar(0.815, 0.114)]), face(227, 250), 0.017);
+        }
         for (const px of [u + 0.134, x - 0.134])
           for (const py of [v + 0.126, y - 0.126]) {
             const head = new Path2D();
-            head.arc(px, py, 0.046, 0, tau);
-            c.fillStyle = face(241, 211, 0);
+            head.arc(px, py, 0.049, 0, tau);
+            stroke(c, head, face(68, 141), 0.031);
+            c.fillStyle = face(242, 245);
             c.fill(head);
-            stroke(c, head, face(68, 141), 0.023);
+            stroke(
+              c,
+              path([
+                [px - 0.022, py - 0.013],
+                [px + 0.022, py + 0.013],
+              ]),
+              face(165, 209),
+              0.019
+            );
           }
         if ((j + 9) % 4 === 0 && rng() < 0.62) {
           for (let k = 0; k < 3; k++) {
@@ -254,11 +295,27 @@ Art.flagstones = (() => {
     // Break each edge by a few millimetres with a finer stone texture.
     // Inside the compass the engraving carries its own course joints.
     vec2 shift=clamp(dust.rb*2.-.29,-.45,.65)*.024;
+    #if BIOME == 2
+      shift*=.21;
+    #endif
     vec3 block=texture2D(stonePlate,(grid+shift)/24.+.5).rgb;
     float apron=smoothstep(3.137,3.416,dist)*(1.-smoothstep(10.43,11.531,dist));
     float groove=(1.-smoothstep(.137,.643,block.r))*apron;
     float blockTone=(block.g-.5)*apron;
     float veinlet=block.b*apron;
+    // The large plate carries course height and joints. Re-use a small
+    // stone cell of the existing biome texture for fine material close to
+    // the lens. Fold the UV at its margins and filter before it can shimmer.
+    float crisp=0., grain=.101;
+    if(!isOrthographic && stoneDetail>0){
+      crisp=1.-smoothstep(6.1,13.75,vViewPosition.z);
+      vec2 gritCell=abs(fract(mat2(.684,-.397,.397,.684)*grid+.193)*2.-1.);
+      vec3 fines=texture2D(map,gritCell*.473+vec2(.014,.513)).rgb;
+      grain=dot(fines,vec3(.4,.45,.15));
+    }
+    float pore=clamp(3.1*(grain-.101),-.308,.412)*crisp;
+    float nick=(1.-smoothstep(.016,.064,grain))*crisp;
+
     #if BIOME == 1
       // Cool limestone flags over a bed of earth. Fissures keep their
       // green stains after the faces have dried.
@@ -266,11 +323,78 @@ Art.flagstones = (() => {
       vec3 earth=vec3(.021,.031,.016)+moss*.142;
       base=mix(base,earth,clamp(.57*groove+.249*veinlet,0.,1.));
       base*=1.-.467*groove;
+      base*=1.+pore*.85;
+      base=mix(base,earth,nick*(.113+.27*groove));
     #elif BIOME == 2
-      base*=1.+.597*blockTone;
-      base*=1.-.647*groove;
-      base+=vec3(.05,.047,.043)*apron*smoothstep(.809,.96,block.r);
-      totalEmissiveRadiance+=veinlet*vec3(.36,.073,.016)*(.351+.67*hot);
+      // Near the follow camera a centimetre-wide bevel is
+      // smaller than a texel on the course mask. Reconstruct the same
+      // staggered grid in metres and blend back to the mask in the distance.
+      float pixelPitch=max(length(dFdx(grid)),length(dFdy(grid)));
+      float closeIron=crisp*(1.-smoothstep(.012,.034,pixelPitch))*apron;
+      // A software follow camera can use the baked ironwork. Resolve the
+      // rivets only at the shorter distances available in the photo lens.
+      if(stoneDetail<2)closeIron*=1.-smoothstep(2.21,3.23,vViewPosition.z);
+      float keeper=apron*smoothstep(.718,.827,block.g);
+      float crown=smoothstep(.798,.938,block.r);
+      float scoria=smoothstep(.101,.267,grain)*crisp;
+      float rivet=0., socket=0., lip=0., bevelHeight=0.;
+      float draft=veinlet, scaleWear=1.;
+      if(closeIron>.001){
+        // Canvas Y runs opposite to the ground UV. Undo its rotation.
+        vec2 working=mat2(${cos(millAngle).toFixed(7)},-${sin(millAngle).toFixed(7)},
+                         -${sin(millAngle).toFixed(7)},-${cos(millAngle).toFixed(7)})*(grid+shift);
+        vec2 pitch=vec2(${millSpan},${millRise});
+        vec2 blank=working/pitch;
+        blank.x-=.5*mod(floor(blank.y),2.);
+        float vertical=mod(dot(floor(blank),vec2(1.)),2.);
+        vec2 localM=fract(blank)*pitch;
+        vec2 inset=min(localM,pitch-localM);
+        vec2 strip=mix(inset,inset.yx,vertical);
+        float aa=clamp(.54*pixelPitch,.0017,.014);
+        float mark=fract(dot(floor(blank),vec2(.414,.727)));
+        float wear=clamp(.24+noise*.58+1.84*dust.r+.25*mark,0.,1.);
+        scaleWear=mix(1.,.41+.76*wear,closeIron);
+        // Soft hammered edges around an octagonal rivet and its seat.
+        vec2 pinXY=inset-vec2(.134,.126);
+        vec2 seat=abs(pinXY);
+        float collar=max(max(seat.x,seat.y),.707*(seat.x+seat.y));
+        float taper=abs(strip.y-.126)-.035+.006*mark;
+        float edgeM=min(collar-.051,max(taper,.096-strip.x))-.0037*pore;
+        float rail=1.-smoothstep(-aa,aa,edgeM);
+        keeper=mix(keeper,rail,closeIron);
+        socket=(1.-smoothstep(0.,.011+aa,edgeM))*closeIron;
+        float sideLight=mix(.46,.96,step(.126,strip.y));
+        float stock=(1.-smoothstep(.003,.012+aa,abs(edgeM+.005)))*sideLight*wear;
+        float pin=1.-smoothstep(.029-aa,.034+aa,collar);
+        vec2 keyway=mix(pinXY,pinXY.yx,step(.5,mark));
+        float cut=1.-smoothstep(.001,.004+aa,abs(dot(keyway,vec2(.572,.82))));
+        float bevel=1.-smoothstep(.002,.008+aa,abs(collar-.023));
+        rivet=pin*closeIron*(.37+bevel*.63)*(1.-.97*cut);
+        lip=stock*closeIron;
+        crown=mix(crown,max(.84*pin,stock),closeIron);
+        bevelHeight=.0034*(keeper+.67*rivet+.51*lip);
+
+        vec2 slot=abs(localM-vec2(.5*pitch.x,.539));
+        float row=min(slot.y,abs(slot.y-.184));
+        float slit=length(vec2(max(0.,slot.x-.2175),row));
+        float vent=smoothstep(.011,.23,veinlet)*closeIron;
+        float opening=1.-smoothstep(.002,.03+aa,slit);
+        float coal=clamp(.23+lava.r*.99+2.79*dust.r+.36*noise,0.,1.37);
+        draft=mix(draft,opening*sqrt(veinlet)*coal,vent);
+        base*=1.-.84*vent;
+        bevelHeight-=vent*opening*.007;
+      }
+      vec3 ashIron=vec3(.043,.054,.066)+vec3(.034,.036,.041)*crown;
+      ashIron+=vec3(.041,.036,.033)*scoria;
+      ashIron+=vec3(.174,.126,.066)*rivet+vec3(.063,.052,.036)*lip;
+      ashIron*=scaleWear;
+      base*=1.+.573*blockTone+.79*pore;
+      base*=1.-.681*groove;
+      base*=1.-.72*socket;
+      base=mix(base,ashIron*(1.+.96*pore),keeper);
+      base+=vec3(.043,.037,.029)*apron*scoria*(1.-keeper);
+      totalEmissiveRadiance*=1.-.958*keeper;
+      totalEmissiveRadiance+=draft*vec3(.764,.112,.014)*(.43+.67*hot);
     #else
       // New breaks are pale; light attenuates on its way through the
       // older submerged splits. Snow hides them at the edge of the ice.
@@ -278,6 +402,8 @@ Art.flagstones = (() => {
       base*=1.+.596*blockTone*clearIce;
       base=mix(base,vec3(.023,.074,.122),.759*groove*clearIce);
       base+=vec3(.041,.077,.094)*veinlet*clearIce;
+      base*=1.+pore*(.286+.52*crust);
+      base+=vec3(.017,.033,.046)*nick*(.246+veinlet)*clearIce;
     #endif
   `;
   const reliefLight = `
@@ -287,13 +413,23 @@ Art.flagstones = (() => {
     vec3 rowX=cross(strideY,normal),rowY=cross(normal,strideX);
     float area=dot(strideX,rowX);
     float stoneHeight=(block.r-.68)*apron*.023 + .0048*etch;
+    stoneHeight+=(pore-.12*nick)*.0014;
+    #if BIOME == 2
+      stoneHeight+=bevelHeight;
+    #endif
     vec3 bevel=(rowX*dFdx(stoneHeight)+rowY*dFdy(stoneHeight))*sign(area)/max(.0000001,abs(area));
     normal=normalize(normal-bevel/max(1.,length(bevel)*1.417));
   `;
   function shade(shader, mask, zone) {
     shader.uniforms.stonePlate = { value: course(mask, zone) };
+    // A change of preset keeps the arena and the material alive.
+    shader.uniforms.stoneDetail = {
+      get value() {
+        return Art.detail === "fast" ? 0 : Art.software && Art.detail !== "fine" ? 1 : 2;
+      },
+    };
     shader.fragmentShader =
-      "uniform sampler2D stonePlate;\n" +
+      "uniform sampler2D stonePlate;\nuniform int stoneDetail;\n" +
       shader.fragmentShader
         .replace("float etch=", staining + "\nfloat etch=")
         .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + reliefLight)
@@ -304,11 +440,21 @@ Art.flagstones = (() => {
         #if BIOME == 1
           roughnessFactor=clamp(.681+.32*groove+.229*blockTone,.45,.946);
         #elif BIOME == 2
-          roughnessFactor=clamp(.574+.33*groove+.305*blockTone,.4,.923);
+          roughnessFactor=mix(clamp(.603+.33*groove+.25*blockTone,.4,.923),.449-.116*crown,keeper);
         #else
           roughnessFactor=clamp(.297+.408*crust+.33*groove+.26*blockTone,.208,.823);
         #endif
-      `,
+        roughnessFactor=clamp(roughnessFactor-.121*pore,.194,.991);
+      `
+        )
+        .replace(
+          "#include <metalnessmap_fragment>",
+          `
+          #include <metalnessmap_fragment>
+          #if BIOME == 2
+            metalnessFactor=mix(metalnessFactor,.657,keeper);
+          #endif
+        `
         );
   }
   return { shade, relief };

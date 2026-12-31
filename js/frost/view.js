@@ -25,7 +25,15 @@ const FrostView = (() => {
     const g = new T.RingGeometry(r - weight, r, 72);
     const m = new T.Mesh(
       g,
-      new T.MeshBasicMaterial({ color, transparent: true, opacity, side: T.DoubleSide, depthWrite: false }),
+      // The ring lies in one plane. Only one face can be seen at a time.
+      new T.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity,
+        side: T.DoubleSide,
+        forceSinglePass: true,
+        depthWrite: false,
+      }),
     );
     m.rotation.x = -pi / 2;
     return m;

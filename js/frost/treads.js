@@ -161,28 +161,70 @@ FrostFX.treads = (() => {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.globalCompositeOperation = "source-over";
   }
+  // The heel sends a shorter return wave into its own hollow. Break
+  // both fronts on the up-current side and leave stretches of bare water
+  // between glints. One shared atlas, one quad per travelling ripple.
+  function crest(c) {
+    const noise = Art.random(337315);
+    c.save();
+    c.translate(384, 128);
+    c.lineCap = "round";
+    function edge(radius, start, len, width, paint, alpha) {
+      const segments = Math.ceil(39 * len);
+      c.beginPath();
+      for (let i = 0; i <= segments; i++) {
+        const a = start + (len * i) / segments;
+        const r =
+          radius +
+          3.1 * sin(3 * a + 0.56) +
+          1.64 * sin(8 * a + 1.3) +
+          0.814 * cos(19 * a) +
+          0.62 * sin(41 * a);
+        c.lineTo(r * 0.928 * sin(a), r * cos(a) + 3.7 * sin(2 * a));
+      }
+      c.strokeStyle = paint;
+      c.lineWidth = width;
+      c.globalAlpha = alpha;
+      c.stroke();
+    }
+    for (const [radius, strength] of [
+      [104, 1],
+      [82, 0.59],
+    ]) {
+      edge(radius - 5, 0, tau, 12, "#123139", 0.246 * strength);
+      edge(radius, 0, tau, 8, "#afd3d9", 0.108 * strength);
+      const count = 11;
+      for (let j = 0; j < count; j++) {
+        const start = ((j + noise() * 0.33) * tau) / count;
+        const arc = ((0.257 + 0.739 * noise()) * tau) / count;
+        const opacity = (0.19 + 0.54 * noise()) * strength;
+        const r = radius + noise() * 1.87;
+        edge(r, start, arc, 6.56, "#d4e5ea", opacity * 0.37);
+        edge(r + 1.92, start, arc * 0.85, 1.32 + 2.6 * noise(), "#fff9eb", opacity);
+        edge(r - 9, start + arc * 0.2, arc * 0.544, 1.52, "#0e1e27", opacity * 0.48);
+        for (let k = 0; k < 4; k++) {
+          const a = start + noise() * arc;
+          edge(
+            r - 14 + 23 * noise(),
+            a,
+            0.025 + 0.041 * noise(),
+            1.18 + noise() * 1.95,
+            "#fffdec",
+            0.887 * opacity
+          );
+        }
+      }
+    }
+    c.restore();
+  }
   function atlasMap() {
     if (atlas) return atlas;
     atlas = Art.texture(768, (c) => {
       c.scale(1.5, 1.5);
       for (let id = 0; id <= pawTile; id++) relief(c, id);
       const r = Art.random(67619);
-      // Top right. A double wave front, broken by grit in the stone.
-      c.save();
-      c.translate(384, 128);
-      for (let j = 0; j < 6; j++) {
-        c.beginPath();
-        for (let i = 0; i <= 120; i++) {
-          const a = (tau * i) / 120,
-            v = (j % 2 ? 109 : 85) + 2.06 * sin(17 * a) + 3.62 * sin(5 * a);
-          c.lineTo(v * sin(a), v * cos(a));
-        }
-        c.strokeStyle =
-          j < 2 ? "rgba(255,255,255,.154)" : j < 4 ? "rgba(255,255,255,.251)" : "rgba(255,255,255,.843)";
-        c.lineWidth = j < 2 ? 22 : j < 4 ? 9 : j === 4 ? 2.1 : 4;
-        c.stroke();
-      }
-      c.restore();
+      // Top right. The footprint and spray tiles keep their original seed.
+      crest(c);
       // Bottom left. A granular, feathered puff, not a flat solid disk.
       for (let i = 0; i < 92; i++) {
         const a = r() * tau,
@@ -418,7 +460,10 @@ FrostFX.treads = (() => {
       if (wet) {
         if (damp && !rain) view.paving.disturb(x, z, view.t, volume * force * (heavy ? 1.67 : 1.13), o.hero);
         const radius = rain ? (o.hoof ? 0.43 : 0.55) + 0.41 * film : 1;
-        add(x, z, heading, size, radius, radius, 1, 0.491, light, (land ? 0.97 : 0.744) * volume);
+        // Vary the broken crest on successive steps without drawing any
+        // numbers from the spray generator or changing its trajectory.
+        const sweep = heading + 0.43 * sin(id * 4.372);
+        add(x, z, sweep, size, radius, radius, 1, 0.491, light, (land ? 0.97 : 0.744) * volume);
         if (heavy) add(x, z, -heading, size, 1.4, 1.4, 1, 0.717, light, 0.581 * volume);
         // A heel first pushes a connected, irregular sheet of water
         // sideways. Individual drops separate and fall back under gravity.

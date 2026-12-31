@@ -324,7 +324,7 @@ const FrostLoot = (() => {
   // The pickup log is historical. Some of those objects may since have
   // been salvaged or replaced, or the knight may already be wearing one.
   const reviewing = new WeakMap();
-  function spoils(g) {
+  function spoils(g, target = null) {
     const {
       bag,
       equip,
@@ -341,6 +341,10 @@ const FrostLoot = (() => {
     // Specials have their own route back. Reviewing their loot is read-only.
     // Neither bag nor locker gets reordered when paging through acquisition.
     const pages = !!g.result && !g.town && !g.practice && retained.length > 1;
+    // A matching series reward starts the same viewer used by inspection
+    // and left/right paging. Do not reset it when the player turns a page.
+    if (target && retained.includes(target) && !reviewing.has(g.trophies))
+      reviewing.set(g.trophies, target);
     const pin = typeof FrostGlean === "undefined" ? null : FrostGlean.get(g);
     const at = pages ? Math.max(0, retained.indexOf(reviewing.get(g.trophies) || pin || g.raid?.prize)) : 0;
     const best = retained[at];
@@ -373,7 +377,7 @@ const FrostLoot = (() => {
       : "";
     const signed = best.imprint?.hallmark && g.hunt?.gear === best;
     const visit = inspect
-      ? `<button class="${signed ? "primary " : ""}drop-visit" data-act="${signed ? "markInspect" : "inspectPrize"}">回城试穿</button>`
+      ? `<button class="${signed ? "primary " : ""}drop-visit" data-act="${signed ? "markInspect" : "inspectPrize"}">回城试穿</button><button class="drop-build" data-act="fitPrize" aria-keyshortcuts="Y" title="回城后围绕这一件自动配装。试配不会移动实物。">回城配装 Y</button>`
       : "";
     const caption = pages ? (inspect ? "" : location) : location + " · 精选";
     return (

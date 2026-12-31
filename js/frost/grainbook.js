@@ -8,12 +8,14 @@ const FrostGrainbook = (() => {
   const L = B.larder;
   const policy = (t) => ({ plan: t.plan ?? 0, dest: t.dest ?? 0, keep: t.keep ?? 0 });
   const changed = (t, p) => Object.keys(policy(t)).some((k) => p[k] !== policy(t)[k]);
-  function week(s, route, at, draft) {
+  // Read each settlement before the next one changes the same cloned
+  // lots. Both the warehouse and improvement desk follow signed detours,
+  // including legs which end part-way through the first day.
+  function calendar(s, route, read, prepare = (_town) => true) {
+    if (!s.civic.open || !s.civic.south || !Number.isInteger(route) || route < 0 || route > 3) return [];
     const sim = C.sequence({ buildings: s.buildings, civic: s.civic, neighbors: s.neighbors });
     const c = sim.next.civic;
-    const tile = c.south?.tiles.find((q) => q.at === at && q.k === 20);
-    if (!tile || !c.open || !Number.isInteger(route) || route < 0 || route > 3) return [];
-    if (draft) Object.assign(tile, draft);
+    if (!prepare(c)) return [];
     const rows = [];
     const legs = C.deliveries(s, route);
     for (let i = 0; i < 7; i++) {
@@ -27,29 +29,46 @@ const FrostGrainbook = (() => {
         leg.remaining -= n;
         if (leg.remaining <= 0) legs.shift();
       } while (c.tick || !ledger);
-      const town = ledger.south,
-        l = town.by.get(at);
-      const hungry = town.homes.filter(B.supper.short).length + c.last.hungry;
-      const runs = l.granary.runs;
-      rows.push({
-        day: c.day,
-        season,
-        open: l.open,
-        team: l.team,
-        issues: l.need.slice(),
-        delivered: L.stats(tile),
-        stock: L.food(tile),
-        ale: L.amount(tile, 2),
-        need: ledger.ledgers.filter((h) => h.missing.includes("配送")).length,
-        reserve: c.goods[1] + c.goods[6],
-        hungry,
-        guards: c.edict?.ready ?? 0,
-        favor: c.edict?.favor ?? null,
-        serving: town.homes.filter((h) => !B.supper.short(h) && h.from[2]).length,
-        runs: runs.map((run) => ({ ...run, path: run.path.slice() })),
-      });
+      rows.push(read(c, ledger, season));
     }
     return rows;
+  }
+  function week(s, route, at, draft) {
+    const prepare = (c) => {
+      const tile = c.south.tiles.find((q) => q.at === at && q.k === 20);
+      if (!tile) return false;
+      if (draft) Object.assign(tile, draft);
+      return true;
+    };
+    return calendar(
+      s,
+      route,
+      (c, ledger, season) => {
+        const town = ledger.south,
+          l = town.by.get(at),
+          tile = l.t;
+        const hungry = town.homes.filter(B.supper.short).length + c.last.hungry;
+        const runs = l.granary.runs;
+        return {
+          day: c.day,
+          season,
+          open: l.open,
+          team: l.team,
+          issues: l.need.slice(),
+          delivered: L.stats(tile),
+          stock: L.food(tile),
+          ale: L.amount(tile, 2),
+          need: ledger.ledgers.filter((h) => h.missing.includes("配送")).length,
+          reserve: c.goods[1] + c.goods[6],
+          hungry,
+          guards: c.edict?.ready ?? 0,
+          favor: c.edict?.favor ?? null,
+          serving: town.homes.filter((h) => !B.supper.short(h) && h.from[2]).length,
+          runs: runs.map((run) => ({ ...run, path: run.path.slice() })),
+        };
+      },
+      prepare
+    );
   }
   // A first street can be played from a founding inventory. In an
   // occupied town suggest a single roadside lot within reach of as
@@ -211,6 +230,6 @@ const FrostGrainbook = (() => {
     L.names[L.kinds.indexOf(run.kind)] +
     " ×" +
     run.amount;
-  return { week, site, homestead, market, marketOffer, policy, changed, moves, activity, trip };
+  return { calendar, week, site, homestead, market, marketOffer, policy, changed, moves, activity, trip };
 })();
 if (typeof module !== "undefined") module.exports = FrostGrainbook;

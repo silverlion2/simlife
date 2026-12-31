@@ -595,7 +595,12 @@ Art.measure = (() => {
     if (u.fall || u.showCut || u.castTime > 0 || u.hp <= 0) return;
     const loaded = u.wind?.lord;
     const swinging = !loaded && !u.spellDue && u.swing > 0;
-    const amount = swinging && !held ? 1 - ease(u.swing / 0.152) : 1;
+    // Ground spells use a separate, half-second clock. Lift the hands
+    // out and turn the edges forward, starting and ending at the guard.
+    // A measured melee stop still owns its complete approach and exit.
+    const casting = p.crowned && swinging && !held && u.spellDue === false;
+    const cast = casting ? ease((0.55 - u.swing) / 0.187) * ease(u.swing / 0.321) : 0;
+    const amount = swinging && !held && !casting ? 1 - ease(u.swing / 0.152) : 1;
     if (amount < 0.001) return;
     const z = p.zone,
       coil = loaded ? ease((u.wind.max - u.wind.t) / max(0.201, u.wind.max - u.wind.span - 0.254)) : 0;
@@ -606,10 +611,15 @@ Art.measure = (() => {
       if (left) {
         next.set(0.773 + 0.102 * coil, 1.137 + 0.126 * coil, -0.197 - 0.171 * coil);
         normal.set(0.476 + 0.149 * coil, 0.821, -0.424 - 0.135 * coil).normalize();
+        if (cast) {
+          next.lerp(current.set(0.906, 1.51, 0.384), cast);
+          normal.lerp(current.set(0.54, 0.735, 0.394), cast).normalize();
+        }
         turned.setFromUnitVectors(up, normal).multiply(base.setFromAxisAngle(up, 1.09));
       } else {
         next.set(p.vault && z === 1 ? 0.652 : 0.781, 1.21 + 0.152 * coil, 0.117 - 0.266 * coil);
-        turned.setFromEuler(pitch.set(-0.128, 0.651 + 0.214 * coil, 0.12, "YXZ"));
+        if (cast) next.lerp(current.set(0.769, 1.552, 0.628), cast);
+        turned.setFromEuler(pitch.set(-0.128 - 0.652 * cast, 0.651 + 0.214 * coil, 0.12 - 0.18 * cast, "YXZ"));
       }
       elbow.set(1.134, -0.621, -1.285);
     } else {
@@ -628,6 +638,10 @@ Art.measure = (() => {
         // Draw the point back alongside the ribs before extending it.
         next.lerp(current.set(-0.875, 1.184, -0.486), coil);
         normal.lerp(current.set(-0.084, 0.141, 0.986), coil);
+      }
+      if (cast) {
+        next.lerp(current.set(-0.902, z === 1 ? 1.796 : 1.565, 0.408), cast);
+        normal.lerp(current.set(-0.487, z === 2 ? 0.476 : 0.719, z === 2 ? 0.805 : 0.488), cast);
       }
       turned.setFromUnitVectors(up, normal.normalize());
       turned.multiply(base.setFromAxisAngle(up, z === 2 ? 0.241 : 0.953 + coil * (z === 0 ? -0.676 : 0.527)));
