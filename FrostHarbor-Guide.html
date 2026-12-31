@@ -1,0 +1,2062 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'"
+    />
+    <title>烬誓 · 霜港　旗起霜港 · 电脑操作指南</title>
+    <style>
+      * {
+  box-sizing: border-box;
+}
+:root {
+  --gold: #d7ac6d;
+  --warm: #f6e2bd;
+  --muted: #adaba1;
+  --body: #d5d1c8;
+  --rule: #433a2d;
+  --side: clamp(270px, 23vw, 344px);
+  --pad: clamp(32px, 4.6vw, 88px);
+  --serif: "Songti SC", STSong, "Noto Serif CJK SC", SimSun, serif;
+  font:
+    16px/1.9 "Microsoft YaHei",
+    "PingFang SC",
+    "Noto Sans CJK SC",
+    system-ui,
+    sans-serif;
+  background: #101318;
+  color: var(--body);
+  scroll-padding-top: 22px;
+  scrollbar-width: thin;
+  scrollbar-color: #61503e #131519;
+}
+body {
+  margin: 0;
+  min-width: 840px;
+  background: radial-gradient(ellipse at 65vw 180px, #262a2d 0, transparent 900px);
+}
+[hidden] {
+  display: none !important;
+}
+a {
+  color: var(--gold);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+}
+a:hover,
+button:hover {
+  color: #ffefc9;
+}
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+.grid:focus-visible {
+  outline: 2px solid #ffd597;
+  outline-offset: -2px;
+}
+main:focus,
+section:focus {
+  outline: none;
+}
+aside {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--side);
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #53422f;
+  box-shadow:
+    inset -3px 0 #161619,
+    4px 0 20px #0003;
+  background: linear-gradient(167deg, #272222, #171819 268px, #121517);
+}
+.brand {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 18px 27px 24px;
+  text-decoration: none;
+  font: 600 27px/1.35 var(--serif);
+  letter-spacing: 4px;
+  color: var(--warm);
+}
+.brand svg {
+  width: 52px;
+  filter: drop-shadow(0 5px 5px #0007);
+}
+.brand small {
+  display: block;
+  letter-spacing: 4px;
+  font: 400 13px/1.8 system-ui;
+  color: var(--gold);
+  margin-top: 3px;
+}
+.search {
+  position: relative;
+  margin: 0 17px;
+  color: #c19460;
+  display: flex;
+  align-items: center;
+}
+.search svg,
+.search kbd {
+  position: absolute;
+  width: 18px;
+  left: 14px;
+  pointer-events: none;
+}
+.search kbd {
+  left: auto;
+  right: 12px;
+  border-color: #62533e;
+  background: none;
+  text-align: center;
+  padding: 0;
+}
+input:not(:placeholder-shown) + kbd,
+input:focus + kbd {
+  display: none;
+}
+input {
+  font: inherit;
+  font-size: 14px;
+  background: #0b0e11;
+  padding: 9px 11px 9px 41px;
+  color: #f2e8d6;
+  width: 100%;
+  border: 1px solid #715337;
+}
+input::placeholder {
+  color: #aea390;
+}
+.bar {
+  margin: 20px 20px 7px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #b8a68c;
+  letter-spacing: 1px;
+}
+.bar a,
+.quick a,
+.brand,
+nav a,
+footer a {
+  text-decoration: none;
+}
+nav {
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: 54px;
+  scrollbar-width: thin;
+  scrollbar-color: #594735 transparent;
+}
+nav a {
+  display: grid;
+  grid-template-columns: 33px 1fr;
+  align-items: baseline;
+  font-size: 14px;
+  padding: 10px 16px 10px 20px;
+  border-left: 3px solid transparent;
+  color: #c7c3bb;
+  line-height: 1.52;
+}
+nav b {
+  font-weight: 400;
+}
+nav a span {
+  font:
+    0.91em Georgia,
+    serif;
+  letter-spacing: 1px;
+  color: #9f9176;
+}
+nav small {
+  font-size: 13px;
+  grid-column: 2;
+  color: #b1ada6;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+nav small:not(:empty) {
+  margin-top: 5px;
+}
+nav a:hover {
+  background: #372e245c;
+}
+nav a[aria-current] {
+  border-color: #d6a161;
+  background: linear-gradient(90deg, #592d20, #31271d77);
+}
+nav a[aria-current] b,
+nav a[aria-current] span {
+  color: #ffdeb0;
+}
+#empty {
+  padding: 10px 22px;
+  font-size: 14px;
+  color: var(--muted);
+}
+#clear {
+  display: block;
+  margin-top: 20px;
+}
+main {
+  width: calc(100% - var(--side));
+  max-width: 1330px;
+  margin-left: var(--side);
+  padding-bottom: 38px;
+}
+header {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  min-height: clamp(290px, 24vw, 390px);
+  border-bottom: 1px solid #947451;
+  overflow: hidden;
+  background: #191e21;
+}
+header img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 55% 51%;
+  z-index: -2;
+}
+header:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #0a0d11ed, transparent 77%), linear-gradient(0deg, #0e1116f5, #0e11169e 36%, transparent 70%);
+}
+.opening {
+  padding: 40px var(--pad) 28px;
+  color: #ffedcd;
+  text-shadow: 0 3px 9px #000;
+}
+.opening p {
+  margin: 0 0 12px;
+  letter-spacing: 7px;
+  font: 600 17px var(--serif);
+  color: #e9c287;
+}
+h1 {
+  font: 650 clamp(42px, 4.4vw, 70px)/1.21 var(--serif);
+  letter-spacing: 0.14em;
+  margin: 0;
+}
+.quick {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  margin-top: 31px;
+  flex-wrap: wrap;
+}
+.quick a {
+  font-size: 15px;
+  letter-spacing: 1px;
+  color: #f0d4a7;
+  border-bottom: 1px solid #9e8156aa;
+  padding-bottom: 4px;
+}
+.quick a:hover {
+  color: white;
+  border-color: #fff;
+}
+.quick span {
+  margin-left: 12px;
+  color: #ca9d61;
+}
+.intro,
+section,
+footer {
+  margin: 0 var(--pad);
+  max-width: 1000px;
+}
+.intro {
+  padding: 28px 0 18px;
+  font-size: 16px;
+  color: #e0d6c4;
+}
+section {
+  padding: 29px 0 32px;
+  border-top: 1px solid var(--rule);
+}
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0;
+  color: var(--warm);
+  letter-spacing: 0.05em;
+  font: 600 clamp(22px, 1.95vw, 30px)/1.44 var(--serif);
+  margin: 0 0 20px;
+}
+h2 span {
+  font:
+    500 0.8em Georgia,
+    serif;
+  color: #bb8e59;
+  padding-right: 16px;
+  border-right: 1px solid #6b5033;
+}
+strong {
+  color: #f0d2a5;
+  font-weight: 600;
+}
+code {
+  font-family: Consolas, monospace;
+  color: #e9c391;
+}
+p {
+  margin: 0 0 0.86em;
+}
+section p:last-child,
+section ol:last-child,
+section ul:last-child {
+  margin-bottom: 0;
+}
+li::marker {
+  color: #c49865;
+}
+li {
+  margin-bottom: 0.55em;
+  padding-left: 0.32em;
+}
+ul,
+ol {
+  padding-left: 1.43em;
+}
+kbd {
+  font:
+    500 0.86em/1.43 "Segoe UI",
+    "Microsoft YaHei",
+    sans-serif;
+  white-space: nowrap;
+  border: 1px solid #685945;
+  border-radius: 3px;
+  padding: 1px 5px 2px;
+  box-shadow: 0 1px #080809;
+  background: #262525;
+  color: #f3d6a9;
+  display: inline-block;
+  vertical-align: 0.05em;
+}
+.grid {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 1em 0 1.5em;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+  line-height: 1.74;
+}
+th,
+td {
+  text-align: left;
+  border: 1px solid #4b4034;
+  padding: 10px 14px;
+}
+th {
+  color: #ead1a8;
+  font-weight: 550;
+}
+thead {
+  background: #302920;
+}
+tbody tr:nth-child(even) {
+  background: #c7954410;
+}
+tr th:first-child {
+  width: 17%;
+  min-width: 5em;
+}
+.plates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 15px;
+  margin-top: 1.5em;
+}
+.plate {
+  position: relative;
+  display: block;
+  cursor: zoom-in;
+  overflow: hidden;
+  border: 1px solid #694f33;
+  background: #151518;
+  color: white;
+}
+.plate img {
+  width: 100%;
+  height: 100%;
+  max-height: 253px;
+  aspect-ratio: 1.61;
+  display: block;
+  object-fit: cover;
+}
+/* Keep chapter anchors steady while the artwork below them loads. */
+.plate:only-child img {
+  height: clamp(264px, 32vw, 436px);
+  aspect-ratio: auto;
+  object-fit: contain;
+}
+.plate span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 32px 16px 10px;
+  background: linear-gradient(transparent, #070a0fee);
+  color: #f8e6c9;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 4px black;
+}
+.plate:hover {
+  border-color: var(--gold);
+}
+.plate:after {
+  content: "⤢";
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  background: #0f1114df;
+  padding: 0 0.42em;
+  color: #ffe2b9;
+}
+mark {
+  color: #18130f;
+  background: #e8bf72;
+}
+footer {
+  display: flex;
+  justify-content: space-between;
+  font: 500 17px var(--serif);
+  color: #b6a180;
+  padding-top: 32px;
+  border-top: 1px solid var(--rule);
+}
+button {
+  font: inherit;
+  font-size: 14px;
+  color: #e6caa0;
+  background: #27231e;
+  border: 1px solid #665036;
+  cursor: pointer;
+  padding: 6px 13px;
+}
+button:hover {
+  background: #493424;
+  border-color: #c19c67;
+}
+button:disabled {
+  opacity: 0.44;
+  cursor: default;
+}
+dialog {
+  padding: 0;
+  width: 96vw;
+  height: 95vh;
+  max-height: 95vh;
+  max-width: 96vw;
+  overflow: hidden;
+  background: #0a0d10;
+  border: 1px solid #8c6743;
+  box-shadow: 0 0 70px #000;
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog::backdrop {
+  background: #070807e8;
+}
+.toolbar {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 10px 16px;
+  background: #191916;
+  border-bottom: 1px solid #423728;
+  min-height: 60px;
+}
+.toolbar strong {
+  margin-right: auto;
+  font: 600 18px var(--serif);
+  letter-spacing: 0.08em;
+}
+#number {
+  color: #ccb998;
+  margin: 0 14px;
+}
+.photo {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+}
+#full {
+  max-width: 100%;
+  max-height: 100%;
+  margin: auto;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+.actual #full {
+  max-width: none;
+  max-height: none;
+  cursor: zoom-out;
+}
+@media (min-width: 1760px) {
+  :root {
+    font-size: 18px;
+    --pad: 78px;
+  }
+  nav a {
+    font-size: 16px;
+  }
+  main {
+    margin-left: max(var(--side), (100% + var(--side) - 1330px)/2);
+  }
+  .intro,
+  section,
+  footer {
+    max-width: none;
+  }
+}
+@media (max-width: 1080px) {
+  :root {
+    --side: 242px;
+    --pad: 28px;
+    font-size: 15px;
+  }
+  .search {
+    margin: 0 11px;
+  }
+  .search input {
+    font-size: 13px;
+  }
+  .intro {
+    font-size: 15px;
+  }
+  .brand {
+    padding: 12px 18px 17px;
+  }
+  nav a {
+    padding: 9px 11px;
+    grid-template-columns: 28px 1fr;
+  }
+  th,
+  td {
+    padding: 8px;
+  }
+}
+@media print {
+  :root {
+    color-scheme: light;
+    font-size: 11pt;
+    --pad: 0px;
+  }
+  body {
+    background: white;
+    min-width: 0;
+    color: black !important;
+  }
+  aside,
+  .quick,
+  .bar,
+  header img,
+  header:after,
+  footer,
+  dialog[open],
+  .plate:after {
+    display: none;
+  }
+  main {
+    margin: 0;
+    width: 100%;
+  }
+  h1,
+  h2,
+  strong,
+  .opening,
+  .intro,
+  .opening p,
+  a,
+  kbd,
+  code,
+  th,
+  .plate span {
+    color: black;
+    text-shadow: none;
+  }
+  kbd,
+  header,
+  .plate,
+  .plate span,
+  thead,
+  tbody tr:nth-child(even) {
+    background: transparent;
+  }
+  h1,
+  h2 {
+    break-after: avoid;
+  }
+  header {
+    min-height: 0;
+  }
+  tr,
+  .plate {
+    break-inside: avoid;
+  }
+  .plate span {
+    position: static;
+    display: block;
+    padding: 4px;
+  }
+  .grid {
+    overflow: visible;
+  }
+}
+
+    </style>
+  </head>
+  <body>
+    <aside>
+      <a href="#start" class="brand" aria-label="返回卷首">
+        <svg viewBox="0 0 62 76" aria-hidden="true">
+          <path d="M2 1H60L55 56L31 72L7 56Z" fill="#591e1d" stroke="#8f633b" stroke-width="2" />
+          <path d="M7 3H55L51 53L31 66L11 53Z" fill="#391417" stroke="#af8553" />
+          <g stroke="#dcad69" stroke-width="1.7" fill="none">
+            <path d="M31 6V19M25 14H37M21 22L31 16L41 22L38 40L43 47H19L24 40Z" />
+            <path d="M15 50H47M23 54L31 60L39 54M23 25H39M24 39H38M15 27L20 30M47 27L42 30" />
+          </g>
+          <path d="M31 25L35 33L31 39L27 33Z" fill="#ffdda1" />
+        </svg>
+        <span>霜港手册<small>电脑操作指南</small></span>
+      </a>
+      <div class="search">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="10" cy="10" r="7" />
+          <path d="m15 15 6 6" />
+        </svg>
+        <input
+          type="search"
+          placeholder="搜索招式、地点或按键"
+          id="search"
+          aria-label="搜索目录与正文"
+          aria-controls="toc"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <kbd>/</kbd>
+      </div>
+      <div class="bar">
+        <span id="matches" aria-live="polite">目录 · 125 章</span><a href="#start">卷首</a>
+      </div>
+      <nav id="toc" aria-label="章节">
+        <a href="#chapter-1"><span>01</span><b>在游戏里查操作</b><small></small></a>
+<a href="#chapter-2"><span>02</span><b>手记里的三条新路</b><small></small></a>
+<a href="#chapter-3"><span>03</span><b>手记里的托管和配装</b><small></small></a>
+<a href="#chapter-4"><span>04</span><b>连招提示</b><small></small></a>
+<a href="#chapter-5"><span>05</span><b>在东码头选兵器</b><small></small></a>
+<a href="#chapter-6"><span>06</span><b>刚到霜港</b><small></small></a>
+<a href="#chapter-7"><span>07</span><b>本场托管和战术</b><small></small></a>
+<a href="#chapter-8"><span>08</span><b>出发前试战</b><small></small></a>
+<a href="#chapter-9"><span>09</span><b>同阶连战与目标装备</b><small></small></a>
+<a href="#chapter-10"><span>10</span><b>首领的第一招</b><small></small></a>
+<a href="#chapter-11"><span>11</span><b>从北门出发</b><small></small></a>
+<a href="#chapter-12"><span>12</span><b>一次走六站</b><small></small></a>
+<a href="#chapter-13"><span>13</span><b>旅途手记和六张针稿</b><small></small></a>
+<a href="#chapter-14"><span>14</span><b>等一场雪</b><small></small></a>
+<a href="#chapter-15"><span>15</span><b>风灯驿道与六境路印</b><small></small></a>
+<a href="#chapter-16"><span>16</span><b>派驮队运货</b><small></small></a>
+<a href="#chapter-17"><span>17</span><b>选块地扎营</b><small></small></a>
+<a href="#chapter-18"><span>18</span><b>沿商路取货</b><small></small></a>
+<a href="#chapter-19"><span>19</span><b>誓石、遗箱和三只守护兽</b><small></small></a>
+<a href="#chapter-20"><span>20</span><b>俯看自己的走位</b><small></small></a>
+<a href="#chapter-21"><span>21</span><b>风暴试炼和三件骑具</b><small></small></a>
+<a href="#chapter-22"><span>22</span><b>从遗迹进入副本</b><small></small></a>
+<a href="#chapter-23"><span>23</span><b>自由飞行与纸鸢</b><small></small></a>
+<a href="#chapter-24"><span>24</span><b>放舟和星冠鲟</b><small></small></a>
+<a href="#chapter-25"><span>25</span><b>南湾渔市与鱼拓</b><small></small></a>
+<a href="#chapter-26"><span>26</span><b>广场的三封风旗来信</b><small></small></a>
+<a href="#chapter-27"><span>27</span><b>会猎出发与掷旗</b><small></small></a>
+<a href="#chapter-28"><span>28</span><b>九面旗缨</b><small></small></a>
+<a href="#chapter-29"><span>29</span><b>随队令与猎旗台</b><small></small></a>
+<a href="#chapter-30"><span>30</span><b>猎市留货与移铸</b><small></small></a>
+<a href="#chapter-31"><span>31</span><b>信隼飞递与移旗</b><small></small></a>
+<a href="#chapter-32"><span>32</span><b>沉帆海岬的吞帆鳐</b><small></small></a>
+<a href="#chapter-33"><span>33</span><b>亲手绣一面旗</b><small></small></a>
+<a href="#chapter-34"><span>34</span><b>三旗远猎</b><small></small></a>
+<a href="#chapter-35"><span>35</span><b>点灯与订制券</b><small></small></a>
+<a href="#chapter-36"><span>36</span><b>战报与追影</b><small></small></a>
+<a href="#chapter-37"><span>37</span><b>重弩校射台</b><small></small></a>
+<a href="#chapter-38"><span>38</span><b>战场视角与定格</b><small></small></a>
+<a href="#chapter-39"><span>39</span><b>在演武场看清一次连击</b><small></small></a>
+<a href="#chapter-40"><span>40</span><b>看回放与转动镜头</b><small></small></a>
+<a href="#chapter-41"><span>41</span><b>武器和配装</b><small></small></a>
+<a href="#chapter-42"><span>42</span><b>原装和试穿</b><small></small></a>
+<a href="#chapter-43"><span>43</span><b>双台试锋与批量推演</b><small></small></a>
+<a href="#chapter-44"><span>44</span><b>自动配装</b><small></small></a>
+<a href="#chapter-45"><span>45</span><b>战后翻看掉落</b><small></small></a>
+<a href="#chapter-46"><span>46</span><b>同一套实物，三种打法</b><small></small></a>
+<a href="#chapter-47"><span>47</span><b>铸魂与三条流派</b><small></small></a>
+<a href="#chapter-48"><span>48</span><b>星痕盘</b><small></small></a>
+<a href="#chapter-49"><span>49</span><b>小队、城池与航路</b><small></small></a>
+<a href="#chapter-50"><span>50</span><b>把第一座矿场放在哪儿</b><small></small></a>
+<a href="#chapter-51"><span>51</span><b>南堤街区</b><small></small></a>
+<a href="#chapter-52"><span>52</span><b>自动接路与整段铺石</b><small></small></a>
+<a href="#chapter-53"><span>53</span><b>街区改善</b><small></small></a>
+<a href="#chapter-54"><span>54</span><b>远征备料与暂存回港</b><small></small></a>
+<a href="#chapter-55"><span>55</span><b>营造图册与赠图</b><small></small></a>
+<a href="#chapter-56"><span>56</span><b>南堤营造所</b><small></small></a>
+<a href="#chapter-57"><span>57</span><b>门牌和花砖</b><small></small></a>
+<a href="#chapter-58"><span>58</span><b>布置民居和入室参观</b><small></small></a>
+<a href="#chapter-59"><span>59</span><b>炉边拜访</b><small></small></a>
+<a href="#chapter-60"><span>60</span><b>誓石钟坊</b><small></small></a>
+<a href="#chapter-61"><span>61</span><b>行旅画匣</b><small></small></a>
+<a href="#chapter-62"><span>62</span><b>建筑升级与定业</b><small></small></a>
+<a href="#chapter-63"><span>63</span><b>安居模式与标准模式</b><small></small></a>
+<a href="#chapter-64"><span>64</span><b>常平仓与七夜粮路</b><small></small></a>
+<a href="#chapter-65"><span>65</span><b>读懂常平仓</b><small></small></a>
+<a href="#chapter-66"><span>66</span><b>沿街查一份粮</b><small></small></a>
+<a href="#chapter-67"><span>67</span><b>今晚谁能吃饱</b><small></small></a>
+<a href="#chapter-68"><span>68</span><b>第一场雪</b><small></small></a>
+<a href="#chapter-69"><span>69</span><b>黑帆劫粮与守仓轮值</b><small></small></a>
+<a href="#chapter-70"><span>70</span><b>北桥的三波敌军</b><small></small></a>
+<a href="#chapter-71"><span>71</span><b>三份战书和战徽</b><small></small></a>
+<a href="#chapter-72"><span>72</span><b>南堤守城与军械坊</b><small></small></a>
+<a href="#chapter-73"><span>73</span><b>守住桥头</b><small></small></a>
+<a href="#chapter-74"><span>74</span><b>给抛石机备弹</b><small></small></a>
+<a href="#chapter-75"><span>75</span><b>保存进度</b><small></small></a>
+<a href="#chapter-76"><span>76</span><b>外闸与战功甲饰</b><small></small></a>
+<a href="#chapter-77"><span>77</span><b>四境悬赏与战兽</b><small></small></a>
+<a href="#chapter-78"><span>78</span><b>三种后期配装</b><small></small></a>
+<a href="#chapter-79"><span>79</span><b>航会与海上救援</b><small></small></a>
+<a href="#chapter-80"><span>80</span><b>灯下沉城与拓印</b><small></small></a>
+<a href="#chapter-81"><span>81</span><b>在骑士和城门上用同一枚纹章</b><small></small></a>
+<a href="#chapter-82"><span>82</span><b>亲手绣一枚纹章</b><small></small></a>
+<a href="#chapter-83"><span>83</span><b>热裂与导电</b><small></small></a>
+<a href="#chapter-84"><span>84</span><b>同一柄武器的三种施法动作</b><small></small></a>
+<a href="#chapter-85"><span>85</span><b>走位与趁隙反击</b><small></small></a>
+<a href="#chapter-86"><span>86</span><b>观察受损的护具</b><small></small></a>
+<a href="#chapter-87"><span>87</span><b>八室遗迹与遗器</b><small></small></a>
+<a href="#chapter-88"><span>88</span><b>引火对练</b><small></small></a>
+<a href="#chapter-89"><span>89</span><b>包抄与背袭</b><small></small></a>
+<a href="#chapter-90"><span>90</span><b>破盾绕袭</b><small></small></a>
+<a href="#chapter-91"><span>91</span><b>兵刃交锋</b><small></small></a>
+<a href="#chapter-92"><span>92</span><b>找到兵器的发力距离</b><small></small></a>
+<a href="#chapter-93"><span>93</span><b>观察双刃的两次落点</b><small></small></a>
+<a href="#chapter-94"><span>94</span><b>用战戟把对手送到戟尖</b><small></small></a>
+<a href="#chapter-95"><span>95</span><b>绕开异兽的正面</b><small></small></a>
+<a href="#chapter-96"><span>96</span><b>在演武场量击退距离</b><small></small></a>
+<a href="#chapter-97"><span>97</span><b>听落脚声，看支撑脚</b><small></small></a>
+<a href="#chapter-98"><span>98</span><b>根据战场换靴底</b><small></small></a>
+<a href="#chapter-99"><span>99</span><b>持盾与退步</b><small></small></a>
+<a href="#chapter-100"><span>100</span><b>从演武场走上城墙</b><small></small></a>
+<a href="#chapter-101"><span>101</span><b>用同一把长弓试五种箭</b><small></small></a>
+<a href="#chapter-102"><span>102</span><b>试走靶</b><small></small></a>
+<a href="#chapter-103"><span>103</span><b>慢看一次放箭</b><small></small></a>
+<a href="#chapter-104"><span>104</span><b>看飞弹从哪里穿过</b><small></small></a>
+<a href="#chapter-105"><span>105</span><b>从对手的起手动作选架势</b><small></small></a>
+<a href="#chapter-106"><span>106</span><b>三卫轮战</b><small></small></a>
+<a href="#chapter-107"><span>107</span><b>看清命中的护具</b><small></small></a>
+<a href="#chapter-108"><span>108</span><b>按来招选择胸甲护衬</b><small></small></a>
+<a href="#chapter-109"><span>109</span><b>战场拾遗与试穿</b><small></small></a>
+<a href="#chapter-110"><span>110</span><b>逆光镜厅</b><small></small></a>
+<a href="#chapter-111"><span>111</span><b>先推演，再动工</b><small></small></a>
+<a href="#chapter-112"><span>112</span><b>看清来袭方向</b><small></small></a>
+<a href="#chapter-113"><span>113</span><b>认出路上的人</b><small></small></a>
+<a href="#chapter-114"><span>114</span><b>夜渡与东港的三只铜铃</b><small></small></a>
+<a href="#chapter-115"><span>115</span><b>回看走过的桥</b><small></small></a>
+<a href="#chapter-116"><span>116</span><b>狮纹重铠与项坠</b><small></small></a>
+<a href="#chapter-117"><span>117</span><b>灯前取景</b><small></small></a>
+<a href="#chapter-118"><span>118</span><b>机关在配装页的位置</b><small></small></a>
+<a href="#chapter-119"><span>119</span><b>跟着远征队和货车看物资</b><small></small></a>
+<a href="#chapter-120"><span>120</span><b>用鼠标连续走位</b><small></small></a>
+<a href="#chapter-121"><span>121</span><b>先看护甲，再决定要不要追击</b><small></small></a>
+<a href="#chapter-122"><span>122</span><b>看清重击的方向</b><small></small></a>
+<a href="#chapter-123"><span>123</span><b>给保存的配装换一件</b><small></small></a>
+<a href="#chapter-124"><span>124</span><b>这一刀削去了多少生命</b><small></small></a>
+<a href="#chapter-125"><span>125</span><b>认出要交手的人</b><small></small></a>
+        <div id="empty" hidden>没有匹配的章节。试试“护甲”或“换机”。<button id="clear">清空搜索</button></div>
+      </nav>
+    </aside>
+    <main id="start" tabindex="-1">
+      <header>
+       <img src="screenshots/cape-ray.webp" alt="">
+       <div class="opening"><p>烬誓 · 霜港</p><h1>旗起霜港</h1>
+       <div class="quick"><a href="#chapter-2">翻手记<span aria-hidden="true">↗</span></a><a href="#chapter-5">选兵器<span aria-hidden="true">↗</span></a><a href="#chapter-7">托管一场<span aria-hidden="true">↗</span></a><a href="#chapter-8">选战术<span aria-hidden="true">↗</span></a><a href="#chapter-9">连战刷装<span aria-hidden="true">↗</span></a><a href="#chapter-43">试兵器<span aria-hidden="true">↗</span></a><a href="#chapter-44">配全身<span aria-hidden="true">↗</span></a><a href="#chapter-11">走北门<span aria-hidden="true">↗</span></a><a href="#chapter-12">排六站<span aria-hidden="true">↗</span></a><a href="#chapter-13">集针稿<span aria-hidden="true">↗</span></a><a href="#chapter-15">修驿道<span aria-hidden="true">↗</span></a><a href="#chapter-23">追纸鸢<span aria-hidden="true">↗</span></a><a href="#chapter-24">去钓鱼<span aria-hidden="true">↗</span></a><a href="#chapter-25">逛渔市<span aria-hidden="true">↗</span></a><a href="#chapter-20">看走位<span aria-hidden="true">↗</span></a><a href="#chapter-26">读来信<span aria-hidden="true">↗</span></a><a href="#chapter-27">去会猎<span aria-hidden="true">↗</span></a><a href="#chapter-31">放信隼<span aria-hidden="true">↗</span></a><a href="#chapter-32">战巨鳐<span aria-hidden="true">↗</span></a><a href="#chapter-56">造街区<span aria-hidden="true">↗</span></a><a href="#chapter-52">接街道<span aria-hidden="true">↗</span></a><a href="#chapter-53">看建议<span aria-hidden="true">↗</span></a><a href="#chapter-54">去备料<span aria-hidden="true">↗</span></a><a href="#chapter-55">收赠图<span aria-hidden="true">↗</span></a><a href="#chapter-59">访住户<span aria-hidden="true">↗</span></a><a href="#chapter-60">修挂钟<span aria-hidden="true">↗</span></a><a href="#chapter-57">画彩釉<span aria-hidden="true">↗</span></a><a href="#chapter-58">进屋看<span aria-hidden="true">↗</span></a><a href="#chapter-61">挂幅画<span aria-hidden="true">↗</span></a><a href="#chapter-82">绣盾徽<span aria-hidden="true">↗</span></a><a href="#chapter-62">升建筑<span aria-hidden="true">↗</span></a><a href="#chapter-64">开粮仓<span aria-hidden="true">↗</span></a><a href="#chapter-67">查粮历<span aria-hidden="true">↗</span></a><a href="#chapter-69">拦冲车<span aria-hidden="true">↗</span></a><a href="#chapter-72">守桥头<span aria-hidden="true">↗</span></a><a href="#chapter-75">换电脑与存档<span aria-hidden="true">↗</span></a></div></div>
+       </header><div class="intro"><p>单人电脑游戏。使用键盘和鼠标，画面需要支持 WebGL 2。首次按键或点击后开始播放配乐。按 <kbd>F11</kbd> 切换全屏，按 <kbd>Esc</kbd> 暂停 3D 战斗。在「键鼠与战场」中可改键、改右键技能、开启鼠标瞄准和帧率读数。</p>
+<p>全屏时，界面按电脑的可用显示面积自动调整。系统显示比例为 100% 时，2560×1440 的文字和按钮约为 1080p 的 1.33 倍，3840×2160 为 2 倍。超宽屏保留两侧的视野。显卡吃紧时可选择较低画质，按键与背包仍保持原来的显示尺寸。</p></div>
+<section id="chapter-1" tabindex="-1">
+      <h2><span>01</span>在游戏里查操作</h2>
+      <p>按 <kbd>Esc</kbd> 暂停，再按 / 打开操作指南并搜索。可以输入玩法、材料名或当前按键。比如输入“格挡”看反弹时机，输入“F7”查航会和战斗托管。多个词用空格分隔。方向键左右翻章，在输入框里按回车把焦点移回正文。Esc 先清搜索，再回设置，最后继续游戏。</p>
+<p>「键鼠与战场」里的战斗键改动保存在这台电脑上，所有指南条目会跟着更新。搜索时小键盘 3 可写成 N3。城建观景、步行和拍照使用各自画面上标出的固定按键。</p>
+      </section>
+<section id="chapter-2" tabindex="-1">
+      <h2><span>02</span>手记里的三条新路</h2>
+      <p>在霜港按 <strong>F1</strong> 打开守灯人手记，按数字键选页，也能用左右方向键翻。点右上角的「标记此页」，下次按 <kbd>F1</kbd> 会直接翻到它。再点一次撤掉书签。标记不会改主线。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">想做什么</th><th scope="col">按哪一页</th><th scope="col">落脚后做什么</th></tr></thead><tbody><tr><th scope="row">去野外</th><td><a class="picture" href="screenshots/leaf-field.webp">7　六境旷野</a></td><td>点「出城」自由走，也能点「寻迹」直接到<a class="chapter-link" href="#chapter-13">旅途手记</a>，按 <kbd>Enter</kbd> 先看路线。点「铺驿道」画自己的第一条路。</td></tr><tr><th scope="row">造自己的家</th><td><a class="picture" href="screenshots/leaf-house.webp">8　南堤筑家</a></td><td>还没盖房就先画一份样式，或点「街区图纸」试铺。已有民居，点「室内布置」直接挪家具，点「去门前」再按 <kbd>U</kbd> <a class="chapter-link" href="#chapter-58">进屋看看</a>。</td></tr><tr><th scope="row">打一场会猎</th><td><a class="picture" href="screenshots/leaf-hunt.webp">9　风旗会猎</a></td><td>点「读来信」查看<a class="chapter-link" href="#chapter-26">制帆所的委托</a>，或直接去会猎、放隼。每封信完成三件事后，记得回信领赏。</td></tr></tbody></table></div>
+      <div class="plates"><a class="plate" href="screenshots/leaf-field.webp"><img loading="lazy" src="screenshots/leaf-field.webp" alt=""><span>7　六境旷野</span></a><a class="plate" href="screenshots/leaf-house.webp"><img loading="lazy" src="screenshots/leaf-house.webp" alt=""><span>8　南堤筑家</span></a><a class="plate" href="screenshots/leaf-hunt.webp"><img loading="lazy" src="screenshots/leaf-hunt.webp" alt=""><span>9　风旗会猎</span></a></div></section>
+<section id="chapter-3" tabindex="-1">
+      <h2><span>03</span>手记里的托管和配装</h2>
+      <p>不用离开手记另找入口，点画面右下方的按钮，或按 <strong>Y</strong>。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">手记页</th><th scope="col">点一下会发生什么</th></tr></thead><tbody><tr><th scope="row"><a class="picture" href="screenshots/leaf-gate.webp">1　归航之路</a> 或 <a class="picture" href="screenshots/leaf-assist.webp">2　远征小队</a></th><td>「3D 秘境托管」打开<a class="chapter-link" href="#chapter-7">出战面板</a>。先按 <kbd>C</kbd> <a class="chapter-link" href="#chapter-8">试战</a>，再按 <kbd>F7</kbd> 出战。横版小队依然走自己的路线。</td></tr><tr><th scope="row"><a class="picture" href="screenshots/leaf-compare.webp">4　兵甲与战技</a>，手里没有备用装备</th><td>「七兵试锋」把同一把兵器的属性用于<a class="picture" href="screenshots/leaf-seven.webp">七种兵型</a>，比较普攻、武技、法术和承伤。选左右台再按 <kbd>B</kbd>，可以并排看动作。</td></tr><tr><th scope="row"><a class="picture" href="screenshots/leaf-auto.webp">4　兵甲与战技</a>，背包或私库有装备</th><td>「自动配装」打开<a class="chapter-link" href="#chapter-44">候选清单</a>。点套名看实物，按 <kbd>X</kbd> 指定替换部位。核对后确认才会真的穿上。</td></tr></tbody></table></div>
+<p>按 <kbd>Esc</kbd> 从试打表退到双台，再按一次回到行装。托管出发前按 <kbd>Esc</kbd> 会回到秘境之门。想进城就看配装，给第 4 页加书签，下次只按 <strong>F1、Y</strong>。</p>
+      <div class="plates"><a class="plate" href="screenshots/leaf-gate.webp"><img loading="lazy" src="screenshots/leaf-gate.webp" alt=""><span>1　归航之路</span></a><a class="plate" href="screenshots/leaf-assist.webp"><img loading="lazy" src="screenshots/leaf-assist.webp" alt=""><span>2　远征小队</span></a><a class="plate" href="screenshots/leaf-compare.webp"><img loading="lazy" src="screenshots/leaf-compare.webp" alt=""><span>4　兵甲与战技</span></a><a class="plate" href="screenshots/leaf-seven.webp"><img loading="lazy" src="screenshots/leaf-seven.webp" alt=""><span>七种兵型</span></a><a class="plate" href="screenshots/leaf-auto.webp"><img loading="lazy" src="screenshots/leaf-auto.webp" alt=""><span>4　兵甲与战技</span></a></div></section>
+<section id="chapter-4" tabindex="-1">
+      <h2><span>04</span>连招提示</h2>
+      <p>普攻键上的三格表示已经出的招数。第二格亮起后，下一击是重击，等右边一格泛金即可出招。金线在 1.2 秒内退完，之后重新起手。一次攻击还差不到 0.13 秒就能再次发动时可以提前点按，白边表示已接上。按住普攻也能持续攻击。更换武器、架挡、疾步或暂停都会取消未出的招。</p>
+<p>想在闪过重击后立刻回身，等疾步接近尾声时再点一次 <strong>J</strong>。当剩余步程和普攻冷却都在最后 0.128 秒内，可以接住这一下点按。白边亮起，收步后才出手。用弓或星杖时，瞄准点按时的落点。</p>
+      </section>
+<section id="chapter-5" tabindex="-1">
+      <h2><span>05</span>在东码头选兵器</h2>
+      <p>第一次进港时，按 1 至 7 或左右方向键换武器。按一次空格就能试完整套连招。按 <kbd>A</kbd>、<kbd>D</kbd> 或拖动人物转身。R 转到另一侧。按 <kbd>C</kbd> 进入「容貌与衣装」，选面貌和披风颜色，给自己起个称呼。按 <kbd>H</kbd> 切换头盔，滚动滚轮看近景。F3 可以保存一张无界面的照片。</p>
+<p>点「踏入霜港」或按 <kbd>Enter</kbd> 确认。也可按 <kbd>Esc</kbd> 放下草稿，直接用默认装束出发。七种兵器都从一级、零强化起步。回城后按 <kbd>Esc</kbd> 选「东码头」可免费改换武器和容貌，强化和已获得的词缀会保留。按 <kbd>I</kbd> 还能单独试穿和染色。</p>
+<p>换电脑时，先在旧电脑回城，按 <kbd>Esc</kbd> 导出存档。新电脑进港前点右上角「导入存档」，选取导出的 JSON 文件，核对角色、日期和归航进度后点「确认恢复」。在确认页按 <kbd>Esc</kbd> 可回到刚才的试装。已经有角色时会直接进城，在 <kbd>Esc</kbd> 菜单里也能管理存档。</p>
+      <div class="plates"><a class="plate" href="screenshots/watchman.webp"><img loading="lazy" src="screenshots/watchman.webp" alt=""><span>一级剑盾骑士的正面护具</span></a></div></section>
+<section id="chapter-6" tabindex="-1">
+      <h2><span>06</span>刚到霜港</h2>
+      <ol>
+<li>点击铁匠铺或按 <kbd>U</kbd>，强化主手兵器。点击左侧的金色任务领取物资和技能点。</li>
+<li>按 <kbd>K</kbd> 升级第一个战技。它的名字随兵器变化，长剑是焰刃，长弓是连矢，星杖是星火。想先熟悉手感，可在战技书里进入演武场。按 <kbd>Z</kbd> 重置对练，按 <kbd>T</kbd> 回城。训练不发装备奖励，也不会消耗军需。</li>
+<li>按 <kbd>T</kbd> 打开秘境之门，选「暮林遗迹」出发。用 <kbd>WASD</kbd> 或方向键移动，点击敌人追击，按住 <kbd>J</kbd> 连续攻击。用剑、斧、锤时，前两次挥砍方向相反，第三击下砸。长弓第三箭能穿透，星杖第三发会溅射。战戟退到三米左右用戟尖破防，双刃贴身打出交叉两刀。命中才能回魔。起手时可以用架挡或疾步收手。按 <kbd>Q</kbd> 冻结，右键选定天陨位置，按 <kbd>R</kbd> 使用雷链。按 <kbd>F</kbd> 喝药。</li>
+<li>橙色预警出现时判断出手方向。按 <kbd>Shift</kbd> 正面架挡，在前 0.18 秒挡住可反击或反弹飞弹。用空格疾步闪过范围攻击。金线满时敌人破防，趁机按住 <kbd>L</kbd> 蓄力重击。蓄满自动出手，提前松开可以抢先命中。</li>
+<li>左键点地上的装备或名牌，走近拾取。胜利后自动拾取。按 <kbd>I</kbd> 试穿、染色、分配属性点、查看词缀或在工作台镶嵌。武器造型会改变攻击节奏和蓄力招式。按 <kbd>Y</kbd> 打开敌人图鉴，按 <kbd>G</kbd> 佩戴战印。</li>
+</ol>
+<p>在城里按 <strong>M 或 T</strong> 选目的地。秘境之门里按攻击键去断链修院，按药剂键打开会猎，按支援键掌舵出海。默认分别是 <kbd>J</kbd>、<kbd>F</kbd>、<kbd>X</kbd>。把某项改到 <kbd>Shift</kbd> 后，单独点按再松开来触发，按着 <kbd>Shift</kbd> 仍可用组合快捷键。</p>
+      <div class="plates"><a class="plate" href="screenshots/gate-watch.webp"><img loading="lazy" src="screenshots/gate-watch.webp" alt=""><span>霜港广场与左下角的远征小窗</span></a></div></section>
+<section id="chapter-7" tabindex="-1">
+      <h2><span>07</span>本场托管和战术</h2>
+      <p><strong>城里按 <kbd>M</kbd> → Y</strong> 打开<a class="picture" href="screenshots/orders-gate.webp">托管出发</a>。用 <strong>← →</strong> 选主线秘境，按 <strong>1 至 4</strong> 选战术，再按 <strong>F7</strong>。骑士<a class="picture" href="screenshots/orders-fight.webp">进场就行动</a>，按当前装备追敌、施法和喝药。默认尽量点亮两盏灯。想改阶数或切到「速战」，按 <kbd>Esc</kbd> 回秘境之门，改好再按 <kbd>Y</kbd>。</p>
+<p>选战术时不会扣口粮。背包可能放不下整场掉落时，会出现<a class="picture" href="screenshots/orders-risk.webp">出发前整理</a>。私库放得下时，检查<a class="picture" href="screenshots/orders-porter.webp">建议寄存的装备和格号</a>，按 <strong>V</strong> 存入私库并出发。只腾出本场所缺的空位。优先存放品质低、强化少的装备，跳过锁定、已编入配装、已铸魂和带战徽的装备。也可以点「整理背包」自己挑。按 <strong>F7</strong> 直接出发会跳过寄存，背包装满后可能分解新旧装备。</p>
+<p><strong>已经进场</strong> 时，按 <strong>F7</strong> 直接托管，按 <strong>F8</strong> 暂停并打开<a class="picture" href="screenshots/orders-start.webp">战术面板</a>。按数字键 1 至 4 换战术。按 <kbd>F7</kbd> 保存到这台电脑并托管，<kbd>Esc</kbd> 放弃改动。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">战术</th><th scope="col">适合什么时候</th><th scope="col">骑士会做什么</th></tr></thead><tbody><tr><th scope="row">1　均衡</th><td>第一次进图</td><td>靠近后优先霜旋，接天陨、雷链。战意足够时蓄力。</td></tr><tr><th scope="row">2　兵刃</th><td>突出当前武技</td><td>用普通攻击和蓄力武技。被多个近敌包围时用霜旋。</td></tr><tr><th scope="row">3　元素</th><td>想看法术配合</td><td>优先天陨，能近身就接霜旋，穿插雷链。魔力不够时普攻。</td></tr><tr><th scope="row">4　连段</th><td>观察一把新兵器</td><td>只用武器普攻。仍按勾选的条件架挡、闪避、饮药和呼叫支援。</td></tr></tbody></table></div>
+<ul>
+<li><strong>看动作。</strong> 右上角<a class="picture" href="screenshots/orders-live.webp">战术按钮</a>显示当前动作。按 <kbd>F2</kbd> <a class="picture" href="screenshots/orders-near.webp">近身观察</a>，按 <kbd>F3</kbd> 定格或按 <kbd>Esc</kbd> 暂停。横版小队仍按自己的路线远征。</li>
+<li><strong>切到另一个窗口。</strong> 战术面板按 <strong>P</strong> 选<a class="picture" href="screenshots/orders-window.webp">「切窗继续」</a>，再按 <strong>F7</strong>。游戏窗口仍可见时，本次托管和连战倒计时会照常运行。默认切窗暂停战斗，已到结算就<a class="picture" href="screenshots/orders-held.webp">保留剩余秒数</a>，切回后续计。接管或重新出发会恢复默认。最小化、隐藏标签页时 3D 暂停，回来后横版小队照常结算。</li>
+<li><strong>想看清挥击。</strong> 在战术面板点<a class="picture" href="screenshots/orders-watch.webp">「观战」</a>，或在托管中按 <strong>F10</strong>。技能栏、掉落标签和伤害飘字暂时收起。先看<a class="picture" href="screenshots/orders-distance.webp">整座战场</a>，到首领靠近时自动切<a class="picture" href="screenshots/orders-close.webp">近身跟拍</a>。按 <strong>F2</strong> 自己选视角，按 <strong>F3</strong> 定格。观战设置记在本机。按 <strong>F10</strong> 只切换观战，按 <strong>F7</strong> 才接管。</li>
+<li><strong>留药给自己。</strong> 可选「不饮药」，也可选 30%、45% 或 60%。生命降到阈值时有药才喝。船队有支援信号才响应。援救航线会留到生命不高于 65% 时再用。</li>
+<li><strong>自己接手。</strong> 再按一次 <kbd>F7</kbd>，或直接移动、按战斗键、切兵器、点战场。已经挥出的刀和花掉的血瓶会保留。默认只托管这一场。主动重试或回城后要重新按 <kbd>F7</kbd>。关掉游戏不会继续打 3D 副本。</li>
+<li><strong>可用关卡。</strong> 暮林遗迹、燎骨熔炉、永夜王庭的循灯与速战，以及普通的沉潮海堤、日蚀钟庭。旷野、演武、会猎和特殊任务仍由你掌控。在城里 <kbd>F7</kbd> 管航会，<kbd>F8</kbd> 去灯下沉城。</li>
+</ul>
+<p>回港按 <strong>F9</strong> 翻最近六场战斗记录。打开<a class="picture" href="screenshots/orders-log.webp">战术用时</a>，看自己打了多久、各套战术用了多久，以及最后一次接管的时刻。架挡计出手次数，成功格挡另看战斗记录。</p>
+      <div class="plates"><a class="plate" href="screenshots/orders-gate.webp"><img loading="lazy" src="screenshots/orders-gate.webp" alt=""><span>托管出发</span></a><a class="plate" href="screenshots/orders-fight.webp"><img loading="lazy" src="screenshots/orders-fight.webp" alt=""><span>进场就行动</span></a><a class="plate" href="screenshots/orders-risk.webp"><img loading="lazy" src="screenshots/orders-risk.webp" alt=""><span>出发前整理</span></a><a class="plate" href="screenshots/orders-porter.webp"><img loading="lazy" src="screenshots/orders-porter.webp" alt=""><span>建议寄存的装备和格号</span></a><a class="plate" href="screenshots/orders-start.webp"><img loading="lazy" src="screenshots/orders-start.webp" alt=""><span>战术面板</span></a><a class="plate" href="screenshots/orders-live.webp"><img loading="lazy" src="screenshots/orders-live.webp" alt=""><span>战术按钮</span></a><a class="plate" href="screenshots/orders-near.webp"><img loading="lazy" src="screenshots/orders-near.webp" alt=""><span>近身观察</span></a><a class="plate" href="screenshots/orders-window.webp"><img loading="lazy" src="screenshots/orders-window.webp" alt=""><span>「切窗继续」</span></a><a class="plate" href="screenshots/orders-held.webp"><img loading="lazy" src="screenshots/orders-held.webp" alt=""><span>保留剩余秒数</span></a><a class="plate" href="screenshots/orders-watch.webp"><img loading="lazy" src="screenshots/orders-watch.webp" alt=""><span>「观战」</span></a><a class="plate" href="screenshots/orders-distance.webp"><img loading="lazy" src="screenshots/orders-distance.webp" alt=""><span>整座战场</span></a><a class="plate" href="screenshots/orders-close.webp"><img loading="lazy" src="screenshots/orders-close.webp" alt=""><span>近身跟拍</span></a><a class="plate" href="screenshots/orders-log.webp"><img loading="lazy" src="screenshots/orders-log.webp" alt=""><span>战术用时</span></a></div></section>
+<section id="chapter-8" tabindex="-1">
+      <h2><span>08</span>出发前试战</h2>
+      <p><strong>城里按 <kbd>M</kbd>、<kbd>Y</kbd>、C</strong>。当前选中的主线秘境和阶数会沿用。试战从你的行装出发，保留武技、架挡、闪避、灯火、支援和饮药设置。换一件装备或者调整血瓶阈值，再试一次能看出打法差别。</p>
+<p>四种战术各打五场。每一轮从同一组随机数起步，之后攻击次数、用药和碰撞都会改变战局。横版小队送到的补给可能影响灯火、护盾和船队支援，所以五轮分别从一趟远征的 0%、20%、40%、60%、80% 开始。小队已休整就保持休整。试战只用存档副本，物资、经验、战利品和战报都不会带回。真正的小队仍按原路线行动。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">想看什么</th><th scope="col">怎么读</th></tr></thead><tbody><tr><th scope="row"><a class="picture" href="screenshots/orders-fast.webp">速通</a></th><td>先看胜场。要求双灯时，胜场相同再看点亮两灯的胜场数。最后比较通关用时的中位数。鼠标悬停看五场明细。</td></tr><tr><th scope="row"><a class="picture" href="screenshots/orders-care.webp">保命</a></th><td>同样先看胜场和灯火。再看五场里的最低剩余生命，越高越安全。</td></tr><tr><th scope="row"><a class="picture" href="screenshots/orders-tail.webp">节药</a></th><td>胜场和灯火相同时，优先选五场总共喝药更少的战术。若耗药一样，就比较每套战术最慢的一场。此时表格显示最长通关用时，便于估算连战会打多久。</td></tr></tbody></table></div>
+<p>按 <strong>← →</strong> 切换优先目标。点一行或按 <strong>1 至 4</strong> 改选。按 <strong>Y</strong> 只把选择带回战术面板，按 <strong>Esc</strong> 取消。按 <strong>F7</strong> 可按所选战术<a class="picture" href="screenshots/orders-veteran.webp">直接出发</a>，已经选好的连战目标会保留。若全部战败，返回调整阶数或装备再试。正式战斗会重新判定，时间与试战有差异。</p>
+      <div class="plates"><a class="plate" href="screenshots/orders-fast.webp"><img loading="lazy" src="screenshots/orders-fast.webp" alt=""><span>速通</span></a><a class="plate" href="screenshots/orders-care.webp"><img loading="lazy" src="screenshots/orders-care.webp" alt=""><span>保命</span></a><a class="plate" href="screenshots/orders-tail.webp"><img loading="lazy" src="screenshots/orders-tail.webp" alt=""><span>节药</span></a><a class="plate" href="screenshots/orders-veteran.webp"><img loading="lazy" src="screenshots/orders-veteran.webp" alt=""><span>直接出发</span></a></div></section>
+<section id="chapter-9" tabindex="-1">
+      <h2><span>09</span>同阶连战与目标装备</h2>
+      <p><strong>城里按 <kbd>M</kbd>、<kbd>Y</kbd>、<kbd>R</kbd>，或进普通秘境后按 <kbd>F8</kbd>、<kbd>R</kbd>。</strong> <a class="picture" href="screenshots/orders-chain.webp">连战安排</a>里的三场和五场都包含当前这一场。按 <strong>F7</strong> 出发。每次会进入<a class="picture" href="screenshots/orders-trip.webp">同一个秘境、同一阶</a>，沿用循灯或速战选择。只按 <kbd>F7</kbd>，仍只托管本场。</p>
+<ol>
+<li><strong>挑部位。</strong> 想找一顶传说头盔，选「5 场」「传说」「头盔」。其他掉落照常入包。选「不限掉落」就打到预定场数。目标只决定何时停手，掉率不变。</li>
+<li><strong>看掉落。</strong> 例如选择稀有以上的武器。<a class="picture" href="screenshots/orders-weapon.webp">第一场就拿到</a>，队伍会提前收队。结算页先展示命中的那件。按 <strong>Y</strong> 可以围绕这件装备自动配装。</li>
+<li><strong>换场。</strong> 每次获胜留出 <a class="picture" href="screenshots/orders-hold.webp">6 秒</a>。可以点「立即继续」，或者按 <strong>F7</strong> 停下。翻看其他战利品、按方向键、<kbd>空格</kbd>或用滚轮读战报也会取消倒计时。点「停止」时，按下鼠标就生效。上方显示连战总计，下方只列本场奖励。横版远征继续独立结算。</li>
+<li><strong>留空位。</strong> 暮林、熔炉、王庭的下一场分别要留 10、12、14 格，海堤、钟庭各 1 格。默认不够就停。可选<a class="picture" href="screenshots/orders-stored.webp">「缺位时存本轮新装备」</a>，在两场之间按拾取顺序把本轮新装备移进私库。缺几格移几件，跳过锁定和配装保护的物品。背包原有物品不动，私库放不下就停。</li>
+<li><strong>接管。</strong> 移动、战斗键或点击战场可接手。战败、已有标记战利品、发生自动分解或存档失败也会停止连战。已打包的口粮只在首次出发时使用。战术会保存在本机，连战场数、目标和入库开关仅本次有效。</li>
+</ol>
+      <div class="plates"><a class="plate" href="screenshots/orders-chain.webp"><img loading="lazy" src="screenshots/orders-chain.webp" alt=""><span>连战安排</span></a><a class="plate" href="screenshots/orders-trip.webp"><img loading="lazy" src="screenshots/orders-trip.webp" alt=""><span>同一个秘境、同一阶</span></a><a class="plate" href="screenshots/orders-weapon.webp"><img loading="lazy" src="screenshots/orders-weapon.webp" alt=""><span>第一场就拿到</span></a><a class="plate" href="screenshots/orders-hold.webp"><img loading="lazy" src="screenshots/orders-hold.webp" alt=""><span>6 秒</span></a><a class="plate" href="screenshots/orders-stored.webp"><img loading="lazy" src="screenshots/orders-stored.webp" alt=""><span>「缺位时存本轮新装备」</span></a></div></section>
+<section id="chapter-10" tabindex="-1">
+      <h2><span>10</span>首领的第一招</h2>
+      <p>按 <kbd>M</kbd> 进秘境之门。循灯从第一阶、速战从第二阶开始，首领会先用一招特殊攻击。把鼠标放到关卡上，或用方向键选中，就能查看二阶及以上的首领生命与应对方法。换装备不会抬高同一场战斗的难度。</p>
+<ul>
+<li><strong>暮林遗迹</strong>　侧移让开飞来的荆轮。等它折返，面向来刃点按 <kbd>Shift</kbd> 架挡。反旋时留意另一侧。</li>
+<li><strong>燎骨熔炉</strong>　沿钳口的箭头跑出夹击范围可以保命。想打出反击，趁合钳前绕到首领亮起的一侧攻击阀门。再袭时钳台转过直角，阀门仍在首领身上。</li>
+<li><strong>永夜王庭</strong>　找到冰环上缺掉的一段，移动到它经过的位置。寒流穿过你时会反击首领。第二次要重新找缺口。</li>
+</ul>
+<p>从第四阶起，破掉第一招就能阻止再袭。只避开攻击也可以继续打。首领完成一轮常规攻击且生命降到六成或以下时，最多再使一次变招。高伤害能抢先结束战斗。在游戏里按 <kbd>Esc</kbd> 再按 /，搜索“破招”或“再袭”可以查看提示，架挡键会跟着你的改键更新。</p>
+      <div class="plates"><a class="plate" href="screenshots/chain-regent.webp"><img loading="lazy" src="screenshots/chain-regent.webp" alt=""><span>熔炉深处，炉王举锤</span></a></div></section>
+<section id="chapter-11" tabindex="-1">
+      <h2><span>11</span>从北门出发</h2>
+      <p>刚到霜港就能出城。沿广场向北走，上台阶看到<a class="picture" href="screenshots/reach-stairs.webp">北门出城</a>时按 <kbd>Enter</kbd>。第一次推荐从这里骑到河边，抬头看看桥上跑过哪一辆货车。出城没有等级、装备或口粮要求。你的城仍在港里，横版小队按原来的安排远征。</p>
+<ul>
+<li><strong>Z 骑上赤麋。</strong> 用 <kbd>WASD</kbd> 或方向键走，左键点地面赶路。出了城按 <kbd>F2</kbd> 切换俯视与跟随镜头。试试从<a class="picture" href="screenshots/reach-rider.webp">风灯下穿过去</a>。要停下或转向，自己按方向键就能接管。</li>
+<li><strong>M 打开<a class="picture" href="screenshots/reach-map.webp">霜港旷野</a>。</strong> 选地标，或直接点空地。选「只做标记」，脚下的<a class="picture" href="screenshots/ground-pin.webp">青色菱形</a>只指方位，过河要自己找桥。按 <kbd>Enter</kbd> 出发，<a class="picture" href="screenshots/ground-road.webp">金色箭头</a>会跟着路线转弯。抵达后按 <kbd>Enter</kbd> 互动。遇敌、护盾生效或按住鼠标指挥移动，指路标记会收起。</li>
+<li><strong>T 回城。</strong> 从门外走回来，选「穿过北门」会回到城内的台阶。想从门外重新出发，再走一次台阶。想从上回的安全位置继续，点城里上方的「续探」或按 <kbd>Shift</kbd> ＋ <kbd>G</kbd>。也可以在城里按 <kbd>M</kbd> 或 <kbd>T</kbd>，在「北境诸途」选「北门旷野」或「续探旷野」。</li>
+<li><strong>F1 查操作。</strong> 搜“行营”“传灯”“收线”“航拍”或当前按键。再按一次继续。需要拍照时，按 <kbd>F3</kbd> 定格，再按 <kbd>F</kbd> 保存。想把风景带回家，按 <kbd>P</kbd> <a class="chapter-link" href="#chapter-61">画下来</a>。</li>
+</ul>
+<p>松影林地、灰烬炉谷、寒杉雪岭、沉帆海岬、北港外道和麦浪原在同一张陆图上。想看得更远，可以放隼。想去海上的金色鱼群，可以从能下水的岸边放舟。</p>
+      <div class="plates"><a class="plate" href="screenshots/reach-stairs.webp"><img loading="lazy" src="screenshots/reach-stairs.webp" alt=""><span>北门出城</span></a><a class="plate" href="screenshots/reach-rider.webp"><img loading="lazy" src="screenshots/reach-rider.webp" alt=""><span>风灯下穿过去</span></a><a class="plate" href="screenshots/reach-map.webp"><img loading="lazy" src="screenshots/reach-map.webp" alt=""><span>霜港旷野</span></a><a class="plate" href="screenshots/ground-pin.webp"><img loading="lazy" src="screenshots/ground-pin.webp" alt=""><span>青色菱形</span></a><a class="plate" href="screenshots/ground-road.webp"><img loading="lazy" src="screenshots/ground-road.webp" alt=""><span>金色箭头</span></a></div></section>
+<section id="chapter-12" tabindex="-1">
+      <h2><span>12</span>一次走六站</h2>
+      <p>想先取货，再去河口看灯塔？在陆地按 <strong>M</strong>，点一个地点，按 <strong>R</strong> 或点「加入行程」。重复选点，最多排六站。按 <strong>J</strong> 在手记里找到一条线索时，也能按 <strong>R</strong> 加进去。看<a class="picture" href="screenshots/reach-itinerary.webp">这趟 311 米的行程</a>，金色圈内只有线索，到附近还要自己找。</p>
+<ul>
+<li><strong>途中要停一下</strong>，点站名旁的「途经」改为「停留」。到站后按 <kbd>Enter</kbd> 和商人说话、扎营或读碑。只想路过就用「途经」。行程不会替你交谈、开箱或触发试炼。脚边的掉落物照常拾取。</li>
+<li><strong>少遇敌</strong>，按 <kbd>X</kbd> 选择「尽量避兽」，按 <kbd>Enter</kbd> 出发。沿途可能需要多过一座桥。起点、终点和还没探明的地段仍有风险。</li>
+<li><strong>自己接管</strong>，按方向键或手动点地。遇敌、进入线索圈或抵达指定停靠点也会<a class="picture" href="screenshots/reach-pause.webp">暂停行程</a>。先拉开与追兵的距离，再按 <kbd>M</kbd> 续行。站旁的叉可去掉一站。也可以切回单点，或清空这趟行程。</li>
+</ul>
+<p>路程按图上路线估算。走到门口就够了，不必站在图标正中。行商也会移动。行程只在本次旷野探索中保留。横版小队仍按 <kbd>P</kbd> 页自己的远征路书行动。</p>
+      <div class="plates"><a class="plate" href="screenshots/reach-itinerary.webp"><img loading="lazy" src="screenshots/reach-itinerary.webp" alt=""><span>这趟 311 米的行程</span></a><a class="plate" href="screenshots/reach-pause.webp"><img loading="lazy" src="screenshots/reach-pause.webp" alt=""><span>暂停行程</span></a></div></section>
+<section id="chapter-13" tabindex="-1">
+      <h2><span>13</span>旅途手记和六张针稿</h2>
+      <p>在陆地按 <strong>M，再按 J</strong>。手记前六页各记一地，按 <strong>1 到 6</strong> 直达，或用左右方向键翻页。没去过的地方排在前面。上下选一行，按 <kbd>Enter</kbd> 回地图看路线，再按 <kbd>Enter</kbd> 才会出发。按 <strong>V</strong> 换到 12 处兽群，查看哪些巢穴可以再战。按 <strong>7</strong> 查三份誓约，能看到哪块誓石还没读过、哪一阶风暴打得最快。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col"><a class="picture" href="screenshots/reach-notes.webp">寒杉雪岭的地标和针稿</a></th><th scope="col"><a class="picture" href="screenshots/reach-oaths.webp">三份誓约的进度与守护兽</a></th></tr></thead><tbody><tr><th scope="row">点「查看线索」，路线会带你走近目标。进入金色虚圈后，跟着罗盘寻找，或者按 <kbd>F6</kbd> 让信隼侦察。</th><td>想找遗箱，选一只守护兽，沿着「追寻下一块誓石」的提示走。读完两块，记得试试它的新招。</td></tr></tbody></table></div>
+<p><strong>想安静赶路就选「避兽」。</strong> 在<a class="picture" href="screenshots/reach-trace.webp">路线图</a>上按 <strong>X</strong>，在穿行和绕路间切换。金色实线是选中的路，蓝色虚线是另一条路。寻迹时会优先绕开沿途的兽群。只找到一条可走的路时，不会显示切换按钮。留意出发和抵达的位置，那里可能有兽群。</p>
+<p>走遍一地，织旗坊和纹章工坊都会添一张针稿。地标要亲自发现，知道方位还不算。步行、骑行、乘舟、放隼都能发现地标。找遍 35 处地标就能集齐六张针稿，沿途无需清剿兽群。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">林地 8 处</th><th scope="col">炉谷 7 处</th><th scope="col">雪岭 9 处</th><th scope="col">海岬 4 处</th><th scope="col">北港 3 处</th><th scope="col">麦原 4 处</th></tr></thead><tbody><tr><th scope="row">松梢星</th><td>红炉砧</td><td>弦月峰</td><td>逐潮帆</td><td>双塔门</td><td>金麦穗</td></tr></tbody></table></div>
+<p><a class="picture" href="screenshots/reach-silk.webp">查看六境针稿</a>　·　<a class="chapter-link" href="#chapter-82">把针稿绣上装备</a></p>
+      <div class="plates"><a class="plate" href="screenshots/reach-notes.webp"><img loading="lazy" src="screenshots/reach-notes.webp" alt=""><span>寒杉雪岭的地标和针稿</span></a><a class="plate" href="screenshots/reach-oaths.webp"><img loading="lazy" src="screenshots/reach-oaths.webp" alt=""><span>三份誓约的进度与守护兽</span></a><a class="plate" href="screenshots/reach-trace.webp"><img loading="lazy" src="screenshots/reach-trace.webp" alt=""><span>路线图</span></a><a class="plate" href="screenshots/reach-silk.webp"><img loading="lazy" src="screenshots/reach-silk.webp" alt=""><span>查看六境针稿</span></a></div></section>
+<section id="chapter-14" tabindex="-1">
+      <h2><span>14</span>等一场雪</h2>
+      <p>下雪时面甲、肩头、盾缘会渐渐积白。迎风走几步再转身，看看披风、赤麋鼻息和地上的雪尘。屋檐和帐篷可以挡雪。回到暖地，积雪会逐渐消退。雨天钢甲上挂水，路过熔原会沾灰，这些变化只影响外观。</p>
+<p>按 <strong>M</strong> 选个地标，右侧小图上方会显示那里的天气。鼠标停在天气上就能看预计还要等多久。雨带从西往东移动，到了寒杉雪岭会变成飞雪，越过灰烬炉谷就会扬起浮灰。下过雨的林道会慢慢干。</p>
+<p>在北门外、已点亮的驿火或自己的行营旁按 <strong>Enter</strong>。可以选起身时辰，或点最右侧的按钮，等天晴或等下一场雨雪。等候只改变天色，驮队、小队和战斗不会快进，也不消耗口粮。想拍照可以先进雪岭等风雪，留意篷边的落雪，再按 <kbd>F3</kbd> 定格。</p>
+      </section>
+<section id="chapter-15" tabindex="-1">
+      <h2><span>15</span>风灯驿道与六境路印</h2>
+      <ol>
+<li>在野外脱战，按 <strong>M 再按 L</strong>。用左右方向键选六张独立图纸中的一张。按 <kbd>Y</kbd> <a class="picture" href="screenshots/reach-plan.webp">试铺鹿角林道</a>，预览走向、长度和用料。第一条路就用免费的踏土小径。</li>
+<li>点「确认铺路」，选<a class="picture" href="screenshots/reach-seal.webp">步行或骑行传灯</a>。角色会先到起点，再按次序经过每盏灯。想骑赤麋，开图前先按 <kbd>Z</kbd> 骑上赤麋。出发前按 <kbd>R</kbd> 能调换起点和终点。</li>
+<li>完整走完一条至少 30 米的路，就能领终点地区的路印和物资。每地领一次，反向也算。想要另一枚，换方向或换终点。按方向键接管会中断这次传灯，铺好的路会保留。</li>
+</ol>
+<p><strong>自己画路。</strong> 点图落灯，每张图可放两至六盏。相邻的灯至少隔 3.5 米，全程 7 至 250 米。拖动灯改线，右键撤回，<kbd>Ctrl</kbd> ＋ <kbd>Z</kbd> 撤销。按住中键拖动地图，滚轮缩放。点「接到脚下」可以把驿道延到你所在的地方。跨河会绕到桥上，费用按实际路线算。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">路面</th><th scope="col">每 50 米总用料</th><th scope="col">脱战步速</th><th scope="col">骑乘最高速度</th></tr></thead><tbody><tr><th scope="row">踏土小径</th><td>免费</td><td>＋6%</td><td>13.2 米每秒</td></tr><tr><th scope="row">铺石驿道</th><td>3 木、1 铁</td><td>＋12%</td><td>14.25 米每秒</td></tr><tr><th scope="row">风灯大道</th><td>4 木、2 铁、4 金</td><td>＋18%</td><td>15.3 米每秒</td></tr></tbody></table></div>
+<p>尾段不足 50 米按一段计。已经铺好石路，再升风灯大道只补差额。风灯能安抚没有追上来的兽群，打起来仍要自己脱身。选「改线与升级」可换路面和旗色。缩短、降级或拆路时按仓库余量退料，路印留在北门。</p>
+<p>回城按 <strong>B、V</strong>，向左翻到<a class="picture" href="screenshots/reach-arch.webp">六境北门</a>。每枚路印点亮对应风灯，六枚齐全时拱顶会出现带翼罗盘。按 <kbd>L</kbd> 切换光照。还可以在城建画面按 <kbd>W</kbd> 步行，走到<a class="picture" href="screenshots/reach-street.webp">拱门下</a>再出城。</p>
+      <div class="plates"><a class="plate" href="screenshots/reach-plan.webp"><img loading="lazy" src="screenshots/reach-plan.webp" alt=""><span>试铺鹿角林道</span></a><a class="plate" href="screenshots/reach-seal.webp"><img loading="lazy" src="screenshots/reach-seal.webp" alt=""><span>步行或骑行传灯</span></a><a class="plate" href="screenshots/reach-arch.webp"><img loading="lazy" src="screenshots/reach-arch.webp" alt=""><span>六境北门</span></a><a class="plate" href="screenshots/reach-street.webp"><img loading="lazy" src="screenshots/reach-street.webp" alt=""><span>拱门下</span></a></div></section>
+<section id="chapter-16" tabindex="-1">
+      <h2><span>16</span>派驮队运货</h2>
+      <p>从鹿角驿把木材运回自己的城。先铺一条至少 30 米的驿道，完成传灯，拿到终点地区的路印。在驿道图按 <strong>G</strong> 查<a class="picture" href="screenshots/reach-train.webp">货单</a>，用左右方向键选路。按 <strong>R</strong> 看反方向能带什么，点「派遣驮队」或「改派至此」。换向需要另一端的路印。出城时能看见<a class="picture" href="screenshots/reach-mule.webp">驮骡往返</a>，地图上的小货箱会随它移动。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">终点</th><th scope="col">每箱能运回</th><th scope="col">终点</th><th scope="col">每箱能运回</th></tr></thead><tbody><tr><th scope="row">松影林地</th><td>12 木材</td><td>沉帆海岬</td><td>1 帆布</td></tr><tr><th scope="row">灰烬炉谷</th><td>6 铁矿</td><td>北港外道</td><td>18 金币</td></tr><tr><th scope="row">寒杉雪岭</th><td>1 符文</td><td>麦浪原</td><td>5 木材和 3 铁矿</td></tr></tbody></table></div>
+<p><strong>点城里的货箱，或在城里和野外陆地上按 /（斜杠）。</strong> 脱战后按 <strong>C</strong> 依次将能放下的整箱货送进仓库。仓位不足的货留在驿仓。若剩下的整箱全都放不下，可选「赠给驿站」腾出驿仓，核对种类和数量后再确认。赠送不获报酬，按 <kbd>Esc</kbd> 可取消。换路、召回和拆除都会保留未领取的货物与装货进度。</p>
+<p>一次派一支驮队。按横版小队实际完成的远征轮数结算，踏土小径每 8 轮、铺石驿道每 6 轮、风灯大道每 4 轮一箱。打秘境、逛街和下线期间都能运货。小队休整或驿仓满六箱时停运。在驿火睡到天明不会多领货。</p>
+      <div class="plates"><a class="plate" href="screenshots/reach-train.webp"><img loading="lazy" src="screenshots/reach-train.webp" alt=""><span>货单</span></a><a class="plate" href="screenshots/reach-mule.webp"><img loading="lazy" src="screenshots/reach-mule.webp" alt=""><span>驮骡往返</span></a></div></section>
+<section id="chapter-17" tabindex="-1">
+      <h2><span>17</span>选块地扎营</h2>
+      <p>野外按 <strong>M 再按 B</strong>，或点「扎营」。在眼前的<a class="picture" href="screenshots/reach-tent.webp">真实地面上试搭</a>。按上下方向键换地块，左右方向键转帐门，<kbd>A</kbd> 或 <kbd>D</kbd> 转动镜头。风帆帐、松枝棚和行商篷各有四种颜色，还能给坐骑换装。只有确认后才会搬营。桥头、密林和兽巢附近放不下时，点「去附近空地」，到了再按扎营。</p>
+<p>行营只有一处，可以传送和歇脚。三座驿站、三座火台和北门构成七个固定落脚点。按 <kbd>Enter</kbd> 点亮驿火，脱战后打开地图传送。歇脚能补足生命、魔力和药剂，选暮色、夜晚、黎明或白昼起身。倒下会被救回最近一次歇脚处。跳到黄昏能看日落，也能换一批鱼群，横版队伍仍按自己的时钟行动。</p>
+      <div class="plates"><a class="plate" href="screenshots/reach-tent.webp"><img loading="lazy" src="screenshots/reach-tent.webp" alt=""><span>真实地面上试搭</span></a></div></section>
+<section id="chapter-18" tabindex="-1">
+      <h2><span>18</span>沿商路取货</h2>
+      <p>按 <kbd>M</kbd> 点「行商」，追踪移动中的温樵或白檀。赶到身旁按 <kbd>Enter</kbd>，取一件货，再跟指引去另一辆车。两件都到手后，回北门外找晚榆<a class="picture" href="screenshots/reach-delivery.webp">交货</a>。</p>
+<p><strong>修路缺木先找温樵，缺铁先找白檀。</strong> 前三趟每次交货可得 12 木或 8 铁，另有 1 符文、16 金。以后每趟给 6 木或 4 铁，加 9 金。先后顺序影响奖励，货物不占背包。可以先去打秘境，回来再交货。</p>
+      <div class="plates"><a class="plate" href="screenshots/reach-delivery.webp"><img loading="lazy" src="screenshots/reach-delivery.webp" alt=""><span>交货</span></a></div></section>
+<section id="chapter-19" tabindex="-1">
+      <h2><span>19</span>誓石、遗箱和三只守护兽</h2>
+      <p>在陆地按 <kbd>M</kbd>、<kbd>J</kbd>、7，翻到<a class="chapter-link" href="#chapter-13">旅途手记</a>的誓约页。读下第一块誓石，揭开两只遗箱的位置。两个箱子各有一件稀有装备，背包满了会留在原地。每段刻文还会打开<a class="chapter-link" href="#chapter-60">誓石钟坊</a>里的一座钟。第二块同组誓石带来野外祝福，还能带你去<a class="picture" href="screenshots/reach-ward.webp">守护地</a>。按 <kbd>Enter</kbd> 应战，离开光环即可撤出。获胜得到一件装备和新骑装，在行营更换。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">誓约与祝福</th><th scope="col">两只遗箱</th><th scope="col">守护兽与应对</th><th scope="col">骑装</th></tr></thead><tbody><tr><th scope="row">牧风 · 疾步恢复加快</th><td>巡林战靴、麦穗护手</td><td><a class="picture" href="screenshots/reach-wolf.webp">苔原狼王</a>抬角后横移，躲开两道交叉的棘痕</td><td>苔影</td></tr><tr><th scope="row">燧火 · 驱散兽群补一瓶药</th><td>赤铜肩甲、引航腰带</td><td><a class="picture" href="screenshots/reach-spider.webp">铸心蛛母</a>脚下出现熔环，离开内圈等爆裂再上</td><td>铜焰</td></tr><tr><th scope="row">凝霜 · 脱战后恢复生命</th><td>雪线项链、渡鸦披风</td><td><a class="picture" href="screenshots/reach-owl.webp">月冕夜枭</a>转动羽阵，穿过轮换的空隙或贴近圆心</td><td>霜华</td></tr></tbody></table></div>
+<p><strong>踏印追斩。</strong> 看地面，先避开第一击。它打过的地方有一段会变成金纹。赶在第二击落下之前，走进金纹，或者按空格疾步穿过。两击重叠的地方还会挨打。金线连上守护兽后，在 <strong>1.92 秒内</strong> 用普攻或武技打中它。弓箭要算上飞行时间。追斩那一击的伤害按 1.82 倍计算，削韧按 2.15 倍计算。错过了等下一轮，已经挨过第一击的这一轮没有金纹。</p>
+<p><strong>F2 跟随镜头也有个好记的走法</strong>，三只都可试。让镜头对着守护兽，看到双击预警，按 <kbd>A</kbd> 左移半秒，停步等金纹亮起。按 <kbd>W</kbd> ＋ <kbd>D</kbd> ＋ <kbd>空格</kbd>向右前方穿回，再松开方向按 <kbd>J</kbd>。风暴里同时要看落雷。</p>
+<p>要练第一轮，用俯视镜头，站在纹章正南约四米处。看到预警后走半秒左右，停步等金纹。下表用的是默认按键。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">守护兽</th><th scope="col">先走</th><th scope="col">见金纹后</th><th scope="col">转身追斩</th></tr></thead><tbody><tr><th scope="row">苔原狼王</th><td><kbd>D</kbd> 向右</td><td><kbd>W</kbd> ＋ <kbd>空格</kbd>，向上穿回棘痕</td><td>松方向，按住 <kbd>J</kbd></td></tr><tr><th scope="row">铸心蛛母</th><td><kbd>S</kbd> 后退</td><td><kbd>W</kbd> ＋ <kbd>空格</kbd>，向上穿入熔环</td><td>松方向，按住 <kbd>J</kbd></td></tr><tr><th scope="row">月冕夜枭</th><td><kbd>D</kbd> 向右</td><td><kbd>A</kbd> ＋ <kbd>空格</kbd>，往左穿过羽阵</td><td>松方向，按住 <kbd>J</kbd></td></tr></tbody></table></div>
+<p>首战打出追斩再获胜，至少掉一件稀有装备。在风暴试炼中打出追斩再获胜，可以挑第二种锻法。每场成功一次就够了。引雷和踏印能在同一场里完成。</p>
+      <div class="plates"><a class="plate" href="screenshots/reach-ward.webp"><img loading="lazy" src="screenshots/reach-ward.webp" alt=""><span>守护地</span></a><a class="plate" href="screenshots/reach-wolf.webp"><img loading="lazy" src="screenshots/reach-wolf.webp" alt=""><span>苔原狼王</span></a><a class="plate" href="screenshots/reach-spider.webp"><img loading="lazy" src="screenshots/reach-spider.webp" alt=""><span>铸心蛛母</span></a><a class="plate" href="screenshots/reach-owl.webp"><img loading="lazy" src="screenshots/reach-owl.webp" alt=""><span>月冕夜枭</span></a></div></section>
+<section id="chapter-20" tabindex="-1">
+      <h2><span>20</span>俯看自己的走位</h2>
+      <p>应战后，按一次 <strong>F3</strong>。如果没有开启回看，点右上角「开启实战回看」或按 <strong>Y</strong>。按 <strong>F3</strong> 回到战斗。记录从这时开始，在「键鼠与战场」里随时能关掉。</p>
+<p>交手后按 <strong>F3、Y</strong>，从上方看最近几秒。蓝线是普通移动，金线是疾步，横向刻度相隔 <strong>0.25 秒</strong>。点右上角的「金纹」「踏印」或「追斩」看那一刻。挨了第一击会标「初击」。在风暴里，点「落雷」或「回雷」检查当时站的位置。只有片段中实际发生的动作才有按钮。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col"><a class="picture" href="screenshots/witness-wolf.webp">狼王的交叉棘痕和走位</a></th><th scope="col"><a class="picture" href="screenshots/witness-owl.webp">夜枭的羽阵与踏印时机</a></th></tr></thead><tbody><tr><th scope="row">按空格播放或停止。按 <kbd>G</kbd> 换速度，左右键逐帧看。</th><td>按 <kbd>Y</kbd> 回原构图，按 <kbd>C</kbd> 看命中部位，按 End 回现场。</td></tr></tbody></table></div>
+<p>获胜后留在战圈里，还能回看最后一次交锋。骑鹿、离开战圈、改换装备或开始下一场，旧片段就会清空。回看片段不会写进存档。想留一张图，按 <kbd>F</kbd> 保存。</p>
+      <div class="plates"><a class="plate" href="screenshots/witness-wolf.webp"><img loading="lazy" src="screenshots/witness-wolf.webp" alt=""><span>狼王的交叉棘痕和走位</span></a><a class="plate" href="screenshots/witness-owl.webp"><img loading="lazy" src="screenshots/witness-owl.webp" alt=""><span>夜枭的羽阵与踏印时机</span></a></div></section>
+<section id="chapter-21" tabindex="-1">
+      <h2><span>21</span>风暴试炼和三件骑具</h2>
+      <p>打赢一只守护兽后，再到它的纹章旁按 <strong>Enter</strong>。现在可以挑难度。每只守护兽有三阶，过一阶开下一阶，旧阶随时能再打。试炼没有入场费。普通探索仍然可以绕开所有守护地。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">看到什么</th><th scope="col">该往哪走</th></tr></thead><tbody><tr><th scope="row">蓝圈跟着你</th><td>靠近守护兽，尽量让它站进圈里。听到蓄雷声，蓝圈会变金。</td></tr><tr><th scope="row">金圈停在原地</th><td>立刻往侧面闪开。圈里落雷，能伤到守护兽、打断它的招式。听到两声金属回响就引雷成功了。</td></tr><tr><th scope="row">二阶起出现金色圆环</th><td>雷落之后，抢回空心处，或者跑出最外圈。留意它自己的荆棘、熔环或月羽。</td></tr><tr><th scope="row">三阶余波后出现第二个蓝圈</th><td>圈会重新跟着你。再引一次，等它变金才用疾步。</td></tr></tbody></table></div>
+<p><a class="picture" href="screenshots/storm-bolt.webp">雪岭落雷与夜枭的月羽</a></p>
+<p>打赢后，在战圈里按 <strong>Enter</strong>。点部位或用方向键看词缀和换装前后的差值。如果出现「原铸 ⇄ 回火」，按 <strong>V</strong> 比较两种外形、主属性和词缀。品级、部位和孔数保持不变。四个部位、两种锻法，共取一件。展开「套装效果」核对件数。按 <strong>C</strong> 试穿实物，拖动旋转、滚轮缩放，按 <strong>C</strong> 返回比较。按 <strong>Enter</strong> 收下一件，身上原来的装备仍保留。引雷命中过一次，四件候选装备都会开满镶孔。一阶必得稀有，二、三阶还有机会出传说。没想好就按 <strong>Esc</strong>。猎获留在纹章上，换机读档也能接着选。背包满了先放装备箱，两个都满了可以回城清理。领完再开下一场。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">守护兽</th><th scope="col">选一件套装部件</th><th scope="col">首次通过每阶</th></tr></thead><tbody><tr><th scope="row">苔原狼王 · 棘林守誓</th><td>武器、战靴、护手、胫甲</td><td>解锁该阶银叶冠</td></tr><tr><th scope="row">铸心蛛母 · 赤炉誓火</th><td>胸甲、肩甲、腰带、副手</td><td>解锁该阶熔铜甲裙</td></tr><tr><th scope="row">月冕夜枭 · 霜庭残卷</th><td>戒指、头盔、披风、项链</td><td>解锁该阶月光羽披</td></tr></tbody></table></div>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col"><a class="picture" href="screenshots/storm-tack.webp">行营里试戴银叶冠</a></th><th scope="col"><a class="picture" href="screenshots/storm-spoils.webp">比较猎获，选定套装部位</a></th></tr></thead><tbody></tbody></table></div>
+<p>在野外按 <strong>M</strong> 再按 <strong>B</strong>，点「骑具试装」。拖动赤麋或按 <strong>A、D</strong> 转动，点骑具名旁的放大镜看扣件。角冠、甲裙和羽披分别选阶，也可以只卸下一件。未解锁的能试戴。对已获得的部件点「采用搭配」，回行营确认扎营才保存。骑具只改外观。</p>
+<p><strong>只想旅行也行。</strong> 绕开兽群，或拉开距离脱身。每群野兽第一次击杀必掉一件装备，清完整群会自动收取它们剩下的掉落。按 <kbd>I</kbd> 看战利品，收招后可以换装。野薄荷、焰晶矿、潮汐珠采完等横版小队走 12 轮会再生，兽群被驱散后要等 18 轮。</p>
+<p><strong>绕背和借掩体。</strong> 狼转身快，蛛母转身慢。绕向巡逻兵背后，可以趁他们回身时再打一下。留心林地的横斧、炉谷的重劈和雪岭的直刺。法师出手前会举起杖头。</p>
+<p>走到树干和巨石背后就能躲直射法球，不需要下蹲。敌人出手后，迎面经过的同群追兵也可能挨打。树和石头同样会挡自己的箭和刀刃。听到脆响、看见树皮或碎石飞开，往侧面移半步再瞄准。</p>
+      <div class="plates"><a class="plate" href="screenshots/storm-bolt.webp"><img loading="lazy" src="screenshots/storm-bolt.webp" alt=""><span>雪岭落雷与夜枭的月羽</span></a><a class="plate" href="screenshots/storm-tack.webp"><img loading="lazy" src="screenshots/storm-tack.webp" alt=""><span>行营里试戴银叶冠</span></a><a class="plate" href="screenshots/storm-spoils.webp"><img loading="lazy" src="screenshots/storm-spoils.webp" alt=""><span>比较猎获，选定套装部位</span></a></div></section>
+<section id="chapter-22" tabindex="-1">
+      <h2><span>22</span>从遗迹进入副本</h2>
+      <p>走到暮林遗迹、燎骨熔炉或永夜王庭，在<a class="picture" href="screenshots/reach-door.webp">遗迹入口</a>按 <kbd>Enter</kbd> 查看可以进入的秘境或会猎。主线与难度沿用原有进度。议事厅升级还缺魂核时，在陆路地图上按 <strong>C</strong> 指向暮林入口，想避开路上的兽群可按 <kbd>X</kbd> 选路。按 <kbd>Enter</kbd> 确认才出发。</p>
+<p>在<a class="picture" href="screenshots/reach-rematch.webp">门前选阶</a>，点击减号或加号调阶数，也可以选近期通关、双灯最佳或已开放的最高阶。近期通关取自最近六场战报。选循灯或速战会同步到城内。要接着探险，战后点「回到旷野」，即使已连续升阶，仍能回到原门外。</p>
+<p>沉帆海岬的灯塔通往吞帆鳐，三处会猎各胜一次后可以挑战。</p>
+<p>打完选「回到旷野」，便能从原来的入口继续探索。要去锻造或经营港城，可以直接回城。野外、秘境和会猎共用装备、背包与存档。</p>
+      <div class="plates"><a class="plate" href="screenshots/reach-door.webp"><img loading="lazy" src="screenshots/reach-door.webp" alt=""><span>遗迹入口</span></a><a class="plate" href="screenshots/reach-rematch.webp"><img loading="lazy" src="screenshots/reach-rematch.webp" alt=""><span>门前选阶</span></a></div></section>
+<section id="chapter-23" tabindex="-1">
+      <h2><span>23</span>自由飞行与纸鸢</h2>
+      <p>在陆地脱战后按 <strong>F6</strong> 放隼，骑着赤麋也行。按 <kbd>W</kbd> 加速、<kbd>S</kbd> 减速，<kbd>A</kbd> 和 <kbd>D</kbd> 转向，<kbd>空格</kbd>爬升，<kbd>Shift</kbd> 下降。X 悬停。拖动环视，滚轮拉近，<kbd>R</kbd> 恢复原视角，<kbd>H</kbd> 收起界面。按 <kbd>F3</kbd> 可以定格、转动镜头或存图。</p>
+<ul>
+<li><strong>为骑手探路。</strong> 穿过<a class="picture" href="screenshots/reach-sky.webp">树梢上方</a>，按 <kbd>M</kbd> 选位置自动飞。沿途可以发现地标，但点火、开箱和交货还得人来。按 <kbd>Enter</kbd> 收隼并让骑手前往信隼下方。遇水会先到岸边。按 <kbd>Esc</kbd> 或 <kbd>F6</kbd> 只收隼，骑手留在原地。</li>
+<li><strong>追逐十二只纸鸢。</strong> <kbd>Tab</kbd> 寻找最近的纸鸢，飞近就能收回。每地两只，找齐一对可得两匹帆布，留意帆布上限。在<a class="picture" href="screenshots/reach-kites.webp">飞行地图</a>选一只挂到东港。回城按 <kbd>B</kbd>、<kbd>V</kbd>，向左翻到<a class="picture" href="screenshots/reach-wharf.webp">东港纸鸢</a>，按 <kbd>Q</kbd> 或 <kbd>E</kbd> 换一只。</li>
+<li><strong>想竞速就去飞递。</strong> 回城按 <kbd>Shift</kbd> ＋ <kbd>P</kbd>，那里有三条限时航线。自由巡野没有倒计时。</li>
+</ul>
+      <div class="plates"><a class="plate" href="screenshots/reach-sky.webp"><img loading="lazy" src="screenshots/reach-sky.webp" alt=""><span>树梢上方</span></a><a class="plate" href="screenshots/reach-kites.webp"><img loading="lazy" src="screenshots/reach-kites.webp" alt=""><span>飞行地图</span></a><a class="plate" href="screenshots/reach-wharf.webp"><img loading="lazy" src="screenshots/reach-wharf.webp" alt=""><span>东港纸鸢</span></a></div></section>
+<section id="chapter-24" tabindex="-1">
+      <h2><span>24</span>放舟和星冠鲟</h2>
+      <ol>
+<li>在野外按 <strong>M 再按 H</strong>。点水面或十六处钓点之一，到岸边按 <kbd>Enter</kbd> 放舟。方向键划船，也能点水面自动前往。沿河<a class="picture" href="screenshots/reach-river.webp">穿过桥下</a>驶向外海。换目的地或亲自接管后，上一条航线会取消。</li>
+<li>靠近鱼群按 <strong>空格</strong> 抛竿。咬钩后按住空格收线。青条是进度，红条是拉力。鱼猛冲时放松，缓下来再收。一直按住也能钓上来，线绷紧时会自动放线。按 <kbd>Esc</kbd> 可以收竿。</li>
+<li>追<a class="picture" href="screenshots/reach-sturgeon.webp">星冠鲟</a>先看金色鱼群。每个时段河上和海上各有一群。到营地换个时辰，再看水路图。打开<a class="picture" href="screenshots/reach-log.webp">鱼谱与船漆</a>，能查七种鱼的最高纪录，按品种找下一处钓点。</li>
+<li>第一次钓到鱼、在三个不同水域钓到鱼、钓到星冠鲟，各解锁一种新船漆。靠近岸边按 <kbd>Enter</kbd> 上岸。忘了从哪里出发，按 <kbd>M</kbd> 选择返回下水处。</li>
+</ol>
+<p><strong>看夜色。</strong> 在营地歇到夜晚，从雪岭北岸放舟，找月影和极光。想看岸边树木与船灯的实时倒影，按 <kbd>Esc</kbd>，把「画面精度」调到「精细」。流畅模式会省掉这次额外绘制。</p>
+      <div class="plates"><a class="plate" href="screenshots/reach-river.webp"><img loading="lazy" src="screenshots/reach-river.webp" alt=""><span>穿过桥下</span></a><a class="plate" href="screenshots/reach-sturgeon.webp"><img loading="lazy" src="screenshots/reach-sturgeon.webp" alt=""><span>星冠鲟</span></a><a class="plate" href="screenshots/reach-log.webp"><img loading="lazy" src="screenshots/reach-log.webp" alt=""><span>鱼谱与船漆</span></a></div></section>
+<section id="chapter-25" tabindex="-1">
+      <h2><span>25</span>南湾渔市与鱼拓</h2>
+      <p><strong>船上按 <kbd>M</kbd>，再按 G</strong>。选中船锚，按 <kbd>Enter</kbd> 沿<a class="picture" href="screenshots/market-chart.webp">归港航线</a>去南湾。划进一对栈桥前的水面，能看到按自己布局建成的<a class="picture" href="screenshots/market-harbor.webp">港城</a>。按 <strong>F3、B</strong> 给港城取景，按 <strong>V</strong> 让自己和小船也入画。退出定格后按 <kbd>Enter</kbd> 靠港，交完货可以继续划船。</p>
+<p>鱼篓有七格，每个品种保留当前最大的一尾，没有保鲜时限。城里按 <strong>O</strong> 签署开市令，再按 <strong>G</strong> 进入<a class="picture" href="screenshots/market-counter.webp">霜港渔市</a>。数字 1 至 7 或左右键选鱼。每尾只能交一次。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">怎么交</th><th scope="col">去哪交</th><th scope="col">得到什么</th></tr></thead><tbody><tr><th scope="row">入仓</th><td>城里或南湾</td><td>通常给 2 份鲜鱼，长度在该鱼种上三分之一的给 3 份，星冠鲟给 4 份。</td></tr><tr><th scope="row">熬汤</th><td>城里或南湾</td><td>用其中 2 份鲜鱼和仓内 2 份面包做渔夫浓汤，多的鱼入仓。下场带军需的战斗增加 60 点生命上限，每秒恢复 2 点。</td></tr><tr><th scope="row">换货</th><td>仅南湾</td><td>船商按鱼种给货。银帆鲈能换面包，红鳍鲑能换布，星冠鲟能换 2 份香料。</td></tr></tbody></table></div>
+<p>仓满或行囊已有别的军需时，暂时交不了的鱼仍在篓里。点「找」可以在水路图上选到当下有这个品种的钓点。</p>
+<p><strong>留一张鱼拓</strong>　在渔市选已经钓到的鱼，按 <strong>F</strong> 保存 2048 × 1152 的<a class="picture" href="screenshots/market-print.webp">鱼拓原图</a>。按 <strong>P</strong> 选画框，按 <kbd>Enter</kbd> 收进<a class="chapter-link" href="#chapter-61">行旅画匣</a>，带回南堤挂在壁炉上方。刻度记录个人最长纪录。交了鱼也能再拓，已经装好的画保留当时的尺寸。</p>
+      <div class="plates"><a class="plate" href="screenshots/market-chart.webp"><img loading="lazy" src="screenshots/market-chart.webp" alt=""><span>归港航线</span></a><a class="plate" href="screenshots/market-harbor.webp"><img loading="lazy" src="screenshots/market-harbor.webp" alt=""><span>港城</span></a><a class="plate" href="screenshots/market-counter.webp"><img loading="lazy" src="screenshots/market-counter.webp" alt=""><span>霜港渔市</span></a><a class="plate" href="screenshots/market-print.webp"><img loading="lazy" src="screenshots/market-print.webp" alt=""><span>鱼拓原图</span></a></div></section>
+<section id="chapter-26" tabindex="-1">
+      <h2><span>26</span>广场的三封风旗来信</h2>
+      <p>回港按 <strong>Shift ＋ M</strong>，或点广场信隼旁的<a class="picture" href="screenshots/windpost.webp">风旗来信</a>。信里的三项委托都能点开，已办好的事会自动打钩。想先去造城、推主线或练剑，随时关掉就行。</p>
+<ol>
+<li><strong>帆布上的鹿角</strong>　给远征队下常驻令，在猎旗台免费立旗，再赢一场会猎。送达过松影河谷、持有帆布或旗台已到二级也算完成第一项。回信得一枚猎印。第一场一面旗缨都没拿到，也能凑够两枚猎印。</li>
+<li><strong>两处火光</strong>　送达松影河谷，在两处不同的猎场赢得会猎，把猎旗台升到二级。回信得两枚猎印和两份帆布。</li>
+<li><strong>海岬回音</strong>　击败一次吞帆鳐，飞递累计六星，猎旗台升到三级。从此移铸只加收一枚猎印，免去额外的帆布。</li>
+</ol>
+      <div class="plates"><a class="plate" href="screenshots/windpost.webp"><img loading="lazy" src="screenshots/windpost.webp" alt=""><span>风旗来信</span></a></div></section>
+<section id="chapter-27" tabindex="-1">
+      <h2><span>27</span>会猎出发与掷旗</h2>
+      <p>回港按 <strong>Shift ＋ T</strong>。选好秘境和阶数，按 1、2、3 选战旗，按 <kbd>Enter</kbd> 出发。打完前两阵各有一次<a class="picture" href="screenshots/hunt-draft.webp">三选一</a>。按数字键预选，按 <kbd>Enter</kbd> 习得。每次选招时 3D 战斗暂停，横版小队照常远征。胜利才把学过的招数记入猎谱。</p>
+<p>点按 <kbd>Z</kbd> 掷旗，按住 <kbd>Z</kbd> 瞄准，松手掷出，右键取消。落旗后等约 0.2 秒立稳，趁 4.8 秒的旗阵生效时间还没结束再按 <kbd>Z</kbd> 收旗。夺到敌方旗缨可刷新掷旗冷却。战旗只决定旗阵效果，每种兵器都能带三种旗。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">战旗</th><th scope="col">第一场可以这样试</th></tr></thead><tbody><tr><th scope="row">烈火</th><td>把旗掷在怪群前面，沿着圈边走。等追兵挤进火圈，再收旗<a class="picture" href="screenshots/hunt-party.webp">引爆</a>。</td></tr><tr><th scope="row">霜潮</th><td>先冻住小怪，损血后走进冰圈收旗。普通霜潮能回 12% 生命和 20 魔力。</td></tr><tr><th scope="row">惊雷</th><td>掷到怪群另一侧，横移让雷线扫过追兵。拉开距离再收旗，沿线伤害更高。</td></tr></tbody></table></div>
+<p>战旗和猎技一起计色。两枚同色激活该色共鸣，三色齐全后收旗会依次引爆、冰封、落雷。想稳住血量就带霜潮，选一招冰系获得护盾。想靠普通攻击输出可选「焰刃」，第三击命中有刀风。</p>
+      <div class="plates"><a class="plate" href="screenshots/hunt-draft.webp"><img loading="lazy" src="screenshots/hunt-draft.webp" alt=""><span>三选一</span></a><a class="plate" href="screenshots/hunt-party.webp"><img loading="lazy" src="screenshots/hunt-party.webp" alt=""><span>引爆</span></a></div></section>
+<section id="chapter-28" tabindex="-1">
+      <h2><span>28</span>九面旗缨</h2>
+      <p>按 <kbd>M</kbd> 暂停查看当阵目标。留一个对手再试夺旗，清场之后会进入下一阵。即使错失所有旗缨，击败首领仍可得一枚猎印。每面旗缨另加一枚。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">地区</th><th scope="col">第一阵</th><th scope="col">第二阵</th><th scope="col">首领</th></tr></thead><tbody><tr><th scope="row">暮林遗迹</th><td><kbd>空格</kbd>疾步穿过青索，或靠近旗缨按 <kbd>Shift</kbd> 架挡</td><td>猎狼伏低时用战技命中，或正面架挡扑咬</td><td>架反折返的荆轮</td></tr><tr><th scope="row">燎骨熔炉</th><td>按旗卫脚下的提示，从亮侧出手</td><td>迎着金梭架挡或逆向疾步</td><td>绕到亮侧击破阀门</td></tr><tr><th scope="row">永夜王庭</th><td>先用法术打银缨，再用兵器打金缨</td><td>沿箭头跟着旗缨奔跑</td><td>穿过冰镜的缺口</td></tr></tbody></table></div>
+<p>遇到首领也可以疾步绕背，趁势从背后命中。当地会猎首胜才开放险猎。会猎胜利也算一次地区通关，可以继续推进主线。把怪引进红圈，自己在喷发前撤出去，火焰对敌人的伤害会更高。险猎胜利多得一枚猎印。</p>
+      </section>
+<section id="chapter-29" tabindex="-1">
+      <h2><span>29</span>随队令与猎旗台</h2>
+      <p>按 <kbd>P</kbd> 开远征面板，选择「随队令」。每五战遇到一位首领。带令获胜得一份帆布，命令与预报相符再得一片帆角，三片能缝出额外一份。可给下一位首领单独改令。出城时带走的常驻令决定每阵第一次落旗的支援，破锋有箭雨，列盾给护盾，截索能束缚。</p>
+<p>打开会猎页右上角的<a class="picture" href="screenshots/flagstaff-hall.webp">猎旗台</a>。挑选台座、旗架、金属、剪裁、图案和颜色。出城后，战旗会沿用你选择的金属和饰边。回城能把三地战果挂在不同位置。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">等级</th><th scope="col">造价</th><th scope="col">用途</th></tr></thead><tbody><tr><th scope="row">一级</th><td>免费</td><td>每场会猎按 <kbd>R</kbd> 可换一批猎技</td></tr><tr><th scope="row">二级</th><td>1 猎印、1 帆布</td><td>每场能换两次，猎市开放移铸</td></tr><tr><th scope="row">三级</th><td>6 猎印、3 帆布、18 木材、10 铁矿、24 金币</td><td>从猎谱预带一招，海岬最多带三招</td></tr></tbody></table></div>
+      <div class="plates"><a class="plate" href="screenshots/flagstaff-hall.webp"><img loading="lazy" src="screenshots/flagstaff-hall.webp" alt=""><span>猎旗台</span></a></div></section>
+<section id="chapter-30" tabindex="-1">
+      <h2><span>30</span>猎市留货与移铸</h2>
+      <p>每次会猎获胜都会带回一批三件装备，只能选一件。稀有装备要 2 猎印和 1 帆布，传说装备要 4 猎印和 2 帆布。普通会猎夺满三旗或险猎夺到两旗，本批必有一件传说。</p>
+<p>换不起就点「留住这批」，整批留在店里，继续去下一场会猎。留货位只有一个，换成另一批前要确认。战败、飞递和海岬不会刷新货物。试穿时可转动和拉近人物，<a class="picture" href="screenshots/assay.webp">指定需要的部位</a>。二级猎旗台可花额外 1 猎印和 1 帆布移铸，保留品质、套装和孔数。先看清词缀与属性变化，再选放入背包或私库。</p>
+      <div class="plates"><a class="plate" href="screenshots/assay.webp"><img loading="lazy" src="screenshots/assay.webp" alt=""><span>指定需要的部位</span></a></div></section>
+<section id="chapter-31" tabindex="-1">
+      <h2><span>31</span>信隼飞递与移旗</h2>
+      <p>回港按 <strong>Shift ＋ P</strong>。按住 <kbd>W</kbd> 或 <kbd>S</kbd> 升降，松手平飞，也可上下移动鼠标引导信隼。穿过<a class="picture" href="screenshots/courier-sky.webp">青环和金环</a>，尽量从中心穿过。金环里有急件，还能回复一点体力。乌鸦或飞箭逼近时，等金芒亮起按 <kbd>J</kbd> 或单击左键扑击。按 <kbd>Esc</kbd> 暂停。</p>
+<p>顺风三条航线分别需要穿过 13、16、20 个环并活着抵达终点。首次送达解锁对应羽装和逆风航线。每次送达得一份帆布，逆风和三星各多一份。想拿三星，需要收齐三封急件，同时达到穿环和迎击目标。六条航线各自记录最高星数，总计每六星在旗台添一枚金羽。</p>
+<p>结算后点<a class="picture" href="screenshots/courier-review.webp">回看与练习</a>，用「下一处」定位漏环或受击。按左右方向键微调，点「从这里练」接手。练习不会改成绩或重复发奖。想冲纪录就重新放飞。</p>
+<p>送达松影河谷并立起猎旗台后，信隼也能<a class="picture" href="screenshots/relay-flight.webp">在战场搬运旗杆</a>。等战旗立稳，点按 <kbd>C</kbd> 向脚下移动，太远就飞到距离上限，按住 <kbd>C</kbd> 瞄准新落点，松手起飞，右键取消。每次掷旗只能移一次，距离要在 0.46 至 7.7 米之间。长距离移动至少留出 0.7 秒。运送时无法收旗、挡浪或截冲，倒计时继续。比如霜潮旗扔远了，先把它移到身旁，再按 <kbd>Z</kbd> 收旗回血。</p>
+      <div class="plates"><a class="plate" href="screenshots/courier-sky.webp"><img loading="lazy" src="screenshots/courier-sky.webp" alt=""><span>青环和金环</span></a><a class="plate" href="screenshots/courier-review.webp"><img loading="lazy" src="screenshots/courier-review.webp" alt=""><span>回看与练习</span></a><a class="plate" href="screenshots/relay-flight.webp"><img loading="lazy" src="screenshots/relay-flight.webp" alt=""><span>在战场搬运旗杆</span></a></div></section>
+<section id="chapter-32" tabindex="-1">
+      <h2><span>32</span>沉帆海岬的吞帆鳐</h2>
+      <p>三个地区会猎各胜一次，回港按 <kbd>Shift</kbd> ＋ <kbd>T</kbd> 选沉帆海岬。从已学的猎技中带上两招。出发前可转动<a class="picture" href="screenshots/cape-ray.webp">吞帆鳐</a>的模型，逐招查看前兆。</p>
+<ul>
+<li><strong>冲锋</strong>　看地上冲锋线，在它与自己之间立旗。旗太晚落地就疾步闪避。铜甲开裂时绕到侧后输出。</li>
+<li><strong>漩涡</strong>　把战旗投进蓝圈。等漩涡开始拉人再收旗。</li>
+<li><strong>放电</strong>　看肩部铜钩。要打断雷矛，疾步横穿雷线或在命中前正面架反。扫尾时避开尾侧，跃起后远离落点。</li>
+<li><strong>横海潮</strong>　二阶起，换阶段时会有<a class="picture" href="screenshots/cape-crest.webp">整道浪墙</a>横过战场。跑进绿色通道，或者在浪到之前立旗，自己站到旗后。旗能劈开一段浪、反伤巨鳐，在缺口避浪还会回复 12 魔力。三阶要留神另一方向的回潮。</li>
+</ul>
+<p>用哪面旗获胜，就为它解锁一款可切换的风纹。烈火的「流焰」缩小收旗时的爆炸范围，回程点燃火路。霜潮的「归潮」把收旗治疗改成圈内外都回 7% 生命和 20 魔力。惊雷的「奔霆」让收旗时的雷线伤害降至六成，额外跳向最多三人。每种变化都能在备战时关掉。</p>
+      <div class="plates"><a class="plate" href="screenshots/cape-ray.webp"><img loading="lazy" src="screenshots/cape-ray.webp" alt=""><span>吞帆鳐</span></a><a class="plate" href="screenshots/cape-crest.webp"><img loading="lazy" src="screenshots/cape-crest.webp" alt=""><span>整道浪墙</span></a></div></section>
+<section id="chapter-33" tabindex="-1">
+      <h2><span>33</span>亲手绣一面旗</h2>
+      <p>从猎旗台或远猎航图进入<a class="picture" href="screenshots/needle.webp">织旗坊</a>。在 25 × 25 格中画自己的徽章。点花样本可从已有图案改起。左键落针，右键拆线，数字 1 至 7 换线，0 拆线。画一半图案前打开「镜像」，另一半会同时成形。要画直边用「直线」，想改一整块底色用「铺色」。</p>
+<p>用 <kbd>Ctrl</kbd> ＋ <kbd>Z</kbd> 撤销，<kbd>Ctrl</kbd> ＋ <kbd>Y</kbd> 重做。点右下的港城、烈火、霜潮、惊雷，拖动旗杆看背面。Ctrl ＋ <kbd>S</kbd> 保存。免费立旗后，广场和<a class="picture" href="screenshots/owl-flight.webp">三面出战旗</a>共用你的纹样。改用原旗会保留针稿。</p>
+<p>「织纹码」可把针稿传给朋友。粘贴后按 <kbd>Ctrl</kbd> ＋ <kbd>Enter</kbd> 读入，确认保存才会换装。还没取得的绣边会换成素金。织纹码不含人物、装备或港城进度。</p>
+<p>想把战旗上的图案做成盾徽或披风刺绣，回到<a class="chapter-link" href="#chapter-82">纹章工坊</a>点「自绣纹章」。</p>
+      <div class="plates"><a class="plate" href="screenshots/needle.webp"><img loading="lazy" src="screenshots/needle.webp" alt=""><span>织旗坊</span></a><a class="plate" href="screenshots/owl-flight.webp"><img loading="lazy" src="screenshots/owl-flight.webp" alt=""><span>三面出战旗</span></a></div></section>
+<section id="chapter-34" tabindex="-1">
+      <h2><span>34</span>三旗远猎</h2>
+      <p>三地会猎各胜一次，回港按 <kbd>Shift</kbd> ＋ <kbd>T</kbd>，在「三旗远猎」打开<a class="picture" href="screenshots/hunting-chart.webp">航图</a>。用鼠标点地名或用 ← → 选目的地，用 1、2、3 选旗。前三站各去一地，每面旗只能用一次。比如先用霜潮守暮林，再用烈火闯王庭，最后拉开雷线清掉熔炉的敌群。</p>
+<p>前三站获胜后各记下这一站选的两招，预带招式不计，重复的猎技只算一次。猎旗台升到三级可在首站从猎谱预带一招，在后两站改从沿途所学中预带一招。第四站迎战吞帆鳐，战旗可任选，猎技只能从这趟远猎新学的招式中挑。挑两招，三级台可挑三招。点一次已选的招式可以卸下。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">阶数</th><th scope="col">前三站</th><th scope="col">海岬</th><th scope="col">首次通关解锁绣边</th></tr></thead><tbody><tr><th scope="row">寻灯</th><td>三场普通会猎</td><td>雾线</td><td>荆枝</td></tr><tr><th scope="row">逐浪</th><td>最后一场是险猎</td><td>浪墙</td><td>焰羽</td></tr><tr><th scope="row">破晓</th><td>三场都是险猎</td><td>天裂</td><td>凌霜</td></tr></tbody></table></div>
+<p>完成上一阶并在世界图解锁相应阶数后可升阶。每次赢下一站，回城就能整装、换货或退出游戏。落败或撤回可以重打这一站。打开「远猎簿」可核对已过的站点，回到航图可继续或放弃此行。确认放弃后，本次的航线和灯数清空，此前的战利品和收录的猎技都保留。</p>
+      <div class="plates"><a class="plate" href="screenshots/hunting-chart.webp"><img loading="lazy" src="screenshots/hunting-chart.webp" alt=""><span>航图</span></a></div></section>
+<section id="chapter-35" tabindex="-1">
+      <h2><span>35</span>点灯与订制券</h2>
+      <p>一趟远猎最多十二盏<a class="picture" href="screenshots/green-lamp.webp">引航灯</a>。每阵和巨鳐每个阶段各出现一盏。按住 <kbd>Z</kbd> 对准绿圈，松手投旗。也可从灯旁走过或疾步穿过拾火，再靠近两米内的战旗，或把旗投向敌人。会移旗的信隼也能把旗送到灯座。</p>
+<ul>
+<li>烈火会向敌群喷出<a class="picture" href="screenshots/wayfire.webp">扇形烈焰</a>，最多打四个目标。</li>
+<li>霜潮最多补充相当于最大生命 12% 的护盾。点灯加盾最多叠到最大生命的 24%，已有的更厚护盾会保留。</li>
+<li>惊雷先打最近的敌人，再向附近另一个敌人跳一次。</li>
+</ul>
+<p>没赶上点灯仍然能通关。每趟击败巨鳐得一张稀有订制券。点亮六盏就升级为传说订制券，单趟点亮九盏还会解锁九曜绣边。回航图点「订制券」，从三套装备、十二个部位中挑一件<a class="picture" href="screenshots/commission.webp">试穿比较</a>。更换部位不用加收猎印或帆布。选背包或私库，再确认送达。券可以留到以后使用。</p>
+      <div class="plates"><a class="plate" href="screenshots/green-lamp.webp"><img loading="lazy" src="screenshots/green-lamp.webp" alt=""><span>引航灯</span></a><a class="plate" href="screenshots/wayfire.webp"><img loading="lazy" src="screenshots/wayfire.webp" alt=""><span>扇形烈焰</span></a><a class="plate" href="screenshots/commission.webp"><img loading="lazy" src="screenshots/commission.webp" alt=""><span>试穿比较</span></a></div></section>
+<section id="chapter-36" tabindex="-1">
+      <h2><span>36</span>战报与追影</h2>
+      <p>回港按 <kbd>F9</kbd>，翻到有记录的会猎或海岬，点<a class="picture" href="screenshots/hunt-route.webp">走位与追影</a>。拖动时间条，找出浪过之前旗在哪里、疾步用早了多久。看分段时间，找最值得重练的一阵。</p>
+<p>选择「开始追影」后，<a class="picture" href="screenshots/medal-shadow.webp">蓝色影子</a>会沿上次的路线奔跑。它不会打人，也不会挡路。难度、战旗和出发时选的猎技沿用记录。你带着现在的装备和随队令，阵间可以改选别的猎技。按 <kbd>M</kbd> 打开手札，可隐藏蓝影。追影时只重打选中一站。普通战利品照常结算，远猎航线和订制券仍按正常远猎的成绩计算。</p>
+      <div class="plates"><a class="plate" href="screenshots/hunt-route.webp"><img loading="lazy" src="screenshots/hunt-route.webp" alt=""><span>走位与追影</span></a><a class="plate" href="screenshots/medal-shadow.webp"><img loading="lazy" src="screenshots/medal-shadow.webp" alt=""><span>蓝色影子</span></a></div></section>
+<section id="chapter-37" tabindex="-1">
+      <h2><span>37</span>重弩校射台</h2>
+      <p>回港按 <kbd>F4</kbd>，选择西闸的「换箭与试射」。中闸和东闸也能在城防工坊换成重弩台。每座闸门单独记住箭种，改装其他器械再换回来仍然有效。</p>
+<ul>
+<li>引潮矢会追踪，适合会折返的目标。对首领额外造成 50% 伤害。</li>
+<li>破列钉在发射前计算提前量，飞行途中保持原方向。选择「纵列」，按空格试射，一箭最多打中三只。第二只承受首击的 80%，第三只承受 64%。把目标改成「折返」，看它如何错过转身的潮蟹。</li>
+<li>双锚索的地桩会牵住敌人。把镜头切到「靶位」，将进度条拖到后段，观察绳索吃紧时目标少走了多远。首领挣脱得更快。</li>
+</ul>
+<p>试射不扣材料。空格播放或暂停，逗号和句号各退进一帧，<kbd>H</kbd> 跳至首个落点，<kbd>R</kbd> 重新上弦。鼠标拖动环视，滚轮放大。校射显示同阶重弩的标定伤害，实战还会受到护甲、暴击和随机浮动影响。</p>
+<p>守城一阶首胜后，可以锻造破列钉图样（1 铜螺、4 焰钢）和双锚索图样（2 铜螺、4 松珀、2 潮珠）。铜螺来自守城，其他材料由横版小队带回。一次锻造后，三闸均可免费换装。守城结束按 <kbd>F9</kbd>，选「守势复盘」，把鼠标移到重弩所在的闸门，核对当时装配的箭种、发射与命中、伤害和牵制效果。</p>
+      </section>
+<section id="chapter-38" tabindex="-1">
+      <h2><span>38</span>战场视角与定格</h2>
+      
+      <div class="plates"><a class="plate" href="screenshots/shoulder-iron.webp"><img loading="lazy" src="screenshots/shoulder-iron.webp" alt=""><span>切回甲片脱落的一刻，点菱形看命中处</span></a></div></section>
+<section id="chapter-39" tabindex="-1">
+      <h2><span>39</span>在演武场看清一次连击</h2>
+      <ol>
+<li>回港按 <kbd>K</kbd>，选「单体试刃」。带上长剑，在靶前横向跑几步，突然反向。看头盔先转向，盾跟着肩膀转过去，后脚重新落地。</li>
+<li>站到目标的攻击距离内，按住普攻键，第三刀落下就松手。按 <kbd>F3</kbd>，选中第二次命中的菱形，按 <kbd>C</kbd> 对准落点，再按一次换到另一侧。按 ← 退到第一刀之后，再用 → 看清手肘何时开始为反手挥砍让位。</li>
+<li>背身反击时，先从木靶前向外退一小步，停下，保持在普攻范围内。不开锁定和鼠标瞄准，按 <kbd>J</kbd> 自动转身出剑。把剑换成斧或锤再试一次，注意起手时盾缘转过的距离。回放时按 <kbd>G</kbd> 选 ¼ 倍速。</li>
+<li>换成「格挡对练」。第一轮先让对手击中护甲，观察膝盖什么时候开始弯曲。第二轮举盾，再按 <kbd>F3</kbd>，比较盾缘和持剑手的动作。</li>
+<li>选「异兽对练」，等猎狼扑过来再横移。回看时从它咬下的那一刻往前退几帧，留意后腿蹬地和前爪伸出的先后。再换到熔蛛，观察撑地的脚与砸向地面的锤头。</li>
+<li>想观察脚步，可以在跑动中松开方向键，等骑士站稳再反向跑。第二次直接按相反方向。回看两次停步，留意哪只脚先承重，披风和盾牌又在什么时候摆回。</li>
+<li>用战戟背向远处的敌人，点击敌人追近。再贴近目标，退开一小步，按 <kbd>J</kbd> 回身出手。换双刃看追击与第一刀怎样连起来。换长弓时看弓臂何时稳住，再看箭离弦。星杖的火花飞到目标时才命中。</li>
+</ol>
+      </section>
+<section id="chapter-40" tabindex="-1">
+      <h2><span>40</span>看回放与转动镜头</h2>
+      <ul>
+<li>想回看实战，按 <kbd>Esc</kbd> →「键鼠与战场」→「实战回看」→「记录当前波次」。暮林遗迹、燎骨熔炉和永夜王庭都支持，进门时选哪条路线都可以。开关默认关闭，保存在这台电脑上。演武场始终会记录。</li>
+<li>交锋后按 <kbd>F3</kbd>，点击时间轴上的菱形，或用 ↑、↓ 跳到落点。按 <kbd>C</kbd> 看命中处，再按一次换边。←、→ 逐帧查看，<kbd>空格</kbd>播放或暂停，<kbd>G</kbd> 切换慢放速度，End 回到现场。Esc 或 <kbd>F3</kbd> 继续出战。</li>
+<li>每段最多四秒。掉落的武器、敌人倒地和撞击火星会跟着时间轴移动。换波、换武器、离开秘境或关掉记录会清空当前片段。回看只保留在内存中，不会写入存档。</li>
+</ul>
+<ul>
+<li><kbd>F2</kbd> 在默认俯视和第三人称跟随之间切换。游戏会在当前电脑记住选择。中键拖动环视，滚轮调整距离，<kbd>Tab</kbd> 恢复跟随或切换目标。Tab 不会自动攻击。点击敌人会主动追击。画面边缘的红色箭头提示视野外的攻击。</li>
+<li><kbd>F3</kbd> 定格当前战斗画面，横版远征继续结算。Tab 在骑士、敌人与战兽之间切换主体，左键拖动环视，右键拖动平移，滚轮变焦，<kbd>L</kbd> 换补光，<kbd>R</kbd> 复位，<kbd>H</kbd> 隐藏提示。F 保存不含界面的 PNG，长边最多 3840 像素。Esc 或 <kbd>F3</kbd> 回到进入前的视角。</li>
+<li>在定格画面按 V「<a class="picture" href="screenshots/shoulder-alone.webp">只看主体</a>」，临时收起其他战斗角色、散落装备和飞弹。Tab 可换人，<kbd>L</kbd> 仍可换光。没换人也没移动时间轴时，再按 <kbd>V</kbd> 会恢复原来的构图。回看中按 <kbd>C</kbd> 看命中细节时会自动恢复全场。</li>
+<li>跟随镜头遇到包围会稍稍升高，找一个能同时看到自己和目标的角度。这个角度只影响观察，不改变锁定的目标。</li>
+<li>保持俯视能同时留意身后的敌人与陷阱。跟随模式需要显卡实时渲染完整地形。如果较旧的设备帧率偏低，可按 <kbd>F2</kbd> 回到俯视并在设置里调整画质。</li>
+</ul>
+      <div class="plates"><a class="plate" href="screenshots/shoulder-alone.webp"><img loading="lazy" src="screenshots/shoulder-alone.webp" alt=""><span>只看主体</span></a></div></section>
+<section id="chapter-41" tabindex="-1">
+      <h2><span>41</span>武器和配装</h2>
+      <p>按 <kbd>I</kbd> 从「穿戴中」进入「造型册」。想给一页配上不同的盔型、战妆和镜坠，点「随页换妆」再点「记录妆饰」。确认前会显示这次会覆盖的装饰。停用衣甲会保留妆饰，点「撤回换妆」可单独恢复上一次的妆饰。脸型、发型、眉眼和伤疤不跟着切换。回东码头可从「骑士面貌」试穿已保存的外观，按 <kbd>Esc</kbd> 放弃改动。</p>
+<ul>
+<li>韧性破防能打掉一片护甲。敌人生命降至约 76%、46%、22% 时，暴击和重击也能依次击碎肩甲和胸前的扣甲。一击最多卸下一片，单个敌人最多三片。从下一击起每片让敌人的物理抗性降低 3 个百分点，火、冰、雷抗性各降低 1 个百分点。破防结束后护甲缺口仍在。按 <kbd>Tab</kbd> 选中目标可看碎甲数量。演武场击倒重置后，靶子会重新披甲。在 <kbd>Y</kbd> 图鉴中点「碎甲」模拟同一过程，点「重装」恢复原状。</li>
+<li>冰蓝血条表示冻结。霜旋、夜枭、冰崩、霜痕爆发和舰队冰系支援都能制造这个窗口。琥珀色表示物理失衡。后者能让你追击，不能触发冻结增伤，也不会浪费一次碎冰机会。两种控制重叠时，冰蓝消退后可能还剩一段失衡。</li>
+<li>在战技书的演武场选择「异兽对练」，点左栏的速度按钮切换实速和慢练。Z 重来，<kbd>F3</kbd> 回看。敌人的韧性耗尽会有 1.25 秒的破防期，首领为 1.66 秒。</li>
+<li>猎狼停步伏低时横移，或拿单手武器配盾，面朝它按住 <kbd>Shift</kbd>，向下滚轮放平盾牌。近处高架可能被低头扑咬的狼从盾下咬到。</li>
+<li>熔蛛腹部冲锤落下时，贴进 1.08 米以内或退到 4.96 米以外，也可以向内疾步穿过亮环。地面震波无法架挡。看左侧的靴底、地面、震退和损血，再回城按 <kbd>I</kbd> 进工坊换底。</li>
+<li>夜枭盘旋时先留出空隙。等它停下展翼，再横移到两羽之间或按住 <kbd>Shift</kbd> 平架拦截中羽。两侧冰羽更高。飞羽将触盾前短按 <kbd>Shift</kbd> 可架反。金色冰羽飞向夜枭当时的位置，回程中第一个碰到的敌人会承受反击。</li>
+<li>按 <kbd>I</kbd>，从人偶左右选部位。长剑、战斧、重锤、长弓、星杖、战戟和双刃分别对应「贯日」「回锋」「断城」「穿云」「星涡」「破阵」「燕返」。按住 <kbd>L</kbd> 蓄力，释放或蓄满时出招。长弓的第三箭可以穿透，星杖的第三发会溅射雷伤。在 <kbd>Esc</kbd> → 键鼠与战场 里可以切换远程瞄准方式，移动中使用 <kbd>J</kbd> 也能朝鼠标射击。确认保存后再到「配装」记录方案。</li>
+<li>在演武场选择「格挡对练」。对准攻击者按 <kbd>Shift</kbd>。鸢盾、日轮盾、塔盾的声音不同。持弓用臂盾，战戟用杆，双刃用交叉的刀锋。来攻击的一侧会先压低，后膝缓冲。飞弹可以精准弹回，施法者退到实心掩体后则不会被回击击中。按 <kbd>F3</kbd> 定格观察碰撞。</li>
+<li>战戟在 4.13 米内锁定敌人，直刺起手，第二击横扫，末击劈落。目标详情显示「戟尖」时，普攻伤害提高 22%，破防力提高 50%。距离从大型敌人的近侧算起。蓄满 <kbd>L</kbd> 最远前进 5.55 米，连戟尖可达 9.5 米。遇墙会缩短距离，遇到首领会在它身前停步。</li>
+<li>双刃在 2.35 米内锁定，第三击交叉两刀，分别造成 95% 和 105% 普攻伤害，命中同一敌人只获得一次回能。身法每点额外增加 0.1 个百分点的暴击率。L 轻点三刀，蓄力过半四刀，蓄满五刀。前几刀带动敌人左右偏转，末刀占总伤害的 41%，扫中身后并向外推敌。空格疾步或 <kbd>Shift</kbd> 架挡可以提前停止这套连招。</li>
+<li><kbd>I</kbd> → 穿戴中，在色板下选择原锻、镜磨、锤纹、发黑或叠锻。披风可选原织、缎面、粗呢、烟染和斜纹。点「部位特写」拖动检查反光与纹理。回城点「保存造型」免费生效，保留强化、镶孔和词缀。按工艺名可检索背包和私库。</li>
+<li>三套方案可复用同一件装备并分别保留造型、工艺和配色。切换时可选择只换装备，也能带上加点与战技。需要重置属性点或战技时，确认前会列出 35 或 45 金币的费用。将强化和符石留在原装备上，所有使用该装备的方案会共享升级。</li>
+<li>回城后在「战利品」页切换随身背包与 72 格私库。输入「吸血 传说」一类关键词后按回车检索。青签标出方案所需的物品。它们不能分解。覆盖或删除所有引用这件物品的方案后，可重新手动分解。批量分解处理整个背包，确认前可查清单。</li>
+</ul>
+      <div class="plates"><a class="plate" href="screenshots/full-plate.webp"><img loading="lazy" src="screenshots/full-plate.webp" alt=""><span>剑盾、兽牙甲和飞羽甲</span></a></div></section>
+<section id="chapter-42" tabindex="-1">
+      <h2><span>42</span>原装和试穿</h2>
+      <p>在行装的「穿戴中」选一件装备，更改外形、工艺或颜色，按 <kbd>C</kbd> 看原装，再按一次回到试穿。上方的攻击、暴击和秒伤跟着人偶切换。右侧保留试穿稿，选新颜色会回到试穿。对照时也能试挥或试射。</p>
+<p>比较这位一级骑士的<a class="picture" href="screenshots/refit-blade.webp">原装长剑</a>和<a class="picture" href="screenshots/refit-iron.webp">紫晶重锤</a>。两把兵器都有 20 点攻击。重锤第三击更重，间隔也更长，这身行装的预计普攻秒伤从 62 变为 59。</p>
+<p>点人偶右上角放大，按 <kbd>L</kbd> 选光，方向键和加减键调视角，按 <kbd>C</kbd> 对照。按 <kbd>F</kbd> 分别保存原装和试穿图。Esc 返回行装。点「还原」放弃试穿稿。想要带走新造型，回城后先看试穿，再点「保存造型」。已经启用常驻造型的部位会显示「保存实装」。</p>
+      <div class="plates"><a class="plate" href="screenshots/refit-blade.webp"><img loading="lazy" src="screenshots/refit-blade.webp" alt=""><span>原装长剑</span></a><a class="plate" href="screenshots/refit-iron.webp"><img loading="lazy" src="screenshots/refit-iron.webp" alt=""><span>紫晶重锤</span></a></div></section>
+<section id="chapter-43" tabindex="-1">
+      <h2><span>43</span>双台试锋与批量推演</h2>
+      <p>按 <strong>I</strong> 打开行装，点人偶下方的「双台试锋」或按 <strong>Y</strong>。两台同时起步。想知道<a class="picture" href="screenshots/sparring-hit.webp">双刃是否比战戟先碰到盾</a>，按空格暂停，再按 ↓ 跳到下一次接触。两边的伤害和落点会跟着同一根时间线走。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">按键</th><th scope="col">看什么</th></tr></thead><tbody><tr><th scope="row">1 连段</th><td>持续普攻，追击后再接招。换轻甲靶或重甲靶，看看击退会让哪把兵器少打一刀。</td></tr><tr><th scope="row">2 武技</th><td>蓄满当前武技，随后普攻。起手和蓄力都算进四秒。</td></tr><tr><th scope="row">3 法术</th><td>依次短按霜旋、天陨和雷链，再接普攻。点<a class="picture" href="screenshots/sparring-shock.webp">法术落点</a>看这一击。</td></tr><tr><th scope="row">4 承伤</th><td>站定迎战，不主动架挡或闪避，保留装备格挡。先打过前一区域，才能选下一只异兽。看<a class="picture" href="screenshots/sparring-guard.webp">夜枭扑来的时候</a>还剩多少血。</td></tr><tr><th scope="row"><kbd>B</kbd> 批量推演</th><td><a class="picture" href="screenshots/sparring-weapons.webp">七种兵型</a>沿用同一件武器的属性。也可选背包与私库里的同部位装备，或一起比较<a class="picture" href="screenshots/sparring-plans.webp">保存的配装</a>。</td></tr><tr><th scope="row"><kbd>空格</kbd>、<kbd>G</kbd></th><td>暂停、继续或重播。G 在四分之一速、半速和正常速度之间切换。</td></tr><tr><th scope="row">←、→、↑、↓</th><td>左右逐帧，每帧 0.025 秒。上下跳到两台前后相邻的落点。拖动时间线也能回看。选框有焦点时，先点时间线。</td></tr><tr><th scope="row"><kbd>C</kbd>、0、<kbd>M</kbd></th><td><kbd>C</kbd> 在平视与俯视间切换。拖动画面转身，滚轮缩放，按 0 复位。声音开启时按 <kbd>M</kbd> 轮换左右台和静音。</td></tr></tbody></table></div>
+<p>每格取 <strong>九场四秒</strong> 的平均数，点击数字回看第一场。左右使用相同的起始随机数，出招次数不同会影响后续判定。输出越高越好，承伤越低越好。两台暂时收起常驻衣装和战兽，用实际装备试打。把鼠标停在本场统计上，可以看伤害构成与九场范围。</p>
+<p>在风暴试炼选定一件猎获后也能按 <strong>Y、B</strong>。同一批<a class="picture" href="screenshots/sparring-seal.webp">原铸与回火</a>会列在一起。选「右台」，再点「带回猎获页」，检查好词缀后按 <kbd>Enter</kbd> 收下。试打本身不花材料，也不会消耗这次选择。</p>
+      <div class="plates"><a class="plate" href="screenshots/sparring-hit.webp"><img loading="lazy" src="screenshots/sparring-hit.webp" alt=""><span>双刃是否比战戟先碰到盾</span></a><a class="plate" href="screenshots/sparring-shock.webp"><img loading="lazy" src="screenshots/sparring-shock.webp" alt=""><span>法术落点</span></a><a class="plate" href="screenshots/sparring-guard.webp"><img loading="lazy" src="screenshots/sparring-guard.webp" alt=""><span>夜枭扑来的时候</span></a><a class="plate" href="screenshots/sparring-weapons.webp"><img loading="lazy" src="screenshots/sparring-weapons.webp" alt=""><span>七种兵型</span></a><a class="plate" href="screenshots/sparring-plans.webp"><img loading="lazy" src="screenshots/sparring-plans.webp" alt=""><span>保存的配装</span></a><a class="plate" href="screenshots/sparring-seal.webp"><img loading="lazy" src="screenshots/sparring-seal.webp" alt=""><span>原铸与回火</span></a></div></section>
+<section id="chapter-44" tabindex="-1">
+      <h2><span>44</span>自动配装</h2>
+      <p>回到霜港，把想试的装备放进背包或私库。按 <strong>I</strong> 进入「穿戴中」或「战利品」，按 <strong>Y、A</strong> 打开<a class="picture" href="screenshots/sparring-auto.webp">自动配装</a>。没有备用装备时，仍可在双台比较七种兵型。</p>
+<ol>
+<li><strong>保留要紧的部位。</strong> 想拿现在的武器打，就点亮「武器」。默认会用私库里的实物，并保留已锁定的物品。关掉「保护锁定」只是允许试搭，原来的锁不会被解除。</li>
+<li><strong>按打法排序。</strong> 方案少时全试。组合很多时，先按输出、防护和套装件数分轮筛选，连同当前穿戴最多实测十二套。排序只针对表中这批。点「连段」看普攻，点「承伤」找更耐打的组合。展开<a class="picture" href="screenshots/sparring-pins.webp">套名和实物来源</a>看是哪几件。</li>
+<li><strong>核对取舍。</strong> 选右台，再点「核对换装」。<a class="picture" href="screenshots/sparring-return.webp">核对页</a>会列出实物去向、套装变化和对指定首领的估算。这些秒伤与有效生命和四秒试打的总伤害含义不同。穿戴不会花费材料。换完先留在本页，不满意点「撤销穿戴」，物品就会回到原处。</li>
+</ol>
+<p><strong>围绕掉落来搭。</strong> 在自动配装里按 <strong>X</strong> 打开<a class="picture" href="screenshots/orders-choose.webp">指定实物</a>。图里选了背包第 1 格的星杖、私库第 2 格的胸甲和第 17 格的头盔，护手选「保留身上」。其余八个部位留在「自动挑选」。同名装备看来源和格号区分。若选了锁定物，或背包放不下换下来的装备，下方会说明原因。按 <kbd>Esc</kbd> 放弃这一轮改动。</p>
+<p>点「按指定试配」看<a class="picture" href="screenshots/orders-several.webp">候选清单</a>。表里的原装始终不动，<strong>1 号只替换指定的实物</strong>，其他候选还会尝试搭配剩余部位。点金色部位可以解除该项指定。选「右台」，再按 <strong>B</strong> 回到<a class="picture" href="screenshots/orders-compare.webp">双台试打</a>，能看出只换武器和换整套各自带来多少提升。确定想换，再点「核对换装」。</p>
+      <div class="plates"><a class="plate" href="screenshots/sparring-auto.webp"><img loading="lazy" src="screenshots/sparring-auto.webp" alt=""><span>自动配装</span></a><a class="plate" href="screenshots/sparring-pins.webp"><img loading="lazy" src="screenshots/sparring-pins.webp" alt=""><span>套名和实物来源</span></a><a class="plate" href="screenshots/sparring-return.webp"><img loading="lazy" src="screenshots/sparring-return.webp" alt=""><span>核对页</span></a><a class="plate" href="screenshots/orders-choose.webp"><img loading="lazy" src="screenshots/orders-choose.webp" alt=""><span>指定实物</span></a><a class="plate" href="screenshots/orders-several.webp"><img loading="lazy" src="screenshots/orders-several.webp" alt=""><span>候选清单</span></a><a class="plate" href="screenshots/orders-compare.webp"><img loading="lazy" src="screenshots/orders-compare.webp" alt=""><span>双台试打</span></a></div></section>
+<section id="chapter-45" tabindex="-1">
+      <h2><span>45</span>战后翻看掉落</h2>
+      <p>有多件装备时，按 ← 或 → 逐件翻看。超过五件时，按住 <kbd>Shift</kbd> 每次跳五件。「回城试穿」会离开战场，在行装里选中当前这件实物。没拿到新装备也可以看战斗记录和小队带回的物资。</p>
+<p>看到「回城配装」时，按 <strong>Y</strong> 直接回港试配。试锋台会<a class="picture" href="screenshots/orders-reward.webp">指定正在看的这一件</a>。按 <strong>X</strong> 可以检查来源或加选别的装备。试完不想换，按 <kbd>Esc</kbd> 退回行装，战利品仍在原处。</p>
+<p>如果战报超过当前窗口，按 PgDn 或 PgUp 翻页，<kbd>Home</kbd> 和 End 跳到首尾。焦点在底部的挑战和返城按钮时也能翻页。折起「战斗记录」可以直接看到下面的提示。</p>
+      <div class="plates"><a class="plate" href="screenshots/orders-reward.webp"><img loading="lazy" src="screenshots/orders-reward.webp" alt=""><span>指定正在看的这一件</span></a></div></section>
+<section id="chapter-46" tabindex="-1">
+      <h2><span>46</span>同一套实物，三种打法</h2>
+      <p>给武器换过配重、给弓换过箭镞，或改过护衬、靴底和盾缘后，在行装里保存配装。每一页会记住这些实物当时的调校。回港点「整套切换」可免费调回已付费的状态。属性和技能的重置费单独列出。用「只换装备」、在战场上换手，或读取还没记录调校的旧页，都沿用实物上的设置。战中的空心菱形表示已拿着同一件物品，调校还有差异。</p>
+<p>批量分解时想留着好词缀，点「本次留拓印」。它会从本批中为每条可学词缀保留最强的原件，再核对要分解的清单和实际返还。留件本身不耗灯髓。之后仍需到工坊选择想学的词缀并确认拓印。</p>
+      </section>
+<section id="chapter-47" tabindex="-1">
+      <h2><span>47</span>铸魂与三条流派</h2>
+      <p>按 <kbd>I</kbd> 进「铸魂」。方向键选择，左键看材料和升阶效果，预览时按 <kbd>Esc</kbd> 撤回。点击确认才会消耗材料。右键魂印切换引燃，每行只能选一件，三行互不影响。战斗中血条下显示就绪、冷却、护盾或追击窗口。按 <kbd>K</kbd> 进入演武场试招，按 <kbd>T</kbd> 看魂印造成的有效伤害、实际吸收和治疗。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">组别</th><th scope="col">暮林 · 青鹿髓</th><th scope="col">熔炉 · 赤炉心</th><th scope="col">霜庭 · 霜王骨</th><th scope="col">海龙、钟庭、外闸 · 天雷石</th></tr></thead><tbody><tr><th scope="row">武锋</th><td>武器「回猎」普攻终段放出返刃</td><td>护手「熔拳」蓄满 <kbd>L</kbd> 命中留下三波火山</td><td>肩甲「冰崩」破防炸出冰棱</td><td>项链「三相」五秒内打出火冰雷，引来三道追雷</td></tr><tr><th scope="row">守誓</th><td>胸甲「荆棘圣衣」受伤反击，命中回血</td><td>腰带「不熄」受击后生命低于四成时护身再生</td><td>副手「逆镜」精准架反时向前反击并获盾</td><td>胫甲「雷蜕」疾步留下雷影，炸中缩短疾步冷却</td></tr><tr><th scope="row">奇术</th><td>披风「狼契」战兽命中时狼魂协击</td><td>戒指「昼蚀」E 标记目标后接普攻，爆炸回蓝</td><td>头盔「雪葬」Q 冻结，延时引爆或随死亡触发</td><td>战靴「飞星」疾步后三秒内普攻命中，放出三颗追星</td></tr></tbody></table></div>
+<ul>
+<li>击败对应 3D 首领或精英收集魂材，部分掉落会自带魂阶。四个竖列还分别需要横版远征的木材、铁矿、符文和潮晶。逐级消耗 1、2、3、5、8 份魂材。三阶起还需魂核。普通、魔法、稀有、传说装备上限依次为一到四阶，传说装备强化至 +4 后可铸第五阶。</li>
+<li>新装备上身后选「转移」，与背包、私库里魂阶更高的同部位装备免费交换魂阶。锁定、配装保护或超出当前品质上限的来源不会列出。手动分解全额返还魂材。可在背包搜索「铸魂」「回猎 武锋」或「魂阶2」。</li>
+<li>「整套切换」恢复引燃选择，「只换装备」保留当前选择。该部位尚未铸魂时暂时休眠。魂阶、宝石、重铸结果跟着实物，配装不能复制物品。</li>
+</ul>
+      </section>
+<section id="chapter-48" tabindex="-1">
+      <h2><span>48</span>星痕盘</h2>
+      <ul>
+<li>回城按 <kbd>I</kbd> 打开行装，选择「星痕盘」。先点「四方阵」再点「应用布局」。四枚基础针免费，分别接通西钢、北焰、东霜、南雷。演武场用 <kbd>Q</kbd> 霜旋留下霜痕，5 秒内接 <kbd>J</kbd> 引爆冰棱。也可以用 <kbd>E</kbd> 天陨接 <kbd>R</kbd> 雷链，先引爆流火，再用第三招引爆逐电。战报能查引爆伤害和次数。</li>
+<li>拖拽护符或点选后点击棋盘放置。右键或 <kbd>R</kbd> 旋转，Delete 取下，<kbd>Z</kbd> 撤销试排。护符横竖相连到灯芯才增加属性。用对应颜色盖住印座可激活印记，接入更多同色护符可提高引爆倍率。武器连段的第三击或蓄力可留下钢痕，切换法术触发裂砧。</li>
+<li>三维秘境取魂核，横版远征收集专属材料，城政订单赚港印。确认锻造和升阶会立即扣费。护符由所有方案共用。按「应用布局」后再记录配装，选择「整套切换」会恢复保存的布局。</li>
+</ul>
+      <div class="plates"><a class="plate" href="screenshots/stars-inlay.webp"><img loading="lazy" src="screenshots/stars-inlay.webp" alt=""><span>四方阵的中心和四枚基础针</span></a></div></section>
+<section id="chapter-49" tabindex="-1">
+      <h2><span>49</span>小队、城池与航路</h2>
+      <p>想一边手动打秘境，一边看小队出战，可以右键点左下角的远征牌，或按数字 1 左侧的 ~ 键。再按一次收起。画面下方会显示当前路线和这场预计入库的专属材料。在陆地遭遇敌人时，镜头会随队员接近对手而推近。在「打击反馈」选择「静稳」，小窗会保持固定画幅。每五战遇到首领时数字会变成金色，仓库装满会提示「已满」。开关画中画时手动战斗照常继续。要换路线、让小队休整或查看全部收益，左键点远征牌或按 <kbd>P</kbd>。</p>
+<ul>
+<li>按 <kbd>P</kbd> 查看横版远征。开启画中画后，可以一边打 3D 副本，一边看小队出征。每五场遇到一位首领。用专属材料培养同伴、改变阵形和织造战旗。远征战报会列出物资入账和离线收益。</li>
+<li>在远征页按 <kbd>F2</kbd> 放大并<a class="picture" href="screenshots/pine-break.webp">跟拍交锋</a>。按第二次回到全景，或点右下角的「跟拍」。按 <kbd>Esc</kbd> 收起大画面。休整时也能换视角，本次游戏会记住你的选择。</li>
+<li>错过一次交锋时，点「远征战报」或「离线战报」，选「<a class="picture" href="screenshots/strait-log.webp">战斗回放</a>」。点画面播放或暂停，左右键逐击查看。按 <kbd>F2</kbd> 在跟拍和全景之间切换。回看时小队继续行进。</li>
+<li>例如，月沉海峡的这场悬赏里，第 4 回合结束后<a class="picture" href="screenshots/strait-follow.webp">锯足潮蟹还剩 7 点生命</a>。点「战术试演」，看<a class="picture" href="screenshots/strait-wedge.webp">楔形队伍在同一刻击破它</a>。想把阵形用在下一场，在营地选择「阵形与配合」。</li>
+<li>在远征或战斗回放里按 <kbd>F</kbd> 留影，保存画面原尺寸的 1800 × 720 PNG。文件名写明<a class="picture" href="screenshots/strait-coast.webp">路线</a>、第几战、全景或跟拍。试演会在画面和文件名上标出，只用来比较战术。</li>
+<li>按 <kbd>B</kbd> 设计和升级建筑，按 <kbd>C</kbd> 调整布局。地块由议事厅逐步开放。按 <kbd>O</kbd> 在城政厅开市，每五场远征胜利为一天。水塔、市集和面包房能改善住户生活。完成码头订单，定税、修路、准备军需。物资备好后会在下次正式出征时使用。</li>
+<li>开市后按 <kbd>O</kbd>，选择「街坊委托」。每人有三段故事，可同时接下不同居民的委托。洛岑和阿芙最先到达。其余居民随议事厅升级、首胜和灯塔点亮抵达。每次只能任命一位居民值守。破防力、军医、战意适合出征，添炉、收税、引航适合建设与挂机。</li>
+<li>按 <kbd>B</kbd> 再按 <kbd>W</kbd> 从街上看自己的城。WASD 行走，<kbd>Shift</kbd> 快走，拖动鼠标或按方向键环顾，滚轮变焦，数字 0 恢复焦距。按 <kbd>G</kbd> 拜访下一位街坊，按 <kbd>Z</kbd> 或点「交谈」听对方讲述。按 <kbd>E</kbd> 查看开市令，开市后就能查看这位街坊的委托。面对民居、货车或裂隙之门，按 <kbd>E</kbd> 查看民情、追踪货物或选副本。小地图上的金色箭头代表你，绿点是街坊，待交付时亮金色。</li>
+<li>议事厅升到 2 级后，在 <kbd>O</kbd> → 巡务署选择设立。三支巡队可共用街角岗亭。先给居民密集的外街修石板路，再把医护队迁到市集，把防火队调往冶炼区，冬季让修缮队重点照看工坊。可手动定终点，或交给队长按风险分派。训练增加路程，第一次训练后也能照看相邻的全铺装街道。</li>
+<li>在街上按 <kbd>J</kbd> 逐队查看，<kbd>E</kbd> 调度，移动或转动镜头后巡队继续巡逻。风险达到 75 会亮灯，达到 100 会封街，受影响的工坊停产或民居停税。走近后按 <kbd>E</kbd> 可用陶器、香料或布匹消除风险。也能派巡队提前恢复，或等待最多两次日结。城内有一座民居且至少有四栋建筑时，平安夜有税收奖励，每五个平安夜得一枚港印。</li>
+<li>开市且议事厅升到 4 级后，南湾两岸会铺上木坡道。在巡务署选防火队，点东内街5号的「迁驻此处」，再点东外街5号的「巡至此处」。让修缮队沿这条路反向巡逻，就能看到两车在坡上错身。回到街上按 <kbd>J</kbd>，依次查看<a class="picture" href="screenshots/patrol-pump.webp">防火队的铜泵水车</a>、<a class="picture" href="screenshots/patrol-medicine.webp">医护队的巡回药房</a>和<a class="picture" href="screenshots/patrol-winch.webp">修缮队的绞盘工车</a>。</li>
+<li>巡城时按 <kbd>R</kbd> 切换景点。初始有七处，东港归铃、北境驿亭、商路信桅和哨兵营也会随城中设施和船队出现。L 切换光照，<kbd>H</kbd> 隐藏或显示界面，<kbd>F</kbd> 单独保存无界面风景，<kbd>Esc</kbd> 返回城建。双侧栈桥可步行前往泊位。街景只影响镜头，横版小队始终照常结算。</li>
+<li>建城时按 <kbd>V</kbd> 切换到观景，左右键更换视角，<kbd>L</kbd> 改变光照，滚轮放大，按 0 复位。可以保存无界面的城市图片。</li>
+<li>通关三处秘境，远征月沉海峡，按 <kbd>H</kbd> 建塔、挑战海龙、铭刻潮刃。按 <kbd>N</kbd> 查看海图，探索三座九室遗迹，按 <kbd>M</kbd> 选房间，点亮两座引航灯，取回信物。造船后，在战斗中等信号充满、冷却结束，按 <kbd>X</kbd> 请求支援。小队的路线决定支援方式。在城里按 <kbd>X</kbd> 则是出海掌舵。</li>
+<li>在日蚀钟庭遇到护盾时先打钟摆。日蚀时进入青色圆心，再疾步避开余震。归航后可挑战星潮远航。</li>
+</ul>
+      <div class="plates"><a class="plate" href="screenshots/first-watch.webp"><img loading="lazy" src="screenshots/first-watch.webp" alt=""><span>松影哨道的自动远征</span></a><a class="plate" href="screenshots/pine-break.webp"><img loading="lazy" src="screenshots/pine-break.webp" alt=""><span>跟拍交锋</span></a><a class="plate" href="screenshots/strait-log.webp"><img loading="lazy" src="screenshots/strait-log.webp" alt=""><span>战斗回放</span></a><a class="plate" href="screenshots/strait-follow.webp"><img loading="lazy" src="screenshots/strait-follow.webp" alt=""><span>锯足潮蟹还剩 7 点生命</span></a><a class="plate" href="screenshots/strait-wedge.webp"><img loading="lazy" src="screenshots/strait-wedge.webp" alt=""><span>楔形队伍在同一刻击破它</span></a><a class="plate" href="screenshots/strait-coast.webp"><img loading="lazy" src="screenshots/strait-coast.webp" alt=""><span>路线</span></a><a class="plate" href="screenshots/patrol-pump.webp"><img loading="lazy" src="screenshots/patrol-pump.webp" alt=""><span>防火队的铜泵水车</span></a><a class="plate" href="screenshots/patrol-medicine.webp"><img loading="lazy" src="screenshots/patrol-medicine.webp" alt=""><span>医护队的巡回药房</span></a><a class="plate" href="screenshots/patrol-winch.webp"><img loading="lazy" src="screenshots/patrol-winch.webp" alt=""><span>修缮队的绞盘工车</span></a></div></section>
+<section id="chapter-50" tabindex="-1">
+      <h2><span>50</span>把第一座矿场放在哪儿</h2>
+      <p>开局按 <kbd>B</kbd>，点一块空地选矿场。打开「选址」或「看街景」，金线会标出可接通商路的地址。点击小地图或按方向键连续换址，按 <kbd>Tab</kbd> 进入下一组控件。可以换街角、切换昼夜、看施工前的原样。确认前仍可返回。</p>
+<ol>
+<li>先看东岸 09。矿场每战增加 3 铁，近旁一户民居的环境会变差。</li>
+<li>改看西岸 08，隔壁 04 是铁匠铺。商路再加 2 铁，合计每战增加 5 铁，原来的住户也保住了环境。对照<a class="picture" href="screenshots/west-berth.webp">西岸空地</a>和<a class="picture" href="screenshots/iron-quay.webp">矿场建成预览</a>。</li>
+<li>确认西岸矿场，再在东岸 09 建伐木场。初始材料够用，未开市时每战的木材从 6 变成 9，铁矿从 2 变成 7。<a class="picture" href="screenshots/new-works.webp">两处建成后的霜港</a>。</li>
+</ol>
+<p>按 <kbd>B</kbd> 再按 <kbd>W</kbd> 走到灯市，面向铁匠铺往左看。对照同一处街角<a class="picture" href="screenshots/quay-before.webp">开工前</a>和<a class="picture" href="screenshots/quay-after.webp">完工后</a>的景象，矿场的绞架、灯窗和料斗都能从街上看见。</p>
+<p>已有建筑也能选别的地块，先检查换址加升级的合计变化。只想调整商路，点「只搬迁或互换」把两个地址带到街区规划，确认后免费调位。开市赠货只领一次，城日收益按当前小队的远征安排估算。十五类建筑的三档外观都能提前看，包括<a class="picture" href="screenshots/roof-market.webp">三级市集</a>和<a class="picture" href="screenshots/ward-night.webp">扩建后的老城</a>。</p>
+      <div class="plates"><a class="plate" href="screenshots/west-berth.webp"><img loading="lazy" src="screenshots/west-berth.webp" alt=""><span>西岸空地</span></a><a class="plate" href="screenshots/iron-quay.webp"><img loading="lazy" src="screenshots/iron-quay.webp" alt=""><span>矿场建成预览</span></a><a class="plate" href="screenshots/new-works.webp"><img loading="lazy" src="screenshots/new-works.webp" alt=""><span>两处建成后的霜港</span></a><a class="plate" href="screenshots/quay-before.webp"><img loading="lazy" src="screenshots/quay-before.webp" alt=""><span>开工前</span></a><a class="plate" href="screenshots/quay-after.webp"><img loading="lazy" src="screenshots/quay-after.webp" alt=""><span>完工后</span></a><a class="plate" href="screenshots/roof-market.webp"><img loading="lazy" src="screenshots/roof-market.webp" alt=""><span>三级市集</span></a><a class="plate" href="screenshots/ward-night.webp"><img loading="lazy" src="screenshots/ward-night.webp" alt=""><span>扩建后的老城</span></a></div></section>
+<section id="chapter-51" tabindex="-1">
+      <h2><span>51</span>南堤街区</h2>
+      <ul>
+<li>在霜港按 <kbd>F6</kbd>，也可以按 <kbd>B</kbd> 后点「南堤街区」。想完成「城邦初兴」，在南堤实际建好民居或工坊也算。草稿、街道和装饰不计。南堤与老城共用仓库、劳力、税库和港印。首次确认施工会一并开市，横版小队每胜五场推进一天，队伍休整期间暂停结算。</li>
+<li>先点「试铺桥头聚落」。图纸包含街道、两座民居、井亭、街市、谷田、面包窑、望火楼和花园。开局物资够用。确认前可撤销，施工后会保存。旧建筑拆除回收部分物资，搬迁保留住户、派工、火险与等级。</li>
+<li>自行建设时，用 1 至 5 选择街巷、民生、工坊、港务或城防。按住左键拖出街道，左键放下建筑，<kbd>R</kbd> 转向。建筑至少一边临街，路网要连到 I1 桥头。石板路脚程减半。未选中建筑时按 <kbd>U</kbd> 可连续升级，Delete 连续拆除，右键取消，Ctrl+Z 撤销，Ctrl+Y 重做，<kbd>Enter</kbd> 核对施工。</li>
+<li>选择民居，点水、食、巡、浴、学、戏，跟踪眼下负责它的设施。默认每户每天分配一份面包或鲜鱼。签「两岸同粮」后可改配给与食谱。安居达到 5、10、15，住户会自然晋阶。进阶家庭需要浴场、授课、巡防和花园。布匹、陶器、香料按日轮用，巡演和节庆可以节省这些物资。</li>
+<li>面包窑、釉陶窑紧邻住宅会产生噪声。注意夏天的火险，望火楼需要有人当班且能走到现场。点 <kbd>Tab</kbd> 打开服务图层，点 <kbd>O</kbd> 查全城仓库和七日预报，点 <kbd>C</kbd> 看发展契约。每交付一艘船需要四组布匹与陶器，奖励 36 金币和一枚港印。</li>
+<li>查看模式中左键拖动或 <kbd>WASD</kbd> 平移，中键环绕，<kbd>Q</kbd>、<kbd>E</kbd> 转向，滚轮缩放。双击拉近一座建筑，<kbd>X</kbd> 自动处理前方遮挡，<kbd>Home</kbd> 查看全区，0 正北向上。G 网格，<kbd>H</kbd> 隐藏界面，<kbd>L</kbd> 切换光照，<kbd>F</kbd> 保存无界面 PNG。按 <kbd>F1</kbd> 随时看帮助。</li>
+<li>施工后，按 <kbd>J</kbd> 走上长桥。选中建筑再按 <kbd>J</kbd> 可以在临街一侧落脚。面向桥门、建筑或配送车，按 <kbd>E</kbd> 在规划桌查看相应地块。步行时 <kbd>F6</kbd> 回长桥，<kbd>R</kbd> 回老城，<kbd>Esc</kbd> 回建设模式。</li>
+<li>在「街区图纸」保存本机布局，可在本机其他角色重用。会记录地块、工坊等级与方向、样式、朝向、配色与派工。新入住的家庭需自行达标后扩建。已有建筑会保留，未解锁项目会跳过，新建部分照常结算。导出角色存档时，已经建成的街区随角色一起保存。</li>
+</ul>
+      </section>
+<section id="chapter-52" tabindex="-1">
+      <h2><span>52</span>自动接路与整段铺石</h2>
+      <ol>
+<li>在 <strong>F6</strong> 南堤选 <strong>1 街巷 → 街道</strong>。将鼠标移到尚未接通的建筑上，预览<a class="picture" href="screenshots/streets-link.webp">从桥头来的路</a>。蓝线沿用已有街道，绿格才要新建。左键把整段放入草稿。有墙挡住时，先留出通道或设城门。</li>
+<li>想铺石，先收起画笔，取消选中建筑，按 <strong>U</strong>。从一格街道拖到另一格，<a class="picture" href="screenshots/streets-pave.webp">整段升级</a>会沿路转弯。已有的石板路无需再铺。</li>
+<li>用 <strong>Ctrl ＋ Z</strong> 撤销一笔，按 <strong>Enter</strong> <a class="picture" href="screenshots/streets-cost.webp">核对工料</a>。图中借用旧街，补了 7 格土路，再把新旧两段共 12 格铺成石板路。总计 7 木、12 铁、19 金币。确认后可以<a class="picture" href="screenshots/streets-built.webp">沿新路步行</a>。</li>
+</ol>
+      <div class="plates"><a class="plate" href="screenshots/streets-link.webp"><img loading="lazy" src="screenshots/streets-link.webp" alt=""><span>从桥头来的路</span></a><a class="plate" href="screenshots/streets-pave.webp"><img loading="lazy" src="screenshots/streets-pave.webp" alt=""><span>整段升级</span></a><a class="plate" href="screenshots/streets-cost.webp"><img loading="lazy" src="screenshots/streets-cost.webp" alt=""><span>核对工料</span></a><a class="plate" href="screenshots/streets-built.webp"><img loading="lazy" src="screenshots/streets-built.webp" alt=""><span>沿新路步行</span></a></div></section>
+<section id="chapter-53" tabindex="-1">
+      <h2><span>53</span>街区改善</h2>
+      <p><strong>按 <kbd>F6</kbd> 到南堤，按 <kbd>I</kbd> 看方案。</strong> 可以先自己画街道、放房子，缺哪一段再请工匠核算。左右键换方案，看图上金框里哪些人家受益。绿格是新建，蓝线沿用已有街道。</p>
+<ol>
+<li>先看断路的房子。图中 <a class="picture" href="screenshots/works-real.webp">M10 的住户</a>离桥头很远。补 7 格街道，铺其中 3 格石板，花 7 木、3 铁和 10 金就能让水和餐食都送到家。</li>
+<li>缺水时看<a class="picture" href="screenshots/works-pump.webp">增建井亭</a>能让几户用上水。缺餐时先查原料，有麦、有街市就能用一座<a class="picture" href="screenshots/works-bread.webp">面包窑</a>补上。看一眼面板上的余工，给下个工坊留人。</li>
+<li>按 <strong>Enter</strong> 把一项方案加入图纸。接着按 <kbd>I</kbd>，会把刚才的草图一起算进去。按 <strong>Ctrl ＋ Z</strong> 整项撤回，<kbd>Ctrl</kbd> ＋ <kbd>Y</kbd> 重做。若<a class="picture" href="screenshots/works-short.webp">木料不足</a>，按 <strong>R</strong> 估算补齐物资的时间。</li>
+<li><strong>看七夜。</strong> 面包窑起初能让 3 户吃饱，麦子用完，到第 4 夜这 3 户就断粮了。看右下角的七夜对照，先补谷田，或到粮历核对预留。预报沿用眼前的派工、仓规和远征路线。</li>
+<li>退出方案，按 <strong>Enter</strong> 核价，点「施工」后才扣材料。</li>
+</ol>
+      <div class="plates"><a class="plate" href="screenshots/works-real.webp"><img loading="lazy" src="screenshots/works-real.webp" alt=""><span>M10 的住户</span></a><a class="plate" href="screenshots/works-pump.webp"><img loading="lazy" src="screenshots/works-pump.webp" alt=""><span>增建井亭</span></a><a class="plate" href="screenshots/works-bread.webp"><img loading="lazy" src="screenshots/works-bread.webp" alt=""><span>面包窑</span></a><a class="plate" href="screenshots/works-short.webp"><img loading="lazy" src="screenshots/works-short.webp" alt=""><span>木料不足</span></a></div></section>
+<section id="chapter-54" tabindex="-1">
+      <h2><span>54</span>远征备料与暂存回港</h2>
+      <p><strong>按 <kbd>F6</kbd> 画街区，按 <kbd>Enter</kbd> 核价。</strong> 工料不够时按 <strong>R</strong>。也可以从「街区改善」中缺料的方案按 <kbd>R</kbd>，试算会合并眼前整份图纸的费用。尚未加入图纸的改善建议不会一起暂存。</p>
+<ul>
+<li><strong>看路线。</strong> 图中<a class="picture" href="screenshots/works-route.webp">缺 28 木材</a>，沿着矿道打 14 战要 2 分 20 秒。改去松影哨道只打 5 战，50 秒后自动回矿道。改线会重开眼前这一战。已有<a class="picture" href="screenshots/works-at-sea.webp">远征路书</a>就照原路走，不覆盖。魂核仍需从 3D 世界取得。</li>
+<li><strong>去冒险。</strong> 按 <strong>Enter</strong> 确认派遣。核价时点<a class="picture" href="screenshots/works-dispatch.webp">暂存回港</a>，按 <kbd>T</kbd> 选一场秘境。入夜、收货和城镇运营照常进行。也可以留在备料页，看小队实时战况。</li>
+<li><strong>接着盖。</strong> 回港按 <strong>F6</strong>，选<a class="picture" href="screenshots/works-resume.webp">续建图纸</a>。上次画的每一笔都能撤销或重做。街区有变动时先核对新报价。原址被改变、扩建条件失效时，界面会提示原因。没有确认施工就不会扣建筑材料。</li>
+<li><strong>保存范围。</strong> 同一角色在本次游玩中可暂存一份图纸，替换前会询问。按 <kbd>Esc</kbd> 暂不恢复，稍后可从「街区图纸」继续。读档、刷新或关闭游戏后暂存会消失。长期留存或换电脑时，用下面的营造图册。已签的远征路书随角色存档。</li>
+</ul>
+      <div class="plates"><a class="plate" href="screenshots/works-route.webp"><img loading="lazy" src="screenshots/works-route.webp" alt=""><span>缺 28 木材</span></a><a class="plate" href="screenshots/works-at-sea.webp"><img loading="lazy" src="screenshots/works-at-sea.webp" alt=""><span>远征路书</span></a><a class="plate" href="screenshots/works-dispatch.webp"><img loading="lazy" src="screenshots/works-dispatch.webp" alt=""><span>暂存回港</span></a><a class="plate" href="screenshots/works-resume.webp"><img loading="lazy" src="screenshots/works-resume.webp" alt=""><span>续建图纸</span></a></div></section>
+<section id="chapter-55" tabindex="-1">
+      <h2><span>55</span>营造图册与赠图</h2>
+      <p>按 <strong>F6 → K</strong> 打开<a class="picture" href="screenshots/folio-fisher.webp">营造图册</a>。南堤右下角也能点「图册」。先选一张赠图，按 <strong>Enter</strong> 试铺，再按 <strong>Enter</strong> 核对工料。点「施工」才会扣钱。铺错了可以用 <strong>Ctrl+Z</strong> 撤销，<strong>Ctrl+Y</strong> 重做。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">选哪一边</th><th scope="col">新街区要花多少</th><th scope="col">盖好后去哪儿</th></tr></thead><tbody><tr><th scope="row">西边的<a class="picture" href="screenshots/folio-facade.webp">渔灯巷</a></th><td>木材 71、铁矿 26、金币 51</td><td><kbd>F1</kbd> 的<a class="picture" href="screenshots/folio-sail.webp">航海图</a>和 E3 的琴架。两座临水渔栈能在冬天供上两户的晚餐。</td></tr><tr><th scope="row">东边的<a class="picture" href="screenshots/folio-sheaf.webp">金穗庭</a></th><td>木材 71、铁矿 25、金币 54</td><td>K1 的<a class="picture" href="screenshots/folio-gather.webp">宴桌</a>和 M1 的甲胄。谷田收麦，面包窑用两袋麦烤三份面包。</td></tr><tr><th scope="row"><a class="picture" href="screenshots/folio-both.webp">两街合建</a></th><td>木材 126、铁矿 45、金币 93</td><td>两张赠图共用 I2、I3 街道、H3 街市和 I4 井亭。先后顺序任选。第二次试铺会跳过四处重叠的地块。</td></tr></tbody></table></div>
+<p>初次进港的物资够先建一边。等小队带回物资，再来接上另一边。留意图册右侧「整图应付」，它包括此前试铺但尚未施工的部分。街区里原有的房子会保留，遇到占用地块或等级不足时，图纸上会标出来。记得在施工前查一下道路是否仍然接通。</p>
+<ul>
+<li><strong>复制一段街景</strong>　在图册上点一栋，或按住左键拖出<a class="picture" href="screenshots/folio-block.webp">选区</a>。按 <strong>R</strong> 转向，点新址或用方向键微调。选到半座楼会带上整座。<strong>Esc</strong> 取消选区。转移渔栈、船坞等建筑时，记得留一面临水。</li>
+<li><strong>带到另一台电脑</strong>　在本机工作台点「带走全册」。全册带走在绘图纸、本机存图和最多 16 份收藏。只想分享一小块，点「导出选区」。建筑样式含家里的家具和彩釉，炉上画作只带画位。</li>
+<li><strong>收下一册</strong>　在另一台电脑按 <strong>F6 → <kbd>K</kbd> → O</strong> 读入文件。先<a class="picture" href="screenshots/folio-incoming.webp">预览</a>，再选「试铺到空地」「存为本机图纸」或「收下样式」。<a class="picture" href="screenshots/folio-merge.webp">只补空位</a>会跳过重复样式。按位替换前会列出需要覆盖的数量。</li>
+<li><strong>带走自己的进度</strong>　已建街区、住户、藏画和角色都跟着<a class="chapter-link" href="#chapter-75">角色存档</a>。想带走没施工的草图和收藏，再导出一份全册。图册里的房屋会从一级开始，安居和定业由新住户自己积累。</li>
+</ul>
+      <div class="plates"><a class="plate" href="screenshots/folio-fisher.webp"><img loading="lazy" src="screenshots/folio-fisher.webp" alt=""><span>营造图册</span></a><a class="plate" href="screenshots/folio-facade.webp"><img loading="lazy" src="screenshots/folio-facade.webp" alt=""><span>渔灯巷</span></a><a class="plate" href="screenshots/folio-sail.webp"><img loading="lazy" src="screenshots/folio-sail.webp" alt=""><span>航海图</span></a><a class="plate" href="screenshots/folio-sheaf.webp"><img loading="lazy" src="screenshots/folio-sheaf.webp" alt=""><span>金穗庭</span></a><a class="plate" href="screenshots/folio-gather.webp"><img loading="lazy" src="screenshots/folio-gather.webp" alt=""><span>宴桌</span></a><a class="plate" href="screenshots/folio-both.webp"><img loading="lazy" src="screenshots/folio-both.webp" alt=""><span>两街合建</span></a><a class="plate" href="screenshots/folio-block.webp"><img loading="lazy" src="screenshots/folio-block.webp" alt=""><span>选区</span></a><a class="plate" href="screenshots/folio-incoming.webp"><img loading="lazy" src="screenshots/folio-incoming.webp" alt=""><span>预览</span></a><a class="plate" href="screenshots/folio-merge.webp"><img loading="lazy" src="screenshots/folio-merge.webp" alt=""><span>只补空位</span></a></div></section>
+<section id="chapter-56" tabindex="-1">
+      <h2><span>56</span>南堤营造所</h2>
+      <p>回到霜港按 <kbd>F6</kbd> 进南堤，按 <kbd>N</kbd> 看<a class="picture" href="screenshots/quay-architect.webp">民居的九个部件</a>。空地上可以从样板起步，点已有民居再按 <kbd>N</kbd> 就能保留住户、安居、扩建等级和定业。只改外观不收费。左键拖动模型，滚轮放大查看窗格，双击复位，<kbd>L</kbd> 切换灯光。</p>
+<ul>
+<li><strong>民居</strong>　从五种屋型里选一种，再改层数、墙材、梁架、门廊、窗饰、屋脊、左右厢和屋瓦颜色。层数选「随安居」会随居民晋阶或永久扩建长高。选固定层数能保留想要的天际线。R 改正门朝向。</li>
+<li><strong>庭院</strong>　选择<a class="picture" href="screenshots/quay-courtyard.webp">铺地、中央景物、后界和六处摆件</a>，点「铺庭院」，按住左键拖出一片。相邻池面连成水池，春夏秋绕水走，冬天结冰后可以踏冰。每格需 1 木、1 金。额外付 3 木、1 铁、2 金即可向居民开放。接通桥头后，两格内每户景观加一。常规花园也能免费改成自绘公共庭园。守城时暂收陈设，保留铺地。</li>
+<li><strong>街道</strong>　选择<a class="picture" href="screenshots/quay-stones.webp">路面、路缘、灯位、路心和路旁绿植</a>，压住左键拖动铺路。已有路面只改装饰。交通提速要在路上按升级工具另铺石板。</li>
+<li><strong>门前</strong>　在已有工坊、商铺和公共建筑门前添旗幡、灯、地毯、花盆或路桩。拖框能同时改多间店。印花保留原来朝向，不移动仓库和货物。</li>
+</ul>
+<p>营造所里按数字 1 到 4 切换四类样式。每类有四个本机收藏位。点「收藏」存入空位，点罗马数字取用，替换时再点一次确认。Ctrl+Z 和 Ctrl+Y 在营造所里只改外观。回到施工图，拖过的整片<a class="picture" href="screenshots/quay-parkway.webp">连池与街道</a>可以一起撤销。右键收起画笔，<kbd>Enter</kbd> 核价，再按一次施工。</p>
+<p>想把样式和街道带到另一台电脑，回到规划桌按 <strong>K</strong> 打开<a class="chapter-link" href="#chapter-55">营造图册</a>。已建街区会随角色存档一起带走。</p>
+      <div class="plates"><a class="plate" href="screenshots/quay-architect.webp"><img loading="lazy" src="screenshots/quay-architect.webp" alt=""><span>民居的九个部件</span></a><a class="plate" href="screenshots/quay-courtyard.webp"><img loading="lazy" src="screenshots/quay-courtyard.webp" alt=""><span>铺地、中央景物、后界和六处摆件</span></a><a class="plate" href="screenshots/quay-stones.webp"><img loading="lazy" src="screenshots/quay-stones.webp" alt=""><span>路面、路缘、灯位、路心和路旁绿植</span></a><a class="plate" href="screenshots/quay-parkway.webp"><img loading="lazy" src="screenshots/quay-parkway.webp" alt=""><span>连池与街道</span></a></div></section>
+<section id="chapter-57" tabindex="-1">
+      <h2><span>57</span>门牌和花砖</h2>
+      <p>选一户民居按 <strong>N</strong>，再按 <strong>G</strong> 进<a class="picture" href="screenshots/kiln-sign.webp">彩釉画板</a>。在 25 × 25 格里画一枚家徽。右边前两格可以拾取<a class="chapter-link" href="#chapter-33">战旗</a>和<a class="chapter-link" href="#chapter-82">手绣纹章</a>。下面有四幅常备图样，还有六幅随<a class="chapter-link" href="#chapter-13">旅行</a>解锁。鼠标停在菱形上，查看还差几处地标。</p>
+<ul>
+<li><strong>画线</strong>　左键拖动，右键擦除。数字 1 到 7 选色，0 选橡皮。B 细笔，<kbd>D</kbd> 粗笔，<kbd>F</kbd> 填色，<kbd>X</kbd> 镜绘。也能用方向键选格，<kbd>空格</kbd>落笔。</li>
+<li><strong>验看</strong>　松开鼠标，模型上就能看到刚画的图。Z <a class="picture" href="screenshots/kiln-close.webp">近看门牌</a>，<kbd>L</kbd> 看暮色，再按 <kbd>Z</kbd> 回到刚才的视角。Ctrl+Z 撤销一整笔，Ctrl+Y 重做。</li>
+<li><strong>拓样</strong>　点「拓样」，再点上方「庭院」和「印上」。选草坪可把图案铺满庭心。庭院中间有树或池塘时，釉牌会移到左前角。道路上的<a class="picture" href="screenshots/kiln-street.webp">花砖</a>铺在路心，店铺的花砖铺在进门处。</li>
+<li><strong>施工</strong>　<kbd>G</kbd> 或 <kbd>Esc</kbd> 返回构件。选「仅改」只翻新当前地块，或拿同款画笔去铺设。回到图纸后，核对工料并施工才能存进城市。每处各留一幅图，换战旗不会改掉旧门牌。</li>
+</ul>
+      <div class="plates"><a class="plate" href="screenshots/kiln-sign.webp"><img loading="lazy" src="screenshots/kiln-sign.webp" alt=""><span>彩釉画板</span></a><a class="plate" href="screenshots/kiln-close.webp"><img loading="lazy" src="screenshots/kiln-close.webp" alt=""><span>近看门牌</span></a><a class="plate" href="screenshots/kiln-street.webp"><img loading="lazy" src="screenshots/kiln-street.webp" alt=""><span>花砖</span></a></div></section>
+<section id="chapter-58" tabindex="-1">
+      <h2><span>58</span>布置民居和入室参观</h2>
+      <p>先给一户安家。按 <strong>F6</strong> 进南堤，选中民居按 <strong>N → V</strong> 进<a class="picture" href="screenshots/lodge-edit.webp">室内布置</a>。按 <strong>3</strong> 选炉边居、木匠铺、行商厅、猎人堂，也可以从空房开始。试一试给猎人堂换块毯子，在<a class="picture" href="screenshots/lodge-door.webp">壁炉前</a>留条路。</p>
+<ul>
+<li><strong>摆家具</strong>　按 <strong>1</strong>，从 16 种陈设里选一件，选色后点地板放置。单击已放好的家具可改色，拖动挪位，<strong>R</strong> 转向，<strong>Delete</strong> 撤走。右键收笔。习惯键盘的话，用方向键选格，<kbd>空格</kbd>选取或放置。每户最多 18 件，门厅和炉前要留空。</li>
+<li><strong>看全屋</strong>　右键拖动环绕，滚轮变焦，<strong>Q</strong> 俯看，<strong>G</strong> 切换格线。<strong>Ctrl+Z</strong> 撤销，<strong>Ctrl+Y</strong> 重做，连换整套样板也能撤销。</li>
+<li><strong>选装潢</strong>　按 <strong>2</strong> 换<a class="picture" href="screenshots/lodge-finish.webp">地板、墙面、地毯、炉台和挂毯</a>。想把屋外的图案挂进屋内，先在<a class="chapter-link" href="#chapter-57">门牌和花砖</a>画好，再选「门牌纹」。选「战旗」会用当前自绘的旗样。</li>
+<li><strong>摆出旅程</strong>　每户能摆一座<a class="picture" href="screenshots/lodge-armor.webp">陈列甲胄</a>。换上新装备，再进屋看看缩小的自己。<a class="picture" href="screenshots/lodge-chart.webp">海图桌</a>只给已到过的旷野地标落记号。陈列不占用背包里的装备。</li>
+<li><strong>试走和施工</strong>　<strong>V</strong> 进屋试走，<strong>Esc</strong> 回布置。按 <strong>Enter</strong> 保留内装，返回营造所。可先收藏整套样式，再选「仅改」列入图纸。核价、确认施工后才写到房屋上。翻新内装不消耗工料，盖新房仍按图纸计价。</li>
+<li><strong>到访</strong>　选已落成的民居，按 <strong>J</strong> 上街，面向门口看见「入室」后按 <strong>U</strong> <a class="picture" href="screenshots/lodge-visit.webp">进屋参观</a>。<strong>WASD</strong> 走动，<strong>Shift</strong> 加快，鼠标拖动或方向键环视。<strong>Home</strong> 回门口，<strong>L</strong> 换天色，<strong>H</strong> 隐藏提示，<strong>F</strong> 导出<a class="picture" href="screenshots/lodge-fire.webp">无界面风景</a>。<strong>Esc</strong> 回到原来的街面。</li>
+</ul>
+      <div class="plates"><a class="plate" href="screenshots/lodge-edit.webp"><img loading="lazy" src="screenshots/lodge-edit.webp" alt=""><span>室内布置</span></a><a class="plate" href="screenshots/lodge-door.webp"><img loading="lazy" src="screenshots/lodge-door.webp" alt=""><span>壁炉前</span></a><a class="plate" href="screenshots/lodge-finish.webp"><img loading="lazy" src="screenshots/lodge-finish.webp" alt=""><span>地板、墙面、地毯、炉台和挂毯</span></a><a class="plate" href="screenshots/lodge-armor.webp"><img loading="lazy" src="screenshots/lodge-armor.webp" alt=""><span>陈列甲胄</span></a><a class="plate" href="screenshots/lodge-chart.webp"><img loading="lazy" src="screenshots/lodge-chart.webp" alt=""><span>海图桌</span></a><a class="plate" href="screenshots/lodge-visit.webp"><img loading="lazy" src="screenshots/lodge-visit.webp" alt=""><span>进屋参观</span></a><a class="plate" href="screenshots/lodge-fire.webp"><img loading="lazy" src="screenshots/lodge-fire.webp" alt=""><span>无界面风景</span></a></div></section>
+<section id="chapter-59" tabindex="-1">
+      <h2><span>59</span>炉边拜访</h2>
+      <p>在 <strong>F6</strong> 里点已建好的民居，按 <strong>J</strong> 走到门前。面向门口按 <strong>U</strong> 进屋，再按 <strong>E</strong>。想在新家见到人，先让街道通到 I1 桥头，安排好供水和分餐。小队完成五次远征胜利后过一夜。安居模式下，想让城日继续推进，先离开规划桌和房间。</p>
+<ul>
+<li><strong>1 问起居</strong>　看<a class="picture" href="screenshots/hearth-status.webp">下一夜的安排</a>。<strong>Q</strong> 轮看缺口或服务设施，<strong>J</strong> 回到对应地块。比如水车没来，可以直接去查看停工的井亭。已签的路书和常平仓的救济都会计入预报。</li>
+<li><strong>退格键回访</strong>　在街区按 <strong>Backspace</strong> 回到刚才那一户的门前，按 <strong>U</strong> 进屋。调配人手后可以立刻去核对预报。还没施工会先请你核对图纸，迁址后会带你去新家。</li>
+<li><strong>2 听故事</strong>　按 <strong>Q</strong> 接着听，方向键上下翻看。住户会讲<a class="picture" href="screenshots/hearth-tale.webp">自己到港的那天</a>，也会聊起屋里的陈设。你换一批家具、在壁炉上挂一张画，再来听听。</li>
+<li><strong>3 看房契</strong>　查看<a class="picture" href="screenshots/hearth-deed.webp">安居、议事厅和工料要求</a>，按 <strong>J</strong> 查看扩建方案。首次扩建要为住户选定业，仍需回到图纸上确认施工。房子搬了地方，同一家人也会搬过去。</li>
+<li><strong>N 改陈设</strong>　留一把高背椅、圆凳或长凳，椅前空出一格，给访客留条到壁炉的路。屋里没有合适的座位可以先读家书。新屋未入住时，按 <strong>E</strong> 查门牌和下一夜的预报。</li>
+</ul>
+<p>交谈时按 <strong>L</strong> 调整灯光，<strong>H</strong> 看无界面近景，<strong>F</strong> 导出照片，<strong>P</strong> 收进画匣。<strong>Esc</strong> 结束交谈，回到交谈前的位置和视角。再按一次出门。</p>
+      <div class="plates"><a class="plate" href="screenshots/hearth-status.webp"><img loading="lazy" src="screenshots/hearth-status.webp" alt=""><span>下一夜的安排</span></a><a class="plate" href="screenshots/hearth-tale.webp"><img loading="lazy" src="screenshots/hearth-tale.webp" alt=""><span>自己到港的那天</span></a><a class="plate" href="screenshots/hearth-deed.webp"><img loading="lazy" src="screenshots/hearth-deed.webp" alt=""><span>安居、议事厅和工料要求</span></a></div></section>
+<section id="chapter-60" tabindex="-1">
+      <h2><span>60</span>誓石钟坊</h2>
+      <p>在<strong>松影林地</strong>找一块名为「狼群的誓言」的石碑，走近按 <strong>Enter</strong> 读刻文。回到南堤，在一户民居门口按 <strong>U</strong> 进屋，再按 <strong>T</strong> 打开钟坊。没盖房也能在 <strong>F6、<kbd>N</kbd>、V</strong> 的布置桌上按 <strong>T</strong> 试修。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col"><a class="picture" href="screenshots/dial-setting.webp">校准守林狼的两根针</a></th><th scope="col"><a class="picture" href="screenshots/dial-hammers.webp">双锤钟恢复运作</a></th></tr></thead><tbody><tr><th scope="row">按 <strong>1</strong> 选守林狼。银针要从 2 走到 3，金针要从 10 退到 9。试按 <strong>E、A</strong>，听听两只拨轮的声音。</th><td>按 <strong>3</strong> 看双锤钟。上轮右转，银针前进两格、金针也会前进一格。让两针一起到达目标才能启动。</td></tr></tbody></table></div>
+<ul>
+<li><strong>找石碑</strong>　数字 <strong>1 至 6</strong> 或左右键换钟。钟壳没打开时，在落成的民居里按 <strong>J</strong>，可以直接到旷野<a class="picture" href="screenshots/dial-clue.webp">查看搜索范围</a>。也可以查<a class="chapter-link" href="#chapter-13">旅途手记</a>的第七页。</li>
+<li><strong>校时</strong>　上轮按 <strong>Q、E</strong>，下轮按 <strong>A、D</strong>。表中写的是右转一齿的步数，左转时反向。<strong>Z</strong> 撤销一步，<strong>G</strong> 提示最短走法的下一步，<strong>R</strong> 重来。可以随时换一只钟接着修。离开钟坊后只保留修好的进度。</li>
+<li><strong>看机芯</strong>　<strong>K</strong> 停摆或启动，<strong>V</strong> 加速或还原。拖动旋转，滚轮拉近，<strong>Home</strong> 回正，<strong>L</strong> 换光，<strong>H</strong> <a class="picture" href="screenshots/dial-sail.webp">隐藏界面</a>，<strong>F</strong> 存照片。想再解一次，按 <strong>R</strong> 不会抹掉修复记录。</li>
+<li><strong>领针稿</strong>　六座都修完，回织旗坊或纹章工坊点「六境」，在页底取用<a class="picture" href="screenshots/gear-silk.webp">归时翼</a>，可以<a class="picture" href="screenshots/gear-shield.webp">绣在盾面上</a>。保存后生效。</li>
+<li><strong>挂上壁炉</strong>　点「挂到炉上」，检查<a class="picture" href="screenshots/dial-studio.webp">布置图</a>，按 <strong>Enter</strong> 保留内装，回营造所核价并确认施工。用 <strong>Backspace</strong> 回访，按 <strong>U</strong> 进屋<a class="picture" href="screenshots/dial-wall.webp">看钟摆</a>。每户壁炉上可以选一座钟或一幅画，换钟会保留画匣里的原画。图纸带走的是钟的样式，换角色后要自己找回刻文、重新校准。</li>
+</ul>
+      <div class="plates"><a class="plate" href="screenshots/dial-setting.webp"><img loading="lazy" src="screenshots/dial-setting.webp" alt=""><span>校准守林狼的两根针</span></a><a class="plate" href="screenshots/dial-hammers.webp"><img loading="lazy" src="screenshots/dial-hammers.webp" alt=""><span>双锤钟恢复运作</span></a><a class="plate" href="screenshots/dial-clue.webp"><img loading="lazy" src="screenshots/dial-clue.webp" alt=""><span>查看搜索范围</span></a><a class="plate" href="screenshots/dial-sail.webp"><img loading="lazy" src="screenshots/dial-sail.webp" alt=""><span>隐藏界面</span></a><a class="plate" href="screenshots/gear-silk.webp"><img loading="lazy" src="screenshots/gear-silk.webp" alt=""><span>归时翼</span></a><a class="plate" href="screenshots/gear-shield.webp"><img loading="lazy" src="screenshots/gear-shield.webp" alt=""><span>绣在盾面上</span></a><a class="plate" href="screenshots/dial-studio.webp"><img loading="lazy" src="screenshots/dial-studio.webp" alt=""><span>布置图</span></a><a class="plate" href="screenshots/dial-wall.webp"><img loading="lazy" src="screenshots/dial-wall.webp" alt=""><span>看钟摆</span></a></div></section>
+<section id="chapter-61" tabindex="-1">
+      <h2><span>61</span>行旅画匣</h2>
+      <p>在北门外骑上赤麋，按 <strong>F3</strong> 定格。鼠标左键转镜头，右键平移。调到喜欢的角度，按 <strong>P</strong> 打开<a class="picture" href="screenshots/album-bronze.webp">行旅画匣</a>。画下雪里的足迹，也可以等到回家，把这一趟旅程挂在<a class="picture" href="screenshots/album-night.webp">炉火上方</a>。</p>
+<p><strong>想把人和地标都拍进去</strong>，走近一处已经发现的地标，按 <strong>F3、B</strong>。镜头先对准地标，保留当时的天色、天气和路过的行商。再按 <strong>V</strong>，人物入画，镜头会给骑手和坐骑让出地方。自己转过镜头或变过焦，<kbd>V</kbd> 就只管人物是否入画。按 <strong>R</strong> 恢复自动构图，按 <strong>B</strong> 回到刚才的人物镜头。附近没有地标，<kbd>B</kbd> 会收起队伍、飞弹和地上的战利品，留下沿途风景。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">所在之处</th><th scope="col">怎样取景</th></tr></thead><tbody><tr><th scope="row">3D 野外、秘境或交锋回看</th><td><strong>F3</strong> 定格，按 <strong>P</strong> 作画。原图仍用 <strong>F</strong> 保存。</td></tr><tr><th scope="row">远征小队和战报回放</th><td><strong>Shift+F</strong>。画里不带血条和数字。用 <strong>F2</strong> 跟拍，或在回放里用左右方向键找准落刀的时刻。</td></tr><tr><th scope="row">上街漫步、进屋参观</th><td>直接按 <strong>P</strong>。想用另一种光，在取景前先按 <strong>L</strong>。</td></tr><tr><th scope="row">回城后翻看</th><td><strong>F1</strong> 打开手记，按 <strong>8</strong> 再按 <strong>P</strong>。可以改换颜料和画框，或选一幅存为 PNG。</td></tr></tbody></table></div>
+<ul>
+<li><strong>收画</strong>　滚轮变焦，拖动画面或按方向键移景，<strong>Home</strong> 复位。选矿彩、琥珀或<a class="picture" href="screenshots/album-indigo.webp">靛青</a>，再配熏橡木、古铜金或霜纹银。按 <strong>1–6</strong> 选画位，<strong>Enter</strong> 收画。有旧画时先<a class="picture" href="screenshots/album-choose.webp">并排比一比</a>，点「确认」才替换。画匣里的 <strong>F</strong> 导出 1024×576 的画面。</li>
+<li><strong>挂画</strong>　进南堤选民居，按 <strong>N、V</strong> 布置室内。按 <strong>P</strong> <a class="picture" href="screenshots/album-six.webp">从画匣选画</a>，<strong>Enter</strong> 挂好。再按 <strong>V</strong> 试走。<strong>Esc</strong> 回布置，<strong>Enter</strong> 保留内装，在营造所选「仅改」，核对图纸再施工。落成后可以上街到门口按 <strong>U</strong> 进屋看画。</li>
+<li><strong>换画</strong>　每座民居记住的是画位。想给整条街一起换上新风景，可以让几户挂同一个画位。移除后暂挂港星，下次收画会自动换回来。画匣里已保存的作品会随<a class="chapter-link" href="#chapter-75">导出的进度</a>去往下一台电脑。退出布置或撤销内装不会丢掉画匣里的作品。</li>
+</ul>
+      <div class="plates"><a class="plate" href="screenshots/album-bronze.webp"><img loading="lazy" src="screenshots/album-bronze.webp" alt=""><span>行旅画匣</span></a><a class="plate" href="screenshots/album-night.webp"><img loading="lazy" src="screenshots/album-night.webp" alt=""><span>炉火上方</span></a><a class="plate" href="screenshots/album-indigo.webp"><img loading="lazy" src="screenshots/album-indigo.webp" alt=""><span>靛青</span></a><a class="plate" href="screenshots/album-choose.webp"><img loading="lazy" src="screenshots/album-choose.webp" alt=""><span>并排比一比</span></a><a class="plate" href="screenshots/album-six.webp"><img loading="lazy" src="screenshots/album-six.webp" alt=""><span>从画匣选画</span></a></div></section>
+<section id="chapter-62" tabindex="-1">
+      <h2><span>62</span>建筑升级与定业</h2>
+      <p>点选民居、工坊或服务设施，按 <kbd>U</kbd> 打开<a class="picture" href="screenshots/quay-deeds.webp">建筑升级</a>。用模型下方的级别切换预览。右侧会比较用工、税收、服务距离或每夜产量。选定方向，点「列入图纸」，核对整张图纸后施工。费用随级别增加。第一次定业后沿用原选择，搬迁和装修都能保留。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">民居</th><th scope="col">所需安居</th><th scope="col">所需议事厅</th><th scope="col">这次支出</th></tr></thead><tbody><tr><th scope="row">小屋</th><td>0</td><td>一级</td><td>6 木、2 铁、4 金</td></tr><tr><th scope="row">联排住宅</th><td>4</td><td>一级</td><td>12 木、4 铁、8 金</td></tr><tr><th scope="row">工坊宅院</th><td>9</td><td>二级</td><td>18 木、6 铁、12 金</td></tr><tr><th scope="row">行会府邸</th><td>14</td><td>三级</td><td>24 木、8 铁、16 金</td></tr></tbody></table></div>
+<p><strong>工匠户</strong>每次扩建多住两人，多出一名劳力。空屋无人出工。<strong>商户</strong>每次扩建在水粮送达的夜晚多交两枚金币。暂时缺餐会影响住户，买下的等级和方向保留。住户的安居每过 5、10、15 点也会自然晋阶，不需要购买。比较<a class="picture" href="screenshots/quay-manors.webp">五种宅邸的街景</a>，按 <kbd>J</kbd> 下楼看<a class="picture" href="screenshots/quay-porch.webp">锤砧或天平门牌</a>，按 <kbd>E</kbd> 回到该户。</p>
+<p><strong>工坊</strong>可选精作，满产时主产品每夜多一份。<strong>服务设施</strong>选巡街可再走两步。两者也可以选轮班，日常用工减一。库存不足、缺工或火情都会影响实际产出。老存档里已经升级的作坊可以切回当前等级，免费定业一次。</p>
+      <div class="plates"><a class="plate" href="screenshots/quay-deeds.webp"><img loading="lazy" src="screenshots/quay-deeds.webp" alt=""><span>建筑升级</span></a><a class="plate" href="screenshots/quay-manors.webp"><img loading="lazy" src="screenshots/quay-manors.webp" alt=""><span>五种宅邸的街景</span></a><a class="plate" href="screenshots/quay-porch.webp"><img loading="lazy" src="screenshots/quay-porch.webp" alt=""><span>锤砧或天平门牌</span></a></div></section>
+<section id="chapter-63" tabindex="-1">
+      <h2><span>63</span>安居模式与标准模式</h2>
+      <p>在 <kbd>F6</kbd> 顶部「服务图层」旁切换模式。新档从安居开始，原有角色默认保留标准节奏。可随时切换，不会更改现有资源、英雄装备或副本难度。</p>
+<p>安居下，全城每夜最多有两份应急面包，前十夜为开城口粮留出缓冲，其后只补实际缺餐。救济送到能收到餐食的人家，不能出售。当夜吃过应急面包的住户能照常安居和纳税，但不计入南堤四项民生契约的人数。南堤火险增长减缓，仍要防火。进入老城建筑编辑、南堤营造、建筑升级，或者南堤有待施工的图纸时，城镇暂缓入夜，小队照常运货。收起工具并完成或撤销图纸，时间继续走。不用退出南堤。看到「5 战入夜」后，横版小队每完成一战，数字就会少一。退出游戏后照常结算离线进度。</p>
+<p>在开放的庭院前按 <kbd>J</kbd>，试着从<a class="picture" href="screenshots/quay-fountain.webp">暮色中的海燕池</a>沿街走回家。按 <kbd>H</kbd> 可暂时藏起界面。</p>
+      <div class="plates"><a class="plate" href="screenshots/quay-fountain.webp"><img loading="lazy" src="screenshots/quay-fountain.webp" alt=""><span>暮色中的海燕池</span></a></div></section>
+<section id="chapter-64" tabindex="-1">
+      <h2><span>64</span>常平仓与七夜粮路</h2>
+      <p>在港城按 <kbd>F6</kbd>，再按 <kbd>Y</kbd>。常平仓提供两张开局图纸。图纸都可以改，按 <kbd>Enter</kbd> 核对，再点施工。已有街区会推荐靠近缺餐住户的两格临街空地，也可按 2 在「民生」中自行建仓。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">开局图纸</th><th scope="col">木材 / 铁矿 / 金币</th><th scope="col">怎样过第一夜</th></tr></thead><tbody><tr><th scope="row">储粮街</th><td>35 / 13 / 25</td><td>打开 I5 的仓簿。在面包旁点「入5」，试选「周济」和「邻里」，看今晚的 H2 与 H3，再点签令。后续要补粮或加建街市。</td></tr><tr><th scope="row"><a class="picture" href="screenshots/granary-farm.webp">麦田庄园</a></th><td>73 / 29 / 54</td><td>打通老城送餐线，再给 J5 签「常平」令。谷田收麦，窑炉烤面包，街市给居民送餐，望火楼负责巡防。最初几夜可以看到<a class="picture" href="screenshots/granary-stock.webp">余粮陆续入仓</a>。</td></tr></tbody></table></div>
+<p>老城也有人缺餐时，先查水和配送。新档可点「修通老城配送」查看民居和铁匠铺的对调方案。确认后才会免费对调。其余布局在老城四季推演中调整。</p>
+      <div class="plates"><a class="plate" href="screenshots/granary-quarter.webp"><img loading="lazy" src="screenshots/granary-quarter.webp" alt=""><span>冬日当班的三级常平仓</span></a><a class="plate" href="screenshots/granary-farm.webp"><img loading="lazy" src="screenshots/granary-farm.webp" alt=""><span>麦田庄园</span></a><a class="plate" href="screenshots/granary-stock.webp"><img loading="lazy" src="screenshots/granary-stock.webp" alt=""><span>余粮陆续入仓</span></a></div></section>
+<section id="chapter-65" tabindex="-1">
+      <h2><span>65</span>读懂常平仓</h2>
+      <p><a class="picture" href="screenshots/granary-order.webp">左侧实存、右侧仓令</a>。点入仓或出仓就会调拨实际库存并存档。出仓的物品回到公库。试选右侧的选项只改变预测，签令后才生效。有多座仓时，用箭头逐仓查看和签令，换仓前请签好当前方案。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">仓令</th><th scope="col">每夜怎么做</th></tr></thead><tbody><tr><th scope="row">封存</th><td>不自动调粮。库存留在本地，手动调拨需要有人当班。</td></tr><tr><th scope="row">周济</th><td>只补缺口。选「邻里」能送到街市覆盖不到的南堤住户。「老城」补配餐点和酒席。「闸卫」要先有军饷才发粮。「全城」兼顾这三处。</td></tr><tr><th scope="row">常平</th><td>先按周济发放。整夜没有出库时，从公库收余粮和酒。公库先留 1、3 或 7 日口粮，麦酒先留两桶。手动调拨不受这个下限限制。</td></tr></tbody></table></div>
+<p>一级仓要一名工人，粮架合计装 12 份面包和腌鱼，另装三桶麦酒，每夜搬两份。每次升级多派一人，粮架加六份、酒架加三桶，每夜能多搬两份。面包与腌鱼共用容量。公库的鲜鱼入仓后装桶腌存，每桶仍算一份鱼。麦酒要先签治城令并结算一夜才能调拨。仓库着火、断路或缺人时，存货留在原地。搬仓会带走现有库存，拆仓前需要先清空。</p>
+<p><a class="picture" href="screenshots/granary-seven.webp">七夜试算</a>沿用小队的远征行程，每五胜入夜。青柱是公库的粮食，金柱是所选仓的粮食。点日期看送到哪户。全城缺餐按户次计，同一户连缺三夜就记三次。闸卫按出勤人次计。试算会并排显示现令和草案的结果。</p>
+      <div class="plates"><a class="plate" href="screenshots/granary-order.webp"><img loading="lazy" src="screenshots/granary-order.webp" alt=""><span>左侧实存、右侧仓令</span></a><a class="plate" href="screenshots/granary-seven.webp"><img loading="lazy" src="screenshots/granary-seven.webp" alt=""><span>七夜试算</span></a></div></section>
+<section id="chapter-66" tabindex="-1">
+      <h2><span>66</span>沿街查一份粮</h2>
+      <p>点「查看送粮路线」看街道。选中常平仓，按 <kbd>J</kbd> 到仓门前。靠近<a class="picture" href="screenshots/granary-street.webp">领粮台</a>看<a class="picture" href="screenshots/granary-scale.webp">吊秤读数</a>，或跟随<a class="picture" href="screenshots/granary-fish.webp">运鱼驴车</a>或<a class="picture" href="screenshots/granary-bread.webp">运面包的驴车</a>，靠近按 <kbd>E</kbd> 回查发货仓。每仓重点展示一趟运输。完整清单在 <kbd>Y</kbd> 的逐夜预报里，库存按结算扣一次。看招牌上的实存数字，手动<a class="picture" href="screenshots/granary-receipt.webp">调回一桶酒</a>后再回访，酒架会少一桶。</p>
+      <div class="plates"><a class="plate" href="screenshots/granary-street.webp"><img loading="lazy" src="screenshots/granary-street.webp" alt=""><span>领粮台</span></a><a class="plate" href="screenshots/granary-scale.webp"><img loading="lazy" src="screenshots/granary-scale.webp" alt=""><span>吊秤读数</span></a><a class="plate" href="screenshots/granary-fish.webp"><img loading="lazy" src="screenshots/granary-fish.webp" alt=""><span>运鱼驴车</span></a><a class="plate" href="screenshots/granary-bread.webp"><img loading="lazy" src="screenshots/granary-bread.webp" alt=""><span>运面包的驴车</span></a><a class="plate" href="screenshots/granary-receipt.webp"><img loading="lazy" src="screenshots/granary-receipt.webp" alt=""><span>调回一桶酒</span></a></div></section>
+<section id="chapter-67" tabindex="-1">
+      <h2><span>67</span>今晚谁能吃饱</h2>
+      <p><strong>先看送餐，再看库存。</strong> 按 <kbd>O</kbd> 进城政厅，打开<a class="picture" href="screenshots/supper-policy.webp">治城令</a>。左边定税、配给和食谱，中间看两岸各自吃了多少，右边看民心、迁居和闸卫。试算不花粮，点「签发治城令」才从下一夜执行。小队每胜五场，城里过一夜。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">粮制</th><th scope="col">南堤每户领多少</th><th scope="col">民心</th></tr></thead><tbody><tr><th scope="row">南堤定粮</th><td>每户一份，优先面包，缺时发鱼</td><td>配给、缺餐和缺水按老城计算。</td></tr><tr><th scope="row">两岸同粮</th><td>每户跟老城选半份、一份或两份，遵照同一食谱</td><td>两岸缺粮、缺水都算。半粮减四点，双粮且粮水齐全加三点。</td></tr></tbody></table></div>
+<p><strong>半份放在哪儿</strong>　两岸各有自己的分餐台。半粮时，一条面包可以分给两户。余下的半份留在原岸，下次开餐先发，改令也保留。军粮和贸易只用整份。双粮时，每个街区先轮完头一轮，才回头发第二轮。只领到一份仍算缺餐，该户不交税。</p>
+<p><strong>谁先领</strong>　老城先吃饭。「旧城独支」接着发军粮，最后供南堤。选「两岸合饷」并让南堤城门接通桥头，南堤居民也能在闸卫之前吃饭。每两名闸卫每天需要一份粮和一金当日户税，只有一人也要留一份。</p>
+<p><strong>哪一户会断粮</strong>　点<a class="picture" href="screenshots/supper-winter.webp">过冬推演</a>，再进<a class="picture" href="screenshots/supper-roll.webp">逐户粮历</a>。二十列是未来二十夜，每行一户，最先出现短缺的排在上方。青点表示粮水齐备，橙杠缺餐，水滴缺水，红叉表示两样都缺。点任一格对照现令和试行的分户账。方向键换门牌和日期，<kbd>Home</kbd> 和 End 跳到头尾，Page Up 和 Page Down 翻五户。「查现状」回到当前街道，回到治城令还能继续改草案。</p>
+<p><strong>公库有粮，H2 却没吃上</strong>　例如刚建好储粮街，先点治城令试算页的 H2 门牌看这户有没有水、有没有街市配送。按 <kbd>Y</kbd> 打开仓簿，有两条做法可选。</p>
+<ul>
+<li>想应急，把面包调进 I5 常平仓，签「周济」与「邻里」。看七夜预报，留意哪天开始断粮。</li>
+<li>想长期从公库送餐，先看仓簿是否建议<a class="picture" href="screenshots/supper-market.webp">试铺 J3 街市</a>。这座街市要 8 木、3 铁、6 金和一名工人。可按 Ctrl+Z 撤销，Ctrl+Y 恢复，<kbd>Enter</kbd> 核价。确认施工后回到仓簿，查看缺餐户次的变化。若仓库已经能送餐或街市会挤占当值闸卫的粮饷，仓簿就不会推荐。</li>
+</ul>
+<p><strong>看着一炉面包出窑</strong>　在南堤选中<a class="picture" href="screenshots/supper-wheat.webp">风车下的谷田</a>或<a class="picture" href="screenshots/supper-oven.webp">街角的面包窑</a>，按 <kbd>J</kbd> 走到门前。每炉要两袋小麦，公库得腾出三个空位才能放下三份面包。<a class="picture" href="screenshots/supper-freight.webp">沿街的货车</a>按当夜预估的产量装货，缺麦可能空车。停工时炉火熄灭。缺料先查麦田和预留比例，缺工先给别的工坊调低优先级。</p>
+<p><strong>核对实际支出</strong>　入夜后，点治城令的<a class="picture" href="screenshots/supper-receipt.webp">实账</a>，查上一夜的粮食和军饷。左边切换到前一夜实际执行的命令。回到试算再改新令。</p>
+<p><strong>在广场看居民领粮</strong>　回老城后按 <kbd>B</kbd> 进城建、<kbd>W</kbd> 上街、<kbd>K</kbd> 到粮摊。招牌上写着<a class="picture" href="screenshots/supper-forecast.webp">今晚打算发几份</a>。按 <kbd>V</kbd> 看上夜实账。每户按昨夜的发放顺序轮到柜台。搬了家的住户仍按昨夜的门牌列账。旧档只有汇总的那一夜会显示总量，签发治城令并结算后就有分户记录。</p>
+<p>同一门牌的两个夜晚，居民拿到的东西也不同。春潮时，<a class="picture" href="screenshots/supper-arrive.webp">面包和鱼各领一份</a>，户税 4 金，全城民心升到 68，当晚迁入一人。金秋时，<a class="picture" href="screenshots/supper-depart.webp">这一户空手离开</a>，户税为零，全城民心降到 47，当晚迁出一人。有空床时，民心达到 65 才能招来新住户。跌到 50 以下，后来者先离开。低于 35 时，原居民也会走。民心回到 50 后，原居民可以逐日回迁。每天最多变动一人。</p>
+<p><strong>用船额换港印</strong>　在 <kbd>O</kbd> 的「港口贸易」里，每档每天前四船按订单给钱和港印。再发船要先核对<a class="picture" href="screenshots/supper-cargo.webp">散货出口价</a>。散货算街坊委托，没有交易所加价，也不给港印。可以取消，等换日船额恢复后再交货。酬金进金库，点右上角提取后再用来买货。</p>
+      <div class="plates"><a class="plate" href="screenshots/supper-policy.webp"><img loading="lazy" src="screenshots/supper-policy.webp" alt=""><span>治城令</span></a><a class="plate" href="screenshots/supper-winter.webp"><img loading="lazy" src="screenshots/supper-winter.webp" alt=""><span>过冬推演</span></a><a class="plate" href="screenshots/supper-roll.webp"><img loading="lazy" src="screenshots/supper-roll.webp" alt=""><span>逐户粮历</span></a><a class="plate" href="screenshots/supper-market.webp"><img loading="lazy" src="screenshots/supper-market.webp" alt=""><span>试铺 J3 街市</span></a><a class="plate" href="screenshots/supper-wheat.webp"><img loading="lazy" src="screenshots/supper-wheat.webp" alt=""><span>风车下的谷田</span></a><a class="plate" href="screenshots/supper-oven.webp"><img loading="lazy" src="screenshots/supper-oven.webp" alt=""><span>街角的面包窑</span></a><a class="plate" href="screenshots/supper-freight.webp"><img loading="lazy" src="screenshots/supper-freight.webp" alt=""><span>沿街的货车</span></a><a class="plate" href="screenshots/supper-receipt.webp"><img loading="lazy" src="screenshots/supper-receipt.webp" alt=""><span>实账</span></a><a class="plate" href="screenshots/supper-forecast.webp"><img loading="lazy" src="screenshots/supper-forecast.webp" alt=""><span>今晚打算发几份</span></a><a class="plate" href="screenshots/supper-arrive.webp"><img loading="lazy" src="screenshots/supper-arrive.webp" alt=""><span>面包和鱼各领一份</span></a><a class="plate" href="screenshots/supper-depart.webp"><img loading="lazy" src="screenshots/supper-depart.webp" alt=""><span>这一户空手离开</span></a><a class="plate" href="screenshots/supper-cargo.webp"><img loading="lazy" src="screenshots/supper-cargo.webp" alt=""><span>散货出口价</span></a></div></section>
+<section id="chapter-68" tabindex="-1">
+      <h2><span>68</span>第一场雪</h2>
+      <p>新城可以让三户人家吃饱二十夜。先在 <kbd>P</kbd> 让小队休整，按 <kbd>F6</kbd> 和 <kbd>Y</kbd> 打开储粮街或麦田庄园。选一条路线，施工后在仓簿点「修通老城配送」，核对后把铁匠铺与民居对调。</p>
+<ol>
+<li>想一次建好生产线，先留住木料，直接用 73 木、29 铁、54 金建麦田庄园。J5 常平仓先封存。</li>
+<li>想先升小队，在 <kbd>P</kbd> 训练一次。35 木、13 铁、25 金建储粮街，I5 仓簿修通老城配送，再用 8 木、3 铁、6 金试铺 J3 街市。</li>
+<li>两种开局都回老城按 <kbd>O</kbd>，签「两岸同粮、常税、足粮、轮换、停酿、停征、旧城独支」。P 继续远征，选择松影哨道。</li>
+<li>储粮街在五胜过完第一夜后，按 <kbd>B</kbd> 在东内街4号建面包坊，西内街4号建风车麦田。南堤 H1 增设望火楼。麦田庄园已备齐生产和巡防。</li>
+</ol>
+<p>走储粮街并按时补工坊，实测二十夜三户领齐六十餐。标准模式公库余七份面包，安居模式余九份。缺餐时在 <kbd>O</kbd> 的逐户粮历点第一格缺口，先看哪一户断水或断粮。缺景观可以在住宅两格内建公共庭园，靠近窑炉时需要抵消噪声。</p>
+      </section>
+<section id="chapter-69" tabindex="-1">
+      <h2><span>69</span>黑帆劫粮与守仓轮值</h2>
+      <p><strong>从一级骑士开始</strong>　按 <kbd>F6</kbd> 进南堤。还没建仓时按 <kbd>Y</kbd>，试铺「储粮街」，核价后施工。回街区按 <kbd>B</kbd>，选择一座开工的常平仓。第一场不要求闸卫。选定副手、护手或披风，点「出战」。射线和车道会随街区布局变化。</p>
+<p><strong>勘查粮道</strong>　试铺储粮街、改迁仓库或调整城防后，按 <kbd>B</kbd> 打开<a class="picture" href="screenshots/raid-planning.webp">施工前推演</a>。金线从北桥通向仓门，红线标出侧翼。拖动时间轴，或点「下次蓄势」，看冲车在哪一段加速。空格可暂停和继续。时间从冲车登桥算起，不计骑士、弩箭和绊索的阻拦。搬迁时会对照原仓门的时间。</p>
+<p>图上点烽塔能单独查看射界，没派人也能试。再点同一座塔查看当班人员合计的射界。换战书只改变试算速度，不会解锁关卡。按 <kbd>Esc</kbd> 继续改图，按 <kbd>B</kbd> 回到核价。只有「开始施工」才扣料。</p>
+<p><strong>先看战书</strong>　点枪卫、弩手或冲车，拖动模型，滚轮拉近。点「街图」看通往仓门的金线。相邻街口容易遭到冲车突袭，长直道能让它加速。橙线是敌人可能从<a class="picture" href="screenshots/raid-skiff.webp">小艇登岸</a>的走法。想比较两个仓位，先用仓名两侧的箭头换仓。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">当班岗位</th><th scope="col">看哪里</th><th scope="col">怎样选</th></tr></thead><tbody><tr><th scope="row">弩卫</th><td><a class="picture" href="screenshots/raid-shifts.webp">轮值图的青格</a></td><td>每座连通的烽塔最多一人，优先占领能看到更多车道的塔。射程 17.2 米。<a class="picture" href="screenshots/raid-volley.webp">离弦</a>后需要<a class="picture" href="screenshots/raid-winder.webp">装填</a>。高屋会挡箭。桥上四格单独计算。</td></tr><tr><th scope="row">盾卫</th><td><a class="picture" href="screenshots/raid-clamp.webp">仓门上的盾牌</a></td><td>每人每 3.8 秒能替门卸力一次，削去约 55% 的伤害。同一击只会消耗一人。</td></tr><tr><th scope="row">木工</th><td>这座仓的实存</td><td>每人让一份口粮多修 3 点，最多多修 6 点。没有当班木工也能花粮修门。</td></tr></tbody></table></div>
+<p>在「治城令」征调闸卫。训练要用布，领饷要备粮和钱。「守仓轮值」和外闸共用岗表。临战换岗不会凭空增加兵员。仓门初始有 100 点耐久，每升一级加 18 点，前四名当值闸卫每人再加 4 点。点「守仓轮值」还能看到同一仓位、同一难度的上一场战报。</p>
+<p><strong>临战驻塔</strong>　当弩卫有多座塔可选时，点图上的塔或地址<a class="picture" href="screenshots/raid-priority.webp">指定优先驻守</a>。金色表示指定，青色表示自动，灰色表示空岗。再点一次取消指定，点「自动」恢复整队分派。先派最近点选的塔，每名当值弩卫只驻一塔。位置选择随本次出战生效，换仓重排。</p>
+      <div class="plates"><a class="plate" href="screenshots/raid-brake.webp"><img loading="lazy" src="screenshots/raid-brake.webp" alt=""><span>让车轮绊住，侧击车轴</span></a><a class="plate" href="screenshots/raid-planning.webp"><img loading="lazy" src="screenshots/raid-planning.webp" alt=""><span>施工前推演</span></a><a class="plate" href="screenshots/raid-skiff.webp"><img loading="lazy" src="screenshots/raid-skiff.webp" alt=""><span>小艇登岸</span></a><a class="plate" href="screenshots/raid-shifts.webp"><img loading="lazy" src="screenshots/raid-shifts.webp" alt=""><span>轮值图的青格</span></a><a class="plate" href="screenshots/raid-volley.webp"><img loading="lazy" src="screenshots/raid-volley.webp" alt=""><span>离弦</span></a><a class="plate" href="screenshots/raid-winder.webp"><img loading="lazy" src="screenshots/raid-winder.webp" alt=""><span>装填</span></a><a class="plate" href="screenshots/raid-clamp.webp"><img loading="lazy" src="screenshots/raid-clamp.webp" alt=""><span>仓门上的盾牌</span></a><a class="plate" href="screenshots/raid-priority.webp"><img loading="lazy" src="screenshots/raid-priority.webp" alt=""><span>指定优先驻守</span></a></div></section>
+<section id="chapter-70" tabindex="-1">
+      <h2><span>70</span>北桥的三波敌军</h2>
+      <ol>
+<li><strong>接住长枪</strong>　枪尖蓄力后就不再追着你转。向侧面走开，或按 <kbd>Shift</kbd> 正面架反。桥外段有<a class="picture" href="screenshots/raid-strait.webp">两舷弩炮</a>，红线出现后离开箭道。退到桥头可以避开船火。</li>
+<li><strong>盯住侧巷</strong>　弩手装填时贴身。弩箭射出后，击倒弩手也要闪开飞矢。第二、三波留意小艇。按 <kbd>Home</kbd> 追截登岸敌兵。无人登陆时会带你回仓门。按 <kbd>M</kbd> 打开战时街图可以暂停，点「回防仓门」会沿街绕开房屋。</li>
+<li><strong>截住冲车</strong>　等第二波收尾时，靠近金线按 <kbd>Z</kbd> 横架一道索。索绷紧前需要一点时间，离得近可再按 <kbd>Z</kbd> 收起。绊索只拦车轮。站到侧面，车槌比车轮更早撞到人。绊住后，趁<a class="picture" href="screenshots/raid-break.webp">车轴暴露</a>集中打击。没有索时，绕到车后比硬砍前甲更快。</li>
+</ol>
+<p>每场自带一道索。接通烽塔再多一道，至少两名闸卫当班再多一道。C 可远程请人<a class="picture" href="screenshots/raid-mend.webp">抢修仓门</a>，每场两次，间隔 4.2 秒。每次消耗本仓一份面包，面包用尽才改用腌鱼，基础修复 28 点。撤退也不退粮。横版小队和城市照常运行，入夜时失火或缺工会让抢修停工。若改过按键，请以按钮上的键名为准。</p>
+      <div class="plates"><a class="plate" href="screenshots/raid-strait.webp"><img loading="lazy" src="screenshots/raid-strait.webp" alt=""><span>两舷弩炮</span></a><a class="plate" href="screenshots/raid-break.webp"><img loading="lazy" src="screenshots/raid-break.webp" alt=""><span>车轴暴露</span></a><a class="plate" href="screenshots/raid-mend.webp"><img loading="lazy" src="screenshots/raid-mend.webp" alt=""><span>抢修仓门</span></a></div></section>
+<section id="chapter-71" tabindex="-1">
+      <h2><span>71</span>三份战书和战徽</h2>
+      <p>北桥试锋、铁雨压巷、最后一仓分别有 8、10、12 名敌人。第二档要求守住第一档并通过暮林遗迹。第三档要求守住第二档并通过燎骨熔炉。守仓和秘境各记各的胜场。</p>
+<ul>
+<li>守住三波才能结算经验和掉落。用尽背包时会先把定向装备送进装备箱。两边都满时，可能替换未锁的弱装备或直接分解，请先整理。失败不拆房。仓门下次从满耐久开始。</li>
+<li>每档首胜得一枚港印和一枚战徽。每档第一次全程未损门再得一枚港印。修回满耐久仍算受损。胜利后点「佩戴战徽」，可将折枪、鸦羽或<a class="picture" href="screenshots/raid-horns.webp">铁角</a>别到<a class="picture" href="screenshots/raid-badge.webp">实穿胸甲</a>上。再点一次已佩戴的战徽即可卸下。</li>
+<li>回城按 <kbd>F9</kbd> 查看消耗、拦车、塔射和盾卫卸力。战徽只改变外观。切换装备、换电脑读档后仍保留。</li>
+</ul>
+      <div class="plates"><a class="plate" href="screenshots/raid-horns.webp"><img loading="lazy" src="screenshots/raid-horns.webp" alt=""><span>铁角</span></a><a class="plate" href="screenshots/raid-badge.webp"><img loading="lazy" src="screenshots/raid-badge.webp" alt=""><span>实穿胸甲</span></a></div></section>
+<section id="chapter-72" tabindex="-1">
+      <h2><span>72</span>南堤守城与军械坊</h2>
+      
+      </section>
+<section id="chapter-73" tabindex="-1">
+      <h2><span>73</span>守住桥头</h2>
+      <p>在港城按 <kbd>F6</kbd> 进南堤，再按 <kbd>F5</kbd> 开「潮线之围」。想从零开始，可选「粮仓防线」，看看哪些户能领到水和面包。按 <kbd>Enter</kbd> 核价，确认后施工。按建议核对老城送餐线、两岸合饷和训练用布，确认后让小队出征。每胜五场算一夜，每夜最多训练一人。两名闸卫领过饷，城门、墙段与烽塔接通，就能开战。缺布时也可以先让小队跑松影哨道，再用织造坊把亚麻做成布。</p>
+<p><a class="picture" href="screenshots/sally-plan.webp">沿街布防</a>时，数字 1 到 6 选人，左键调动或指定集火，<kbd>R</kbd> 发动战技。让<a class="picture" href="screenshots/sally-tower.webp">弩卫上塔</a>，把<a class="picture" href="screenshots/sally-shield.webp">盾卫</a>放在狭口，让木工就近修补。按空格开战，再按空格可以暂停下令。准备好下一波之前，可重新部署。三波都要守住北端 I1 桥头。</p>
+<p><kbd>G</kbd> 启闭城门，<kbd>Shift</kbd> 加左键或右键点门也能启闭。落闸时守军可穿行，但低射的弩箭也可能被闸栅拦下。注意炮螺第三发的高抛和随后换位。V 打开救援，每次取用一份面包或鲜鱼和一匹布，一局限两次。守城结束后临时损坏和倒地会恢复，花掉的粮、布和弹药照常扣除。首胜和首次无建筑倒塌各奖一枚港印，可以分两次拿到。</p>
+      <div class="plates"><a class="plate" href="screenshots/sally-plan.webp"><img loading="lazy" src="screenshots/sally-plan.webp" alt=""><span>沿街布防</span></a><a class="plate" href="screenshots/sally-tower.webp"><img loading="lazy" src="screenshots/sally-tower.webp" alt=""><span>弩卫上塔</span></a><a class="plate" href="screenshots/sally-shield.webp"><img loading="lazy" src="screenshots/sally-shield.webp" alt=""><span>盾卫</span></a></div></section>
+<section id="chapter-74" tabindex="-1">
+      <h2><span>74</span>给抛石机备弹</h2>
+      <p>议事厅到 2 级后，在 <kbd>F6</kbd> 图纸按 <kbd>P</kbd> 开<a class="picture" href="screenshots/sally-orders.webp">军械库</a>。点「预览新址」或从城防栏自行选址。每座军械坊占 2 × 2 格，要有一侧贴着通往桥头的街道。每升一级，多派一人，每晚多做一工。点预付按钮才扣料。取消还没动工的批次可以退料，仓满先腾位置。工单和库存都归全城共用。停工、火情或断路会暂停该坊的工作。按 <kbd>J</kbd> 步行到坊前，可以看到<a class="picture" href="screenshots/sally-forge.webp">当班锻工</a>。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">弹种</th><th scope="col">一批材料</th><th scope="col">工时和数量</th><th scope="col">用法</th></tr></thead><tbody><tr><th scope="row"><kbd>Z</kbd> <a class="picture" href="screenshots/sally-crush.webp">石弹</a></th><td>木材 3、铁矿 2、金币 3、黏土 1</td><td>2 工做 3 发</td><td>对准蓄力中的敌人，正中能打断动作</td></tr><tr><th scope="row"><kbd>X</kbd> <a class="picture" href="screenshots/sally-oil.webp">火油罐</a></th><td>铁矿 1、金币 5、陶器 2、松珀 1</td><td>3 工做 2 发</td><td>烧住窄路 5 秒，后续经过的敌人也会受伤</td></tr><tr><th scope="row"><kbd>N</kbd> <a class="picture" href="screenshots/sally-net.webp">绳网弹</a></th><td>木材 2、铁矿 2、金币 5、亚麻 2、布匹 1</td><td>3 工做 2 发</td><td>铺网 4 秒，网内敌人减速，受伤增加三成</td></tr></tbody></table></div>
+<p>布防时按 <kbd>P</kbd> 看炮位，多坊时轮换。开战后按 <kbd>Z</kbd>、<kbd>X</kbd> 或 <kbd>N</kbd> 选弹。把光标放在<a class="picture" href="screenshots/sally-aim.webp">预计落点</a>，虚线估算敌人的行进位置。遇到闸门开闭、拥堵或交战，敌人可能临时改道。右键取消瞄准，左键下令立即出库。可以先暂停、下令，再继续战斗看<a class="picture" href="screenshots/sally-sling.webp">机臂投射</a>。抛石机准备约 2.15 秒，加上飞行时间才能命中。近处 8 米为盲区，一到三级最远能打 37、41、45 米。</p>
+      <div class="plates"><a class="plate" href="screenshots/sally-orders.webp"><img loading="lazy" src="screenshots/sally-orders.webp" alt=""><span>军械库</span></a><a class="plate" href="screenshots/sally-forge.webp"><img loading="lazy" src="screenshots/sally-forge.webp" alt=""><span>当班锻工</span></a><a class="plate" href="screenshots/sally-crush.webp"><img loading="lazy" src="screenshots/sally-crush.webp" alt=""><span>石弹</span></a><a class="plate" href="screenshots/sally-oil.webp"><img loading="lazy" src="screenshots/sally-oil.webp" alt=""><span>火油罐</span></a><a class="plate" href="screenshots/sally-net.webp"><img loading="lazy" src="screenshots/sally-net.webp" alt=""><span>绳网弹</span></a><a class="plate" href="screenshots/sally-aim.webp"><img loading="lazy" src="screenshots/sally-aim.webp" alt=""><span>预计落点</span></a><a class="plate" href="screenshots/sally-sling.webp"><img loading="lazy" src="screenshots/sally-sling.webp" alt=""><span>机臂投射</span></a></div></section>
+<section id="chapter-75" tabindex="-1">
+      <h2><span>75</span>保存进度</h2>
+      <p>霜港自动保存一座港城。换电脑、移动游戏文件、更新版本或清除本机数据前，请先导出存档。浏览器、独立客户端和不同文件路径可能各自保存进度。</p>
+<ol>
+<li><strong>旧电脑</strong>　回城按 <kbd>Esc</kbd> → 存档管理 → 导出存档。把下载的 JSON 文件复制到新电脑。保留原件，直到确认新电脑重开游戏能继续。</li>
+<li><strong>初次进港</strong>　在东码头右上角点「导入存档」，选择文件。对照<a class="picture" href="screenshots/restore-inspect.webp">恢复前的试装画面</a>，核对骑士、日期、归航进度和建筑数量。按 <kbd>Esc</kbd> 取消可以返回试装。按 <kbd>Enter</kbd> 或点「确认恢复」才会写入本机。</li>
+<li><strong>已经入城</strong>　按 <kbd>Esc</kbd> → 存档管理 → 选择存档文件，对比「当前角色」和「待恢复角色」。确认后会回港。选错时可在「存档管理」点「查看上次替换前的存档」。想多留一份，可以先点「本机备份」保留手动备份。</li>
+<li><strong>核对行装</strong>　按 <kbd>I</kbd> 打开「穿戴中」，逐件查看外观。图中是同一份一级存档里的<a class="picture" href="screenshots/export-knight.webp">旧版曜金日轮盾</a>和<a class="picture" href="screenshots/restore-knight.webp">新版日轮盾</a>。两版的身形和照明有所变化，盾面、配色和工艺会随角色带过来。按 <kbd>P</kbd> 查看小队与远征。</li>
+</ol>
+<ul>
+<li>在 3D 战斗中退出，下次从城内重新出发。恢复时最多结算八小时离线远征收益。旧展示存档与冒险存档彼此独立。</li>
+<li>在同一用户下再次启动独立客户端会唤回已有窗口。若画面进程意外中断，客户端会尝试载入最近的自动存档并回港。尚未保存的副本进度会丢失。连续中断时可选择重试或关闭。</li>
+<li>浏览器提示港城已在别处打开时，请回到原窗口。转到新窗口前先关闭原窗口。</li>
+<li>在独立客户端使用 <code>--classic</code> 参数可启动旧版 SimLife。两款游戏各自保存进度。</li>
+</ul>
+      <div class="plates"><a class="plate" href="screenshots/restore-inspect.webp"><img loading="lazy" src="screenshots/restore-inspect.webp" alt=""><span>恢复前的试装画面</span></a><a class="plate" href="screenshots/export-knight.webp"><img loading="lazy" src="screenshots/export-knight.webp" alt=""><span>旧版曜金日轮盾</span></a><a class="plate" href="screenshots/restore-knight.webp"><img loading="lazy" src="screenshots/restore-knight.webp" alt=""><span>新版日轮盾</span></a></div></section>
+<section id="chapter-76" tabindex="-1">
+      <h2><span>76</span>外闸与战功甲饰</h2>
+      <ul>
+<li>议事厅二级并通关暮林后，回城按 <kbd>F4</kbd> 打开外闸。点击西、中、东闸分别装配重弩台、凝霜塔、铜腹炮或济潮所，免费换型。重弩克制巨螯，凝霜拖慢近敌，炮击清理远处炮螺，济潮所鸣钟修闸，并让附近的骑士恢复。升级每座闸门要消耗木材、铁矿、符文、金币、铜螺和对应的横版材料。改装保留等级。</li>
+<li>三波之后至少两闸存活就能获胜。先用重击打断向闸门蓄力的敌人。炮弹落点会有圆环，站在落点附近对准发射者按 <kbd>Shift</kbd> 精准格挡，能替整座闸门挡炮。号令充满时按 <kbd>F4</kbd> 抢修仍然屹立的闸门，器械射速翻倍 6 秒。三闸全守额外获得 1 枚铜螺。失败或退场不破坏城里的建筑。</li>
+<li>每阶首次胜利获得一件战功甲饰。F4 打开「战功甲饰」可试穿未解锁的部件，保存佩戴时只能选已经拥有的。第六阶解锁归航背帆，用「转身 180°」查看背面。釉色可跟随装备，在行装的「配装」页也能保存整套造型。</li>
+</ul>
+      </section>
+<section id="chapter-77" tabindex="-1">
+      <h2><span>77</span>四境悬赏与战兽</h2>
+      <ol>
+<li>按 <kbd>P</kbd> 训练小队至 Lv.2，进入「悬赏与战兽」。四条路线可各签一份契约。先在「十二战预演」看当前阵容的胜率，点一场，拖动进度条查看哪一轮失去士气。菱形表示下一次的首领。只有签约后的真实远征才结算材料。</li>
+<li>每五场遇见一只猎物。在第四轮结束前打倒它就有兽印。同一条路线要先在当前难度赢一场才能签更高一档。失败照收普通物资，每场耗时会因悬赏增加 12% 至 30%。要加快采集可恢复普通远征。</li>
+<li>点「驯兽场」，用该路线的 2 枚兽印和 4 份专属材料缔约。只有首次结契会自动出战。后续升至 Lv.5 还需要 3D 关卡的魂核。披挂跟随主角披风染色。</li>
+<li>战兽只在你打中目标后协攻，训练场仅可手动出击。按 <kbd>V</kbd> 指令战兽优先攻击锁定对象。若想把技能留到关键时刻，在驯兽场点「协攻已开」改为手动。按 <kbd>Esc</kbd> 可以改键，城建观景保留 <kbd>V</kbd>。按 <kbd>I</kbd> 保存整套配装时，也会记住当前战兽和协攻开关。</li>
+</ol>
+<p>从松影哨道带回第一只猎狼。打开<a class="picture" href="screenshots/hunt-wild.webp">驯兽场</a>，攒齐 2 枚棘牙和 4 份松珀。确认结契后，猎狼披上彩甲，<a class="picture" href="screenshots/hunt-tamed.webp">下一阶</a>需要 8 枚棘牙、11 份松珀和 1 枚魂核。进演武场按 <kbd>V</kbd> 下令，等它扑中，按 <kbd>F3</kbd> 后用 <kbd>Tab</kbd> 找到<a class="picture" href="screenshots/hunt-still.webp">骑士身边的猎狼</a>。</p>
+<p>猎狼先屈腿再扑出。遇到横跑的敌人，它会朝前面一点截击。起跳后方向已定，目标突然折返就可能扑空。按 <kbd>V</kbd> 前尽量让它和目标之间空出来，前排守卫会替后排挡下这一口。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">路线</th><th scope="col">专属材料</th><th scope="col">兽印</th><th scope="col">伙伴与用途</th></tr></thead><tbody><tr><th scope="row">松影哨道</th><td>松珀</td><td>棘牙</td><td>荆角猎狼扑向单个目标，用于破甲和打断</td></tr><tr><th scope="row">沉铁矿道</th><td>焰钢</td><td>熔心</td><td>铜腹熔蛛在落点引燃三次，适合守住窄口</td></tr><tr><th scope="row">星语遗址</th><td>月砂</td><td>霜翎</td><td>霜冠夜枭扇出五道贯穿冰羽，每个敌人只受击一次，小怪会短暂冻结</td></tr><tr><th scope="row">月沉海峡</th><td>潮珠</td><td>螯甲</td><td>锯足潮蟹钳击周围敌人，同时给骑士一面持续 3.5 秒、只生效一次的盾</td></tr></tbody></table></div>
+      <div class="plates"><a class="plate" href="screenshots/hunt-wild.webp"><img loading="lazy" src="screenshots/hunt-wild.webp" alt=""><span>驯兽场</span></a><a class="plate" href="screenshots/hunt-tamed.webp"><img loading="lazy" src="screenshots/hunt-tamed.webp" alt=""><span>下一阶</span></a><a class="plate" href="screenshots/hunt-still.webp"><img loading="lazy" src="screenshots/hunt-still.webp" alt=""><span>骑士身边的猎狼</span></a></div></section>
+<section id="chapter-78" tabindex="-1">
+      <h2><span>78</span>三种后期配装</h2>
+      <p>在驯兽场缔约战兽，收集魂印后，试着围绕自己的武器配一套组合。按 <kbd>I</kbd> 查看需要的部位，按 <kbd>K</kbd> 练习连招。下表依次使用重锤配潮蟹、长弓配猎狼和星杖配夜枭。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">方案</th><th scope="col">三枚魂印</th><th scope="col">起手</th></tr></thead><tbody><tr><th scope="row">潮卫</th><td>冰崩、荆棘圣衣、狼契</td><td>按 <kbd>V</kbd> 让潮蟹削韧，蓄满重锤 <kbd>L</kbd> 击破架势</td></tr><tr><th scope="row">冬猎</th><td>回猎、雷蜕、飞星</td><td>用空格脱离包围，按住 <kbd>J</kbd> 连射，返刃穿过成排敌人</td></tr><tr><th scope="row">夜航</th><td>三相、不熄、雪葬</td><td>先落 <kbd>E</kbd>，再接 <kbd>Q</kbd> 和 <kbd>R</kbd>，追雷与冰爆分次收割</td></tr></tbody></table></div>
+      </section>
+<section id="chapter-79" tabindex="-1">
+      <h2><span>79</span>航会与海上救援</h2>
+      <ol>
+<li>在霜港按 <kbd>O</kbd> 签署开市令，议事厅升到二级后就能租船。按 <kbd>F7</kbd> 打开四海航会，按数字 1 到 4 选港，鼠标悬停在港名上可以对照货单。第一趟去榆木湾，装上 3 份面包、2 份鲜鱼，核对船款和海况再启航。城里每五场横版胜利过一天，小队休整期间航期也会暂停。</li>
+<li>选「沿岸」可以放心挂机。选「护航」启航后，在去程结束前打够胜场。如果路线不符或小队在休整，点航单上的「派小队去…」。也可以收起航会，再按 <kbd>P</kbd> 调路线。选「深海」可以立刻登船救援。放弃遇险的货船只拿回 45% 船款，已交的货物也会损失。</li>
+<li>登上断潮海眼，绕开锯鳍夜鳗的扑击和寄居虾的落弹。靠近药箱回血回魔，靠近甲箱获得护盾。尽量在巨魇现身前拿到火药，可以炸伤它的双腕。全屏海潮来时站进缺口。按 <kbd>F2</kbd> 切换肩后视角，按 <kbd>Tab</kbd> 锁定想先打掉的部位。</li>
+<li>拖锚腕会把你扯离安全区，臼炮腕会封锁退路。击断其中一腕能解开一条锁链，两条都断后，抓住短暂的破防时间攻击心钟。狂暴后躲开回钟潮，横向疾步避开浪刃。战败或提前返城可以重试。</li>
+<li>胜利后装备当场结算，船款和货物等返航卸货再入账。若船只待卸，可以清出空间，或确认出售超量货物。仓库中留足口粮后再考虑自动续约。连续走同一条商路会压低报价。换季时换港更有利。</li>
+</ol>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">航线</th><th scope="col">指派小队</th><th scope="col">回港货物</th><th scope="col">救援首领奖励部位</th></tr></thead><tbody><tr><th scope="row">榆木湾</th><td>松影哨道</td><td>小麦、亚麻</td><td>武器、头盔、披风</td></tr><tr><th scope="row">铜烟岛</th><td>沉铁矿道</td><td>黏土、鲜鱼</td><td>胸甲、肩甲、胫甲</td></tr><tr><th scope="row">琥珀洲</th><td>星语遗址</td><td>香料、亚麻</td><td>戒指、腰带、项链</td></tr><tr><th scope="row">白锚峡</th><td>月沉海峡</td><td>陶器、小麦</td><td>战靴、护手、副手</td></tr></tbody></table></div>
+<p>击败新的主线首领可以提高救援难度上限。打通日蚀钟庭后，各港每次完成救援并卸货，还能再提升一阶，最高九阶。三阶及以上救回三箱并击败巨魇，保证掉落一件三孔传奇。出海前先清理背包或储藏箱，避免装不下战利品。</p>
+      </section>
+<section id="chapter-80" tabindex="-1">
+      <h2><span>80</span>灯下沉城与拓印</h2>
+      <ul>
+<li>霜港按 <kbd>F8</kbd>，先到「守卫图录」选一个敌人。转动模型，看它从哪侧起手，点「演示招式」记住落脚点。回「下行航图」选淹没的税街，点「提灯下行」。新角色就能去。</li>
+<li>按 <kbd>M</kbd> 选路线，用 <kbd>WASD</kbd> 接管移动。靠近机关或点它的名字走到正面，按 <kbd>Z</kbd> 操作。打倒守兵，拉动两座水闸，穿过高桥。躲在货摊后可挡住潜夫的钩链，骨节蠹冲锋前往石墩侧面闪避。</li>
+<li>架挡铁契司库的镰刃，钻过赤铜炉主喷口之间的空档，避进长明使的光圈中心。每过一层可选择带着祝福继续向下，或收下战利品回港。通关后可选誓约加大挑战。</li>
+<li>按 <kbd>T</kbd> 先查看收益。返回升降井或击败当层守关者可以保住全部灯髓。脱战后在别处撤离只保留一半。阵亡会失去本层未入库的灯髓。退出游戏会结束此次下行。</li>
+<li>在 <kbd>U</kbd> 铁匠铺或 <kbd>F8</kbd> 进入「拓印工坊」。选择一件没有锁定也没有被配装引用的战利品，花 1 份灯髓拆下并永久记住一条词缀。再到「铭刻上身」选兼容的部位，查看材料和属性变化。确认后会实际消耗材料，远征小队可以继续收集。</li>
+</ul>
+      </section>
+<section id="chapter-81" tabindex="-1">
+      <h2><span>81</span>在骑士和城门上用同一枚纹章</h2>
+      <ol>
+<li>按 <kbd>I</kbd>，在「穿戴中」里点「纹章工坊」。输入 <code>FH-CM9W-E</code> 按回车试穿碧玉游龙。也可以自己挑图案、配色和金属。点击「披风」「盾牌」「城旗」分别开关，至少留一处。用鼠标拖动模型、滚轮放大检查针脚和盾面的金属。</li>
+<li>用 Ctrl+Z 和 Ctrl+Y 撤销或重做。切到「全身试穿」看实际穿戴效果。特写里标有「仅供预览」的部位没有勾选。可以复制纹章码给别人，仅包含这套纹章的设计和勾选位置。</li>
+<li>回城点「保存纹章」。北码头挂起两面新旗，已勾选的装备同步变化。配装页把三处选择一起记在方案中，切换前会列出变化。卸下纹章可恢复原样，装备属性和强化都保留。</li>
+</ol>
+      </section>
+<section id="chapter-82" tabindex="-1">
+      <h2><span>82</span>亲手绣一枚纹章</h2>
+      <p>回港后按 <strong>I</strong>，打开「穿戴中 → 纹章工坊 → 自绣纹章」。想和出战旗配成一套，点「取战旗针稿」。想从自己的旅行经历里选，点「六境」。也可以点「清空」，用七种颜色从第一针画起。</p>
+<p><a class="picture" href="screenshots/mosaic-needle.webp">在自绣针稿台选弦月峰，右侧试穿盾牌</a></p>
+<ol>
+<li>左键画，右键拆线，数字 1 到 7 换色。直线、铺色、粗针、镜像和<a class="chapter-link" href="#chapter-33">织旗坊</a>用法相同。松开鼠标会刷新试穿模型。查看细节时，滚轮放大，拖动旋转，上下拖动调整位置。</li>
+<li>按 <strong>Ctrl ＋ S</strong> 带回工坊。此时仍在试穿。选底色、金属、边饰和佩戴部位。切到「全身试穿」看看新图案和头盔、肩甲、披风是否相配。可以撤销整次改绘。</li>
+<li>点「保存纹章」才会换装。想留几种图案轮换，到「配装」各存一页。战旗和纹章会各留一份，改其中一幅不会改动另一幅，也不改变装备属性。</li>
+</ol>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col"><a class="picture" href="screenshots/mosaic-shield.webp">盾面玻璃质珐琅和金属镶边</a></th><th scope="col"><a class="picture" href="screenshots/mosaic-cloth.webp">披风上随布料折叠的弦月峰</a></th><th scope="col"><a class="picture" href="screenshots/mosaic-harbor.webp">北码头城旗特写</a></th></tr></thead><tbody><tr><th scope="row">盾面嵌珐琅</th><td>披风上的针脚</td><td>北码头的两面旗</td></tr></tbody></table></div>
+<p><strong>两种分享码用在不同地方。</strong> 在工坊用 <code>FH-</code> 开头的纹章码，连同分色、金属和应用部位一起试穿。旧的短码仍能导入。在画布下方打开「织纹码」，用 <code>WX1.</code> 开头的码取图。自绣只取针稿，沿用工坊里的边饰。长码区分大小写，请完整复制。收到图样不会替你点亮地标或解锁绣边。</p>
+      <div class="plates"><a class="plate" href="screenshots/mosaic-needle.webp"><img loading="lazy" src="screenshots/mosaic-needle.webp" alt=""><span>在自绣针稿台选弦月峰，右侧试穿盾牌</span></a><a class="plate" href="screenshots/mosaic-shield.webp"><img loading="lazy" src="screenshots/mosaic-shield.webp" alt=""><span>盾面玻璃质珐琅和金属镶边</span></a><a class="plate" href="screenshots/mosaic-cloth.webp"><img loading="lazy" src="screenshots/mosaic-cloth.webp" alt=""><span>披风上随布料折叠的弦月峰</span></a><a class="plate" href="screenshots/mosaic-harbor.webp"><img loading="lazy" src="screenshots/mosaic-harbor.webp" alt=""><span>北码头城旗特写</span></a></div></section>
+<section id="chapter-83" tabindex="-1">
+      <h2><span>83</span>热裂与导电</h2>
+      <p>在 <kbd>K</kbd> 的演武场进入「群体试刃」。贴近三名敌人，先按 <kbd>E</kbd> 天陨，在灼热的 3.5 秒内按 <kbd>Q</kbd> 霜旋。反过来，先冻结再用天陨打在冰甲上也可以。冻结持续时间较短，打首领时先用天陨更容易接上。普通失衡不会触发热裂。</p>
+<p>热裂额外损伤 27 点韧性，护甲仍覆盖金属的目标承受 45 点。蒸汽散去后，凝露会停留 4 秒。在这段时间里，雷链、引雷和法杖普通射击的直接伤害提高 20%。水面、湿甲板、青铜地砖有 10% 加成，取较高的一项。雷链的第一跳优先打可见的锁定目标，之后从上一个落点向附近敌人跳跃，优先选择容易导电的目标。实心掩体可以截断它。</p>
+<p>在目标情报栏看灼热和凝露剩余时间。左边的试刃计数和战后记录可以对照连招触发次数。</p>
+      </section>
+<section id="chapter-84" tabindex="-1">
+      <h2><span>84</span>同一柄武器的三种施法动作</h2>
+      <p>在 3D 战斗中轻点技能键，骑士会在起手后出招。连续点按 <kbd>E</kbd>、<kbd>Q</kbd>、<kbd>R</kbd> 可以依次施放。出刀或拉弓中途按下技能，等兵刃落下或箭矢离弦后接招。每个技能只能排入一次。魔力和冷却在出招时结算。</p>
+<p>按住技能键超过 0.185 秒开始蓄力。听三段提示音，观察技能栏百分比。中途松开按当前进度释放，蓄满会自动出招。蓄力时能缓步调整站位。用 <kbd>Shift</kbd> 格挡、<kbd>空格</kbd>闪避或 <kbd>L</kbd> 蓄力重击成功打断准备动作，可以撤掉未放的法术。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">技能</th><th scope="col">从起手到蓄满</th><th scope="col">满蓄效果</th></tr></thead><tbody><tr><th scope="row"><kbd>Q</kbd> 霜旋</th><td>0.635 秒</td><td>伤害提高 23%，冻结延长 50%</td></tr><tr><th scope="row"><kbd>E</kbd> 天陨</th><td>0.854 秒</td><td>伤害提高 46%，冲击力提高 75%</td></tr><tr><th scope="row"><kbd>R</kbd> 雷链</th><td>0.732 秒</td><td>伤害提高 26%，每一跳都保持威力</td></tr></tbody></table></div>
+<p>试试在演武场的「碰撞试炼」绕到木墙前。按住默认右键，在墙两边移动光标。标记发红时落点受阻，出手不会消耗魔力。按住 <kbd>R</kbd> 观察逐次亮起的目标光圈。敌人移动后次序也会更新。</p>
+      </section>
+<section id="chapter-85" tabindex="-1">
+      <h2><span>85</span>走位与趁隙反击</h2>
+      <p><kbd>K</kbd> → 格挡对练。三个地区的守卫各持不同的兵器。起手时地面红线标出这一招能扫到的最远位置。剑刃经过后就可以回到红线内。提前用霜旋冻结或打破韧性可以打断动作。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">区域</th><th scope="col">对手招式</th><th scope="col">走位与出手时机</th></tr></thead><tbody><tr><th scope="row">暮林遗迹</th><td>斧扫</td><td>到敌人背后，或在斧头转到自己这边前退到红线外。空门持续 0.63 秒</td></tr><tr><th scope="row">燎骨熔炉</th><td>劈斩</td><td>重刃落到头顶前横移。空门持续约 0.78 秒，适合重锤</td></tr><tr><th scope="row">永夜王庭</th><td>突刺</td><td>转到侧面避开直刺。空门仅约 0.53 秒，短兵器可以贴身反击</td></tr></tbody></table></div>
+<p>贴近守卫让它挥空，等青色「空门」出现，用普攻、武器战技或架反打中它。首击伤害提高 32%，施加的韧性压力提升约 61%。法术和持续伤害保留反击机会。墙体挡住挥击、成功架挡、无敌中避开或拉开太远都不会给空门。留意对练左侧的「空门 / 趁隙」查看机会和成功次数。</p>
+      </section>
+<section id="chapter-86" tabindex="-1">
+      <h2><span>86</span>观察受损的护具</h2>
+      <p>用钢刃切过甲面，再用重锤砸在同一处。F3 定格后切到目标，转动镜头看凹面和边缘反光。刀切、钝击和穿刺产生不同痕迹，木板、冰晶和金属的裂纹也不同。举盾接住的来袭武器会在实际挡击位置留下刮痕。</p>
+<p>这些形变只属于场上的这套外观。它们不影响词缀、耐久和强化等级。演武场复位、回城和重新装配角色时会复原。实战中仍以韧性条、破防计时和脱落的护板判断可乘之机。</p>
+      </section>
+<section id="chapter-87" tabindex="-1">
+      <h2><span>87</span>八室遗迹与遗器</h2>
+      <p>在港内按 <kbd>P</kbd>，点「遗迹寻宝」。先选一处开放的遗迹，给一至二室、三至五室、六至八室分别下令。右边的物品可以点开拖动、缩放和演示。点「开始探索」才会派出小队。关闭面板后，小队在你进入 3D 副本时继续战斗。</p>
+<ul>
+<li><strong>突进</strong>提高伤害，敌人反扑时灯火也消耗得快。<strong>守灯</strong>每次少消耗 44% 灯火，适合对付伏兵。<strong>搜寻</strong>能在第二、五、八室取得双份碎片，但输出会减少。用预估结果检查能不能抵达宝库。</li>
+<li>先招募同伴，搭配前排和领队。小队每五战照常打路线首领。其余战斗逐室推进。敌人四轮内没倒下或灯火耗尽就撤退，已开箱的碎片保留。撤退或通关会自动再出发。休整、转线和暂停会保留已通过的房间。同一难度改指令只重开当前一战，更换难度会从第一室起步。</li>
+<li>同一处遗迹依次通关「巡行」「深入」「绝境」即可解锁对应的铸造阶级。首阶消耗八枚碎片和五份路线专属物资。精铸和大成还需要击败 3D 首领取得魂核。精铸解锁第二形态。</li>
+<li>按 <kbd>I</kbd> 点骑士旁边的「遗器」，在城中更换或卸下。配装方案会记录佩戴的遗器和形态，日后强化的等级会保留。战场状态栏显示触发冷却。演武场统计触发和追加伤害，不会消耗材料。</li>
+</ul>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">路线遗器</th><th scope="col">触发时机</th><th scope="col">两种形态</th></tr></thead><tbody><tr><th scope="row">长青灯</th><td>精准闪避或命中挥空敌人的破绽</td><td>恢复生命和魔力，或在三秒内强化下一次武器命中</td></tr><tr><th scope="row">破城钟</th><td>敌人以每秒至少三米的法向速度撞墙或互撞</td><td>对周围造成震伤，或标记敌人等待下一击</td></tr><tr><th scope="row">北辰仪</th><td><kbd>Q</kbd>、<kbd>E</kbd> 或 <kbd>R</kbd> 蓄力过半并释放</td><td>回魔并缩短冷却，或在原落点延迟落雷</td></tr><tr><th scope="row">回潮漏</th><td>面对攻击按 <kbd>Shift</kbd> 完美架反</td><td>冻结周围敌人，或获得护盾和战意</td></tr></tbody></table></div>
+<p>试试佩戴破城钟的第一形态，在 <kbd>K</kbd> 面板进入「碰撞试炼」。站在两个靶子的连线上用重武器将近处目标撞向另一个靶子。改用第二形态，在标记消失前补上一击，比较韧性和伤害。</p>
+      </section>
+<section id="chapter-88" tabindex="-1">
+      <h2><span>88</span>引火对练</h2>
+      <p>按 <kbd>K</kbd> 选择演武场的「引火对练」。法师在左，守卫在右。慢练会在飞弹接近时放慢时间，点击提示下方的按钮可以切到实速。</p>
+<ol>
+<li>保持面对法师。看见「按 <kbd>Shift</kbd> 架反」再按一下 <kbd>Shift</kbd>。飞弹会在接触盾面时触发反击。太早举盾只能减伤。</li>
+<li>留在两人之间。第二发飞近时，松开方向键，按空格向法师疾步。飞弹会穿过你原来的位置，打中后排守卫。</li>
+<li>地面出现高抛红圈后，按住 <kbd>S</kbd> 走到圈外。看到「已移出落点」就可以松开。红圈锁定后不会追踪你。</li>
+<li>落地后法师停火。左侧显示架反、引火、避开高抛和受伤记录。按 <kbd>Z</kbd> 再试，按 <kbd>T</kbd> 结束。操作提示会使用你在「键鼠与战场」里绑定的按键。</li>
+</ol>
+<p>在秘境中，法师射界受阻时会先横移，数秒后会把飞弹抛过前排。直射会被举起的敌盾拦下，绕开盾沿则能直接打断敌人的动作。误伤击杀仍有战利品，骑士的吸血和命中效果不会触发。</p>
+      </section>
+<section id="chapter-89" tabindex="-1">
+      <h2><span>89</span>包抄与背袭</h2>
+      <ul>
+<li>守卫会跟着你转头和换脚。空格疾步穿过阵线，再向背对你的敌人按 <kbd>J</kbd>，首次背袭伤害提高 26%，对韧性的冲击提高 38%。目标要重新面对你一小段时间后，才能再次触发。</li>
+<li>法术不能背袭。绕袭盾卫或抓住破盾、挥空、交锋的空门，会优先结算相应奖励，同一击只享受其中一项。</li>
+<li>近卫会从前排两侧绕过来。法师会避开遮挡射线的同伴，并在近身时趁冷却后退。锁定敌人可查看出手和走位状态。</li>
+</ul>
+      </section>
+<section id="chapter-90" tabindex="-1">
+      <h2><span>90</span>破盾绕袭</h2>
+      <p>二阶及以上的秘境开始出现盾卫。盾牌抬起时，头顶的蓝条会变亮。看准盾卫前压，<kbd>空格</kbd>疾步绕过侧边，再用 <kbd>J</kbd> 追击。只要武器避开盾沿，第一次绕袭的伤害提高 45%。趁盾卫收盾，从正面也可以击中身体。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">区域</th><th scope="col">盾牌</th><th scope="col">耐久</th><th scope="col">快速破盾</th></tr></thead><tbody><tr><th scope="row">暮林遗迹</th><td>藤木圆盾</td><td>89</td><td><kbd>E</kbd> 天陨</td></tr><tr><th scope="row">燎骨熔炉</th><td>赤炉铜盾</td><td>123</td><td><kbd>R</kbd> 雷链</td></tr><tr><th scope="row">永夜王庭</th><td>霜晶鸢盾</td><td>99</td><td>重锤或重击</td></tr></tbody></table></div>
+<ul>
+<li>普通武器攻击击中盾面只会削减耐久。武器类型、冲击力和蓄力程度会影响削盾量。尖头箭能钉进木盾，在铜盾和晶盾上会弹开。铜鼓锤会弹落。星杖和法术可越过盾牌。</li>
+<li>盾裂时守卫失衡。在约 1.3 秒内接一次武器命中，可获得 32% 趁隙加成。</li>
+<li>正面顶住盾牌会停下。按住斜向移动键，从盾沿擦过去再攻击。撞上举起的盾面会有回弹，普通走路不会削减盾牌耐久。</li>
+<li>打中盾沿后，盾面会回缩、偏转，再回弹。藤木回弹较慢，赤炉铜盾后退较少，霜晶盾回弹快。连续命中会把新的力量叠上去。从让开的那一侧追击，或者在盾卫重新站稳前贴近。</li>
+<li>按 <kbd>K</kbd> 进入演武场，选择「破盾绕袭」。先试一次 <kbd>J</kbd>，按 <kbd>F3</kbd> 回看。点「上次命中」，用 → 从接触点一帧帧往后走。右上角显示盾面相对持盾者的回缩、回弹距离和偏转角，不包含持盾者后退的距离。再按 <kbd>F3</kbd> 返回现场，长按 <kbd>J</kbd> 击破盾牌。按 <kbd>Z</kbd> 重置，改试侧击或克制招式。按 <kbd>T</kbd> 回港。演武场不会花费药水或提供掉落。</li>
+</ul>
+      </section>
+<section id="chapter-91" tabindex="-1">
+      <h2><span>91</span>兵刃交锋</h2>
+      <ol>
+<li>换上长剑、战斧、重锤、战戟或双刃。按 <kbd>K</kbd> 打开演武场，选择「兵刃交锋」。三地的对手分别用横扫、劈斩和突刺。金色交锋提示出现时，面向敌人点按普攻（默认 <kbd>J</kbd>）。重锤起手慢，需要提前举锤。</li>
+<li>两把兵器相交会截停双方的攻击，增加战意。等追斩提示出现时再点 <kbd>J</kbd>，或把破绽留给武技。约一秒内第一次武器命中的伤害提高 82%，削韧按 2.15 倍计算。迟了就会错过破绽。若第三段重击被截停，紧接的一击仍能打出重击。</li>
+<li>按 <kbd>Z</kbd> 重来，点击提示下的按钮切换慢练与实速。慢练只改变这场演武的时间。正式战斗中也可以交锋，请留意侧后方，截住一把兵器时仍会受到其他敌人的攻击。</li>
+<li>敌人在掩体后、已经错身或你的刀还未举到位，都会错开。长弓和星杖无法截击，遇到法术和首领攻击优先用疾步（<kbd>空格</kbd>）避开。面对能格挡的攻击，还可以按 <kbd>Shift</kbd> 架挡。按住 <kbd>L</kbd> 才是蓄力武技。</li>
+</ol>
+      <div class="plates"><a class="plate" href="screenshots/anvil-return.webp"><img loading="lazy" src="screenshots/anvil-return.webp" alt=""><span>铁匠铺外，双刃反切重甲</span></a></div></section>
+<section id="chapter-92" tabindex="-1">
+      <h2><span>92</span>找到兵器的发力距离</h2>
+      <p>回港按 <kbd>K</kbd>，选「单体试刃」。按 <kbd>Tab</kbd> 锁定，观察目标名下方的标记。站得太近时向外撤，过远时往前压。进入浅绿色区间后按 <kbd>J</kbd>，注意对手在挥动期间也会移动。演武统计会记录长剑、战斧和重锤的发力命中数与有效命中数。按 <kbd>F3</kbd>，再按 ↑ 或 ↓，读右上角落点记录里的实际距离。按 <kbd>Z</kbd> 重新计数。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">原装兵器</th><th scope="col">对普通目标的发力区</th><th scope="col">削韧与甲扣磨损加成</th></tr></thead><tbody><tr><th scope="row">长剑</th><td>1.92–2.70 米</td><td>20%</td></tr><tr><th scope="row">战斧</th><td>1.79–2.41 米</td><td>24%</td></tr><tr><th scope="row">重锤</th><td>1.65–2.17 米</td><td>28%</td></tr></tbody></table></div>
+<ul>
+<li>按 <kbd>I</kbd> → 工坊 → 配重查看各档距离。巨型目标的站位要往外移 1.15 米，锁定提示已计入。显示距离四舍五入到厘米，实战贴近色带中间更稳。</li>
+<li>三种兵器在发力区都能降低 26% 的握柄回震。加成只作用在普攻本身的削韧、甲扣磨损与回震上。破防时不能再削韧。磨损仍然要取整，甲扣有单次受力上限。</li>
+<li>遇到正面护盾，先打破盾或绕到侧面。盾面、法术和蓄力武技均不计入这项练习。战戟、双刃和远程兵器使用各自的距离规则。</li>
+</ul>
+      </section>
+<section id="chapter-93" tabindex="-1">
+      <h2><span>93</span>观察双刃的两次落点</h2>
+      <p>在工坊换上双刃，按 <kbd>K</kbd> 进演武场。选单体对练，按 <kbd>Tab</kbd> 锁定，再连续按 <kbd>J</kbd> 打到第三段。两把弯刀各有一次命中机会，暖金和冰蓝的轨迹分别跟着两只手。再换一个举盾对手试试。贴近时第二刀会追随后退的盾面，即使是终结技也从胸口高度交叉切入。</p>
+<p>按 <kbd>F3</kbd> 后用 ↑ 和 ↓ 切换命中，按 ← 和 → 逐帧查看。拖动视角到斜上方，可以看到一只手收刀时另一只手怎样避开斧柄。按 End 回到最后一帧，按 <kbd>Esc</kbd> 或 <kbd>F3</kbd> 继续对练。</p>
+      </section>
+<section id="chapter-94" tabindex="-1">
+      <h2><span>94</span>用战戟把对手送到戟尖</h2>
+      <ol>
+<li>换上战戟，按 <kbd>Tab</kbd> 锁定普通敌人。目标栏显示「杆尾短击」时，距离小于 2.40 米。连续按 <kbd>J</kbd>，第三下用杆尾顶开没有举盾的活动目标。短击本身没有额外生命伤害。</li>
+<li>先站稳，观察对手退到了哪里。普通守卫从约 2.15 米处被推开后，在空地上能退到约 3.15 米。距离达到 2.81 米，且仍在攻击范围内时，看到戟尖栏的「伤害 +22%」再出手。此时普攻伤害增加 22%，削韧力提高 50%。</li>
+<li>侧移避开正面盾牌。首领、固定靶和受到地形阻拦的敌人不会退同样远。旋斩和蓄力武技有自己的动作。演武场可按 <kbd>F3</kbd> 看「杆尾」记录，转到侧面观察手掌沿皮革握把换位。</li>
+</ol>
+      </section>
+<section id="chapter-95" tabindex="-1">
+      <h2><span>95</span>绕开异兽的正面</h2>
+      <p>猎狼的口鼻、熔蛛的前甲和夜枭的胸部都会挡住脚步。从侧面绕过去可以靠得更近。熔蛛蓄力时仍能躲进震波内圈，猎狼锁定扑咬方向后仍可横移。战戟的短击和戟尖加成取决于实际接触时的朝向。面对长身异兽，同样的中心距离可能只够顶住前甲。以锁定栏的提示为准。</p>
+      </section>
+<section id="chapter-96" tabindex="-1">
+      <h2><span>96</span>在演武场量击退距离</h2>
+      <ol>
+<li>按 <kbd>K</kbd> 进入演武场，选「单体试刃」。左侧可以随时切换固定靶、轻甲靶和重甲靶。切换会重新计分，按 <kbd>Z</kbd> 重来会保留现在的靶型。按 <kbd>Tab</kbd> 选中靶子就能看距离，角色会等你下令。</li>
+<li>用战戟从初始站位按住 <kbd>J</kbd>。第三下把活动靶顶开时，看左侧的击退初速和上次击退。地面横刻度每格 25 厘米，末端亮线跟随落脚点。固定靶只受击，重甲靶一般比轻甲靶退得近。</li>
+<li>换靶再试一次。暴击、配重和墙壁都会影响结果。数字表示这一击起点到当前位置的直线距离，撞墙后会随回弹缩短。留心第四下能否打到戟尖发力区。</li>
+<li>按 <kbd>F3</kbd>，点「上次命中」，用 ← 和 → 逐帧看击退时的位移和当前速度。再按 <kbd>F3</kbd> 回到现场，按 <kbd>T</kbd> 结束练习。演武场不消耗背包物品，不产出战利品。</li>
+</ol>
+      </section>
+<section id="chapter-97" tabindex="-1">
+      <h2><span>97</span>听落脚声，看支撑脚</h2>
+      <p>在单体试刃里选活动靶。战戟第三击后按 <kbd>F3</kbd>，按 <kbd>C</kbd> 靠近，转到侧面，用方向键对照落脚顺序。靠受力一侧的靴子先抬起，支撑脚够不到时才擦过地面。大力推开后会再迈一步找回平衡。王庭内圈的冰面有短而亮的摩擦声，积雪的声音更闷。擦痕在实战和回放里都跟随鞋底，和量距线各自独立。</p>
+      </section>
+<section id="chapter-98" tabindex="-1">
+      <h2><span>98</span>根据战场换靴底</h2>
+      <ol>
+<li>在城里按 <kbd>I</kbd>，打开「工坊 → 靴底」。选地面，再点一行试装。拖动模型看侧面，点「翻看靴底」看底纹。打开声音后可「试听脚步」，依次听左脚、右脚和滑擦声。</li>
+<li>冰牙钉适合王庭的冰雪，绳纹底适合木栈道、浅水和湿甲板。想站稳防线可以用重铁跟。叶簧跟让你更快恢复疾步，受击也会滑得更远。</li>
+<li>看好对比再确认。每双靴首次改装花铁矿 5、符文 2、魂核 1 和金币 16。这双靴以后可在城里免费更换或装回通用底。试装与取消都免费。靴底随这双靴保存，换造型会保留改装。</li>
+<li>表格用同样的 6 米/秒击退初速计算平地滑移。王庭冰面上，通用底约 46 厘米，冰牙钉约 26 厘米，叶簧跟约 59 厘米。实战还会受敌人招式、碰撞和地面变化影响。改装不会改变疾步距离。</li>
+<li>穿改装靴出战，疾步键上显示当前地面。悬停查看移速、滑移变化和实际冷却。去雪地走一段，按 <kbd>F3</kbd>，拉近看鞋跟和脚印。</li>
+</ol>
+      </section>
+<section id="chapter-99" tabindex="-1">
+      <h2><span>99</span>持盾与退步</h2>
+      <p>在霜港按 <kbd>I</kbd> 打开行装，选「穿戴中」右下角的副手。试装不同盾形，看防护角、转速、耗力和推力，再点「保存造型」。选「属性」看持盾臂力。护甲、格挡率和破防力加成能提高上限。换盾形保留原装备的强化、镶孔和词缀。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">盾形</th><th scope="col">正面防护角</th><th scope="col">每秒耗力</th><th scope="col">最大转速</th><th scope="col">接招推力</th></tr></thead><tbody><tr><th scope="row">鸢盾</th><td>124°</td><td>13</td><td>198°/秒</td><td>100%</td></tr><tr><th scope="row">日轮盾</th><td>137°</td><td>15</td><td>169°/秒</td><td>94%</td></tr><tr><th scope="row">塔盾</th><td>125°</td><td>17</td><td>142°/秒</td><td>约 74%</td></tr></tbody></table></div>
+<ul>
+<li>装备长剑、战斧、重锤或星杖时，点按 <kbd>Shift</kbd> 短架挡，前 0.18 秒可以精准架反。按住约 0.27 秒进入持盾。也可以按住战技栏的架挡按钮，或在按键设置里把右键改成架挡。长弓、战戟和双刃只能短架挡。</li>
+<li>持盾时脚步停下，用 <kbd>WASD</kbd> 转向。紧抵盾卫的盾或刚挨一击时，要等盾稳住才能转。贴近举盾的盾卫时可以按 <kbd>J</kbd> 盾击。</li>
+<li>防护弧线内也有空隙。兵刃和飞弹要先碰到盾，才能拦住这一击。避开脚下法术，小心侧后。持盾通常挡去 68% 的伤害，转向和接招另耗臂力。臂力不足时会多受伤、退得更远。塔盾能减轻接招推力，力竭时仍要承受额外冲击。</li>
+<li>松开就失去持续防护。约半秒后开始恢复臂力，力竭要多等一会儿。改换靴底可以在同样的推力下缩短退步距离。</li>
+<li>按 <kbd>K</kbd> 进「演武场 → 格挡对练」，按 <kbd>Tab</kbd> 选目标。按住 <kbd>Shift</kbd> 看脚下弧线和臂力，臂力偏低时弧线变橙。左侧记录接招次数、力竭次数和上次退步。F3 回看时点浅蓝盾看持盾接招，裂盾表示这一击耗尽臂力。用左右方向键查看位移和速度，按 <kbd>C</kbd> 切到特写，<kbd>Esc</kbd> 回到现场，<kbd>Z</kbd> 重练。</li>
+</ul>
+      </section>
+<section id="chapter-100" tabindex="-1">
+      <h2><span>100</span>从演武场走上城墙</h2>
+      <p>按 <kbd>K</kbd>，进「演武场 → 守闸对练」。第一次可直接练断桩钳。用「切至雷螺炮」或「切至撞城」换对手。同一组有三击，中途按 <kbd>Z</kbd> 就能换回一扇完好的练习闸。第二、第三组随演武场解锁。用剑、斧、锤或杖带盾练习，双手占用时可以练走位。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">对手</th><th scope="col">看哪里</th><th scope="col">试一次</th></tr></thead><tbody><tr><th scope="row">断桩钳</th><td>先伸出的钳尖和另一侧的空隙</td><td>平架挡低钳。对手抬螯时按住 <kbd>Shift</kbd> 并上滚。低头看另一只钳子是否漏过</td></tr><tr><th scope="row">雷螺炮</th><td>炮弹的高度和你的盾冠</td><td>等炮口亮起再接弹。第二组贴近木闸时，用鸢盾试试先平架、再高架。第三组点按 <kbd>Shift</kbd>，把炮弹弹回船炮</td></tr><tr><th scope="row">铸潮巨螯</th><td>撞梁前缘的金线和身后能退几步</td><td>离闸 2.9 米，平架迎住后松手补步。偏向一侧时留意外缘的低撞头。离闸只剩 0.58 米时，等提示亮起再点按 <kbd>Shift</kbd></td></tr></tbody></table></div>
+<p>按 <kbd>F3</kbd> 进回放，用 ↑、↓ 选中接触，<kbd>C</kbd> 看近景，再按一次换边。漏防时逐帧看身体如何被推上木闸，比较铁箍与木材的反弹。自己避开后也要看门损。架反炮弹后，还可以切到弹丸撞上敌人的一刻。</p>
+<p>正式守城从 <kbd>F4</kbd> 出战。回港按 <kbd>F9</kbd>，在「守势复盘」中选中盾面上的点，核对撞头、臂力消耗和后坐。三闸的损伤与修复分开统计。演武场的练习不会写进战报。</p>
+      </section>
+<section id="chapter-101" tabindex="-1">
+      <h2><span>101</span>用同一把长弓试五种箭</h2>
+      <ul>
+<li>回港按 <kbd>I</kbd> 选「工坊 → 箭镞」。先试射，主手和库存都不会变。用「换成长弓」让当前主手换型。选定改装箭镞，再按「安装箭匣」才扣 4 木材、6 铁矿、1 符文和 18 金币。同一件武器之后可免费换箭。换上另一件主手时要看那件武器自己的箭匣。</li>
+<li>在钢板上比较四棱锥和燕尾刃。0° 表示直射，60° 表示斜射。再把靶面换成甲隙。表格按原装箭 100% 比较箭头本身，护甲、暴击、技能和符文另算。入深和速度均为游戏内参数。慢放做了放大，工坊不会造成伤害或积累战斗奖励。</li>
+<li>拆甲用四棱锥，破盾用铜鼓锤。普通箭尖能扎进木盾，钝头会弹落。拆掉的甲片和破盾会带走各自表面的箭。想打密集纵列可先用走位引到一线，再放长梭针。它能多中一个目标，每多穿一次剩余基础威力约为上一次的 89%。想反弹绕墙，选择铜鼓锤以外的箭。</li>
+<li>弓手按目标距离抬弓，离弦后飞行方向固定。看 <kbd>F3</kbd> 特写时可对照放箭前后两帧的箭尖。贴近木箱或盾牌时，离弦瞬间也会发生碰撞。反弹射击的引导线跟随落差和转向，蓝线末端的金色菱形就是预计反弹点。</li>
+<li>按 <kbd>K</kbd> 进「演武场」，单体试刃看退步，群体试刃看命中箭数。Tab 选敌后按 <kbd>J</kbd>。按 <kbd>F3</kbd> 在命中点之间切换，<kbd>C</kbd> 拉近，看箭入射时的角度、材质、折杆和甲片脱落。练习不写入战报。</li>
+<li>正式战斗后按 <kbd>F9</kbd>。「命中箭 / 离弦」把扇射的每支箭分别计数，射空的箭也计入离弦。穿过三人算 1 支命中箭、3 次中身。击中敌盾被截停也算 1 支命中箭。若在战斗中换武器，记录累加整场弓箭，「开战配装」只记入场时的装备。</li>
+</ul>
+      <div class="plates"><a class="plate" href="screenshots/braided-quiver.webp"><img loading="lazy" src="screenshots/braided-quiver.webp" alt=""><span>长弓手背后的箭羽、束环与镶口</span></a></div></section>
+<section id="chapter-102" tabindex="-1">
+      <h2><span>102</span>试走靶</h2>
+      <ol>
+<li>回港按 <kbd>I</kbd>，选「工坊 → 箭镞 → 换成长弓」。演武场按 <kbd>K</kbd> 进入，选「群体试刃 → 六箭走靶」。</li>
+<li>先留在慢练。看脚下的金圈确认要射谁，青圈表示箭赶到时的目标位置。用鼠标左键射击，<kbd>J</kbd> 也能开弓。见到「前排挡箭」可以等一会儿，或用 <kbd>WASD</kbd> 让开挡箭的守卫。要用穿云就按住 <kbd>L</kbd>，用鼠标跟住变化的提前点，松开 <kbd>L</kbd> 发射。</li>
+<li>六次放箭算一轮。每次只给指定守卫的第一次命中记分，正中最高 100 分，六箭满分 600 分。看左侧「上一箭」，或把鼠标放在已结算的格子上。显示「落后」就多留一些提前量，「超前」就减一点。距离从箭和目标能发生碰撞的边界量起。</li>
+<li>点「切至实速」或关掉「提前点」试试。用左右箭头免费借用五种箭镞，换镞会开始新的一轮，本次入场各镞的最佳分分别保留。Z 重开，<kbd>T</kbd> 结束后回港。借来的箭镞不会带出训练场。</li>
+</ol>
+      </section>
+<section id="chapter-103" tabindex="-1">
+      <h2><span>103</span>慢看一次放箭</h2>
+      <p>带长弓进演武场，按住 <kbd>L</kbd> 蓄力，用鼠标指向目标。松开后按 <kbd>F3</kbd>，拖动视角到持弓手的侧前方，用左右方向键回看。搭箭时看两端弓梢向肩膀收拢。放箭时，拉弦手向后收，弦向前追着箭尾，之后还会有几次幅度递减的回摆。想看扇射里有几支箭，就把镜头拉高到肩膀斜后方。七箭是提前松手，九箭是蓄满穿云。</p>
+      </section>
+<section id="chapter-104" tabindex="-1">
+      <h2><span>104</span>看飞弹从哪里穿过</h2>
+      <p>按 <kbd>K</kbd> 进格挡对练，留意远处法师举杖的方向。持盾时，飞弹可能擦过鸢盾尖角、停在日轮盾外缘，或撞在塔盾上。脚下的弧线表示能防守的方向。要让盾面真正挡在飞弹前方，还要看飞弹的偏移和高度。长按时转身比重新点按慢。后方来弹和落地爆炸仍要走位躲开。</p>
+<p>按 <kbd>F3</kbd> 点时间轴上的盾形标记，按 <kbd>C</kbd> 看「盾缘截弹」或「盾面截弹」。若飞弹从正面绕过盾牌打中身体，会出现「越盾中弹」。防护弧线外的命中记作「侧后中弹」。</p>
+      </section>
+<section id="chapter-105" tabindex="-1">
+      <h2><span>105</span>从对手的起手动作选架势</h2>
+      <p>带上鸢盾，按 <kbd>K</kbd> 进「演武场 → 格挡对练」。按住 <kbd>Shift</kbd> 或自己绑定的架挡键，把光标留在战场上。按键不松开时可以切换两种架势。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">看对手</th><th scope="col">选架势</th><th scope="col">接住后</th></tr></thead><tbody><tr><th scope="row">暮林守卫把斧头拉到侧面</th><td>滚轮下拉或 PageDown，平架护住胸腹</td><td>横扫会把人推向侧后方。留出站脚的地方</td></tr><tr><th scope="row">熔炉守卫举起重刃或暴君举起战锤</th><td>滚轮上推或 PageUp，高架护住头顶</td><td>盾腕先往下沉，肩膝再接住冲击。手腕稳住再转</td></tr><tr><th scope="row">王庭守卫收剑准备直刺</th><td>及时下滚回平架</td><td>直刺主要把人往后推。一直高举可能让剑从下方穿过</td></tr></tbody></table></div>
+<p>举到最高约需 0.18 秒，放平约需 0.15 秒。抬满消耗 2.5 点臂力，保持高架每秒多耗 6 点。连续上滚不会加快抬盾，也不会重置架反时机。塔盾的上沿较高，在合适的位置，平架也能接下劈。</p>
+<p>按 <kbd>F3</kbd> 回看，浅蓝盾旁会显示「高架盾缘」或「平架盾面」等落点和臂力消耗。看到「越盾下劈」「盾下突刺」或「绕盾横扫」，可以按 <kbd>C</kbd> 看特写，用方向键逐帧找出缺口。按 <kbd>Esc</kbd> 回到现场，<kbd>Z</kbd> 重练。</p>
+      </section>
+<section id="chapter-106" tabindex="-1">
+      <h2><span>106</span>三卫轮战</h2>
+      <p>在城里按 <kbd>K</kbd>，进「演武场 → 格挡对练」。使用长剑、斧、锤或星杖并带盾，选「三卫轮战」。旁边的「开始 · 格挡对练」仍是自由对练。三名守卫用各自的兵刃和护甲，脚下的地面取决于你选的场地。</p>
+<p>先接斧扫、劈斩、突刺。再按劈斩、斧扫、突刺的次序连守三击，间隔缩短。瞄准出手者，按住架挡键。抬盾后用 <kbd>WASD</kbd> 转动，滚轮上推或 PageUp 接下劈，滚轮下拉或 PageDown 护住胸腹。接住后松手恢复臂力。盾形会影响结果，塔盾较高，在对正的站位上，平架也可能截住下劈。点「慢练」可切换到实速。</p>
+<p>「守住」只统计手动格挡和架反。耗尽臂力、装备被动格挡、交锋、疾步和走位避开分别记录。打断守卫会重来同一招。结算时点击任一结果，查看盾面或盾缘、相对握点的高度、耗力、退步或失守原因。悬停查看受伤与吸收量。F3 回看最近的交锋，<kbd>Z</kbd> 按当前速度重练，<kbd>T</kbd> 回城。对练保留军需，不给战利品，横版远征照常推进。</p>
+      </section>
+<section id="chapter-107" tabindex="-1">
+      <h2><span>107</span>看清命中的护具</h2>
+      <p>在演武场按 <kbd>F3</kbd>，点击时间轴上的受击标记，或用上下方向键跳到命中帧。敌人的刀刃绕过防守时，右上角会显示实际命中的装备和表层。例如缨盔上的青铜包边、肩甲下的锁环、护手掌心的皮革。受击数字取自战斗结算。饰面会影响可见磨痕和火星，不会额外掷一次伤害。</p>
+<p>按 <kbd>C</kbd> 可以绕到接触面一侧。切换武器模型会开始新的回看片段。三卫轮战结束后，仍可点击六击记录里的受击项查当时的护具和材质。重新对练或回城后清空。</p>
+      </section>
+<section id="chapter-108" tabindex="-1">
+      <h2><span>108</span>按来招选择胸甲护衬</h2>
+      <p>在霜港按 <kbd>I</kbd>，进入「工坊 → 护衬」。装支架需要 8 铁矿、1 符文、18 金币。穿着这件胸甲时，可以回港免费更换护衬或恢复原装。拆下、放进仓库、改造外观或切换配装时，支架都跟着这件胸甲。野外只能试装。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">护衬</th><th scope="col">挡横扫</th><th scope="col">挡下劈</th><th scope="col">挡突刺</th><th scope="col">完全压紧后的回弹时间</th></tr></thead><tbody><tr><th scope="row">束肋带</th><td>37%</td><td>9%</td><td>14%</td><td>2.6 秒</td></tr><tr><th scope="row">承锤领</th><td>14%</td><td>42%</td><td>6%</td><td>3.2 秒</td></tr><tr><th scope="row">叠鳞片</th><td>12%</td><td>8%</td><td>39%</td><td>2.1 秒</td></tr><tr><th scope="row">弓簧架</th><td>18%</td><td>19%</td><td>16%</td><td>1.4 秒</td></tr></tbody></table></div>
+<p>表内减伤对应普通敌人第一次从正面或侧面击实的近战武器。首领重击更容易压到底，背后只有绑带承力。盾挡、架反、闪避、被动格挡、飞弹和法术不会触发护衬。伤害先算护甲和抗性，再经过护衬，最后抵扣护盾。卸力表示减少传给身体的冲量，脚下的地面、靴底和障碍物还会改变滑移距离。</p>
+<p>点工坊中的「横扫」「下劈」「突刺」可对同一处连试两击，各 30 点，间隔 0.55 秒。数字从左到右是两次损血。第一击压实护衬，第二击往往更痛。肩领、胸前、背脊和左右肋分开回弹。身体转向、换侧接招或短暂拉开距离都有用。</p>
+<p>按 <kbd>K</kbd> 进入「演武场 → 格挡对练 → 三卫轮战」。放过一两击，查看结算中每击的护衬部位、缓冲值和实际损血。F3 里的护具名是刃口碰到的衣甲，护衬部位是力传到的支撑处。劈到盔顶时，承锤领可以从下方支撑头盔。回港按 <kbd>F9</kbd> 在实战记录里查看本场护衬缓冲总量和出战胸甲。对练不会计入战史。</p>
+      </section>
+<section id="chapter-109" tabindex="-1">
+      <h2><span>109</span>战场拾遗与试穿</h2>
+      <p>放大装备后，按 <kbd>L</kbd> 在原光、炉火和月光之间切换。拖动旋转，滚轮放大，上下拖动看盔顶或靴底。按 0 还原视野。按 <kbd>F</kbd> 保存带背景的 PNG，按 <kbd>Shift</kbd> + <kbd>F</kbd> 导出透明底人物或部件。两种照片都保留当时的角度、光照和取景。</p>
+<p>在秘境里按 <kbd>B</kbd>，战斗会暂停。切换「还在地上」和「已经收下」寻找本场装备。点「排序」在品质、距离、秒伤和生存之间切换。点「身上」看原装备，点「试穿」看这件掉落。右下方按当前流派和对手估算换装后的秒伤与生存。绿色表示上升，红色表示下降。切换全身和部件时不用退出战场。</p>
+<p>在普通和放大视图里都能按 <kbd>C</kbd> 切换「身上」和「试穿」，角度、放大倍数和照明会保留。对照的部位显示装备本身，其他部位保留你的常驻外观。换装结果始终按试穿新物品计算。向下滚动右栏，能看到多出或失去的套装、铭文、词缀和第三击收益。</p>
+<p>每件装备落地时都保留自己的造型。看脚下的光环和上方的菱形标记，米白、蓝、紫、金分别代表四种品质。左键点实物、菱形标记或名牌可以走过去，靠近到 1.85 米内会自动拾取。交战中想专门去捡一件，请点名牌。过滤掉的装备仍在原地，走近也能捡到。按 <kbd>F3</kbd> 定格后，再按 <kbd>H</kbd> 隐藏标记，能看清装备和它的投影。</p>
+<p>点「标记」钉住一件装备，再把地面标签切到「仅标记」，密集的掉落就不会挡住视线。按「前往拾取」会合上拾遗簿，骑士开始往装备走，敌人也会继续行动。行囊满时先看底部提示，沿途收进别的装备可能改变分解结果。回到霜港后 <kbd>B</kbd> 仍是城建。</p>
+      </section>
+<section id="chapter-110" tabindex="-1">
+      <h2><span>110</span>逆光镜厅</h2>
+      <p>按 <kbd>M</kbd> 进秘境之门。三座秘境分别选「循灯」，点亮当地的两盏灯，再击败首领，把船灯带回城门。三盏到齐便可挑战背灯人。后两阶还要依次取胜，并分别完成归航、雾尽长歌。</p>
+<ol>
+<li>走近背灯人，命中一次，留意脚下跟随的白圈。点左上方的船灯，或按 <kbd>M</kbd> 选择还没亮的灯。</li>
+<li>在白圈停住前进金圈。等它锁定，马上走开，让刚才的一击转向背灯人。利用他露出破绽的时间追击。</li>
+<li>看到「镜面重聚」就可以提前走向下一盏灯。来不及引灯时，躲开落点，留心高阶的回扫。横版小队在本场第一次送货会扩大灯圈。</li>
+</ol>
+<p>每阶首胜都能拿到挂饰。三阶分别点齐三盏灯并取胜，就能佩戴三光冠。挂饰不占装备栏，回城按 <kbd>F9</kbd> 可复盘战报。</p>
+      </section>
+<section id="chapter-111" tabindex="-1">
+      <h2><span>111</span>先推演，再动工</h2>
+      <p>按 <kbd>C</kbd> 打开街区规划，点「四季推演」。可将一组待换位建筑带入草案。选中民居查看道路、口粮、供水和宜居度，再对比季节、税率与远征路线对供应的影响。试算路线保留 <kbd>P</kbd> 页的远征安排。点「核对草案」检查资源、拆建和迁移。草案能撤销，实施后自动保存。</p>
+      </section>
+<section id="chapter-112" tabindex="-1">
+      <h2><span>112</span>看清来袭方向</h2>
+      <p>受到伤害时，屏幕边缘会短暂亮一下。左侧亮起，攻击就来自当前画面左边。用 <kbd>F2</kbd> 切到近身后，背后的攻击会从屏幕下沿提示。伤害占生命上限的比例越高，亮痕越强。护盾全挡住的伤害没有红光。想关掉红光，在「打击反馈」选择「静稳」。</p>
+<p>按 <kbd>F3</kbd> 定格，按 <kbd>Tab</kbd> 依次查看在场角色。用 <kbd>L</kbd> 换光，<kbd>H</kbd> 隐藏界面，<kbd>F</kbd> 保存原图。想对照同一件掉落在身上的样子，关掉定格后按 <kbd>B</kbd>，选中装备再点「看全身」。试穿期间，原来的装备和属性都会保留。</p>
+      </section>
+<section id="chapter-113" tabindex="-1">
+      <h2><span>113</span>认出路上的人</h2>
+      <p>在「横版远征」里放大画面，观察四条路线的护送事件。背短斧的是樵夫，箭筒露在肩后的则是巡林人。选择「突进」看队员截断障碍，选「掩护」看当地人向后撤离，或用「应变」让队员自行选择。命令用于接下来的战斗。观看和回放都不改变结算。</p>
+      </section>
+<section id="chapter-114" tabindex="-1">
+      <h2><span>114</span>夜渡与东港的三只铜铃</h2>
+      <p>沿桥看灯。立在桥头的链门会随交战升降。百叶打开表示已点亮引航灯，灯座周围的铜齿发红表示执铃人在加速。铃波里留出的金色扇区可以通行。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">夜渡</th><th scope="col">认面甲</th><th scope="col">看铃波</th></tr></thead><tbody><tr><th scope="row"><a class="picture" href="screenshots/warden-0-solo.webp">苔岸</a></th><td><a class="picture" href="screenshots/warden-0-face.webp">铜枝与叶甲</a></td><td>鸦渡一声，找准缺口再过</td></tr><tr><th scope="row"><a class="picture" href="screenshots/warden-1-solo.webp">赤链</a></th><td><a class="picture" href="screenshots/warden-1-face.webp">格栅和铸铁兽脊</a></td><td>双铸两声，第二声换边</td></tr><tr><th scope="row"><a class="picture" href="screenshots/warden-2-solo.webp">霜页</a></th><td><a class="picture" href="screenshots/warden-2-face.webp">银釉尖拱</a></td><td>星轨的缺口会转，跟着金光移动</td></tr></tbody></table></div>
+<p>贴近时也能从披巾认人。苔岸用苔绿布和三叶扣，赤链用锈红布和齿轮扣，霜页用靛蓝布和四向星扣。定格后按住鼠标左键拖动，可以绕着执铃人查看细节。试着在苔岸找出<a class="picture" href="screenshots/warden-0-back.webp">盔后的藤纹</a>，到赤链再看<a class="picture" href="screenshots/warden-1-side.webp">护肩上的铸铁印</a>。</p>
+<p>定格后向下移到脚边。苔岸的<a class="picture" href="screenshots/warden-0-boots.webp">靴尖逐片收窄</a>，赤链的<a class="picture" href="screenshots/warden-1-cuff.webp">护膝由侧铰链扣住</a>，霜页的<a class="picture" href="screenshots/warden-2-leg.webp">靴口绕着蓝釉窄边</a>。</p>
+<p>进入灯室后，赶在蓄力结束前清掉最后一名守军就能打断执铃人。看见斧柄向肩后抬起，转身面向执铃人，赶在斧刃落下时按 <kbd>Shift</kbd> 架盾，或向侧面疾步避开斧刃。想看清起手，按 <kbd>F3</kbd> 定格，用 <kbd>Tab</kbd> 切到执铃人，再按 <kbd>V</kbd> 单独取景，按 <kbd>H</kbd> 隐藏界面。可对照<a class="picture" href="screenshots/warden-0-catch.webp">苔岸劈向盾沿</a>和<a class="picture" href="screenshots/warden-2-catch.webp">霜页落斧的一刻</a>。</p>
+<p>造好远征旗舰，击败海堤上的巨龙并铭刻潮刃后，按 <kbd>N</kbd> 打开海图。选择已经打通对应关卡的遗迹，点「夜渡」。每个地区有三个可指定的装备部位。确认器魂、难度与背包空间再出发，界面会在背包和装备箱都满时提醒你。</p>
+<ol>
+<li>按 <kbd>M</kbd> 认路，悬停或用方向键选房间，点击或按回车出发。地图会标出金色路线、要过的桥、距离和途中的风险。「优先避战」会尝试经过已经清理的房间。没有安全绕路时，请看提示再决定是否动身。「走近路」可能先碰到守卫或用掉清泉。离开落脚处后，执铃人会沿红线追来。可以先去灯厅清除守卫，再站在已点亮的引航灯旁把它引过来。灯火会震碎铃甲。</li>
+<li>如果半路相遇，迎着扩散的铃波穿过金色缺口，或在波面触身前面向铃心按 <kbd>Shift</kbd> 精准架挡。鹿影渡口的缺口左右轮换，断链铸坊第二响的缺口在反方向，封雪书廊要等星刻停稳后选其中一处。</li>
+<li>击败执铃人，点亮两盏灯，再去北面的封印厅。破甲成功可打断守护者的第一次特殊攻击。击败守护者并活着通关才能获得指定部位的装备。直接强攻得双孔，震碎铃甲后得三孔。</li>
+<li>回城按 <kbd>B</kbd>，再按 <kbd>W</kbd> 步行。按两次 <kbd>R</kbd> 从灯市经东港船台到达「东港归铃」。拖动鼠标瞄准其中一只，按 <kbd>E</kbd> 或点击「听铃」。从左到右是林鸦铃、炉膛铃、折星铃。空钩代表尚未取回，发亮的铃扣代表已破甲通关。按 <kbd>L</kbd> 换光，按 <kbd>F</kbd> 保存港景，再按 <kbd>R</kbd> 可去灯塔。</li>
+</ol>
+<p>在守城奖励中佩上「归航背帆」后，成功精准架挡时，背后的六片小帆会随桅杆展开再收拢。可以按 <kbd>F3</kbd> 定格，从背后查看。</p>
+      <div class="plates"><a class="plate" href="screenshots/pier-bells.webp"><img loading="lazy" src="screenshots/pier-bells.webp" alt=""><span>东港悬挂的三只钟铃</span></a><a class="plate" href="screenshots/warden-0-solo.webp"><img loading="lazy" src="screenshots/warden-0-solo.webp" alt=""><span>苔岸</span></a><a class="plate" href="screenshots/warden-0-face.webp"><img loading="lazy" src="screenshots/warden-0-face.webp" alt=""><span>铜枝与叶甲</span></a><a class="plate" href="screenshots/warden-1-solo.webp"><img loading="lazy" src="screenshots/warden-1-solo.webp" alt=""><span>赤链</span></a><a class="plate" href="screenshots/warden-1-face.webp"><img loading="lazy" src="screenshots/warden-1-face.webp" alt=""><span>格栅和铸铁兽脊</span></a><a class="plate" href="screenshots/warden-2-solo.webp"><img loading="lazy" src="screenshots/warden-2-solo.webp" alt=""><span>霜页</span></a><a class="plate" href="screenshots/warden-2-face.webp"><img loading="lazy" src="screenshots/warden-2-face.webp" alt=""><span>银釉尖拱</span></a><a class="plate" href="screenshots/warden-0-back.webp"><img loading="lazy" src="screenshots/warden-0-back.webp" alt=""><span>盔后的藤纹</span></a><a class="plate" href="screenshots/warden-1-side.webp"><img loading="lazy" src="screenshots/warden-1-side.webp" alt=""><span>护肩上的铸铁印</span></a><a class="plate" href="screenshots/warden-0-boots.webp"><img loading="lazy" src="screenshots/warden-0-boots.webp" alt=""><span>靴尖逐片收窄</span></a><a class="plate" href="screenshots/warden-1-cuff.webp"><img loading="lazy" src="screenshots/warden-1-cuff.webp" alt=""><span>护膝由侧铰链扣住</span></a><a class="plate" href="screenshots/warden-2-leg.webp"><img loading="lazy" src="screenshots/warden-2-leg.webp" alt=""><span>靴口绕着蓝釉窄边</span></a><a class="plate" href="screenshots/warden-0-catch.webp"><img loading="lazy" src="screenshots/warden-0-catch.webp" alt=""><span>苔岸劈向盾沿</span></a><a class="plate" href="screenshots/warden-2-catch.webp"><img loading="lazy" src="screenshots/warden-2-catch.webp" alt=""><span>霜页落斧的一刻</span></a></div></section>
+<section id="chapter-115" tabindex="-1">
+      <h2><span>115</span>回看走过的桥</h2>
+      <p>在港里按 <kbd>F9</kbd>，选一次探索或夜渡，点「航迹」。金线是骑士，红色虚线是执铃人。点右侧的事件可跳到初次进房、点灯、破甲或击倒的那一刻。底部有当时的生命比例和已经点亮的灯数。点「播放」，再点倍率可在 1、2、4、8 倍间轮换。</p>
+<div class="grid" tabindex="0"><table><thead><tr><th scope="col">时间轴获得焦点后</th><th scope="col">用途</th></tr></thead><tbody><tr><th scope="row">左右方向键</th><td>查看前一个或后一个位置</td></tr><tr><th scope="row">Page Down、Page Up</th><td>回到上个节点或前往下个节点</td></tr><tr><th scope="row"><kbd>Home</kbd>、End</th><td>回到落脚处或看结算时的位置</td></tr><tr><th scope="row"><kbd>空格</kbd></th><td>播放或暂停</td></tr></tbody></table></div>
+<p>夜渡的最后一行会写明装备结算时去了哪里。点「词缀」查看当时的装备，也可用右上角的对照选择另一场夜渡。若身上、背包和装备箱里只有一件的物等、套系、基础属性和随机词缀都吻合，就能点「查看实物」去找它。已经分解的装备只留记录，无法再次领取。按 <kbd>Esc</kbd> 收起装备对照，按 <kbd>F9</kbd> 离开战斗记录。</p>
+<p>过去的战报仍可查看原有项目。航迹从使用这个版本之后完成的出击开始记录。</p>
+      </section>
+<section id="chapter-116" tabindex="-1">
+      <h2><span>116</span>狮纹重铠与项坠</h2>
+      <p>按 <kbd>I</kbd> 试穿狮纹重铠，再换上北星坠、新月坠或十字坠。狮鬃和獠牙之间有一对铜环，项链会从这里垂下。长十字和带双叶的新月挂得更低。骑士胸甲和巡林锁甲的项链从领口沿两侧垂下，给中央纹章留出位置。</p>
+<p>跑几步，转向后急停，按 <kbd>F3</kbd> 定格。把视角转到正面偏侧，按 <kbd>L</kbd> 换一盏灯，就能看清浮雕起伏和项坠摆开的距离。饰件的挂法跟随胸甲和项坠的外观，切换外观会保留原装备的词缀、强化和孔位。</p>
+      </section>
+<section id="chapter-117" tabindex="-1">
+      <h2><span>117</span>灯前取景</h2>
+      <p>在暮林追金萤、在炉道踩阀台、在冰殿追镜影时，<kbd>F2</kbd> 近身镜头前的灯笼和菱形标记会给人物让开。菱形可见时可点亮边和两端，隐藏时仍可点地上的目标圈。敌人与地圈中心重叠时优先攻击。按 <kbd>F3</kbd> 再按 <kbd>V</kbd> 单独看角色，会临时收起任务标记和倒影。还原后可继续追灯。</p>
+      </section>
+<section id="chapter-118" tabindex="-1">
+      <h2><span>118</span>机关在配装页的位置</h2>
+      <p>首次完成护送后，按 <kbd>I</kbd> 进入「配装」。记录时会记下佩带的机关和所选结构，空着腰挂也能记。点机关卡的「近看」会转到腰挂，点「还原」回到之前调好的角度和距离。</p>
+<p>在港里「整套切换」会按已持有的机关和现有阶级恢复结构。换机关免费，配装中涉及的重置费用照常结算。「只换装备」、战中换手和未记录机关的旧方案都保留身上的机关。</p>
+      </section>
+<section id="chapter-119" tabindex="-1">
+      <h2><span>119</span>跟着远征队和货车看物资</h2>
+      <p>按 <kbd>P</kbd> 看队员进退。落脚时，石地扬尘，浅水溅开。用键盘左上角的反引号键或右键点远征牌，能边闯关边看横版小窗。小窗保留兵器落点，减少尘土和水花。</p>
+<p>城内按 <kbd>F6</kbd> 到南堤，选一户民居，再点「水」「食」「巡」「浴」「学」或「戏」，可查通往相应服务点的路线。选工坊可看今晚预计产量，以及缺料、预留和库位的影响。走在街上时按 <kbd>F6</kbd> 到桥头，面向货车查看去向和货物。按 <kbd>E</kbd> 追踪工坊，点「本车」看收货的住户和供给点，按 <kbd>J</kbd> 回街上。船坞从老城领取布匹和陶器，回程空车。车次展示今晚的运输计划，实际收支在每天结算时入账。</p>
+      </section>
+<section id="chapter-120" tabindex="-1">
+      <h2><span>120</span>用鼠标连续走位</h2>
+      <p>战斗时，单击空地让骑士走到那里。左键点住地面拖动，骑士会跟着鼠标走，金圈上的箭头表示实际方向。把鼠标移回脚下，或松开左键停步。空旷的战场按住空地约四分之一秒也能开始走位。过桥、穿巷、护送或登船时，按住不动会保留单击选出的路线，开始拖动才接管方向。</p>
+<p>敌人挡住想走的路时，按住 <kbd>Ctrl</kbd> 再按住左键，骑士会向鼠标方向移动。途中仍会自动收取 1.85 米内的物品。普通点击敌人可以连续追击。键盘移动会接管方向，打开菜单或定格会停止鼠标走位。</p>
+      </section>
+<section id="chapter-121" tabindex="-1">
+      <h2><span>121</span>先看护甲，再决定要不要追击</h2>
+      <p>把鼠标移到敌人身上，右侧会显示名字、距离、剩余生命和护甲状态。带青色眼睛的名字表示正在查看。已经锁定目标时，右侧保留锁定目标的情报。金色箭头指着锁定的敌人，浅青色箭头指着鼠标下的敌人。</p>
+<p>准星旁的双刃表示追击，金色宝石表示拾取，青色箭头表示可以操作的目标，斜线表示目标有结界。按住 <kbd>Ctrl</kbd>，准星会切回走位。缩放窗口后，准星中心仍是点击的位置。可在「键鼠与战场 → 目标情报」关闭这组提示，或改为显示最近的敌人。</p>
+      </section>
+<section id="chapter-122" tabindex="-1">
+      <h2><span>122</span>看清重击的方向</h2>
+      <p>用战斧、长剑或战戟打出第三击，按 <kbd>F3</kbd> 看对手的支撑脚。冲击沿实际受力方向扬起碎屑。火星来自兵器相接处，落地水花和短暂的涟漪出现在鞋底附近。预警圈、金色安全扇区和脚下受击反馈分开显示。</p>
+      </section>
+<section id="chapter-123" tabindex="-1">
+      <h2><span>123</span>给保存的配装换一件</h2>
+      <p>回城后按 <kbd>I</kbd> 进「战利品」，在背包或私库选中一件实物。首次使用点「先记下身上这套」，起名后「保存并试穿」。已经有方案时，「试配」会从还没收录这件东西的方案里推荐一页，默认依次看普攻秒伤、三招爆发和有效生命。比较用的是那一整页的造型、武器形态、套装与加点。和身上实装比起来吃亏的战戟，放进另一套配装可能正合适。</p>
+<p>点首领名下的「对首领秒伤」或有效生命排序后，「试配」就按该项推荐提升最多或损失最小的一页，持平也会标明。再点一次排序项恢复原序。</p>
+<p>也可以在 <kbd>I</kbd> → 配装选已存页，从人偶两侧选部位，点「换一件」。上下键逐件预览，<kbd>Home</kbd>、End 去首尾。点普攻、连招或承伤按那一项排序试穿，切换不同方案能看同一件的效果。「看原件」和「对照词缀」方便检查失去的属性。</p>
+<p>「试配」和「换一件」默认对准战利品页上的一阶首领。有追猎令就看追猎目标，否则取已开放的最后一地。比如要打无冕的霜王，可以点「承伤」看哪件护甲让你扛住更多寒冰伤害。若候选的强化等级更低，点「词缀 · 强化试算」就能比较补齐等级后的收益。确认换件时仍按实物当前的强化等级计算。</p>
+<p>点首领名旁的 ⇄ 可切到「暮林基准」。此时普攻按普通近卫，爆发和承伤按暮林首领计算。再点一次切回，试穿的仍是同一件。在配装页内换方案、撤回或实际穿上这套装备时，右上角沿用所选目标。离开配装页后恢复近卫参照。</p>
+<p>按 <kbd>Esc</kbd> 可从确认或详情退回试穿，继续按能回到来时的配装或仓位。按 <kbd>I</kbd> 直接收起行装。</p>
+<p>「更新本页」再「确认换件」只改这一页的关联，离开前能撤回。预览和保存都不花钱、不移动实物，其他方案和手动锁保留。想真的换上，选「应用此方案」，涉及洗点时仍会列出费用。战斗中想切换私库里的主手或盾，先取出或穿上。</p>
+      <div class="plates"><a class="plate" href="screenshots/cadence-boots.webp"><img loading="lazy" src="screenshots/cadence-boots.webp" alt=""><span>对阵无冕的霜王时，换靴可多 8 点普攻秒伤，寒冰有效生命会少 485 点</span></a></div></section>
+<section id="chapter-124" tabindex="-1">
+      <h2><span>124</span>这一刀削去了多少生命</h2>
+      <p>刀刃命中时，血条立即退到剩余生命，浅金色的一截表示刚损失的部分。重击、暴击、破防的金边留得稍久。连续命中时每一截分别淡去。护盾挡掉的伤害不算在内。敌人的盾条、失衡槽仍分开显示，冰冻和眩晕可看血条的冰蓝和琥珀色。</p>
+<p><kbd>F2</kbd> 近身时，血条会避开面甲。在「键鼠与战场」里把「伤害飘字」设为「关闭数值」，仍能看见这次失血。要关掉金边，按 <kbd>Esc</kbd> 将「打击反馈」调到「静稳」。</p>
+      </section>
+<section id="chapter-125" tabindex="-1">
+      <h2><span>125</span>认出要交手的人</h2>
+      <p>鼠标指向敌人，斧口、盔沿和肩甲朝光的一面会泛出青光。左键点敌人或用 <kbd>Tab</kbd> 锁定后，目标的反光转成暖铜色。指向另一人也不会换掉原来的追击对象。F3 定格留影会收起这两道光。偏好原有灯光时，可以在 <kbd>Esc</kbd> → 键鼠与战场把「目标情报」设为「关闭」。</p>
+      </section>
+      <footer><a href="#start">↑　返回卷首</a><span>烬誓 · 霜港</span></footer>
+    </main>
+    <dialog aria-labelledby="caption" id="viewer">
+      <div class="toolbar">
+        <strong id="caption"></strong><span id="number"></span>
+        <button id="prev" aria-label="上一张" title="上一张　←">←</button>
+        <button id="next" aria-label="下一张" title="下一张　→">→</button>
+        <button id="size" aria-pressed="false">原始尺寸</button>
+        <button autofocus id="close">关闭　<kbd>Esc</kbd></button>
+      </div>
+      <div class="photo"><img alt="" id="full" /></div>
+    </dialog>
+    <!-- prettier-ignore -->
+    <script>"use strict";
+// Use plain anchors throughout. The text, figures and chapter links
+// remain available without JavaScript, including after copying a ZIP.
+(() => {
+  const byId = (id) => document.getElementById(id);
+  const input = byId("search"),
+    toc = byId("toc"),
+    matches = byId("matches");
+  const normal = (s) => s.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+  const entries = Array.from(toc.querySelectorAll("a"), (link) => {
+    const page = byId(link.hash.slice(1));
+    const title = link.querySelector("b").textContent;
+    const aliases =
+      title === "保存进度"
+        ? "换机 换电脑 备份 迁移 导出 导入"
+        : title === "在东码头选兵器"
+          ? "新手 开局"
+          : "";
+    const text = Array.from(page.querySelectorAll("p,li,tr,.plate"))
+      .map((x) => x.textContent.trim())
+      .join(" ");
+    return {
+      page,
+      link,
+      title: normal(title),
+      aliases: aliases.split(" "),
+      summary: link.querySelector("small"),
+      text,
+      full: normal([title, aliases, text].join(" ")),
+    };
+  });
+  let current,
+    scheduled = false;
+  function follow() {
+    scheduled = false;
+    const edge = window.scrollY + 95;
+    let active;
+    for (const entry of entries) {
+      if (entry.page.offsetTop > edge) break;
+      active = entry;
+    }
+    if (window.scrollY + innerHeight >= document.documentElement.scrollHeight - 3) active = entries.at(-1);
+    if (active === current) return;
+    current?.link.removeAttribute("aria-current");
+    current = active;
+    current?.link.setAttribute("aria-current", "location");
+    if (!input.value && !toc.contains(document.activeElement)) {
+      if (!current) toc.scrollTop = 0;
+      else {
+        const top = current.link.getBoundingClientRect().top - toc.getBoundingClientRect().top;
+        if (top < 0 || top + current.link.offsetHeight > toc.clientHeight)
+          toc.scrollTop += top - toc.clientHeight * 0.38;
+      }
+    }
+  }
+  function track() {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(follow);
+  }
+  window.addEventListener("scroll", track, { passive: true });
+  window.addEventListener("resize", track);
+  window.addEventListener("load", track);
+  new ResizeObserver(track).observe(byId("start"));
+  let found = entries;
+  function search() {
+    const words = normal(input.value).split(" ").filter(Boolean);
+    found = [];
+    for (const entry of entries) {
+      const show = words.every((w) => entry.full.includes(w));
+      entry.link.hidden = !show;
+      entry.summary.textContent = "";
+      if (!show) continue;
+      found.push(entry);
+      entry.score = words.reduce(
+        (sum, w) =>
+          sum + (entry.title === w ? 7 : entry.title.includes(w) ? 4 : entry.aliases.includes(w) ? 3 : 0),
+        0,
+      );
+      if (!words.length) continue;
+      const key = words.find((w) => !entry.title.includes(w)) || words[0];
+      const text = entry.text.normalize("NFKC").replace(/\s+/g, " ");
+      const index = text.toLowerCase().indexOf(key);
+      if (index < 0) continue;
+      const start = Math.max(0, index - 11),
+        end = index + key.length;
+      const highlight = document.createElement("mark");
+      highlight.textContent = text.slice(index, end);
+      entry.summary.append(
+        (start ? "…" : "") + text.slice(start, index),
+        highlight,
+        text.slice(end, end + 27) + (text.length > end + 27 ? "…" : ""),
+      );
+    }
+    // Make Enter and arrow navigation agree with the visual order,
+    // even when an earlier chapter also mentions the search term.
+    found.sort((a, b) => b.score - a.score);
+    const count = found.length;
+    const end = byId("empty");
+    for (const entry of found) toc.insertBefore(entry.link, end);
+    matches.textContent = words.length ? "找到 " + count + " 章" : "目录 · " + entries.length + " 章";
+    byId("empty").hidden = count !== 0;
+    toc.scrollTop = 0;
+    if (!words.length && current)
+      toc.scrollTop += Math.max(
+        0,
+        current.link.getBoundingClientRect().top - toc.getBoundingClientRect().top - toc.clientHeight * 0.38,
+      );
+  }
+  function reset() {
+    input.value = "";
+    search();
+    input.focus();
+  }
+  input.addEventListener("input", search);
+  byId("clear").addEventListener("click", reset);
+  const popup = byId("viewer"),
+    full = byId("full"),
+    size = byId("size");
+  const plates = Array.from(document.querySelectorAll(".plate"));
+  const frames = Array.from(new Map(plates.map((a) => [a.href, a])).values());
+  const field = full.parentElement;
+  let photo = 0;
+  function scale(native) {
+    popup.classList.toggle("actual", native);
+    size.setAttribute("aria-pressed", String(native));
+    size.textContent = native ? "适应窗口" : "原始尺寸";
+    field.scrollTop = native ? (field.scrollHeight - field.clientHeight) * 0.5 : 0;
+    field.scrollLeft = native ? (field.scrollWidth - field.clientWidth) * 0.5 : 0;
+  }
+  function picture(index) {
+    photo = (index + frames.length) % frames.length;
+    const item = frames[photo];
+    full.alt = byId("caption").textContent = item.textContent.trim();
+    full.src = item.href;
+    byId("number").textContent = photo + 1 + " / " + frames.length;
+    scale(false);
+  }
+  document.querySelectorAll(".picture,.plate").forEach((a) =>
+    a.addEventListener("click", (e) => {
+      if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const index = frames.findIndex((s) => a.href === s.href);
+      if (index < 0 || !popup.showModal) return;
+      e.preventDefault();
+      picture(index);
+      popup.showModal();
+    }),
+  );
+  byId("size").onclick = full.onclick = () => scale(!popup.classList.contains("actual"));
+  byId("close").onclick = () => popup.close();
+  byId("prev").onclick = () => picture(photo - 1);
+  byId("next").onclick = () => picture(photo + 1);
+  popup.addEventListener("click", (e) => {
+    if (e.target === popup) popup.close();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (popup.open) {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        picture(photo + (e.key === "ArrowRight" ? 1 : -1));
+      }
+      return;
+    }
+    if (e.key === "/" && e.target !== input) {
+      e.preventDefault();
+      input.focus();
+      input.select();
+    }
+    if (e.key === "Escape" && (input.value || e.target === input)) {
+      e.preventDefault();
+      if (input.value) reset();
+      else input.blur();
+      return;
+    }
+    if ((e.target !== input && !toc.contains(e.target)) || !found.length) return;
+    if (e.key === "Enter" && e.target === input) {
+      e.preventDefault();
+      found[0].link.click();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const direction = e.key === "ArrowDown" ? 1 : -1;
+      const i = found.findIndex((item) => e.target === item.link);
+      const j = i < 0 ? (direction > 0 ? 0 : found.length - 1) : i + direction;
+      if (j < 0 || j >= found.length) input.focus();
+      else found[j].link.focus();
+    }
+  });
+  track();
+})();
+</script>
+  </body>
+</html>
