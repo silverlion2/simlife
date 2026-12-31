@@ -2,10 +2,12 @@
 
 import argparse
 from datetime import datetime, timezone
+import gzip
 import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import sys
@@ -62,6 +64,20 @@ def check_executable(path, windows):
             verify(path.stat().st_mode & 0o111, "Missing executable bit")
 
 
+def source_time():
+    # Use the same UTC time for every file. Exported trees can supply the
+    # canonical release timestamp even when Git is not installed.
+    value = os.environ.get("SOURCE_DATE_EPOCH")
+    if value is None and (ROOT / ".git").exists() and shutil.which("git"):
+        git = subprocess.run(["git", "log", "-1", "--format=%ct"], cwd=ROOT,
+                             capture_output=True, text=True)
+        if not git.returncode:
+            value = git.stdout.strip()
+    stamp = int(value if value else (ROOT / "package.json").stat().st_mtime)
+    verify(0 <= stamp <= 0xFFFFFFFF, "Invalid SOURCE_DATE_EPOCH for gzip")
+    return stamp
+
+
 def archive(folder, target, windows):
     # Electron's demo app is redundant and never ships in the game archive.
     entries = {}
@@ -72,19 +88,38 @@ def archive(folder, target, windows):
             if relpath != "resources/default_app.asar":
                 entries["FrostHarbor/" + relpath] = path
     checks = {name: digest(path) for name, path in entries.items()}
+    stamp = source_time()
     if windows:
-        with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+        # ZIP stores a local two-second timestamp, no earlier than 1980.
+        date = datetime.fromtimestamp(max(stamp, 315532800), timezone.utc).timetuple()[:6]
+        with zipfile.ZipFile(target, "w") as z:
             for name, path in entries.items():
-                z.write(path, name)
+                info = zipfile.ZipInfo(name, date)
+                info.create_system = 3
+                info.external_attr = (0o100755 if name.lower().endswith(".exe") else 0o100644) << 16
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.file_size = path.stat().st_size
+                with path.open("rb") as source, z.open(info, "w") as output:
+                    shutil.copyfileobj(source, output, 1 << 20)
         with zipfile.ZipFile(target) as z:
             verify(z.namelist() == list(entries), "Unexpected ZIP contents")
             for name in checks:
                 with z.open(name) as stream:
                     verify(sha(stream) == checks[name], name)
     else:
-        with tarfile.open(target, "w:gz", compresslevel=6) as tar:
+        # Avoid leaking the builder's user, group or machine-specific file
+        # modes into the archive. Retain execute permission on the runtime.
+        with target.open("wb") as out, gzip.GzipFile(
+            filename="", fileobj=out, mode="wb", mtime=stamp, compresslevel=6
+        ) as compressed, tarfile.open(fileobj=compressed, mode="w") as tar:
             for name, path in entries.items():
-                tar.add(path, arcname=name, recursive=False)
+                attrs = path.stat()
+                entry = tarfile.TarInfo(name)
+                entry.mtime = stamp
+                entry.size = attrs.st_size
+                entry.mode = 0o755 if attrs.st_mode & 0o111 else 0o644
+                with path.open("rb") as source:
+                    tar.addfile(entry, source)
         with tarfile.open(target, "r:gz") as tar:
             visited = []
             for entry in tar:
@@ -112,6 +147,10 @@ def build(platform, destination, stage):
     electron = os.environ.get("FROST_" + platform.upper() + "_ELECTRON")
     if platform == HOST and not electron:
         electron = "node_modules/electron/dist"
+        # Electron 43 prepares the host binary on first require. A fresh
+        # npm ci can legitimately contain the package without its runtime.
+        if not (Path(electron) / "version").is_file():
+            subprocess.run(["node", "-e", "require('electron')"], check=True)
     if electron:
         version = json.loads(Path("node_modules/electron/package.json").read_text(encoding="utf-8"))["version"]
         verify((Path(electron) / "version").read_text().strip() == version, "Wrong Electron runtime")

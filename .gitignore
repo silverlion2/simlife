@@ -10,6 +10,7 @@ browser_*.txt
 !scripts/extract-furniture-sheet.py
 !scripts/score-frost.py
 !scripts/package-frost.py
+!tests/frost/archives.py
 
 # Antigravity Persistent Memory
 .gemini/
