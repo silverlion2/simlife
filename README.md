@@ -1,12 +1,44 @@
 # 烬誓 · 霜港　旗起霜港
 
-**[下载 v2.5.0 电脑离线版 ZIP](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.5.0.zip)**　·　[Windows 和 Linux](#电脑下载)　·　[44 秒实机短片](https://raw.githubusercontent.com/silverlion2/simlife/685e6a2d037e9aee2956b1cbea5a5f1537d7010a/docs/screenshots/flags-of-frost-harbor.mp4)　·　[换机与存档](#存档与换设备)　·　[电脑操作指南](docs/desktop-guide.md)
+**[下载 v2.5.0 电脑离线版 ZIP](https://github.com/silverlion2/simlife/archive/refs/tags/pc-offline-v2.5.0.zip)**　·　[Windows 和 Linux](#电脑下载)　·　[50 秒看托管、掉宝和换装](https://raw.githubusercontent.com/silverlion2/simlife/c1e3ef957b0d7c5d70baccdcae93fc06e661660e/docs/screenshots/orders.mp4)　·　[44 秒看远猎](https://raw.githubusercontent.com/silverlion2/simlife/c1e3ef957b0d7c5d70baccdcae93fc06e661660e/docs/screenshots/flags-of-frost-harbor.mp4)　·　[换机与存档](#存档与换设备)　·　[电脑操作指南](docs/desktop-guide.md)
 
 三十天前，七艘船消失在雾里。今夜，霜港的守灯人回来了。
 
-[![沉帆海岬的吞帆鳐冲向猎旗](docs/screenshots/cape-inline.webp)](https://raw.githubusercontent.com/silverlion2/simlife/685e6a2d037e9aee2956b1cbea5a5f1537d7010a/docs/screenshots/flags-of-frost-harbor.mp4)
+[![沉帆海岬的吞帆鳐冲向猎旗](docs/screenshots/cape-inline.webp)](https://raw.githubusercontent.com/silverlion2/simlife/c1e3ef957b0d7c5d70baccdcae93fc06e661660e/docs/screenshots/flags-of-frost-harbor.mp4)
 
 在一座自己兴建的港城整装，带一面旗进入 3D 秘境。你在战场上和吞帆鳐交手时，横版小队还在矿桥另一头运货。两边的收获回到同一座城，可以打造兵器、修筑街区，或立起一座绣有自己徽章的猎旗台。电脑单机游玩，使用键盘和鼠标，支持离线存档。
+
+## 托管秘境，同时远征
+
+**自动打一场**　进港后依次按 **M → Y → F7**。骑士会按当前行装出战，横版小队继续运货。想连打三场或五场，出发前按 **R** 选场数。随时移动或按 **F7** 接手。
+
+[![暮林守门人的双斧迎面劈下，左下角的小队仍在远征](docs/screenshots/orders-inline.webp)](https://raw.githubusercontent.com/silverlion2/simlife/c1e3ef957b0d7c5d70baccdcae93fc06e661660e/docs/screenshots/orders.mp4)
+
+**[50 秒实机 · 选战术、打首领、拿新武器试锋](https://raw.githubusercontent.com/silverlion2/simlife/c1e3ef957b0d7c5d70baccdcae93fc06e661660e/docs/screenshots/orders.mp4)**　·　[看角色、怪物和刀剑的动作对照](docs/pc-detail.md)　·　[按图操作](docs/desktop-guide.md#手记里的托管和配装)
+
+1. **先试再打。** 城里按 **M → Y**，或在 **F1** 手记前两页点「3D 秘境托管」。按 **C** 让四种战术各试五场，按 **← →** 看速通、保命或节药。试战用角色副本，不消耗物资，也不发奖励。
+2. **设个目标。** 按 **Y** 采用战术。直接按 **F7** 可以只打一场。想找装备时，按 **R** 排三场或五场，指定部位和品质，按 **F7** 出发。拿到目标就停。在战术页按 **P** 切到[「切窗继续」](docs/screenshots/orders-window.webp)，窗口可见就能边打边做别的事。最小化会暂停 3D。**F10** 观战，按数字 1 左边的反引号键看 2D 小队。按 **F7** 或自己移动可以接手。横版小队还能在离线时积累收益。
+3. **用新武器试装。** 在结算里翻到新武器，按 **Y** 看以它为主的搭配。按 **X** 把想留下的其他实物也选上，**B** 对照两套行装的出手、命中和受击。核对后确认才会真的换装。还没有备用装备时，在手记第 4 页试七种兵型。
+
+| [按战术看五场结果](docs/desktop-guide.md#出发前试战) | [指定实物配全身](docs/desktop-guide.md#自动配装) |
+| --- | --- |
+| [![四种战术的胜场、灯火、耗时、最低生命和饮药次数](docs/screenshots/orders-care.webp)](docs/screenshots/orders-care.webp) | [![固定背包、私库和身上的实物后比较多套行装](docs/screenshots/orders-several.webp)](docs/screenshots/orders-several.webp) |
+
+[**再刷一次，看看只换一把双刃的效果**](docs/pc-detail.md#同一个目标换一把双刃)　·　[第一场停战的战报](docs/screenshots/orders-twin-drop.png)　·　[四秒连段的命中时刻](docs/screenshots/orders-twin-test.jpg)
+
+## 从城墙走到海边
+
+[![骑赤麋沿风灯驿道出发](docs/screenshots/ride-inline.webp)](https://raw.githubusercontent.com/silverlion2/simlife/c1e3ef957b0d7c5d70baccdcae93fc06e661660e/docs/screenshots/wild-shores.mp4)
+
+[48 秒看六境旷野](https://raw.githubusercontent.com/silverlion2/simlife/c1e3ef957b0d7c5d70baccdcae93fc06e661660e/docs/screenshots/wild-shores.mp4)　·　[守护兽交锋与踏印追斩](https://raw.githubusercontent.com/silverlion2/simlife/c1e3ef957b0d7c5d70baccdcae93fc06e661660e/docs/screenshots/afterprint.mp4)　·　[修好一座会动的挂钟](https://raw.githubusercontent.com/silverlion2/simlife/c1e3ef957b0d7c5d70baccdcae93fc06e661660e/docs/screenshots/oath-clocks.mp4)　·　[沿路详图](docs/wild-shores.md)
+
+- **去旷野。** 按 **Shift ＋ G** 出城，**Z** 骑赤麋。地图上选地点，按 **R** 排最多六站，按 **X** 尽量绕开兽群。越过两条河，放隼侦察、追石碑上的誓约，或沿海岸放舟，把鱼拓带回家挂起来。
+- **设计自己的城市。** 按 **F6** 进南堤。按 **N** 画屋型、道路、水池和庭院，点选落成的建筑按 **U** 升级。规划桌按 **I** 看哪些街道能接通更多住户，看看接下来七夜谁能收到水和晚餐。每条建议都能整项撤销。
+- **让小队备料。** 按 **Enter** 核价，缺料时按 **R** 比较运货路线。确认派遣后可以暂存回港，去打一场秘境，等货到了按 **F6** 接着画。暂存只在本次游戏有效，长期保存请用图纸。
+
+| [自动接路与整段铺石](docs/desktop-guide.md#自动接路与整段铺石) | [看小队何时带回材料](docs/desktop-guide.md#远征备料与暂存回港) |
+| --- | --- |
+| [![补一段石板路，住户就能收到水和晚餐](docs/screenshots/works-real.webp)](docs/screenshots/works-real.webp) | [![按当前图纸的缺口比较横版远征方案](docs/screenshots/works-route.webp)](docs/screenshots/works-route.webp) |
 
 ## 从霜港出猎
 
@@ -20,7 +52,7 @@
 - **信隼飞递**　按 **Shift ＋ P** 穿过三地的风环，带急件回港。松影河谷首航送达并立旗后，按 **C** 让信隼在战场上移动战旗。每次掷旗只能移一次。
 - **和自己竞速**　回港按 **F9**，在有路线的战报中点「走位与追影」。拖动时间条看哪一阵丢了时间，再跟着蓝色影子重打。想练飞递也可以从错过的那个环继续。
 
-[![信隼把惊雷旗移到另一侧](docs/screenshots/wings-inline.webp)](https://raw.githubusercontent.com/silverlion2/simlife/685e6a2d037e9aee2956b1cbea5a5f1537d7010a/docs/screenshots/wings-inline.webp)
+[![信隼把惊雷旗移到另一侧](docs/screenshots/wings-inline.webp)](https://raw.githubusercontent.com/silverlion2/simlife/c1e3ef957b0d7c5d70baccdcae93fc06e661660e/docs/screenshots/wings-inline.webp)
 
 [三张可导入的旗样与实战打法](docs/weaves.md)　·　[十个实机镜头与打法](docs/hunt-pc.md)　·　[巨鳐浪墙](docs/screenshots/cape-crest.webp)　·　[越肩看自绘战旗](docs/screenshots/owl-flight.webp)　·　[猎市试穿](docs/screenshots/assay.webp)　·　[战术沙盘](docs/screenshots/hunt-route.webp)　·　[构建与验证](#构建与验证)
 
@@ -52,8 +84,8 @@
 
 | 独立客户端 | 下载与启动 |
 | --- | --- |
-| [Windows 10 / 11 x64，372.8 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.5.0/FrostHarbor-Windows-x64.zip) | 点 Download raw file，完整解压，双击 FrostHarbor 文件夹内的 FrostHarbor.exe |
-| [Linux x64，349.6 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.5.0/FrostHarbor-Linux-x64.tar.gz) | 点 Download raw file，解压后按 FrostHarbor/START-HERE.txt 操作 |
+| [Windows 10 / 11 x64，407.6 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.5.0/FrostHarbor-Windows-x64.zip) | 点 Download raw file，完整解压，双击 FrostHarbor 文件夹内的 FrostHarbor.exe |
+| [Linux x64，384.5 MiB](https://github.com/silverlion2/simlife/blob/pc-native-v2.5.0/FrostHarbor-Linux-x64.tar.gz) | 点 Download raw file，解压后按 FrostHarbor/START-HERE.txt 操作 |
 
 两份独立客户端存放在 Git LFS，可[核对 SHA-256](https://github.com/silverlion2/simlife/blob/pc-native-v2.5.0/SHA256SUMS.txt)。如果大文件限流或仅下载到几百字节，请用上方的离线版，主线和存档相同。
 
@@ -716,23 +748,36 @@ F8 进入沉城。已探索范围内的金色菱形标出封蜡箱，每层最�
 <details>
 <summary>v2.5.0 · 旗起霜港，玩法、打包与旧档</summary>
 
-[打包源码 685e6a2](https://github.com/silverlion2/simlife/tree/685e6a2d037e9aee2956b1cbea5a5f1537d7010a)　·　[场景测试矩阵](docs/test-matrix.md#旗起霜港)　·　[实机短片的十个镜头](docs/hunt-pc.md#短片里的十个镜头)
+[打包源码 c1e3ef9](https://github.com/silverlion2/simlife/tree/c1e3ef957b0d7c5d70baccdcae93fc06e661660e)　·　[场景测试矩阵](docs/test-matrix.md#旗起霜港)　·　[实机短片的十个镜头](docs/hunt-pc.md#短片里的十个镜头)
 
 | 检查 | 结果 |
 | --- | --- |
-| 单机玩法 | 干净目录通过 2,112 项逻辑测试。用固定规则分别覆盖 6 种地区顺序与 6 种旗序，另用正常键鼠跑完四场、六次阵间选招和一次终战订制。两次实战分别点亮 10 和 11 盏灯。 |
+| 单机玩法 | 干净目录通过 2,754 项逻辑测试。用固定规则分别覆盖 6 种地区顺序与 6 种旗序，另用正常键鼠跑完四场、六次阵间选招和一次终战订制。两次实战分别点亮 10 和 11 盏灯。 |
+| 从零开港 | 66 条桌面操作流程跑完同一份构建，覆盖旷野、配装、南堤和托管。七种起始武器共 224 组对照，完成 2,016 场战斗，三地回港读档 672 次。 |
+| 模型和命中 | 70 组场景、模型与动作测试。三名首领的 216 条射线在精细、自动和快速画质下选中结果一致。见[装备与受击对照](docs/pc-detail.md)。 |
 | 战利品 | 永夜王庭追猎单处在第二步，分别进入普通海岬、远猎终战。两场都收到巨鳐奖装，订单保留到下一次王庭通关。 |
+| 背包快满时 | 84 组新档对照持续到空间无法保证下一场收纳为止。每组只计一份角色，共打 1,597 场，收取 8,412 件装备。战后配装、存档和连续游玩的物品清单一致。 |
+| 连战中途退出 | 在 525 个节点模拟退出，共核对 6,300 次读档。重新打开时骑士回港，3D 托管结束。横版远征最多结算八小时，停驻时不发货。已更新的存档拒绝了 3,150 次旧进度写入。 |
 | 存档与客户端 | 上一版进度经过取消、确认和再次启动。原有 12 件物品、3 栋建筑与两人小队一致。Linux 实测战斗、远征、重复启动和窗口渲染恢复。Windows x64 检查资源、可执行文件及架构。两个客户端的游戏归档和手册文件完全相同。 |
-| 离线版 | 两次独立构建的 161 个文件一致。用 36 个资源包能重建完整的离线游戏页面。附带的离线手册有 93 个主题和 119 张本地图片。 |
+| 独立客户端 | Windows 和 Linux 各 330 个文件。换一个时区重新构建，两份压缩包的 SHA-256 分别与原包一致。运行 `python3 tests/frost/archives.py` 可以单独核对归档规则。 |
+| 离线版 | 两次独立构建的 298 个文件一致。用 39 个资源包能重建完整的离线游戏页面。附带的离线手册有 125 个主题和 253 张本地图片。 |
 
-运行 `npm run test:frost:hunt` 复查会猎、飞递、织旗坊和远猎。用 `npm run build:web` 生成 `dist/FrostHarbor.html`。执行 `node scripts/portable-folder.js` 可生成完整目录，再用 `685e6a2d037e9aee2956b1cbea5a5f1537d7010a6SUMS.txt` 校验目录内的文件。
+| 复测内容 | 在源码目录运行 |
+| --- | --- |
+| 从新档出发，三地结算后回港 | `npm run test:frost:journey -- --matrix` |
+| [背包和私库即将装满时自动停战](docs/test-matrix.md#当背包和私库都快满了) | `node tests/frost/stockroom-campaign.js --matrix` |
+| [连战中途退出、离线结算与重复读档](docs/test-matrix.md#连战中途关闭游戏) | `node tests/frost/return-orders.js --matrix` |
+| 旷野、配装、南堤和托管的桌面操作 | `npm run test:frost:pc-build` |
+| 会猎、飞递、织旗坊和远猎 | `npm run test:frost:hunt` |
+
+用 `npm run build:web` 生成 `dist/FrostHarbor.html`。执行 `node scripts/portable-folder.js` 可生成完整目录，再用 `SHA256SUMS.txt` 校验目录内的文件。
 
 | 校验对象 | SHA-256 |
 | --- | --- |
-| 离线目录中的 FrostHarbor.html | `27b6d773175e3b41852ab15351874f6f73b8e2a47d975a79aab3f1f30c213c8c` |
-| 含全部资源的单文件构建 | `49e09ed2a377bf942f30b1f5a1257c27fdd9f3d80a826279afedad1b365cc5c8` |
-| Windows x64 ZIP | `62890dd7d58ee2c5fc6d4153c5735f680ea10bc029c234ceb9b9b31584cac5ce` |
-| Linux x64 tar.gz | `723039e295885c836dce784d8f701c49bd2681073000c2c9904191ba42b31954` |
+| 离线目录中的 FrostHarbor.html | `16588cc20e01aa4669537c657f9a44382012ed18da79f4680873d10bee05e1a3` |
+| 含全部资源的单文件构建 | `0bd5149098133d2ddfb32c44aeac3f6631816c547fda6f05413661e102be3c9b` |
+| Windows x64 ZIP | `5af21f6c7980c16d44f890a4115d4df298e4cbdc688916ca65b73a2546edefd2` |
+| Linux x64 tar.gz | `e879b27fc02d3d8bb7881a16c94575d2966fb0b8f4166f5d436e30c00d713fae` |
 
 </details>
 
@@ -745,7 +790,7 @@ F8 进入沉城。已探索范围内的金色菱形标出封蜡箱，每层最�
 | --- | --- |
 | 构建和战斗 | 1,897 项逻辑测试通过，零跳过。浏览器实战完成 10 次击杀，结算时背包里有 6 件装备，横版小队同时完成 15 轮。 |
 | 角色与怪物 | 检查七种武器背身出手、急停、折返和格挡。战戟与双刃命中标记偏差不超过 1.01 毫米。30、60、120 Hz 下闪过猎狼后反击，三次命中均为 26、26、53 点，120 次回看与原动作相符。 |
-| 近景与脚步 | 东码头检验七种武器，旧城台阶检查 153 次承重与脚步声。完整模型测试覆盖 54 个角色、270 个姿势和 9 套步态。横版检查受击、反击和倒地，五张图集共 994 个姿势。 |
+| 近景与脚步 | 东码头检验七种武器，旧城台阶检查 153 次承重与脚步声。完整模型测试覆盖 54 个角色、270 个姿势和 9 套步态。横版检查受击、反击和倒地，六张图集共 1,210 个姿势，补足奔跑到出手的动作。 |
 | 电脑操作 | 在 960 × 600 和 1536 × 864 窗口查验回看界面。另测码头与演武场，4 次 axe-core 扫描没有报告违规项或横向溢出。实测按键出手、定位、换边、逐帧往返和变速。 |
 | 离线包 | 两次独立构建与从 GitHub 重新下载解压的 139 个文件逐字节一致。[校验清单](https://github.com/silverlion2/simlife/blob/pc-offline-v2.4.0/SHA256SUMS.txt)中的 `FrostHarbor.html` 对应 SHA-256 为 `a47070fba429b054bc55c4bd8c25286fe77c6184b4509acb0e24beed4c948ef1`。从 32 个分包还原完整页面后为 `cd1af235a5d76faf0969acf9dcb6fabae9ecfc041f11d31af6a887817322c3d9`。 |
 | 换机与旧档 | 先取消再导入 v2.3.0 导出的骑士存档，重启后保留自选盾牌和两人小队。另以 19 栋建筑的旧港城核对角色、建筑与离线结算。新存档从码头出发，派出小队、建街区和市场、守过三波并佩戴勋章，重启后仍在。 |
