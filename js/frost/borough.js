@@ -186,6 +186,31 @@ const FrostBorough = (() => {
     }
     return cells;
   };
+  // Older saves key each household by its original doorstep. Keep that
+  // identity through a move without writing an extra key on every lot.
+  // A later family at the vacated site needs its own unused identity.
+  const household = (t) => t.kin ?? t.at;
+  function keepHouseholds(tiles) {
+    const taken = new Set();
+    for (const t of tiles) {
+      if (t.k !== 1 || t.base < 0) continue;
+      const origin = t.kin ?? t.base;
+      taken.add(origin);
+      if (origin === t.at) delete t.kin;
+      else t.kin = origin;
+    }
+    const newcomers = [];
+    for (const t of tiles) {
+      if (t.k !== 1 || t.base >= 0) continue;
+      if (taken.has(t.at)) newcomers.push(t);
+      else taken.add(t.at);
+    }
+    let i = 0;
+    for (const t of newcomers) {
+      while (ground[i] === gate || taken.has(ground[i])) i++;
+      t.kin = ground[i++];
+    }
+  }
   function valid(b, hall, open) {
     if (b === null) return true;
     if (
@@ -209,9 +234,11 @@ const FrostBorough = (() => {
       b.tiles.length > ground.length
     )
       return false;
+    const residents = new Set();
     for (const t of b.tiles) {
       if (
         !t ||
+        (t.kin !== undefined && (t.k !== 1 || !land(t.kin) || t.kin === gate)) ||
         !ok(t.k, types.length - 1) ||
         !larder.valid(t) ||
         !deeds.valid(t) ||
@@ -230,11 +257,18 @@ const FrostBorough = (() => {
         (!types[t.k].jobs && t.priority !== 1)
       )
         return false;
+      if (t.k === 1) {
+        const home = household(t);
+        if (residents.has(home)) return false;
+        residents.add(home);
+      }
     }
     const map = ownerMap(b.tiles);
     return map?.[gate]?.k === 0;
   }
-  const pavement = (t) => t.l === 2 ? [1, 1, 0, 0, 2] : types[0].cost;
+  const pavingCost = [0, 1, 0, 0, 1];
+  const stone = types[0].cost.map((n, i) => n + pavingCost[i]);
+  const pavement = (t) => t.l === 2 ? stone : types[0].cost;
   const value = (t) => {
     const cost = types[t.k].cost;
     if (!t.k) return pavement(t);
@@ -248,12 +282,14 @@ const FrostBorough = (() => {
   // Every old building retains its own identity when moved or rotated,
   // including its current population and incident timer.
   function change(tiles, o, hall) {
+    return amend(tiles, o, hall, undefined);
+  }
+  function amend(tiles, o, hall, draft) {
     if (!o || !land(o.at)) return "此处在海堤外";
-    const cells = ownerMap(tiles);
+    const cells = draft === undefined ? ownerMap(tiles) : draft;
     if (!cells) return "地址失效";
     const t = cells[o.at];
-    const check = (k, r, ignore = null) => {
-      const cover = footprint(o.at, k, r);
+    const check = (k, cover, ignore = null) => {
       if (!cover.length || cover.some((i) => !land(i))) return "需要完整陆地";
       if (cover.some((i) => cells[i] && cells[i] !== ignore)) return "地块已占用";
       if (types[k].waterfront && !seaside(cover)) return "请沿海堤布置";
@@ -272,10 +308,12 @@ const FrostBorough = (() => {
         Object.assign(t, { k: o.k, r: 0, c: t.craft && !o.craft ? t.c : o.c, ...(o.craft !== undefined && { craft: o.craft }) });
         return "";
       }
-      const issue = check(o.k, o.r);
+      const cover = footprint(o.at, o.k, o.r);
+      const issue = check(o.k, cover);
       if (issue) return issue;
-      const placed = tile(o.at, o.k, o.r, o.c);
-      tiles.push({ ...placed, base: -1, ...(o.craft !== undefined && { craft: o.craft }) });
+      const placed = { ...tile(o.at, o.k, o.r, o.c), base: -1, ...(o.craft !== undefined && { craft: o.craft }) };
+      tiles.push(placed);
+      for (const i of cover) cells[i] = placed;
       return "";
     }
     if (o.op === "move") {
@@ -284,10 +322,14 @@ const FrostBorough = (() => {
       if (!from || from.at !== o.from || !from.k) return "请选择一座建筑";
       if (from.k === curtain.gate) return "拆门保留原路，可在另一条街上架门";
       if (curtain.fort(from) && o.r) return "城防自动接角";
-      const issue = check(from.k, o.r, from);
+      const cover = footprint(o.at, from.k, o.r);
+      const issue = check(from.k, cover, from);
       if (issue) return issue;
+      // A move or turn may overlap the old footprint, including its anchor.
+      for (const i of footprint(from.at, from.k, from.r)) cells[i] = null;
       from.at = o.at;
       from.r = o.r;
+      for (const i of cover) cells[i] = from;
       return "";
     }
     if (!t) return "请选择已有建筑";
@@ -313,7 +355,10 @@ const FrostBorough = (() => {
       if (t.k === 20 && larder.total(t)) return "常平仓还有储备 · 按 Y 先调出余粮和麦酒";
       if (t.at === gate) return "保留通往老城的桥头";
       if (t.k === curtain.gate) Object.assign(t, { k: 0, r: 0, c: t.craft ? t.c : types[0].dye });
-      else tiles.splice(tiles.indexOf(t), 1);
+      else {
+        for (const i of footprint(t.at, t.k, t.r)) cells[i] = null;
+        tiles.splice(tiles.indexOf(t), 1);
+      }
     } else if (o.op === "permit") {
       if (t.permit || o.permit === undefined || t.l === 1 || o.k !== t.k || t.at !== o.at)
         return "请选择尚未定业的扩建楼";
@@ -344,11 +389,16 @@ const FrostBorough = (() => {
       salvage = zero();
     let error = "";
     if (!Array.isArray(ops) || ops.length > 1200) error = "图纸过长，请分段施工";
-    else
+    else if (ops.length) {
+      // Keep the index local to this replay. The entries refer to cloned
+      // lots, so in-place gate/road and garden conversions stay current.
+      // A later undo, delivery or commit always starts from the live town.
+      const draft = ownerMap(tiles);
       for (const op of ops) {
-        error = change(tiles, op, s.buildings[0].level);
+        error = amend(tiles, op, s.buildings[0].level, draft);
         if (error) break;
       }
+    }
     const next = tiles.slice().sort((a, b) => a.at - b.at);
     const existing = new Map(base.tiles.map((t) => [t.at, t]));
     const altered = new Set();
@@ -389,6 +439,7 @@ const FrostBorough = (() => {
     const payment = cost.map((n, i) => n - credit[i]);
     const changed = !!(built + moved + improved + removed);
     const afford = payment.every((n, i) => s.stock[i] >= n);
+    if (moved || built) keepHouseholds(next);
     const layout = next.map(({ base, ...part }) => part);
     // Do not tie an estimate to the passing day. An intact resident keeps
     // all intervening progress. Confirm again if more people would move out.
@@ -471,6 +522,55 @@ const FrostBorough = (() => {
       }
     }
     return [];
+  }
+  // A connection pays for new ground first, then minimizes the walk from
+  // the bridge. Paving follows the shortest existing street, preferring
+  // fewer new stones on ties. One primary unit always outweighs an entire
+  // simple path of secondary costs, even if every street is unpaved.
+  function streetRoute(cells, start, ends, pave) {
+    const unit = size * 2 + 1;
+    const queue = [start];
+    const cost = new Int32Array(size).fill(-1);
+    const parent = new Int16Array(size).fill(-1);
+    cost[start] = 0;
+    while (queue.length) {
+      let best = 0;
+      for (let j = 1; j < queue.length; j++)
+        if (cost[queue[j]] < cost[queue[best]]) best = j;
+      const pos = queue.splice(best, 1)[0];
+      if (ends.has(pos)) return trace(parent, pos);
+      for (const next of options[pos]) {
+        const t = cells[next];
+        if (t ? !curtain.road(t) : pave) continue;
+        const weight = pave ? unit + Number(t.l === 1) : (t ? 0 : unit) + (t?.l === 2 ? 1 : 2);
+        const nextCost = cost[pos] + weight;
+        if (cost[next] < 0) queue.push(next);
+        else if (cost[next] <= nextCost) continue;
+        cost[next] = nextCost;
+        parent[next] = pos;
+      }
+    }
+    return [];
+  }
+  // Ask for the whole footprint, not just the clicked square. A gatehouse
+  // is itself a street. A wall or beacon needs a fortification, not a road.
+  function reconnect(net, at) {
+    if (!land(at)) return [];
+    const t = net.cells[at];
+    if (!t?.k || (curtain.fort(t) && !curtain.road(t))) return [];
+    const site = net.by.get(t.at);
+    if (!site || site.linked) return [];
+    const ends = t.k === curtain.gate ? [t.at] : site.taken.flatMap((i) => options[i]);
+    return streetRoute(net.cells, gate, new Set(ends), false);
+  }
+  function paving(net, from, to) {
+    if (!land(from) || !land(to)) return [];
+    if (!curtain.road(net.cells[from]) || !curtain.road(net.cells[to])) return [];
+    // A drag in the opposite direction must not switch streets on a tie.
+    const reverse = from > to;
+    const start = reverse ? to : from;
+    const route = streetRoute(net.cells, start, new Set([reverse ? from : to]), true);
+    return reverse ? route.reverse() : route;
   }
   function avenue(x, y, x1, y1) {
     const tiles = /** @type {any[]} */ ([]);
@@ -585,11 +685,13 @@ const FrostBorough = (() => {
   }
   const nearest = (dist, ends) =>
     ends.reduce((best, t) => (best < 0 || dist.cost[t] < dist.cost[best] ? t : best), -1);
-  function path(dist, end) {
-    if (end < 0 || dist.cost[end] === 32767) return [];
+  function trace(parent, end) {
     const line = [end];
-    while (dist.parent[end] >= 0) line.push((end = dist.parent[end]));
+    while (parent[end] >= 0) line.push((end = parent[end]));
     return line.reverse();
+  }
+  function path(dist, end) {
+    return end < 0 || dist.cost[end] === 32767 ? [] : trace(dist.parent, end);
   }
   // Blueprints never contain population, progress, inventory or risk.
   // A replay can only add paid placements to empty ground and pave the gate.
@@ -1056,6 +1158,7 @@ const FrostBorough = (() => {
     grade,
     rankName,
     population,
+    household,
     types,
     colors,
     paint,
@@ -1076,6 +1179,9 @@ const FrostBorough = (() => {
     quote,
     commit,
     stroke,
+    reconnect,
+    paving,
+    pavingCost,
     avenue,
     settlement,
     quarter,

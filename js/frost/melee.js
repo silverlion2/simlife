@@ -169,7 +169,7 @@ const FrostMelee = (() => {
   // time and this one. Ignore a glancing obstacle behind a clear target.
   // The range check and actor motion remain deterministic at low fps.
   function obstruction(g, c, from) {
-    if ((!g.raid && !g.vigil && !g.boarding && !g.delve && !P.training(g)) || c.wall) return;
+    if ((!g.range && !g.raid && !g.vigil && !g.boarding && !g.delve && !P.training(g)) || c.wall) return;
     if (c.fixture) {
       if (c.age >= c.wind) {
         // A shove or a side-step during the wind-up may put a clicked

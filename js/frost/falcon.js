@@ -1688,6 +1688,7 @@ const FrostFalcon = (() => {
     carry(r, a);
     group.userData.lightPulse = 0.574 * a.hit;
     paint();
+    return a;
   }
   function dispose(group) {
     if (birds.delete(group)) Art.release(group);

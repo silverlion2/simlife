@@ -1516,6 +1516,7 @@ Art.traffic = (() => {
     }
     const speed = delivery.speed ?? 1.472 + 0.153 * (index % 3);
     const pause = 1.27,
+      turnaround = 0.118,
       rest = 0.971,
       moving = length / speed + rest * stops.length;
     const half = moving + pause,
@@ -1537,6 +1538,7 @@ Art.traffic = (() => {
       waterfront: !!ramp,
       distance: 0,
       pace: 0,
+      freePace: 0,
       heading: 0,
       cycle: half * 2,
       phase: 0,
@@ -1556,7 +1558,7 @@ Art.traffic = (() => {
       const back = tick >= half,
         t = back ? tick - half : tick;
       const delay = smooth((t - moving) / pause);
-      const turn = ease(smooth((delay - 0.118) / 0.764));
+      const turn = ease(smooth((delay - turnaround) / (1 - turnaround * 2)));
       let along, roll, bearing, x, z, pace, pivoting;
       let clock = back ? Math.max(0, moving - t) : Math.min(t, moving);
       let first = 0,
@@ -1696,6 +1698,7 @@ Art.traffic = (() => {
         motion.load = delivery.cargo?.total === 0 ? 0 : ease(smooth(((back ? delay : 1 - delay) - 0.682) / 0.223));
         trolleyModel.userData.hold(motion.load);
       }
+      motion.freePace = pace;
       motion.pace = pace * (motion.rate ?? 1);
       motion.phase = (((arc + (pose?.stride || 0)) / scale + 0.473 * (turns + (pose?.swing || 0))) * tau) / 1.094;
       trolleyModel.userData.roll(motion.distance, yawTotal);
@@ -1703,6 +1706,33 @@ Art.traffic = (() => {
       return Math.sin(motion.phase) * motion.pace;
     };
     motion.probe = (time, point) => travel(time, point);
+    // Only the two waterfront passages can move a driver's horizontal
+    // path after a rebuild. Expose their lateral offsets, never the ground
+    // mesh itself, so an actor can reuse a route across unrelated edits.
+    if (ramp) {
+      const west = source.some((p) => p.x < -9.87), east = source.some((p) => p.x > 9.87);
+      motion.kerb = (side) => (side < 0 ? west : east) ? access(group.parent?.userData.paving, side) : 11.4;
+    }
+    // A step must end before the driver can set down a load or reverse
+    // the shafts. Report the moving portions of one trip in tick time,
+    // including a hairpin on the way home. Neither query advances a wheel.
+    motion.sections = (visit) => {
+      const sample = (tick, point) => travel(tick - stagger, point);
+      const both = (a, b) => {
+        visit(a, b, sample);
+        visit(half + moving - b, half + moving - a, sample);
+      };
+      let start = 0;
+      for (let i = 0; i < stops.length; i++) {
+        const arrival = stops[i].at / speed + i * rest;
+        both(start, arrival);
+        both(arrival, arrival + rest);
+        start = arrival + rest;
+      }
+      both(start, moving);
+      for (const t of [moving, half + moving])
+        visit(t + pause * turnaround, t + pause * (1 - turnaround), sample);
+    };
     if (delivery.way) motion.coast = travel;
     return travel;
   }

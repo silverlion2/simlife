@@ -1,0 +1,282 @@
+/* North remains up on the paper at every camera angle. The sheet and
+   the survey controls share one fixed scale, including on PC zoom. */
+#southHud .sq-modal:has(.fp-book) {
+  container: transfer / size;
+}
+#southHud .sq-cardbox.fp-book {
+  width: min(904px, 95cqw);
+  max-height: calc(100cqh - 24px);
+  padding: 16px 20px 18px;
+  border-color: #bea064;
+  background:
+    radial-gradient(ellipse at 10% -20%, #43606966, transparent 70%),
+    linear-gradient(125deg, #132831, #09151f 85%);
+  box-shadow:
+    var(--sq-recess),
+    0 10px 45px #020912ad;
+}
+.fp-book header strong {
+  margin-right: auto;
+}
+.fp-book header span {
+  color: var(--sq-faint);
+  letter-spacing: 0.1em;
+}
+#southHud .fp-book header .fp-return {
+  min-height: 26px;
+  color: var(--sq-green);
+  font-size: 13px;
+  border-color: #74bfb054;
+}
+.fp-pages {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-top: 12px;
+}
+#southHud .fp-pages button {
+  padding-inline: 18px;
+  min-height: 31px;
+}
+#southHud .fp-pages .fp-open {
+  margin-left: auto;
+}
+#southHud .fp-pages button.on {
+  box-shadow: inset 0 -2px 0 var(--sq-gilt);
+  background: linear-gradient(#364040, #3d3930);
+  color: #ffdf99;
+}
+#southHud .fp-book main {
+  display: block;
+  overflow: auto;
+  margin: 13px 0 0;
+  padding: 0;
+}
+.fp-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(277px, 1fr);
+  gap: 18px;
+}
+.fp-spread figure {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.fp-sheet {
+  position: relative;
+  border: 1px solid #927345;
+  box-shadow: 0 2px 9px #0006;
+  user-select: none;
+}
+.fp-sheet canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: crosshair;
+}
+.fp-outline {
+  position: absolute;
+  pointer-events: none;
+  outline: 1px solid #ffe390;
+  background: #ffe7a52e;
+  box-shadow: 0 0 6px #efaf566b;
+}
+.fp-book figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8px 0 0;
+  color: var(--sq-faint);
+  font-size: 13px;
+}
+.fp-book figcaption span:first-child {
+  padding-right: 6px;
+  color: var(--sq-gilt);
+  font-weight: 600;
+}
+.fp-spread section {
+  display: flex;
+  flex-direction: column;
+  padding: 3px 0 0;
+}
+.fp-book .fp-titles {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 30px;
+}
+.fp-book .fp-titles h3 {
+  margin-right: auto;
+}
+#southHud .fp-book .fp-titles button {
+  min-height: 27px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+#southHud .fp-book .fp-list {
+  min-height: 24px;
+  margin-top: 4px;
+  color: #e0dcc4;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.fp-case {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #bd9a5c57;
+  background: linear-gradient(115deg, #111d21, #0f1719);
+  box-shadow: inset 0 0 18px #0006;
+  color: #bfd1d0;
+  line-height: 1.63;
+}
+#southHud .fp-case p {
+  margin-top: 6px;
+}
+#southHud .fp-case .fp-result {
+  color: var(--sq-green);
+}
+#southHud .fp-case .fp-result.short {
+  color: var(--sq-bad);
+}
+.fp-case .fp-cost {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  align-items: center;
+  color: var(--sq-pale);
+  font-size: 13px;
+}
+.fp-cabinet {
+  margin-top: auto;
+  padding: 10px 2px 0;
+  border-top: 1px solid #a8966361;
+}
+.fp-drawers {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px 16px;
+  margin-top: 10px;
+}
+.fp-drawers span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #c1d0cf;
+  font-size: 13px;
+}
+.fp-drawers b {
+  display: flex;
+  gap: 7px;
+}
+.fp-drawers i {
+  width: 13px;
+  height: 13px;
+  transform: rotate(45deg);
+  background: var(--dye, #04111c);
+  border: 1px solid #97836170;
+  box-shadow: inset 0 0 0 1px #0005;
+}
+.fp-drawers i[style] {
+  border-color: #ebc788;
+}
+.fp-note {
+  padding: 11px 0 4px;
+  font-size: 13px;
+  color: var(--sq-green);
+}
+.fp-book footer {
+  padding-top: 12px;
+  border-top: 1px solid #927e555e;
+}
+#southHud .fp-book footer {
+  margin-top: 7px;
+}
+#southHud .fp-book footer span:first-of-type {
+  margin-right: auto;
+}
+.fp-book footer.fp-check {
+  color: #ffdeb3;
+}
+#southHud .fp-book footer button {
+  padding-inline: 15px;
+  min-height: 36px;
+}
+@container transfer (max-height:665px) {
+  #southHud .sq-cardbox.fp-book {
+    width: min(844px, 95cqw);
+    padding: 11px 17px 14px;
+  }
+  .fp-book header {
+    padding-bottom: 7px;
+  }
+  .fp-pages {
+    padding-top: 8px;
+  }
+  #southHud .fp-book main {
+    margin-top: 8px;
+  }
+  .fp-spread {
+    grid-template-columns: minmax(0, 1.55fr) minmax(291px, 1fr);
+    gap: 14px;
+  }
+  .fp-book figcaption {
+    margin-top: 5px;
+    font-size: 12px;
+  }
+  .fp-book .fp-note {
+    padding-top: 7px;
+  }
+  .fp-case {
+    margin: 6px 0;
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+  #southHud .fp-case p {
+    margin-top: 4px;
+  }
+  .fp-cabinet {
+    padding-top: 6px;
+  }
+  .fp-drawers {
+    margin-top: 6px;
+    gap: 5px 12px;
+  }
+  .fp-book footer {
+    padding-top: 7px;
+  }
+  #southHud .fp-book footer button {
+    min-height: 32px;
+  }
+}
+@container transfer (max-height:555px) {
+  .fp-spread {
+    grid-template-columns: minmax(0, 1.33fr) minmax(284px, 1fr);
+  }
+  .fp-book figcaption {
+    font-size: 11px;
+  }
+  .fp-sheet {
+    max-width: 415px;
+    margin: auto;
+  }
+  #southHud .fp-book .fp-list {
+    margin-top: 0;
+    min-height: 18px;
+    line-height: 1.4;
+  }
+  #southHud .fp-case p {
+    line-height: 1.47;
+  }
+  #southHud .fp-book .fp-note {
+    padding: 4px 0 0;
+  }
+}
+
+.fp-pages .fp-gift {
+  border-left: 1px solid #b7945d5f;
+  color: var(--sq-gold, #efca8d);
+  padding: 4px 7px 4px 18px;
+  margin-left: 13px;
+  font-size: 14px;
+  letter-spacing: 0.14em;
+}

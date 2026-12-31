@@ -13,6 +13,13 @@ const FrostInterlude = (() => {
 
   function place(g) {
     if (g.town) return ["霜港城", "dawn"];
+    if (g.range) {
+      // The Reach shares a combat zone with the first dungeon, but a
+      // gliding scout can be several regions away from the walker.
+      const p = g.range.scout || g.h;
+      const i = FrostReach.biome(p.x, p.z);
+      return [FrostReach.regions[i], g.range.skiff ? "deck" : ["pines", "forge", "ice", "tide", "tide", "pines"][i]];
+    }
     if (g.abbey) return [FrostAbbey.title + " · " + g.abbey.q.name, "tide"];
     if (g.prism) return [FrostPrism.title+" · "+FrostPrism.tiers[g.prism.level],["pines","forge","ice"][g.prism.level]];
     if (g.boarding) return ["沉锚号", "deck"];
@@ -66,7 +73,7 @@ const FrostInterlude = (() => {
           ["civic", "城政厅", "O"],
         ]
       : [
-          g.raid?["raidField","战时街图","F1"]:["fieldbook", "战场手记", "F1"],
+          g.range ? ["roam", "旷野地图", "M"] : g.raid ? ["raidField", "战时街图", "F1"] : ["fieldbook", "战场手记", "F1"],
           ["bag", "骑士行装", "I"],
           ["book", "战技", "K"],
           ["leave", "返回霜港", "T"],
@@ -79,7 +86,9 @@ const FrostInterlude = (() => {
         ? "体验版独立存档。还原时不会改动正式角色。"
         : g.town
           ? "进度自动保存在本机。换电脑前，请在存档管理中导出文件。"
-          : "进度自动保存在本机，当前战斗不会保留。离开前请先回港。";
+          : g.range
+            ? "进度自动保存在本机。回港后点「续探」或按 Shift + G。"
+            : "进度自动保存在本机，当前战斗不会保留。离开前请先回港。";
     title(
       showcase ? "霜港 · 繁荣体验" : "烬誓 · 霜港",
       `<div id="interlude">
@@ -91,14 +100,14 @@ const FrostInterlude = (() => {
         <div class="rest-road" data-camp="${s.paused}">
           <div>横版远征<span id="restCompany"></span></div><span><i id="restProgress"></i></span>
         </div>
-        <nav aria-label="${g.town ? "港城" : "战场"}快捷入口">${quick}</nav>
+        <nav aria-label="${g.town ? "港城" : g.range ? "旷野" : "战场"}快捷入口">${quick}</nav>
         ${btn("close", "继续游戏 <kbd>Esc</kbd>", "primary rest-resume")}
       </aside>
       <div class="rest-desk">
         <div class="rest-tools"><h2>游戏设置</h2>
         ${btn("fullscreen", icon("screen") + (document.fullscreenElement ? "退出全屏" : "全屏游戏") + "<kbd>F11</kbd>", "", !document.fullscreenEnabled)}</div>
         <div class="rest-manual">${btn("controls", icon("keys") + "键鼠与战场")}
-          ${btn("manual", icon("book") + "操作指南 <kbd>/</kbd>")}</div>
+          ${btn("manual", icon("book") + "操作指南 <kbd>" + (g.range ? "F1" : "/") + "</kbd>")}</div>
         ${option(
           "打击反馈",
           "feedback",

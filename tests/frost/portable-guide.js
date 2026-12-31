@@ -106,7 +106,15 @@ async function test() {
       assert(layout.every(Boolean), width + " " + layout);
       if (width <= 1366) await shot("opening-" + width);
     }
-    for (const [action,file] of [["读来信","windpost"],["去会猎","hunt-draft"],["放信隼","courier-sky"],["战巨鳐","cape-ray"]]) {
+    await page.locator(".quick a").filter({hasText:"集针稿"}).click();
+    await page.locator("section:target .chapter-link").filter({hasText:"把针稿绣上装备"}).click();
+    const heraldry=page.locator("section:target");
+    assert((await heraldry.innerText()).includes("亲手绣一枚纹章"));
+    assert(!(await heraldry.innerText()).includes("](screenshots/"));
+    await heraldry.locator('a.picture[href="screenshots/mosaic-needle.webp"]').click();
+    await page.locator("dialog img").evaluate(i=>i.decode());
+    await page.keyboard.press("Escape");
+    for (const [action,file] of [["试兵器","sparring-hit"],["配全身","sparring-auto"],["排六站","reach-itinerary"],["接街道","streets-link"],["翻手记","leaf-field"],["进屋看","lodge-door"],["收赠图","folio-fisher"],["访住户","hearth-status"],["修挂钟","dial-setting"],["挂幅画","album-night"],["画彩釉","kiln-close"],["走北门","reach-map"],["修驿道","reach-plan"],["追纸鸢","reach-wharf"],["去钓鱼","reach-sturgeon"],["逛渔市","market-counter"],["看走位","witness-wolf"],["读来信","windpost"],["去会猎","hunt-draft"],["放信隼","courier-sky"],["战巨鳐","cape-ray"]]) {
       await page.locator(".quick a").filter({hasText:action}).click();
       const section=page.locator("section:target");
       await section.locator('a.picture[href="screenshots/'+file+'.webp"]').click();

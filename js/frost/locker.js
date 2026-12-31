@@ -860,7 +860,7 @@ const FrostLocker = (() => {
         : device
           ? "纹章 · " +
             H.threads[device.metal][0] +
-            H.symbols[device.symbol] +
+            H.name(device) +
             "　" +
             ["披风", "盾牌", "城旗"].filter((_, i) => device.apply & (1 << i)).join("、")
           : "卸下纹章，恢复装备原有花纹和城旗。";

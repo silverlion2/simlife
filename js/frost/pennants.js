@@ -242,6 +242,8 @@ const FrostPennants = (() => {
     encounter,
     tally,
     snapshot,
+    record,
+    add,
     deposit,
     online,
     last,

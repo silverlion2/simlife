@@ -19,16 +19,34 @@ function visit(zone) {
   try {
     const source = window.campaign;
     const g = new Frost.World(Frost.load(source, JSON.parse(source).time), undefined, random);
-    if (zone >= 0) {
+    if (zone === "range") {
+      if (!g.roam()) throw Error("Unavailable northern gate");
+    } else if (zone >= 0) {
       if (!g.enter(zone)) throw Error("Unavailable zone " + zone);
       for (let i = 0; i < 53; i++) g.step(0.025);
     }
     const before = JSON.stringify(g.s);
     let view = window.loopView;
     if (view) {
+      const previous = view.scene;
+      const horizon = view.rangeSky;
+      let releases = 0;
+      if (horizon) {
+        horizon.children[1].geometry.addEventListener("dispose", () => releases++);
+        horizon.userData.air.grain.value.addEventListener("dispose", () => releases++);
+      }
       view.game = g;
       view.t = 0;
       view.reset();
+      if (horizon && releases !== 2) throw Error("Retained or double-released wilderness horizon");
+      // GPU disposal does not sever Three's parent links. Even a single
+      // light left on the view can retain an entire past scene's buffers.
+      for (const [key, node] of Object.entries(view)) {
+        if (!node?.isObject3D) continue;
+        let root = node;
+        while (root.parent) root = root.parent;
+        if (root === previous) throw Error("Retained retired scene via view." + key);
+      }
     } else {
       view = new FrostView(g, document.getElementById("world"), document.getElementById("effects"));
       view.pc = FrostPC.fresh();
@@ -41,6 +59,15 @@ function visit(zone) {
     const gl = view.gl.getContext();
     if (gl.getError() !== gl.NO_ERROR || gl.isContextLost() || !info.render.calls || !info.render.triangles)
       throw Error("Missing draw or WebGL failure in " + zone);
+    if (g.range) {
+      const sky = view.rangeSky;
+      for (let i = 0; i < 2; i++) {
+        FrostPursuit.start(view);
+        if (view.chase.sky !== sky || !sky.visible) throw Error("Rebuilt the wilderness horizon");
+        FrostPursuit.stop(view);
+        if (sky.parent !== view.scene || sky.visible) throw Error("Lost horizon ownership");
+      }
+    }
     if (JSON.stringify(g.s) !== before) throw Error("Rendering altered progress in " + zone);
     return { ...info.memory, programs: info.programs.length };
   } finally {
@@ -53,7 +80,7 @@ desktop(
     await context.route("**/play.js", (r) => r.fulfill({ contentType: "text/javascript", body: "" }));
     const page = await open();
     await page.evaluate(boot, metropolis().s);
-    const zones = [-1, 0, 1, 2],
+    const zones = [-1, "range", 0, 1, 2],
       samples = zones.map(() => []);
     for (let turn = 0; turn < 4; turn++) {
       for (const [i, zone] of zones.entries()) {
@@ -73,7 +100,7 @@ desktop(
         );
       }
     }
-    console.log("PASS repeated harbor and dungeon visits, renderer resources and progress");
+    console.log("PASS repeated harbor, wilderness and dungeon visits, renderer resources and progress");
   },
   { source: true, width: 960, height: 540, timeout: 510000 },
 ).catch((e) => {

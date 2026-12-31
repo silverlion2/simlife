@@ -491,7 +491,9 @@ const FrostPhysics = (() => {
   const posts = (g) => g?.practice?.posts || yard;
   const drills = (x, z, pad = 0.402, g = /** @type {any} */ (null)) =>
     posts(g).find((b) => abs(b.x - x) < b.w + pad && abs(b.z - z) < b.d + pad);
+  const reach = () => (typeof module !== "undefined" ? require("./reach") : FrostReach);
   function obstacle(g, a, b, pad = 0.029) {
+    if (g.range) return reach().obstacle(a, b, pad);
     if (g.raid) return (typeof module !== "undefined" ? require("./raid-road") : FrostRaidRoad).obstacle(g.raid.map, a, b, pad);
     if (g.boarding) return (typeof module !== "undefined" ? require("./boarding-course") : FrostBoardPath).sweep(a, b, pad);
     if (g.vigil) return (typeof module!=="undefined"?require("./alleys"):FrostAlleys).obstacle(g.vigil.map,a,b,pad);
@@ -620,7 +622,12 @@ const FrostPhysics = (() => {
       crates.strike(g, block.crate, hit, theta, arm, defender ? 0.791 : momentum);
     }
   }
+  function fieldSurface(x, z) {
+    const R = reach();
+    return R.rockProfile(R.contact(x, z, 0.52));
+  }
   function hardSurface(g, x, z) {
+    if (g.range) return fieldSurface(x, z)?.material ?? "stone";
     if (g.gale) return "stone";
     if (g.raid) return z < -1.86 ? "wood" : "stone";
     if (g.boarding) return (typeof module !== "undefined" ? require("./boarding-course") : FrostBoardPath).material(x,z);
@@ -722,10 +729,12 @@ const FrostPhysics = (() => {
     if (g.kinetics) g.kinetics[block ? "walls" : "clashes"]++;
     g.relicCollision?.(e, other, speed);
     if (training(g)) g.kinetics.latest = material;
+    const wall = g.range && block ? fieldSurface(x, z) : null;
+    const lift = panel?.landing.y ?? (ram ? ram.gap + 0.066 : (plate?.y ?? y * 0.861));
     g.emit("collision", {
       x,
       z,
-      y: panel?.landing.y ?? (ram ? ram.gap + 0.066 : (plate?.y ?? y * 0.861)),
+      y: wall ? min(lift, wall.height - 0.056) : lift,
       panelIndex: panel?.index,
       angle: a + Math.PI,
       material,
@@ -806,16 +815,23 @@ const FrostPhysics = (() => {
       z = e.z,
       dx = vx * length,
       dz = vz * length;
-    if (g.delve && length > 0) {
-      const C = typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb;
+    if ((g.delve || g.range) && length > 0) {
       const distance = hypot(dx, dz);
-      const hit = C.sweep(g.delve.map, e, Math.atan2(dx, dz), distance, profile(g, e)[0] * 0.874);
+      const hit = g.range
+        ? reach().sweepBody(e, dx, dz)
+        : (typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb).sweep(
+            g.delve.map, e, Math.atan2(dx, dz), distance, profile(g, e)[0] * 0.874
+          );
       if (hit && distance > 1e-9 && vx * hit.nx + vz * hit.nz > 0) {
         const { nx, nz } = hit;
         const ratio = min(1, hit.distance / distance);
         g.moveBy(e, dx * ratio, dz * ratio);
-        if (glancing(g, e, vx, vz, factor, nx, nz, hit.x + 0.002 * nx, hit.z + 0.002 * nz)) {
-          const out = e.knockX * nx + e.knockZ * nz;
+        // On a round surface solve for velocity at impact, then integrate
+        // the rebound through the unused portion of this very tick. With
+        // exponential drag the remaining speed is affine in distance.
+        const at = g.range ? 1 - ratio * (1 - factor) : 1;
+        if (glancing(g, e, vx * at, vz * at, factor / at, nx, nz, hit.x + 0.002 * nx, hit.z + 0.002 * nz)) {
+          const out = g.range ? 0 : e.knockX * nx + e.knockZ * nz;
           const tail = ((1 - ratio) * length) / max(0.001, factor);
           g.moveBy(e, (e.knockX - out * nx) * tail, (e.knockZ - out * nz) * tail);
           return;
@@ -829,7 +845,7 @@ const FrostPhysics = (() => {
       let gap = hypot(nx, nz);
       // Use the circular wall normal even if an axis was accepted by
       // the sliding floor solver. On grids, use the blocked component.
-      if (!g.raid && !g.boarding && !g.vigil && !g.caravan && !g.trail && !g.siege && !g.delve && !g.wreck && g.zone !== 3 && hypot(x, z) > (g.prism?9.6:10.35)) {
+      if (!g.range && !g.raid && !g.boarding && !g.vigil && !g.caravan && !g.trail && !g.siege && !g.delve && !g.wreck && g.zone !== 3 && hypot(x, z) > (g.prism?9.6:10.35)) {
         nx = x;
         nz = z;
         gap = hypot(x, z);
@@ -1053,6 +1069,46 @@ const FrostPhysics = (() => {
       z: e.z - xx * sn + zz * cs,
     };
   }
+  // Soft gear can brush past another body. Once the shoulders themselves
+  // meet, a sprint should slide around the foe, even if ordinary settling
+  // is slower than the player. Test the whole proposed stride first.
+  function shoulders(g, e, dx = 0, dz = 0) {
+    if (
+      e.creature || e.plunder === 2 || e.shield || e.gale || e.intent || e.order ||
+      e.sweep || e.charging || phase(e) || !grounded(g, e) || g.practice?.mode < 2 || g.range?.ride?.on
+    ) return 0;
+    let x = g.h.x - e.x, z = g.h.z - e.z;
+    if (dx || dz) {
+      const t = clamp(-(x * dx + z * dz) / (dx * dx + dz * dz));
+      x += dx * t;
+      z += dz * t;
+    }
+    const r = knight[4] + profile(g, e)[4];
+    return x * x + z * z < r * r ? r : 0;
+  }
+  function slipPast(g, e, radius, ox, oz) {
+    const h = g.h;
+    const dx = h.x - e.x, dz = h.z - e.z;
+    const d = hypot(dx, dz);
+    if (d < 1e-5) return;
+    const vx = h.x - ox, vz = h.z - oz;
+    const nx = dx / d, nz = dz / d;
+    const into = -(vx * nx + vz * nz);
+    if (into <= 0 || !g.clearSight(h, e)) return;
+    const load = min(into, radius - d);
+    const across = vx * nz - vz * nx;
+    let side = across < -1e-7 ? -1 : 1;
+    // A direct approach can take either shoulder. Prefer the open side.
+    if (
+      abs(across) < 0.16 * into &&
+      !g.combatFloor(e.x + side * radius * nz, e.z - side * radius * nx) &&
+      g.combatFloor(e.x - side * radius * nz, e.z + side * radius * nx)
+    ) side = -side;
+    // Blend the blocked portion towards a tangent of the same length.
+    // The foot can slow down or turn but this cannot add speed or damage.
+    const skim = side * 0.62 * (load / into) * (hypot(vx, vz) - abs(across));
+    g.moveBy(h, load * nx + skim * nz, load * nz - skim * nx);
+  }
   // Walk against the raised plate in short spatial increments. Resolving
   // once after a long step sends a perfectly centred approach sliding
   // around the rim on a slow frame. Static friction holds a direct push,
@@ -1065,9 +1121,10 @@ const FrostPhysics = (() => {
       g.art?.assault ||
       !g.enemies.some(
         (e) =>
-          (e.plunder===2 || e.buckler?.lift > 0.23 || (e.creature && (!e.hunt || heldCore(e)) && e.hp > 0)) &&
           abs(e.x - h.x) < 2.15 + abs(dx) &&
-          abs(e.z - h.z) < 2.15 + abs(dz),
+          abs(e.z - h.z) < 2.15 + abs(dz) &&
+          (e.plunder === 2 || e.buckler?.lift > 0.23 ||
+            (e.creature && (!e.hunt || heldCore(e)) && e.hp > 0) || shoulders(g, e, dx, dz)),
       )
     )
       return g.moveBy(h, dx, dz);
@@ -1079,11 +1136,15 @@ const FrostPhysics = (() => {
         oz = h.z;
       g.moveBy(h, x, z);
       for (const e of g.enemies) {
-        if (!e.buckler && !e.creature && e.plunder!==2) continue;
+        if (abs(h.x - e.x) > 2.15 || abs(h.z - e.z) > 2.15) continue;
         const hit = e.buckler || e.plunder===2
           ? shieldContact(e, h.x - e.x, h.z - e.z, knight[0])
-          : animalContact(e, h.x - e.x, h.z - e.z, knight[0]);
-        if (!hit) continue;
+          : e.creature && animalContact(e, h.x - e.x, h.z - e.z, knight[0]);
+        if (!hit) {
+          const radius = shoulders(g, e);
+          if (radius) slipPast(g, e, radius, ox, oz);
+          continue;
+        }
         const { nx, nz } = hit;
         const vx = h.x - ox,
           vz = h.z - oz;

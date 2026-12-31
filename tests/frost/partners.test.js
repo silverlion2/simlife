@@ -37,9 +37,16 @@ test("a beast in the harbor follows the knight, cannot cast, build, wake rooms o
     tick(g, 1, 0.025);
     const { x, z } = g.pet;
     assert(Number.isFinite(x) && Number.isFinite(z));
+    assert(F.townPaths.free(g.s, x, z), "the companion ran through a fixture");
+    // Check the three starter houses independently in their local axes.
+    // The old axis-aligned exclusion rectangle covered an open side street
+    // but missed the masonry at the corners of the rotated plots.
     for (const b of g.s.buildings) {
-      const f = F.plots[b.site];
-      assert(Math.abs(f.x - x) >= 2.55 || Math.abs(f.z - z) >= 2.15);
+      const f = F.plots[b.site], { w, d, angle } = F.townPaths.house(b);
+      const u = Math.cos(angle) * (x - f.x) - Math.sin(angle) * (z - f.z);
+      const v = Math.sin(angle) * (x - f.x) + Math.cos(angle) * (z - f.z);
+      const gap = Math.hypot(Math.max(0, Math.abs(u) - w - .14), Math.max(0, Math.abs(v) - d - .137));
+      assert(gap > .277, "the companion crossed the wall of plot " + b.site);
     }
   }
   g.direction(0, 0);
@@ -938,4 +945,56 @@ test("a perfect dodge does not spend a panel, overflow reaches the knight once a
   g.hurt(5, spot);
   assert.equal(wards.length, 1);
   assert.equal(g.tally.taken, 9);
+});
+
+const Outlands = require("../../js/frost/outlands");
+test("all four bonded beasts follow the knight around both ends of the eastern bridge on foot", () => {
+  const { R } = Outlands;
+  for (const [id, dt] of [[0, 0.025], [1, 1 / 60], [2, 0.03], [3, 0.016]]) {
+    const g = bonded(id, false);
+    assert(g.roam());
+    const cross = (goal, arrived) => {
+      assert(Outlands.travel(g, goal));
+      let bridge = false;
+      for (let t = 0; t < 18 && !arrived(g.pet); t += dt) {
+        const { x, z } = g.pet;
+        g.step(dt);
+        assert.equal(g.pet.id, id);
+        assert(R.free(g.pet.x, g.pet.z, 0.39));
+        assert(R.gap(g.pet, { x, z }) <= dt * 11.3 + 1e-6, "pet teleported");
+        assert(R.gap(g.h, g.pet) < 4, "pet stuck on the bank");
+        if (R.water(g.pet.x, g.pet.z) < 0) {
+          assert(R.bridge(g.pet.x, g.pet.z, 0.39));
+          bridge = true;
+        }
+      }
+      assert(bridge && arrived(g.pet));
+    };
+    cross({ type: "camp", id: 7 }, (p) => p.x > 49);
+    cross(R.spawn, (p) => p.x < 34);
+    g.direction(0, 0, true);
+    tick(g, 96, dt);
+    assert(Math.abs(R.gap(g.h, g.pet) - 1.5) < 0.08);
+  }
+});
+
+test("a separated beast goes around the gate and takes a shoulder when the knight hugs the wall", () => {
+  const { R } = Outlands;
+  const g = bonded(0, false);
+  assert(g.roam());
+  const gate = R.sites[0];
+  Object.assign(g.h, { x: gate.x, z: gate.z + gate.r + 0.4, walk: 0, angle: Math.PI });
+  Object.assign(g.pet, { x: gate.x, z: gate.z - gate.r - 0.5 });
+  assert(!g.clearSight(g.h, g.pet));
+  g.enemies = [{ hp: 5, x: g.h.x, z: g.h.z + 0.6 }];
+  assert(!g.command(), "pet should not charge through the gate");
+  for (let i = 0; i < 250; i++) {
+    const { x, z } = g.pet;
+    P.step(g, 0.02);
+    assert(R.gap(g.pet, { x, z }) <= 11.3 * 0.02 + 1e-6);
+    assert(R.free(g.pet.x, g.pet.z, 0.39));
+  }
+  assert(g.clearSight(g.h, g.pet));
+  assert(Math.abs(R.gap(g.h, g.pet) - 1.5) < 0.08);
+  assert(g.command());
 });

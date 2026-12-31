@@ -6,6 +6,28 @@ FrostFX.treads = (() => {
   const { T, pi, tau } = Art;
   const { min, max, sin, cos, hypot } = Math;
   const N = 256;
+  const gravity = 9.8066,
+    waterline = 0.018;
+  function smooth(a, b, value) {
+    const t = min(1, max(0, (value - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  }
+  // The large folds and wheel grooves of Art.highlands are in world
+  // metres. Approximate pooling without fetching pore textures from GL.
+  function pooling(x, z, stone) {
+    const swell = sin(x * 0.57 + sin(z * 0.43) * 1.91) * 0.31 + sin(z * 1.21 + x * 0.11) * 0.17;
+    const fold = sin(x * 2.71 + z * 0.81 + sin(z * 1.57)) * 0.12;
+    let scar = 0;
+    if (stone) {
+      const rut = FrostReach.road(x, z) + 0.16 * fold + 0.055 * swell;
+      const drift = sin(x * 1.57 + z * 2.12) * sin(0.91 * z - 1.991 * x);
+      scar = 1 - smooth(0.02, 0.187, Math.abs(rut - 0.741 + drift * 0.043));
+    }
+    const tuft = smooth(-0.29, 0.43, swell + fold);
+    const pools = smooth(0.17, 0.643, 0.453 + fold + 0.164 * scar - 0.211 * tuft - 0.161 * swell);
+    const film = 0.684 + 0.228 * scar + 0.432 * fold;
+    return film * (stone ? 0.27 + 0.73 * pools : 0.13 + 0.67 * pools);
+  }
   // Last free tile in the sole atlas belongs to the hunting wolf.
   const pawTile = 5;
   let atlas;
@@ -228,14 +250,51 @@ FrostFX.treads = (() => {
     mesh.visible = false;
     mesh.frustumCulled = false;
     view.scene.add(mesh);
-    const slots = Array.from({ length: N }, () => ({ rgb: new T.Color(), life: 0 }));
+    // Allocate every field up front, so a slot keeps one shape as it
+    // cycles through tracks, powder, spray and sheet edges.
+    const slots = Array.from({ length: N }, () => ({
+      rgb: new T.Color(),
+      type: 0,
+      life: 0,
+      start: 0,
+      delay: 0,
+      x: 0,
+      y: 0,
+      z: 0,
+      dx: 0,
+      dy: 0,
+      dz: 0,
+      heading: 0,
+      scale: 1,
+      width: 0,
+      depth: 0,
+      opacity: 0,
+      sole: 0,
+      arc: 0,
+      left: 0,
+      right: 0,
+      speed: 0,
+    }));
+    const jets = new Float64Array(20);
     let tail = 0;
     function add(x, z, yaw, size, width, depth, type, duration, tint, opacity) {
+      // A gallop produces many short-lived drops. Reuse nearby holes
+      // before erasing a still-fresh track. Bound the search even in a
+      // crowded melee, and keep the same single 256-quad replay batch.
+      if (view.game?.range && slots[tail].life) {
+        for (let j = 1; j <= 16; j++) {
+          const k = (tail + j) % N;
+          if (slots[k].life) continue;
+          tail = k;
+          break;
+        }
+      }
       const v = slots[tail];
       tail = (tail + 1) % N;
       v.rgb.set(tint);
       v.type = type;
       v.start = view.t;
+      v.delay = 0;
       v.life = duration;
       v.x = x;
       v.z = z;
@@ -255,28 +314,92 @@ FrostFX.treads = (() => {
     // Rain collects on top of the floor. Keep the dry substrate for
     // traction, armour wear and sound, with a separate depth for spray.
     const depth = (x, z) => view.paving?.depth(x, z) || 0;
-    function emit(o) {
+    // An outstretched forehoof can be under canvas while the rider is in
+    // rain. Sample the planted foot in its own ground-level frame.
+    const probe = { h: { x: 0, y: 0, z: 0 }, range: null, s: null };
+    const local = { windX: 0, windZ: 0, snow: 0, film: 0 };
+    const landing = { ...local };
+    function exposure(k, x, z, sample = local) {
+      const range = view.game.range;
+      if (!Number.isFinite(range?.sun) || range.pitch || range.scout || range.skiff) return;
+      if (k !== "stone" && k !== "earth" && k !== "snow") return;
+      probe.range = range;
+      probe.s = view.game.s;
+      probe.h.x = x;
+      probe.h.z = z;
+      const w = FrostWeather.at(probe);
+      if (w.shelter > 0.06) return;
+      // The square eave at the harbour extends beyond the circular
+      // shelter falloff at its corners. Use the actual rain cutoff there.
+      const roof = view.rangeGround?.userData.highlands?.showers?.uniforms.lodge.value;
+      if (roof && Math.abs(x - roof.x) < roof.z && Math.abs(z - roof.y) < roof.z) return;
+      sample.snow = w.snow > 0.14 && w.snow > w.rain ? w.snow : 0;
+      if (!sample.snow && (k === "snow" || w.damp < 0.14)) return;
+      sample.windX = w.windX;
+      sample.windZ = w.windZ;
+      sample.film = sample.snow ? 0 : w.damp * pooling(x, z, k === "stone");
+      return sample;
+    }
+    // A bead crossing the bottom of its arc can land outside the puddle.
+    // Predict one secondary ripple, including the crosswind, at emission
+    // time so frame skips and extra photo passes cannot displace it.
+    function reentry(dot) {
+      const time = (dot.dy + Math.sqrt(dot.dy * dot.dy + 2 * gravity * (dot.y - waterline))) / gravity;
+      if (time >= dot.life) return;
+      const x = dot.x + dot.dx * time,
+        z = dot.z + dot.dz * time;
+      const k = FrostFootwork.paving(view.game, x, z);
+      const wet = exposure(k, x, z, landing);
+      if (!wet || wet.film < 0.31) return;
+      add(x, z, dot.heading, 1, 0.23, 0.23, 1, 0.284, 0xb3f5ff, 0.54 * wet.film).delay = time;
+    }
+    function cloven(o, tint, life, alpha, rim) {
+      const { x, z, heading, front } = o;
+      for (let d = -1; d <= 1; d += 2) {
+        const X = x + cos(heading) * d * 0.046 - (rim ? 0.011 : 0);
+        const Z = z - sin(heading) * d * 0.046 + (rim ? 0.009 : 0);
+        add(X, Z, heading - d * 0.193, 1, front ? 0.107 : 0.095, front ? 0.237 : 0.216, 7, life, tint, alpha);
+      }
+    }
+    function emit(o, weather) {
       const { x, z, force, land, boss, material: k, id, size, heading } = o;
       const film = o.film ?? depth(x, z);
       const damp = FrostFoley.filmDepth(film) > 0;
+      const rain = weather && !weather.snow;
+      const powder = weather?.snow || 0;
+      const fast = weather && (view.feedback === 1 || view.quality === "fast");
       const volume = damp ? 0.272 + 0.506 * film : 1;
-      const [dark, light] = damp ? palette.water : palette[k];
-      const wet = damp || k === "water" || k === "deck",
-        snow = k === "snow";
+      const [dark, light] = damp || rain ? palette.water : powder ? palette.snow : palette[k];
+      const wet = damp || rain || k === "water" || k === "deck",
+        snow = !!powder || k === "snow";
       const fade = land ? 0.39 : 0.263;
       const carry = recent.get(o.actor) > view.t;
       if (o.actor && wet) recent.set(o.actor, view.t + 2.061);
       const imprint = wet || carry || snow || k === "earth" || k === "ash";
-      const r = Art.random(id * 163733 + 73);
       const soft = !damp && (k === "stone" || k === "earth" || k === "ash" || snow);
       const heavy = land || boss;
       const paw = o.sole === pawTile;
-      if (o.actor && (imprint || heavy)) {
+      if (o.hoof) {
+        cloven(o, light, snow ? 4.23 : 0.94, snow ? 0.52 : 0.22 * film, true);
+        cloven(o, dark, snow ? 4.79 : 2.86, (snow ? 0.87 : 0.73) * (0.53 + 0.47 * force), false);
+      } else if (o.actor && (imprint || heavy)) {
         const sole = o.sole || 0;
         const X = x + 0.06 * sin(heading),
           Z = z + 0.06 * cos(heading);
         // Catch a rim of compressed powder on the far side.
-        if (snow) add(X - 0.019, Z + 0.013, heading, size, 0.454, 0.529, 0, 6.124, light, 0.471).sole = sole;
+        if (snow || rain)
+          add(
+            X - 0.019,
+            Z + 0.013,
+            heading,
+            size,
+            0.454,
+            0.529,
+            0,
+            snow ? 6.124 : 1.15,
+            light,
+            snow ? 0.471 : 0.19 * film,
+          ).sole = sole;
         add(
           X,
           Z,
@@ -287,25 +410,27 @@ FrostFX.treads = (() => {
           0,
           wet ? 2.861 : snow ? 6.737 : 4.23,
           dark,
-          snow ? 0.782 : wet ? 0.509 : carry ? 0.468 : fade,
+          snow ? 0.782 : rain ? 0.42 + 0.29 * film : wet ? 0.509 : carry ? 0.468 : fade,
         ).sole = sole;
       }
-      if (damp && !view.feedback) return;
+      if (((damp || weather) && !view.feedback) || (rain && !damp)) return;
+      const r = Art.random(id * 163733 + 73);
       if (wet) {
-        if (damp) view.paving.disturb(x, z, view.t, volume * force * (heavy ? 1.67 : 1.13), o.hero);
-        add(x, z, heading, size, 1, 1, 1, 0.491, light, (land ? 0.97 : 0.744) * volume);
+        if (damp && !rain) view.paving.disturb(x, z, view.t, volume * force * (heavy ? 1.67 : 1.13), o.hero);
+        const radius = rain ? (o.hoof ? 0.43 : 0.55) + 0.41 * film : 1;
+        add(x, z, heading, size, radius, radius, 1, 0.491, light, (land ? 0.97 : 0.744) * volume);
         if (heavy) add(x, z, -heading, size, 1.4, 1.4, 1, 0.717, light, 0.581 * volume);
         // A heel first pushes a connected, irregular sheet of water
         // sideways. Individual drops separate and fall back under gravity.
-        const speed = (heavy ? 2.913 : 2.113) * force * volume;
-        const n = damp ? (heavy ? 14 : 10) : paw ? 12 : 20;
-        const jets = Array.from(
-          { length: n },
-          (_, j) => speed * (0.441 + 0.476 * r() + (j % 3 === 0 ? 0.294 : 0)),
-        );
+        const speed = (heavy ? 2.913 : o.hoof ? 2.631 : 2.113) * force * volume + (rain ? 0.427 : 0);
+        let n = damp ? (heavy ? 14 : 10) : paw ? 12 : 20;
+        if (rain && film < 0.31 && !heavy) n = 0;
+        else if (fast) n = 6;
+        else if (o.hoof) n = 8;
+        for (let j = 0; j < n; j++) jets[j] = speed * (0.441 + 0.476 * r() + (j % 3 === 0 ? 0.294 : 0));
         for (let j = 0; j < n; j++) {
           const a = heading + (tau * j) / n;
-          const wall = add(x, z, a, size, 0.155, 0.124, 4, 0.247, light, 0.684 * volume);
+          const wall = add(x, z, a, o.hoof ? 0.78 : size, 0.155, 0.124, 4, 0.247, light, 0.684 * volume);
           wall.arc = tau / n;
           wall.left = jets[j];
           wall.right = jets[(j + 1) % n];
@@ -329,24 +454,30 @@ FrostFX.treads = (() => {
         billow.dy = 0.14 + force * 0.127;
         billow.dx = -sin(heading) * 0.284;
         billow.dz = -cos(heading) * 0.284;
+        if (powder) {
+          const drift = 0.73 + 0.64 * powder;
+          billow.dx += weather.windX * drift;
+          billow.dz += weather.windZ * drift;
+          billow.dy += 0.26 * force;
+          billow.life += 0.25 * powder;
+          if (!fast) {
+            const plume = add(x, z, heading, size, 0.77, 0.184, 2, 0.89, 0xc7e3ff, 0.46 * force * powder);
+            plume.dx = weather.windX * 1.96 - sin(heading) * 0.49;
+            plume.dz = weather.windZ * 1.96 - cos(heading) * 0.49;
+            plume.dy = 0.185;
+          }
+        }
       }
-      const count = damp
-        ? heavy
-          ? 11
-          : 6
-        : paw
-          ? wet
-            ? 9
-            : soft
-              ? 6
-              : land
-                ? 5
-                : 1
-          : (wet ? 15 : soft ? 6 : 2) + (heavy ? 7 : 0);
+      let count;
+      if (fast) count = heavy ? 7 : 4;
+      else if (powder) count = heavy ? 13 : 8;
+      else if (damp) count = heavy ? 11 : 6;
+      else if (paw) count = wet ? 9 : soft ? 6 : land ? 5 : 1;
+      else count = (wet ? 15 : soft ? 6 : 2) + (heavy ? 7 : 0);
       for (let i = 0; i < count; i++) {
-        const dir = r() * tau,
+        const dir = powder ? heading + pi + (r() - 0.5) * 3.27 : r() * tau,
           velocity = (0.378 + 1.033 * r()) * force * size;
-        const w = (wet ? 0.009 : 0.013) + r() * 0.021;
+        const w = (weather ? 0.021 : wet ? 0.009 : 0.013) + r() * 0.021;
         const dot = add(
           x + 0.114 * sin(dir),
           z + 0.114 * cos(dir),
@@ -362,7 +493,14 @@ FrostFX.treads = (() => {
         dot.dx = sin(dir) * velocity;
         dot.dz = cos(dir) * velocity;
         dot.dy = (wet ? 0.986 + r() * 1.762 : 0.439 + r() * 1.053) * force * (heavy ? 1.32 : 1) * volume;
+        if (weather) {
+          const drift = powder ? 0.75 : 0.21;
+          dot.dx += weather.windX * drift;
+          dot.dz += weather.windZ * drift;
+          dot.dy += powder ? 0.521 * force : 0.427 * volume;
+        }
         dot.y = 0.051;
+        if (rain && !fast && film > 0.69 && i === count - 1) reentry(dot);
       }
     }
     function pound(x, z, heading, size, force) {
@@ -517,7 +655,8 @@ FrostFX.treads = (() => {
       if (!material || (!hero && dist > 8.42)) return;
       const force = min(1, 0.151 + 0.119 * a.speed);
       line.span += d;
-      const film = depth(mx, mz);
+      const weather = hero ? exposure(material, mx, mz) : null;
+      const film = weather?.film ?? depth(mx, mz);
       const damp = FrostFoley.filmDepth(film) > 0;
       if (!line.heard && line.span > 0.026 * size) {
         line.heard = true;
@@ -540,17 +679,19 @@ FrostFX.treads = (() => {
           id: ++serial,
         });
       }
-      if (!view.feedback && (!hero || damp)) return;
+      if (!view.feedback && (!hero || damp || weather)) return;
       // One low wake on first contact, even if the heel keeps sliding.
-      if (damp && !line.wake && line.span > 0.026 * size) {
+      if (damp && !weather && !line.wake && line.span > 0.026 * size) {
         view.paving.disturb(mx, mz, view.t, force * film * 0.637, hero);
         line.wake = true;
       }
-      const wet = damp || material === "water" || material === "deck";
-      const cold = material === "ice" || material === "snow";
-      const soft = !wet && (material === "ash" || material === "snow" || material === "earth");
+      const wet = !!weather?.film || damp || material === "water" || material === "deck";
+      const cold = !!weather?.snow || material === "ice" || material === "snow";
+      const soft =
+        !wet && (!!weather?.snow || material === "ash" || material === "snow" || material === "earth");
       const angle = Math.atan2(dx, dz);
-      const [dark, light] = damp ? palette.water : palette[material];
+      const [dark, light] =
+        damp || weather?.film ? palette.water : weather?.snow ? palette.snow : palette[material];
       const toward = sin(f.heading) * dx + cos(f.heading) * dz;
       const ox = sin(f.heading) * (toward < 0 ? 0.113 : -0.061) * size;
       const oz = cos(f.heading) * (toward < 0 ? 0.113 : -0.061) * size;
@@ -582,6 +723,7 @@ FrostFX.treads = (() => {
         const X = x + ox - back * dx,
           Z = z + oz - back * dz;
         line.next += 0.113 * size;
+        if (weather?.film && !damp) continue;
         const r = Art.random(++serial * 1769);
         const grit = wet || soft ? 4 : 2;
         if (wet) add(X, Z, angle, size, 0.52, 0.28, 1, 0.496, light, 0.569);
@@ -602,6 +744,10 @@ FrostFX.treads = (() => {
           puff.dy = 0.21 * force;
           puff.dx = (-dx * 0.134) / d;
           puff.dz = (-dz * 0.134) / d;
+          if (weather?.snow) {
+            puff.dx += weather.windX;
+            puff.dz += weather.windZ;
+          }
         }
         for (let i = 0; i < grit; i++) {
           const theta = angle + (i % 2 ? 1 : -1) * (0.798 + r() * 1.027);
@@ -625,6 +771,74 @@ FrostFX.treads = (() => {
         }
       }
     }
+    // Hooves come from the gait solver after the stance foot has planted.
+    // Two tapered slots form a split print, with loose grit kicked behind.
+    function hoof(x, z, right, front) {
+      const g = view.game,
+        ride = g.range?.ride;
+      if (!ride || ride.mix < 0.58 || ride.speed < 0.1 || !Number.isFinite(x + z)) return;
+      const material = FrostFootwork.paving(g, x, z);
+      if (!material) return;
+      const m = view.camera.matrixWorld.elements;
+      const dx = x - g.h.x,
+        dz = z - g.h.z,
+        heading = ride.angle;
+      const force = min(1, 0.36 + ride.speed * 0.047 + (front ? 0.07 : 0));
+      const id = ++serial;
+      const weather = exposure(material, x, z);
+      const o = {
+        hoof: true,
+        material,
+        film: weather?.film ?? 0,
+        x,
+        z,
+        force,
+        id,
+        hero: true,
+        right,
+        front,
+        heading,
+        distance: hypot(dx, dz),
+        size: 1,
+        pan: (dx * m[0] + dz * m[2]) / 2.72,
+      };
+      view.footSound?.(o);
+      if (weather) return emit(o, weather);
+      const [dark, light] = palette[material];
+      const print = material === "earth" || material === "snow" || material === "ash";
+      if (print) {
+        for (const side of [-1, 1]) {
+          const a = heading - side * 0.196;
+          add(
+            x + cos(heading) * side * 0.041,
+            z - sin(heading) * side * 0.041,
+            a,
+            1,
+            0.098,
+            0.235,
+            6,
+            material === "snow" ? 5 : 3,
+            dark,
+            force * 0.815,
+          );
+        }
+      }
+      if (!view.feedback) return;
+      if (material === "water") {
+        add(x, z, heading, 1, 0.812, 0.812, 1, 0.41, light, force);
+      }
+      if (print || material === "water") {
+        const rand = Art.random(id * 1579 + 57);
+        for (let j = 0; j < 4; j++) {
+          const a = heading + pi + (rand() - 0.5) * 1.87;
+          const v = (0.68 + rand()) * force;
+          const q = add(x, z, a, 1, 0.029, 0.044, 3, 0.36, j === 0 ? light : dark, force);
+          q.dx = sin(a) * v;
+          q.dz = cos(a) * v;
+          q.dy = (0.412 + rand() * 0.917) * force;
+        }
+      }
+    }
     function contact(actor, hero = false, boss = false) {
       const g = actor?.userData.footsteps?.state;
       if (!g || g.freeze || view.build) return;
@@ -643,6 +857,7 @@ FrostFX.treads = (() => {
         if (!material) continue;
         const size = actor.scale.y * (g.canine ? (f.front ? 0.897 : 0.821) : 1),
           land = f.kind === "land";
+        const weather = hero ? exposure(material, x, z) : null;
         const dx = x - h.x,
           dz = z - h.z;
         const pan = (dx * m[0] + dz * m[2]) / (hero ? 2.718 : 7);
@@ -650,7 +865,7 @@ FrostFX.treads = (() => {
           x,
           z,
           material,
-          film: depth(x, z),
+          film: weather?.film ?? depth(x, z),
           hero,
           boss,
           pan,
@@ -666,7 +881,7 @@ FrostFX.treads = (() => {
           actor,
         };
         if (!g.canine) view.footSound?.(o);
-        if (view.feedback || hero) emit(o);
+        if (view.feedback || hero) emit(o, weather);
         if (!hero && !g.canine) enemyAt = view.t + 0.086;
       }
     }
@@ -711,11 +926,13 @@ FrostFX.treads = (() => {
       let index = 0;
       for (const p of slots) {
         if (!p.life) continue;
-        const elapsed = view.t - p.start;
-        if (elapsed >= p.life || elapsed < 0) {
+        const age = view.t - p.start;
+        const elapsed = age - p.delay;
+        if (elapsed >= p.life || age < 0) {
           p.life = 0;
           continue;
         }
+        if (elapsed < 0) continue;
         const u = elapsed / p.life;
         const x = p.x + p.dx * elapsed,
           z = p.z + p.dz * elapsed;
@@ -731,7 +948,7 @@ FrostFX.treads = (() => {
         let alpha = p.opacity;
         if (p.type === 4) {
           const q = elapsed,
-            drop = 4.9033 * q * q;
+            drop = 0.5 * gravity * q * q;
           const base = 0.119 + 0.287 * q;
           const edge = 0.133 + q * p.speed * 1.886;
           alpha *= (1 - u) ** 1.186;
@@ -754,8 +971,8 @@ FrostFX.treads = (() => {
           continue;
         }
         if (p.type === 3) {
-          y -= 4.9033 * elapsed * elapsed;
-          if (y < 0.018) {
+          y -= 0.5 * gravity * elapsed * elapsed;
+          if (y < waterline) {
             p.life = 0;
             continue;
           }
@@ -806,7 +1023,8 @@ FrostFX.treads = (() => {
         for (let j = 0; j < 4; j++) {
           const u = j === 1 || j === 2,
             t = j > 1,
-            sign = u ? 1 : -1,
+            // A hoof narrows to two converging tips ahead of its heel.
+            sign = (u ? 1 : -1) * (p.type === 7 ? (t ? 0.43 : 1.31) : 1),
             front = t ? 1 : -1;
           const tx = x + sign * wx + front * dx;
           const tz = z + sign * wz + front * dz;
@@ -830,7 +1048,7 @@ FrostFX.treads = (() => {
       mesh.visible = true;
       position.needsUpdate = color.needsUpdate = uv.needsUpdate = true;
     }
-    return { contact, strike, filing, update, mesh, pound };
+    return { contact, strike, filing, update, mesh, pound, hoof };
   }
   return { create, sample, atlasMap };
 })();

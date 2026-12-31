@@ -9,7 +9,7 @@ const Data = require("../../js/frost/pilgrims");
 const Scenic = require("../../js/frost/scenic");
 const { timeline, actors } = Crew;
 const almost = (a, b, epsilon = 0.00001) => assert(Math.abs(a - b) < epsilon, `${a} vs ${b} (${epsilon})`);
-test("the complete troupe fits five packed sheets, including the fringes of falling bodies", async () => {
+test("the complete troupe fits six packed sheets, including the fringes of falling bodies", async () => {
   assert.deepEqual(actors.map((actor) => actor.atlas), [0, 1, 1, 1, 0, 0, 2, 2, 3, 3, 4, 4]);
   let total = 0;
   for (const [i, dimensions] of Data.sheets.entries()) {
@@ -23,18 +23,20 @@ test("the complete troupe fits five packed sheets, including the fringes of fall
     assert.deepEqual([info.width, info.height, info.channels], [width, height, 1]);
     const rects = [];
     for (const [id, a] of actors.entries()) {
-      if (a.atlas !== i) continue;
       assert(a.scale > 1.8);
       const expected =
         id >= 6
-          ? ["run", "idle", "attack", "recoil", "fall", "kneel", "settle"]
+          ? ["run", "idle", "attack", "recoil", "fall", "kneel", "settle", "arrive"]
           : id === 0 || id === 3
-            ? ["run", "idle", "attack", "recoil", "brace"]
-            : ["run", "idle", "attack"];
+            ? ["run", "idle", "attack", "recoil", "brace", "arrive", "depart", "retreat", "yield", "parry"]
+            : ["run", "idle", "attack", "arrive", "depart", "retreat"];
       assert.deepEqual(Object.keys(a.clips), expected);
       for (const [name, frames] of Object.entries(a.clips)) {
+        const extra = ["arrive", "depart", "retreat", "yield", "parry"].includes(name);
+        if ((extra ? Data.crossing : a.atlas) !== i) continue;
         assert.equal(frames.length, timeline[name].length || timeline[name]);
         for (const [k, frame] of frames.entries()) {
+          assert.equal(Crew.sheet(frame), i);
           total++;
           const [x, y, w, h, left, foot] = frame;
           assert(frame.length === 14 && frame.every(Number.isFinite));
@@ -63,8 +65,9 @@ test("the complete troupe fits five packed sheets, including the fringes of fall
       }
     }
   }
-  assert.equal(Data.sheets.length, 5);
-  assert.equal(total, 994);
+  assert.equal(Data.sheets.length, 6);
+  assert.equal(Data.crossing, 5);
+  assert.equal(total, 1210);
 });
 test("all earlier sets of crops, equipment anchors, sole pressures and strike surfaces survive the rebake", () => {
   assert.equal(timeline.run, 24);
@@ -81,7 +84,7 @@ test("all earlier sets of crops, equipment anchors, sole pressures and strike su
   const before = [], previous = [], expanded = [];
   for (const actor of actors) {
     for (const [mode, rows] of Object.entries(actor.clips)) {
-      if (mode === "kneel" || mode === "settle") continue;
+      if (mode === "kneel" || mode === "settle" || Crew.sheet(rows[0]) === Data.crossing) continue;
       for (const [k, row] of rows.entries()) {
         // Only the atlas number and packing origin are allowed to move.
         const entry = [actor.scale, mode, row.slice(2), actor.guides[mode][k], actor.surfaces?.[mode]?.[k]];

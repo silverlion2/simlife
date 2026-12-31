@@ -20,9 +20,30 @@ const FrostReports = (() => {
     return [h ? h + " 小时" : "", m ? m + " 分" : "", !h && r ? r + " 秒" : ""].filter(Boolean).join(" ");
   }
   const stamps = (things) => things.map((v) => `<span>${v}</span>`).join("　");
-  function town(record, orders = null) {
+  // The next delivery is limited per good. A full clay bin does not
+  // prevent the same party from collecting iron, spoils or pennants.
+  function liveGoods(s, el) {
+    if (!el || !s.civic.open) return;
+    const i = FrostCivic.routeGoods[Frost.route(s)],
+      name = FrostCivic.goods[i],
+      stock = s.civic.goods[i],
+      capacity = FrostCivic.room(s),
+      full = stock >= capacity;
+    el.textContent = name + (full ? " 仓满" : " +1");
+    el.classList.toggle("warning", full);
+    el.title = `${name} ${stock}/${capacity}。每战送来 1 份，满仓时其余物资照常结算。` +
+      (full ? "可消耗库存，或建造、升级港口商栈来扩容。" : "");
+  }
+  // The market can open only in town, so forecasts and a single fight
+  // have a known delivery rate. Never infer it for mixed online history.
+  function town(record, orders = null, market = false) {
     const details = record.delivered
-      .map((amount, i) => (amount ? FrostCivic.goods[i] + " +" + quantity(amount) : ""))
+      .map((amount, i) => {
+        const route = FrostCivic.routeGoods.indexOf(i);
+        const limited = market && route >= 0 && amount < record.runs[route];
+        if (!amount && !limited) return "";
+        return FrostCivic.goods[i] + " +" + quantity(amount) + (limited ? "（仓位受限）" : "");
+      })
       .filter(Boolean);
     const items = record.spoils
       .map((amount, i) => (amount ? FrostCompany.names[i] + " +" + quantity(amount) : ""))
@@ -71,10 +92,12 @@ const FrostReports = (() => {
         const record = offers[i];
         const n = Frost.runCount(record);
         const loads = FrostPennants.tally(game.s, i, n, record);
-        const full = loads.cloth < loads.won + loads.bonus || record.capped;
+        const bin = FrostCivic.routeGoods[i];
+        const limited = game.s.civic.open && record.delivered[bin] < n;
+        const full = record.capped && !limited ? " · 仓库受限" : "";
         const cloth = loads.issued
-          ? `<span class="pn-quote">帆布 +${quantity(loads.cloth)}${full ? " · 仓库受限" : ""}</span>`
-          : full ? " · 仓库受限" : "";
+          ? `<span class="pn-quote">帆布 +${quantity(loads.cloth)}${loads.cloth < loads.won + loads.bonus ? "（满仓）" : ""}</span>`
+          : "";
         return `<section class="supply-forecast ${i === active ? "current" : ""}">
         <div class="supply-art"><canvas data-route-art="${i}" width="840" height="336" aria-hidden="true"></canvas>
         <h3>${j.name} ${i === active ? "<small>当前路线</small>" : ""}</h3></div>
@@ -86,8 +109,8 @@ const FrostReports = (() => {
             return `<div${high ? ' class="supply-best" title="本项预计入库最多"' : ""}>${mark(c, resource)} <b>${high ? "◆ " : ""}${unit}</b></div>`;
           })
           .join("")}</div>
-        <small class="supply-laps">${quantity(n)} 战 · 首领 ${quantity(record.leaders)} 次${cloth}</small>
-      ${town(record)}</section>`;
+        <small class="supply-laps">${quantity(n)} 战 · 首领 ${quantity(record.leaders)} 次${full}${cloth}</small>
+      ${town(record, null, game.s.civic.open)}</section>`;
       })
       .join("")}</div>
     <small class="supply-note">${best.some(Boolean) ? "◆ 本项入库最多。" : ""}${tips}${orders}</small>`;
@@ -100,7 +123,7 @@ const FrostReports = (() => {
       )
       .join("");
   }
-  function receipt(record, tab, resource, orders) {
+  function receipt(record, tab, resource, orders, market) {
     const n = record ? Frost.runCount(record) : 0;
     if (!n)
       return `<div class="supply-empty">
@@ -129,7 +152,7 @@ const FrostReports = (() => {
       </div>
       <table class="supply-table"><thead><tr><th scope="col">物资</th><th scope="col">已入库</th><th scope="col">其中商路</th></tr></thead>
       <tbody>${entries(record, resource)}</tbody></table>
-      ${town(record, orders)}<small class="supply-note">${note}${record.capped ? " 仓库已满的部分未计入。" : ""}商路收入已经包含在入库量中。</small>`;
+      ${town(record, orders, market)}<small class="supply-note">${note}${record.capped ? " 仓库已满的部分未计入。" : ""}商路收入已经包含在入库量中。</small>`;
   }
   // One read-only view for an ordered mixed receipt. Every figure below
   // comes from the deposited batch, never the present formation or stock.
@@ -259,8 +282,13 @@ const FrostReports = (() => {
     root.innerHTML =
       tab === 3
         ? forecast(game, resource)
-        : receipt([game.online, game.s.offline, game.support][tab], tab, resource,
-            tab === 0 ? FrostPennants.online(game.s) : tab === 1 ? game.s.pennants.away : null);
+        : receipt(
+            [game.online, game.s.offline, game.support][tab],
+            tab,
+            resource,
+            tab === 0 ? FrostPennants.online(game.s) : tab === 1 ? game.s.pennants.away : game.supportOrders,
+            tab === 2 && game.s.civic.open,
+          );
     paintings(root);
   }
   function panel(game, tab, { title, btn, resource, feedback }) {
@@ -283,7 +311,7 @@ const FrostReports = (() => {
       .filter((i) => count(record, i))
       .map((i) => names[i] + " +" + quantity(count(record, i)))
       .join("　");
-    return `<div class="run-supply"><b>横版远征　·　${quantity(n)} 战${record.wards ? "　·　护盾刷新 " + quantity(record.wards) + " 次" : ""}</b><small>${total || "物资仓库已满"}</small>${town(record)}</div>`;
+    return `<div class="run-supply"><b>横版远征　·　${quantity(n)} 战${record.wards ? "　·　护盾刷新 " + quantity(record.wards) + " 次" : ""}${record.capped ? "　·　部分仓位受限" : ""}</b><small>${total || "物资仓库已满"}</small>${town(record, game.supportOrders, game.s.civic.open)}</div>`;
   }
-  return { panel, refresh, support };
+  return { panel, refresh, support, liveGoods };
 })();

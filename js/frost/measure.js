@@ -297,13 +297,17 @@ Art.measure = (() => {
     if (g?.art && id === 6) u = initialGuard(g, u, paired);
     const nextShot = ranged && resumed(u);
     if (nextShot && (id === 3 || g?.art?.volley?.draw?.id !== id)) return;
+    // Ease back into close guard while the leading knee straightens.
+    // The long shaft, in particular, can move through a full forearm
+    // if its two grips change on the last frame of a roll.
+    const readying = u.dash > 0 ? 1 - ease(u.dash / 0.074) : 1;
     if (
       !g ||
       g.town ||
       (!g.enemies?.length && !(paired && g.enemies)) ||
       u.showCut ||
       u.fall ||
-      u.dash > 0 ||
+      !readying ||
       u.castTime > 0 ||
       (a && !lifting && !winding && !coil) ||
       u.stun > 0 ||
@@ -315,7 +319,7 @@ Art.measure = (() => {
       if (rest > 0.001) Art.invocation.foldPole(upper, arms, g, u.poleFacing ?? u, rest);
       return;
     }
-    if (id === 5 && !u.cut) return Art.staffwork.ready(arms, upper, g, u);
+    if (id === 5 && !u.cut) return Art.invocation.foldPole(upper, arms, g, u, readying);
     const twinFree = id === 6 ? 1 - twinLift(u) : 1;
     if (id === 6 && u.cut?.parts && !u.cut.crossing) {
       const contact = crowded(g, u, false);
@@ -351,6 +355,7 @@ Art.measure = (() => {
     if (u.cut?.parts && !u.cut.crossing) {
       for (let i = 0; i < u.cut.parts.length; i++) free *= 1 - FrostTechniques.sample(u.cut, i).blend;
     }
+    free *= readying;
     if (free < 0.001) {
       if (paired) leadGuard(u, upper, arms);
       return;
@@ -508,6 +513,16 @@ Art.measure = (() => {
     armLine.copy(up).applyQuaternion(turned);
     track.setFromUnitVectors(armLine, axis);
     item.quaternion.copy(inv).multiply(track).multiply(turned);
+    if (index && twin) {
+      // A short saber held upright alongside the breastplate can rest
+      // across the forearm shield. Roll the strap around the wrist
+      // without moving the grip, the edge or the player's bearing.
+      axis.copy(up).applyQuaternion(item.quaternion);
+      const twist = min(1.24, max(0, 1.27 - Math.atan2(axis.z, axis.x)));
+      track.setFromAxisAngle(up, twist * twin * ease(f / 0.68));
+      a.lower.quaternion.multiply(track);
+      item.quaternion.premultiply(track.invert());
+    }
     return true;
   }
   const rear = q(),
@@ -625,13 +640,130 @@ Art.measure = (() => {
   // only the rendered joints. The cut, defender and actor need not stay
   // alive to let this weapon join its next charge in the same encounter.
   const interrupted = new WeakMap();
-  function withdrawing(a) {
-    return !!a?.held && !!interrupted.get(a)?.foe?.deref()?.visible;
+  function carrier() {
+    return {
+      hips: v(),
+      chest: v(),
+      head: q(),
+      waist: q(),
+      hands: [0, 1].map(() => ({ humerus: q(), elbow: q(), tool: q() })),
+    };
   }
-  function carryStep(u, g, id, body, legs, gait) {
+  // An input can replace a stride, cut, bow draw, charge or spell before
+  // the next render. Take the outgoing joints once, before the rig resets.
+  // Use the incoming move's existing clock even on a repeated draw.
+  function leaving(actor, id, body, chest, head, legs, arms) {
+    let owner, actorUnit, zone, at, source = false, stroke = false, facing, snap, witness;
+    let last, handoff, stepping = false;
+    return (u, g, stride) => {
+      const a = g?.art;
+      if (!a || g.town || g.result || u.fall || u.showCut || u.stun > 0 ||
+          u.change || a.press?.stroke >= 0) {
+        owner = null;
+        source = stepping = false;
+        last = null;
+        return null;
+      }
+      const gap = g.time - at;
+      const live = owner === a && actorUnit === g.h && zone === g.zone && gap >= 0 && gap <= 0.127;
+      let kind, elapsed, span;
+      if (u.dash > 0) {
+        kind = "roll";
+        elapsed = 0.18 - u.dash;
+        span = 0.154;
+      } else if (u.action?.recoil) {
+        kind = "impact";
+        elapsed = 0.238 - a.recoil;
+        span = 0.108;
+      } else if (a.guard > 0) {
+        kind = "guard";
+        elapsed = FrostFencing.brace - a.guard;
+        span = 0.12;
+      } else if (stepping || last === "step") {
+        // A cut can begin on the last running tick. Take the traveling
+        // shoulders into the wind-up, leaving every live sample intact.
+        const c = u.cut;
+        const draw = a.volley?.draw;
+        if (c && c === a.cut && c.id === id && !c.special && !c.wide &&
+            !c.crossing && !c.fixture && !c.stopped && !c.bite && !c.wall && !c.taken?.size) {
+          const first = c.parts?.[0] || c;
+          kind = "step";
+          elapsed = c.age;
+          span = first.wind - first.half;
+        } else if (draw && draw.id === id && !u.action?.held) {
+          kind = "step";
+          elapsed = draw.span - draw.life;
+          span = draw.span * 0.64;
+        }
+      }
+      // A parry can land during the first recovery. Take that impact
+      // from the wrist the player can see at the moment of contact.
+      const impact = kind === "impact" && last === "guard" && handoff.mix > 0;
+      const opening = kind === "step";
+      if (kind && (opening ? stepping : source || impact) && live && elapsed >= 0 && elapsed <= gap + 0.001) {
+        const r = handoff ??= { ...carrier(), anchor: v(), cancel: true };
+        r.at = at;
+        r.id = id;
+        r.mix = 0;
+        r.stroke = stroke;
+        r.foe = witness;
+        r.snap = snap;
+        r.yaw = facing;
+        r.hips.copy(body.position);
+        r.left = legs[0].thigh.rotation.y;
+        r.right = legs[1].thigh.rotation.y;
+        r.board = (kind === "guard" || kind === "impact") && FrostShieldRush.freeHand(id);
+        r.opening = opening;
+        r.correct = 0;
+        if (r.board) project(arms[0], chest, r.anchor, start);
+        carryGrip(r, actor, chest, head, arms, g);
+        last = kind;
+      }
+      owner = a;
+      actorUnit = g.h;
+      zone = g.zone;
+      at = g.time;
+      stroke = !!u.cut;
+      source = (!kind || opening) && (stroke || !!u.spell || !!u.bowSnap || !!u.action?.held || !!u.action?.strike ||
+        !!a.volley?.draw || (u.cast === 0 && u.swing > 0));
+      stepping = !kind && !source && !u.action && !u.reaction && !(u.castTime > 0) &&
+        (stride || (live && !gap && stepping));
+      if (id === 3) {
+        facing = u.angle;
+        snap = u.bowSnap && a.volley?.snap ? Object.assign(snap ?? {}, a.volley.snap) : null;
+      }
+      if (id === 6) witness = stroke ? Art.sabers.witness(u.cut) : null;
+      const board = last === "guard" && handoff.board;
+      if (kind && live && kind === last && elapsed >= 0 && elapsed < (board ? 0.256 : span)) {
+        handoff.mix = opening ? (1 - elapsed / span) ** 2 : 1 - ease(elapsed / span);
+        handoff.correct = board ? ease((elapsed - 0.039) / 0.029) * ease((0.256 - elapsed) / 0.05) : 0;
+        return handoff;
+      }
+      last = null;
+      return null;
+    };
+  }
+  function withdrawing(a) {
+    // Pose the opponent first while a returning saber still needs its
+    // current armour. This includes the first frame after a cut ends.
+    const r = interrupted.get(a);
+    return !!(r?.foe && !a.change && (a.held || r.cancel || (r.stroke && !a.cut && !a.assault)) &&
+      r.foe.deref()?.visible);
+  }
+  function carryStep(u, g, id, body, legs, gait, release) {
     const a = g?.art;
     if (!a) return null;
-    const old = interrupted.get(a);
+    // Record the last step as part of the new stroke. A charge can
+    // interrupt that stroke before its initial wind-up has finished.
+    if (release?.opening) {
+      seat(release, body, legs);
+      release = null;
+    }
+    let old = interrupted.get(a);
+    if (old?.cancel && !release) {
+      interrupted.delete(a);
+      old = null;
+    }
     if (
       g.town ||
       g.result ||
@@ -641,9 +773,14 @@ Art.measure = (() => {
       u.dash > 0 ||
       u.stun > 0 ||
       a.change?.ready ||
-      a.guard
+      a.guard || release
     ) {
-      if (old) interrupted.delete(a);
+      if (release?.foe) interrupted.set(a, release);
+      else if (old) interrupted.delete(a);
+      if (release) {
+        if (!release.board) seat(release, body, legs);
+        return release;
+      }
       return null;
     }
     const cut = u.cut && u.cut === a.cut && !u.cut.special;
@@ -654,13 +791,7 @@ Art.measure = (() => {
     const approach =
       !u.cut && !u.action && !u.castTime && gait && (gait.lean || gait.compression || gait.bank);
     if (cut || shot || approach) {
-      const r = old ?? {
-        hips: v(),
-        chest: v(),
-        head: q(),
-        waist: q(),
-        hands: [0, 1].map(() => ({ humerus: q(), elbow: q(), tool: q() })),
-      };
+      const r = old ?? carrier();
       if (!old) interrupted.set(a, r);
       r.id = id;
       r.stroke = !!cut;
@@ -700,10 +831,49 @@ Art.measure = (() => {
     // Give the live foot solver the original seat and knee swivel.
     // Never move the planted boots or a walking target after IK.
     old.mix = w;
-    body.position.lerp(old.hips, w);
-    legs[0].thigh.rotation.y += (old.left - legs[0].thigh.rotation.y) * w;
-    legs[1].thigh.rotation.y += (old.right - legs[1].thigh.rotation.y) * w;
+    seat(old, body, legs);
     return old;
+  }
+  function seat(r, body, legs) {
+    body.position.lerp(r.hips, r.mix);
+    legs[0].thigh.rotation.y += (r.left - legs[0].thigh.rotation.y) * r.mix;
+    legs[1].thigh.rotation.y += (r.right - legs[1].thigh.rotation.y) * r.mix;
+  }
+  const boardPoint = v(), boardTurn = q(), shoulder = v(), tilt = q(), shift = v();
+  const plate = v(), plateTurn = q(), plateAngles = new T.Euler();
+  function supportBoard(r, chest, off, g) {
+    // Keep the entire board at the bearing the contact solver sees.
+    // Take only as much rib rotation as the shield elbow can absorb.
+    project(off, chest, boardPoint, boardTurn);
+    // A stopped attack can still be shaking the hips. Once the shield
+    // is up, let the elbow absorb that movement at the actual rim.
+    const mount = r.correct && FrostGuardFace.frame(g, true);
+    if (mount) {
+      plateTurn.setFromEuler(plateAngles.set(mount.pitch, mount.yaw, mount.roll, "YXZ"));
+      plate.set(mount.x, mount.y, mount.z).sub(chest.parent.position)
+        .sub(axis.set(0, 0, Art.craft.gripDepth).applyQuaternion(plateTurn));
+      boardPoint.lerp(plate, r.correct);
+      boardTurn.slerp(plateTurn, r.correct);
+    }
+    const reach = -off.lower.position.y - off.fist.position.y - 0.002;
+    shift.copy(r.chest).add(r.hips).sub(chest.parent.position).sub(chest.position);
+    let lo = 0, hi = r.mix;
+    for (let i = 0; i < 8; i++) {
+      const k = i ? (lo + hi) / 2 : hi;
+      tilt.copy(chest.quaternion).slerp(r.waist, k);
+      shoulder.copy(off.upper.position).applyQuaternion(tilt).add(chest.position).addScaledVector(shift, k);
+      if (shoulder.distanceToSquared(boardPoint) > reach * reach) hi = k;
+      else {
+        lo = k;
+        if (lo === hi) break;
+      }
+    }
+    if (!lo && !mount) return;
+    elbow.copy(down).applyQuaternion(off.upper.quaternion).applyQuaternion(chest.quaternion);
+    chest.quaternion.slerp(r.waist, lo);
+    chest.position.addScaledVector(shift, lo);
+    Art.longarms.grasp(off, chest, boardPoint, elbow, grip, inv);
+    off.weapon.quaternion.copy(inv).multiply(boardTurn);
   }
   function shaftGrip(arms, chest, slide) {
     const [front, back] = arms;
@@ -728,6 +898,39 @@ Art.measure = (() => {
     const [front, back] = arms;
     const bow = r.id === 3;
     const pole = r.id === 5;
+    if (!w && r.board && r.correct) {
+      supportBoard(r, chest, back, g);
+      return true;
+    }
+    if (w && r.board) {
+      // A real board already has a contact plane. Keep its facing and
+      // origin as the sword moves around the incoming rim.
+      const source = r.hands[0];
+      project(front, chest, current, turned);
+      turned.slerp(source.tool, w);
+      supportBoard(r, chest, back, g);
+      if (!r.id && r.stroke) {
+        // A forehand points across the incoming shield. Sweep around
+        // the near rim as it rises, before lowering the point.
+        axis.copy(up).applyQuaternion(source.tool);
+        const cross = ease((axis.x - 0.25) / 0.35) * ease((axis.z - 0.18) / 0.3);
+        turned.premultiply(track.setFromAxisAngle(up, -0.69 * cross * ease((1 - w) / 0.14) * ease(w / 0.68)));
+      }
+      hand.copy(r.anchor).add(r.hips).sub(chest.parent.position);
+      elbow.copy(down).applyQuaternion(source.humerus).applyQuaternion(r.waist);
+      base.copy(front.upper.quaternion);
+      start.copy(front.lower.quaternion);
+      Art.longarms.grasp(front, chest, hand, elbow, grip, inv);
+      front.upper.quaternion.slerp(base, 1 - w);
+      front.lower.quaternion.slerp(start, 1 - w);
+      front.weapon.quaternion.copy(chest.quaternion)
+        .multiply(front.upper.quaternion).multiply(front.lower.quaternion)
+        .invert().multiply(turned);
+      return true;
+    }
+    const slide = pole && w && r.opening ?
+      hand.subVectors(front.fist.position, front.weapon.position)
+        .dot(axis.copy(up).applyQuaternion(front.weapon.quaternion)) : 0;
     if (!w) {
       r.chest.copy(chest.position);
       if (bow || r.id === 4) r.seat = chest.parent.position.y;
@@ -804,11 +1007,42 @@ Art.measure = (() => {
         .multiply(turned);
     }
     if (bow || r.id === 4) Art.longarms.bridgeDraw(actor, front, back, r, g);
-    if (w && pole) shaftGrip(arms, chest, r.slide * w);
+    if (w && pole) shaftGrip(arms, chest, mix(slide, r.slide, w));
     if (r.foe) Art.sabers.retract(r.foe, w, actor, arms);
     return w > 0;
   }
+  const shaft = [v().set(0, 0.245, 0), v()], poll = [v(), v()];
+  function clearBlade(r, actor, front) {
+    if (r.id >= 3 || (r.opening && r.id) || !actor.userData.hitSurface) return;
+    const { shell, clear } = Art.clearance;
+    const armour = shell(actor), hilt = front.weapon;
+    hilt.getWorldPosition(hand);
+    hilt.getWorldQuaternion(start);
+    const edge = Art.armaments.faces[r.id];
+    shaft[1].set(0, (edge?.shaft ?? 1.92) + 0.004, 0);
+    if (edge) {
+      poll[0].set(-edge.x, edge.y, 0);
+      poll[1].set(edge.x, edge.y, 0);
+    }
+    // Lift an upright sword outside the vambrace after a run. A low
+    // forehand needs a lateral sweep around the rising shield instead.
+    if (r.opening) axis.set(0, 0, 1).applyQuaternion(actor.quaternion);
+    else axis.copy(up);
+    for (let i = 0; i < 24; i++) {
+      const angle = -Math.ceil(i / 2) * 0.069 * (i % 2 ? 1 : -1);
+      turned.setFromAxisAngle(axis, angle).multiply(start);
+      if (!clear(armour, hand, turned, shaft) || (edge && !clear(armour, hand, turned, poll))) continue;
+      if (i) {
+        hilt.parent.getWorldQuaternion(inv);
+        hilt.quaternion.copy(inv.invert()).multiply(turned);
+        front.fist.quaternion.copy(hilt.quaternion);
+      }
+      return;
+    }
+  }
   return {
+    clearBlade,
+    leaving,
     carryStep,
     carryGrip,
     withdrawing,

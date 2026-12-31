@@ -1,5 +1,5 @@
 "use strict";
-const { sides, add, sub, unit, along, curve, clamp, ease } = require("./pose");
+const { sides, add, sub, unit, along, curve, clamp, ease, pickup } = require("./pose");
 const { ruby } = require("./garb");
 const { lantern, yoke, kiln, aureole } = require("./foundry");
 const { sin, cos, PI, abs, max, min, sqrt } = Math;
@@ -438,7 +438,7 @@ function grip(r) {
     ? gripAt(0).map((v, i) => v + 0.45 * (rest[i] - v))
     : hurt && !q.fall ? gripAt(hurt) : null;
   const [x, y, raw] = running
-    ? [16 + 7 * flex, 80 + 4 * all, 0.626 - 0.31 * flex]
+    ? pickup(q, [16 + 7 * flex, 80 + 4 * all, 0.626 - 0.31 * flex], rest)
     : deflected
       ? deflected
       : q.fall
@@ -467,7 +467,7 @@ function grip(r) {
             [0.42, ...rest],
           ]);
   const towards = (1 - q.drive - q.follow * 0.372) * (1 - q.pull) * (1 - d) * (1 - hurt);
-  const accent = running ? 0 : towards * [0.196, -0.143, 0.142, -0.335, 0.231, 0.161][id - 6];
+  const accent = (running ? q.rest || 0 : 1) * towards * [0.196, -0.143, 0.142, -0.335, 0.231, 0.161][id - 6];
   const a = [x - 5.18 * accent, y + breath * 0.37 + 11 * accent, 11.731 + d * 9.792];
   const angle = raw + accent;
   const weapon = part("longarm", (f) => longarm(f, p), a);

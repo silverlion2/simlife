@@ -216,6 +216,7 @@ Art.parcels = (() => {
     // Match the old quay at both ends of the bridge. Never adjust the
     // shared foliage atlas used by the forests outside the city.
     Art.grounds?.finish?.(group, season);
+    Art.windowlight?.finish(group, isolated);
     Art.sprigEdges?.(group);
     if (shared) {
       // The construction ghost tints its own stock materials. Finished
@@ -1054,6 +1055,33 @@ Art.parcels = (() => {
     group.position.y = worldY;
     return group;
   }
+  // A vacant parcel can stay cached while a house goes up in the next
+  // block. Keep its foliage on its own side of the boundary from day one.
+  // Scale each projecting spray about the base of its four-vertex card.
+  // This leaves roots, trunk positions, normals and ownership intact.
+  function fitSprays(f) {
+    const limit = cell * 0.5 - 0.021;
+    for (const material of [Art.orchard, Art.leaf(0).material]) {
+      const p = f.parts.get(material)?.p;
+      if (!p) continue;
+      for (let i = 0; i < p.length; i += 12) {
+        const x = (p[i] + p[i + 3]) * 0.5, z = (p[i + 2] + p[i + 5]) * 0.5;
+        let scale = 1;
+        for (let k = i; k < i + 12; k += 3) {
+          const u = p[k], v = p[k + 2];
+          if (Math.abs(u) > limit) scale = Math.min(scale, (Math.sign(u) * limit - x) / (u - x));
+          if (Math.abs(v) > limit) scale = Math.min(scale, (Math.sign(v) * limit - z) / (v - z));
+        }
+        if (scale >= 1) continue;
+        const y = (p[i + 1] + p[i + 4]) * 0.5;
+        for (let k = i; k < i + 12; k += 3) {
+          p[k] = x + (p[k] - x) * scale;
+          p[k + 1] = y + (p[k + 1] - y) * scale;
+          p[k + 2] = z + (p[k + 2] - z) * scale;
+        }
+      }
+    }
+  }
   function lawn(f, cover, i, season) {
     const rand = random(146 + 461 * i);
     const tint = [0xadcba0, 0xaacf99, 0xefbd81, 0xb8cde1][season];
@@ -1096,6 +1124,8 @@ Art.parcels = (() => {
       if (rand() > 0.372) Art.pine(cover, ox, oz, h, season === 3, rand);
       else arbor(cover, ox, oz, h * 0.922, season === 0 && i % 4 ? 1 : season, rand);
     }
+    fitSprays(f);
+    fitSprays(cover);
   }
   // The visible pavers are a thin finish. Surface speed still belongs to
   // the underlying street (l); a pretty face can never buy a faster route.
@@ -1172,6 +1202,7 @@ Art.parcels = (() => {
   }
   function frontage(f,t){
     const a=t.craft,spec=B.types[t.k],x=spec.w*cell*0.5,z=spec.d*cell*0.5;
+    const plate = a.length > 9 ? Art.faience.aim(t) : null;
     const edge=edging[+a[1]];
     if(edge){
       for(const s of both){
@@ -1187,8 +1218,10 @@ Art.parcels = (() => {
         f.box(trim,0,0.111,z-0.451+s*0.28,1.515,0.019,0.029);
       }
     } else {
-      for(const s of both) compass(f,t,s*0.474,z-0.488,0.089,0.313,+a[3]===1?1:+a[3]?4:0);
+      const flank = plate && !plate.x ? Math.max(0.474, plate.w * 0.5 + 0.338) : 0.474;
+      for(const s of both) compass(f,t,s*flank,z-0.488,0.089,0.313,+a[3]===1?1:+a[3]?4:0);
     }
+    if (plate) Art.faience.yard(f, t, plate);
     for(let j=0;j<4;j++){
       const s=j%2?1:-1, u=j<2?1:-1;
       const px=s*(x-0.259),pz=u*(z-0.264),kind=+a[j+4];
@@ -1250,7 +1283,8 @@ Art.parcels = (() => {
     );
     if(t.craft) {
       cobbles(f,t,-left,right,-back,front);
-      compass(f,t,0,0,0.061,1.063,+t.craft[3]);
+      if(t.craft.length>9)Art.faience.street(f,t);
+      else compass(f,t,0,0,0.061,1.063,+t.craft[3]);
     }
     for (let j = 0; j < 4; j++) {
       if (adj[j]) continue;
@@ -1304,6 +1338,7 @@ Art.parcels = (() => {
       f.box(cut, a * (w * 0.5 - 0.148), 0.064, 0, 0.138, 0.115, d - 0.167);
     }
   }
+  const interior = Art.windowlight?.pane(glass) ?? glass;
   function windowBox(f, x, y, z, w = 0.493, h = 0.731, shutters = 0, litPane = true) {
     const frame = 0.059;
     f.box(char, x, y, z, w + 0.086, h + 0.056, 0.084);
@@ -1327,7 +1362,7 @@ Art.parcels = (() => {
     // Recess the glass into a single casing, with a darker reflected
     // soffit when nobody is in. Upper and lower sashes meet off-centre.
     sheet(
-      litPane ? glass : 0x283844,
+      litPane ? interior : 0x283844,
       x,
       y,
       z + 0.059,
@@ -1396,7 +1431,7 @@ Art.parcels = (() => {
     f.box(cut, x, 0.104, z + 0.206, hw * 2.728, 0.151, 0.511);
     f.box(post, x, h * 0.468, z + 0.135, 0.04, h * 0.836, 0.033);
   }
-  function dormer(f, x, y, z, w, roof) {
+  function dormer(f, x, y, z, w, roof, litPane) {
     const h = w * 0.92;
     f.box(cream, x, y, z, w, h, 0.455);
     f.face(cream, [
@@ -1404,7 +1439,7 @@ Art.parcels = (() => {
       [x + w / 2, y + h * 0.5, z + 0.224],
       [x, y + h * 1.08, z + 0.225],
     ]);
-    windowBox(f, x, y, z + 0.231, w * 0.595, h * 0.79, 0, true);
+    windowBox(f, x, y, z + 0.231, w * 0.595, h * 0.79, 0, litPane);
     for (const d of both) {
       f.box(roof, x + d * w * 0.269, y + h * 0.79, z, w * 0.883, 0.09, 0.686, 0, 0, -d * 0.776);
       f.beam(pine, [x + d * w * 0.571, y + h * 0.459, z + 0.331], [x, y + h * 1.184, z + 0.331], 0.067, 0.07);
@@ -1470,7 +1505,7 @@ Art.parcels = (() => {
     f.face(drip, flip ? start.reverse() : start, cap);
     if (outer) f.face(oak, flip ? top : top.reverse(), cap);
   }
-  function roof(f, x, y, z, w, d, rise, material, dormers = 0, end = cream) {
+  function roof(f, x, y, z, w, d, rise, material, dormers = 0, end = cream, litPane = true) {
     const dx = w * 0.5 + 0.157,
       dz = d * 0.5 + 0.18;
     for (const sign of both) {
@@ -1511,7 +1546,7 @@ Art.parcels = (() => {
       for (let j = 0; j < dormers; j++) {
         const px = x + ((j + 0.5 - 0.5 * dormers) * w) / dormers;
         const small = new Form();
-        dormer(small, 0, 0, 0, Math.min(0.711, rise * 0.584), material);
+        dormer(small, 0, 0, 0, Math.min(0.711, rise * 0.584), material, litPane);
         append(f, small, px, y + 0.398 * rise, z + 0.656 * dz * sign, sign < 0 ? 2 : 0);
       }
     }
@@ -1682,7 +1717,7 @@ Art.parcels = (() => {
               0.511,
               0.689,
               l === 3 ? B.colors[t.c] : 0,
-              rand() > 0.286,
+              rand() > 0.286 && !!t.h,
             );
           append(
             f,
@@ -1697,7 +1732,7 @@ Art.parcels = (() => {
       if (l > 1) porch(f, 1.858, face + 0.221, sill + 0.095, B.colors[t.c]);
       chimney(f, -0.862, top + 0.93, -0.503, 0.331, 1.48);
     }
-    roof(f, 0, top, -0.131, w + 0.09 * l, d + 0.058 * l, 1.298 + 0.122 * l, m, l > 2 ? 2 : l ? 1 : 0, wall);
+    roof(f, 0, top, -0.131, w + 0.09 * l, d + 0.058 * l, 1.298 + 0.122 * l, m, l > 2 ? 2 : l ? 1 : 0, wall, !!t.h);
     if (l === 3) flag(f, 0.82, top + 1.559, -0.131, 1.147, B.colors[t.c]);
     if (t.at % 2) cask(f, 1.071, 1.252, 0.184, 0.061);
     for (let j = 0; j < 3; j++) Art.bush(f, -1.173, 1.2, 0.682, 0.47, 3, (pi * j) / 3, 0.071);
@@ -3344,13 +3379,16 @@ Art.parcels = (() => {
   }
   function fitting(t, season = 2, keels = 3, isolated = false) {
     const f = new Form();
-    if (!t.k) {
-      const line = [0, 1, 2].map((d) => ({ ...t, at: B.gate + d * B.width }));
+    // A fired road keeps its inlay when a gatehouse is built over it.
+    if (!t.k || (t.k === B.curtain.gate && t.craft?.length > 9)) {
+      const line = [0, 1, 2].map((d) => ({ ...t, k: d === 1 ? t.k : 0, at: B.gate + d * B.width }));
       street(f, line[1], B.network(line));
-      if(!t.craft) lamp(f, -1.468, -0.669, 1.928);
+      if (t.k) fixture(f, t, season, keels, null, true);
+      else if(!t.craft) lamp(f, -1.468, -0.669, 1.928);
     } else {
       if (t.k !== 21) pad(f, t);
       fixture(f, t, season, keels, null, true);
+      Art.windowlight?.furnish(f, t);
       if (t.k === 20) Art.storehouse.display(f, t);
     }
     const obj = finish(f, season, isolated);
@@ -3501,6 +3539,7 @@ Art.parcels = (() => {
           if (built) {
             for (const part of piece.parts.values()) part.paving = part.idx.length;
             fixture(piece, t, season, keels, net.fort);
+            Art.windowlight?.furnish(piece, t);
           }
         }
         const p = t ? center(t) : B.point(i);

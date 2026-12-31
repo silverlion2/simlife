@@ -308,6 +308,48 @@ test("only uncaught mirror blows retrace, in order, never applying a third hit",
     assert.equal(p.missed, 0);
   }
 });
+test("a mirror and its keeper agree with the indicated time on both defence boundaries", () => {
+  const D = require("../../js/frost/fencing");
+  for (const source of ["copy", "fan", "line"])
+    for (const hz of [40, 120])
+      for (const lead of [0.18, 0.415, 0.42, 0.46]) {
+        const g = enter(1);
+        g.intro = 0;
+        const p = g.prism;
+        const h = g.h;
+        if (source === "copy") {
+          p.age = 2;
+          h.x = h.z = 0;
+          p.owner.stun = 9;
+          const hit = { source: "arrow", angle: Math.PI, n: 72, school: 1, range: 3.5, force: 1 };
+          assert(R.capture(g, p.owner, hit, 3));
+          while (!p.copy.locked && g.time < 4) g.step(0.025);
+        } else {
+          Object.assign(p.owner, { x: 0, z: 0, cool: 0, angle: 0, turn: Number(source === "line") });
+          h.z = 2.4;
+          g.step(0.025);
+        }
+        const cue = R.cue(g);
+        assert(cue && !cue.clear);
+        const hit = g.time + cue.eta;
+        const input = hit - lead;
+        const tap = lead === 0.18 || lead === 0.46;
+        if (!tap) h.x += 3.96;
+        while (g.time < input - 1e-8 && !g.result) g.step(Math.min(1 / hz, input - g.time));
+        if (tap) assert(D.guard(g, cue.source));
+        else {
+          g.direction(-1, 0);
+          g.use(4);
+          g.direction(0, 0);
+        }
+        while (g.time < hit + 0.04 && !g.result) g.step(1 / hz);
+        const tag = [source, hz, lead].join("/");
+        assert.equal(g.parries, Number(lead === 0.415), tag);
+        assert.equal(g.art.parried, Number(lead === 0.18), tag);
+        assert.equal(g.tally.blocked, Number(lead === 0.18), tag);
+      }
+});
+
 test("guard cues predict actual edge contact and an unaimed parry cuts the echo short", () => {
   const D = require("../../js/frost/fencing"),
     B = require("../../js/frost/counterplay");

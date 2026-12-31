@@ -4,9 +4,9 @@
 const FrostTrajectory = (() => {
   const { atan2, sin, cos, sqrt } = Math;
   const mix = (a, b, t) => a + (b - a) * t;
-  function snap(g) {
+  function snap(g, begin = Infinity) {
     const Face = typeof module !== "undefined" ? require("./guardface") : FrostGuardFace;
-    return { x: g.h.x, z: g.h.z, angle: g.h.angle, board: Face.frame(g, true) };
+    return { x: g.h.x, z: g.h.z, angle: g.h.angle, board: Face.frame(g, true, begin) };
   }
   function between(a, b, t) {
     if (t >= 1) return b;
@@ -34,22 +34,34 @@ const FrostTrajectory = (() => {
     const t = c / (approach + sqrt(disc));
     return t <= 1 ? t : Infinity;
   }
-  // Each locked combat room is convex. Clip against the same walls as
-  // movement before drawing the prediction, including the diagonal corners.
-  function ray(g, e, angle, length) {
+  // Locked rooms are convex, but a clear endpoint in the Reach can lie
+  // behind cover. Stop at the first obstacle along the actual swept lane.
+  function route(g, e, angle, length, radius = 0) {
     const x = Math.sin(angle),
       z = Math.cos(angle);
     let lo = 0,
       hi = length;
-    const fits = (d) => g.combatFloor(e.x + x * d, e.z + z * d);
-    if (fits(hi)) return hi;
+    const R = g.range ? (typeof module !== "undefined" ? require("./reach") : FrostReach) : null;
+    const width = radius || R?.bodyRadius;
+    const hit = R && R.obstacle(e, { x: e.x + x * hi, z: e.z + z * hi }, width);
+    if (hit) hi = Math.max(0, hit.at - 1e-6);
+    // Coastlines remain movement limits, not a solid impact surface.
+    const fits = (d) => {
+      const px = e.x + x * d,
+        pz = e.z + z * d;
+      return R ? R.land(px, pz, R.bodyRadius) && !R.contact(px, pz, width) : g.combatFloor(px, pz);
+    };
+    if (fits(hi)) return { length: hi, hit };
     for (let i = 0; i < 14; i++) {
       const d = (lo + hi) / 2;
       if (fits(d)) lo = d;
       else hi = d;
     }
-    return lo;
+    return { length: lo, hit: null };
   }
-  return { snap, between, capsule, ray };
+  function ray(g, e, angle, length) {
+    return route(g, e, angle, length).length;
+  }
+  return { snap, between, capsule, route, ray };
 })();
 if (typeof module !== "undefined") module.exports = FrostTrajectory;

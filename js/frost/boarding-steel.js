@@ -253,12 +253,19 @@ const FrostBoardSteel = (() => {
   // Resolve hull, both moving officers, shield and body in time order.
   // Integrate the parabola in short chords (under 0.09 mm sagitta). The
   // board itself uses the exact accelerating path inside each chord.
-  function trace(g, p, dt, prior, actors = /** @type {Map<any,{x:number,z:number}>|null} */ (null)) {
+  function trace(
+    g,
+    p,
+    dt,
+    prior,
+    actors = /** @type {Map<any,{x:number,z:number}>|null} */ (null),
+    clockStart = Infinity,
+  ) {
     if (!(dt > 0)) return null;
     const begin = p.elapsed,
       end = min(begin + dt, p.duration),
       steps = max(1, ceil((end - begin) * 120));
-    const h = C.snap(g),
+    const h = C.snap(g, clockStart),
       old = prior || h;
     const obstacle = stop(p);
     let a = at(p, begin),
@@ -297,11 +304,13 @@ const FrostBoardSteel = (() => {
       if (!p.returning) {
         const [r, , , shoulder] = P.profile(g, g.h);
         const body = O.flesh(a, b, last, next, r, shoulder + 0.296, p.r);
+        const clock = clockStart + (u - begin);
+        const guard = Face.release(g, clock, span);
         if (body < k) {
           k = body;
           kind = "body";
           victim = g.h;
-          board = next.board ? null : undefined;
+          board = next.board && k <= guard ? null : undefined;
         }
         if (next.board && span > 0) {
           const rise = p.vy - gravity * u;
@@ -313,7 +322,7 @@ const FrostBoardSteel = (() => {
             p.r,
             (t) => a.y + t * (rise - gravity * 0.5 * t),
             max(abs(rise), abs(rise - gravity * span)),
-            min(1, k),
+            min(guard, k),
             gravity,
             next,
           );

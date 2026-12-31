@@ -17,6 +17,7 @@
   } = Frost;
   const codex = FrostCodex.state(),
     guild = FrostGuild.state(),
+    counter = FrostFishmarketUI.state(),
     wall = FrostDefense.state(),
     trade = FrostCharter.state(),
     lantern = FrostLantern.state(),
@@ -24,6 +25,8 @@
     mootPage = FrostMootUI.state(),
     windpost = FrostWindpostUI.state(),
     courierPage = FrostCourierUI.state(),
+    roamPage = FrostRoamUI.state(),
+    freight = FrostPacktrainUI.state(),
     racePage = FrostFootraceUI.state(),
     staff = FrostFlagstaffUI.state(),
     stitches = FrostStitchUI.state(),
@@ -131,6 +134,7 @@
     tab = 0;
   let talk;
   const keys = new Set();
+  let shiftTap = null;
   const lockyard = FrostLockyard.state();
   const fieldbook = FrostFieldbook.state();
   const raidBook = FrostRaidUI.state();
@@ -139,8 +143,9 @@
   const glass = FrostPrismUI.state();
   const depot=FrostDepot.state();
   const nightdesk=FrostNightdesk.state();
-  let held = -1,
-    charging = null;
+  let held = null,
+    charging = null,
+    transfer = null;
   // A relay, shield, lantern or rival changes the height of the left
   // column. Move toasts on layout changes without measuring every frame.
   new ResizeObserver(([entry]) => {
@@ -152,11 +157,13 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => ($("#notice").textContent = ""), duration);
   }
+  let outsideSound;
   function audioOn() {
     if (!window.AudioContext || (!audio && !s.sound && !s.music)) return;
     if (!audio) {
       audio = new AudioContext();
       music = FrostMusic.create(audio);
+      outsideSound = FrostSoundscape.create(audio, music.effects);
     }
     if (audio.state === "suspended" && !document.hidden) audio.resume().catch(() => {});
     music.sync(game, screen, true);
@@ -229,6 +236,8 @@
   function blockWriting(active) {
     if (conflict) return;
     conflict = stopped = true;
+    view?.sparring?.close();
+    FrostGalleryUI.stop(view);
     owner?.release();
     const guard = $("#saveGuard");
     if (active) {
@@ -244,6 +253,7 @@
     guard.oncancel = e => e.preventDefault();
     guard.showModal();
   }
+  let stormSound;
   function event(type, p, origin = null) {
     FrostDebrief.record(game, type, p, origin);
     view?.event(type, p);
@@ -252,6 +262,49 @@
     if (game?.wreck && s.sound) music?.sea(game, type, p);
     if (game?.delve && s.sound) music?.underground(game, type, p, view?.camera.matrixWorld.elements);
     switch (type) {
+      case "skyLock":
+      case "skyfall":
+        if (s.sound && audio && music) {
+          stormSound ??= FrostStormAudio.create(audio, music.effects);
+          stormSound.play(type, p, game, view?.camera);
+        }
+        break;
+      case "rangeRest":
+        if (view) {
+          view.focus = {x:game.h.x,z:game.h.z};
+          view.cameraStep(1);
+        }
+        save();
+        break;
+      case "nibble":
+      case "oar":
+      case "castLine":
+        if(s.sound)music?.river(type,p.right,p.force);
+        break;
+      case "fishLanded":
+      case "skiff":
+        if(s.sound)music?.river(type);
+        save();
+        break;
+      case "laneArrival":
+        if (p.newSeal) {
+          const gifts=p.pay.map((v,i)=>v?resources[i]+" +"+v:"").filter(Boolean);
+          say("收下"+FrostWaypost.seals[p.zone]+"路印"+(gifts.length?"　·　"+gifts.join("　"):"")+"　·　按 / 派驮队",4800);
+        }
+        if (s.sound) chime();
+        save();
+        break;
+      case "laneLight":
+        if (s.sound) music?.river("nibble",true,.45);
+        break;
+      case "roadLaid":
+      case "kiteCatch":
+        if (s.sound) chime();
+        save();
+        break;
+      case "rangeClear":
+        save();
+        break;
       case "wayfire":
       case "flagArt":
       case "streamer":
@@ -676,6 +729,19 @@
           note([334, 168, 597][p.wind.id], 44, 0.138, "triangle", 0.036);
         }
         break;
+      case "inkWake":
+        note(985, 1682, 0.091, "triangle", 0.052);
+        note(2440, 2028, 0.135, "sine", 0.026, 0.013);
+        break;
+      case "inkStep":
+        note(1004, 203, 0.061, "triangle", 0.074);
+        note([364,421,658][p.id], 1330, 0.211, "sine", 0.061);
+        note(3170, 2126, 0.178, "sine", 0.017, 0.036);
+        break;
+      case "inkCut":
+        note(230, 31, 0.263, "triangle", 0.096, 0.018);
+        note(1752, 632, 0.268, "sine", 0.038, 0.037);
+        break;
       case "punish":
         note(159, 54, 0.151, "triangle", 0.086);
         note(737, 874, 0.156, "sine", 0.041);
@@ -823,6 +889,8 @@
         break;
       case "supply":
         if (screen) wallet();
+        if (screen === "roam" || screen === "roamTalk") FrostRoamUI.supply(game, roamPage, el.content);
+        if (screen === "fishmarket") FrostFishmarketUI.supply(game,counter);
         if (screen === "flagstaff") FrostFlagstaffUI.refresh(s, staff);
         if (screen === "moot") FrostMootUI.refresh(game, mootPage);
         if (screen === "lot" || screen === "design") FrostSiteboard.supply(game);
@@ -840,6 +908,7 @@
             refreshLedger();
             if (el.win.classList.contains("expanded")) expandParty(true);
           } else FrostRoadbook.arrive(s);
+          FrostReports.liveGoods(s, $("#partyGoods"));
           $("#relicDoor").textContent = FrostReliquary.door(s);
           $("#campDoor").textContent = FrostCamp.call(s);
           $("#huntDoor").textContent = huntName();
@@ -1002,11 +1071,13 @@
         aria-keyshortcuts="F2" aria-controls="partyStage" title="F2　跟拍小队交锋">
         <span>跟拍</span><kbd>F2</kbd>
       </button>
+      <button class="party-paint" data-act="paint" aria-label="绘制远征画作" aria-keyshortcuts="Shift+F"
+        title="Shift + F　画下这一刻"><span>作画</span><kbd>⇧ F</kbd></button>
       <button class="party-photo" data-act="partyPhoto" aria-label="保存远征画面" aria-keyshortcuts="F"
         title="F　保存远征原图"><span>留影</span><kbd>F</kbd></button>${FrostWayside.menu(s)}</div>
       <div class="tabs routes">${jobs.map((j, i) => btn("route:" + i, FrostCamp.art(i) + j.name + "<span>" + FrostRoadbook.redirect(s, i, Q.names[i]) + "</span>", r === i ? "active" : "")).join("")}</div>
       <div class="party-income">每 ${game.period.toFixed(2)} 秒　${game.yield.map((n, i) => (n ? `<span>${resource(i)} ${resources[i]} ${n}</span>` : "")).join("")}
-      ${s.tide.sailing ? '<b class="seaInk">潮晶 +1</b>' : ""} ${Q.names[r]} +1${s.civic.open ? "　" + FrostCivic.goods[FrostCivic.routeGoods[r]] + " +1" : ""}${FrostRoadbook.party(s)}</div>
+      ${s.tide.sailing ? '<b class="seaInk">潮晶 +1</b>' : ""} ${Q.names[r]} +1${s.civic.open ? '<span id="partyGoods"></span>' : ""}${FrostRoadbook.party(s)}</div>
       <div class="party-actions">
        <button data-act="camp" id="campDoor" class="primary">${FrostCamp.call(s)}</button>
        <button data-act="quarry" id="huntDoor">${huntName()}</button>
@@ -1016,9 +1087,10 @@
        ${FrostPennantsUI.door(s)}
        ${game.town ? FrostLockyard.entry(s, btn, "lock-door") : ""}
       </div>
-      <div class="party-aside">${s.saga.ship ? `<small>支援 X · ${FrostChronicle.crewText(game, r, s.saga.ship)}</small>` : "<small>随队令 · 每五战胜首领取帆布。离线最多 8 小时。</small>"}<small>每 5 战　${Q.names[r]} +${formation.captain}　符文 +${1 + formation.extra}${r === 3 ? "　潮晶 +2" : ""}　·　${s.company.itinerary ? "换线停路书" : "换线会重开本场"}</small></div>`,
+      <div class="party-aside">${s.saga.ship ? `<small>支援 X · ${FrostChronicle.crewText(game, r, s.saga.ship)}</small>` : "<small>每 5 战遇首领，带随队令获胜得帆布。离线最多 8 小时。</small>"}<small>每 5 战　${Q.names[r]} +${formation.captain}　符文 +${1 + formation.extra}${r === 3 ? "　潮晶 +2" : ""}　·　${s.company.itinerary ? "换线停路书" : "换线会重开本场"}</small></div>`,
       true,
     );
+    FrostReports.liveGoods(s, $("#partyGoods"));
     Expedition($("#partyStage"), s, false, null, view.feedback);
   }
   const produce = (arr) =>
@@ -1069,11 +1141,16 @@
   function designPanel() {
     FrostDrawing.panel(game, view, design, { title, detailTools, pay: buildingPrice, dispatch: act, close });
   }
+  function roadButton(cmd,label,cls="",disabled=false) {
+    const button=btn(cmd,label,cls,disabled);
+    if(cmd!=="home"||!FrostRoamUI.back(game,roamPage))return button;
+    return btn("rwReturn","回到旷野","rw-return")+button;
+  }
   function result() {
     const spoils = FrostLoot.spoils(game);
     const prize = FrostLoot.prize(game, { row, gear }, spoils);
-    if (game.gale) return FrostGaleUI.result(game, {title, btn, prize});
-    if (game.moot) return FrostMootUI.result(game, {title, btn, prize, hot});
+    if (game.gale) return FrostGaleUI.result(game, {title, btn:roadButton, prize});
+    if (game.moot) return FrostMootUI.result(game, {title, btn:roadButton, prize, hot});
     if (game.raid) return FrostRaidUI.result(game,{title,btn,prize});
     if (game.abbey) return FrostAbbeyUI.result(game, {title,btn,prize});
     if (game.prism) return FrostPrismUI.result(game,{title,btn,prize});
@@ -1082,7 +1159,7 @@
     if (game.caravan) return FrostDepot.result(game, {title,btn,prize});
     if (game.finale) return FrostLeaves.result(game, { title, btn, prize });
     if (game.delve) return FrostCanalChart.result(game, { title, btn, prize });
-    FrostChronicle.report(game, { btn, hot, portrait, prize, spoils, title });
+    FrostChronicle.report(game, { btn:roadButton, hot, portrait, prize, spoils, title });
   }
   const saveDetails = FrostArchives.details;
   const storageNotice = () => FrostArchives.warning(corrupt,storageError,extraFull);
@@ -1292,8 +1369,27 @@
         .find((b) => b.dataset.act === action && !b.disabled)
         ?.focus({ preventScroll: true });
   }
+  function refreshChart() {
+    display();
+    el.content.querySelector(".mh-default:enabled")?.focus({preventScroll:true});
+  }
   function display() {
     switch (screen) {
+      case "roamTent":
+        FrostCampingUI.panel(game,roamPage,{title,btn});
+        break;
+      case "packtrain":
+        FrostPacktrainUI.panel(game,freight,{title,btn});
+        break;
+      case "fishmarket":
+        FrostFishmarketUI.panel(game,counter,{title,btn});
+        break;
+      case "roam":
+        FrostRoamUI.atlas(game,roamPage,{title,btn,hot,refresh:refreshChart});
+        break;
+      case "roamTalk":
+        FrostRoamUI.speak(game,roamPage,{title,btn,view,detailTools});
+        break;
       case "nightdesk":
         FrostNightdesk.panel(game,nightdesk,{title,btn,hot});
         break;
@@ -1531,6 +1627,17 @@
         menu();
         break;
       case "leave":
+        if (game.range) {
+          title("返回霜港？",`<p>${game.range.skiff?"钓获会保留，下次从下水处出发。":"收好沿途的战利品，记下当前位置。"}回港后点「续探」或按 Shift + G 继续探索。</p>
+            <div class="pair">${btn("close","继续探索")}${btn("home","返回霜港","primary")}</div>`);
+          break;
+        }
+        if (FrostRoamUI.back(game,roamPage)) {
+          const task=game.moot?"本场猎技与夺旗进度会清空。":game.gale?"本场决战会结束。":"已拾取的物品会保留，战斗进度将重置。";
+          title("离开战场？",`<p>${task}可在旷野入口继续探索，或直接回港。</p>
+            <div class="pair">${btn("close","继续战斗","primary")}${roadButton("home","返回霜港")}</div>`);
+          break;
+        }
         if (game.gale) {
           title("撤回霜港？",`<p>本次决战会结束，猎谱、猎市和风纹全部保留。</p>
             <div class="pair">${btn("close","继续决战","primary")}${btn("home","撤回霜港")}</div>`);
@@ -1593,7 +1700,16 @@
     return FrostGadgets.cancel(game);
   }
   function clearInput(keepSpell = false) {
+    shiftTap = null;
+    transfer = null;
+    if(game?.range?.scout)FrostFalconry.clear(game);
+    if(game?.range?.angling)FrostShoals.release(game);
     if (view) view.flagAim = null;
+    if (view?.rightPointer != null) {
+      const id = view.rightPointer;
+      view.rightPointer = null;
+      if (el.world.hasPointerCapture(id)) el.world.releasePointerCapture(id);
+    }
     FrostMouseWalk.end(view);
     FrostSightline.clear(view);
     talk?.cancel();
@@ -1610,12 +1726,14 @@
     request = -1;
     D.cancel(game);
     charging = null;
-    held = -1;
+    held = null;
     pan = null;
     game.direction(0, 0);
     el.tip.hidden = true;
   }
   function close() {
+    const outside=screen&&FrostRoamUI.back(game,roamPage,screen);
+    if (screen==="roamTent") FrostCampingUI.dispose(game,roamPage);
     if (game.moot?.draft) {
       if (screen !== "mootDraft") show("mootDraft");
       return;
@@ -1639,6 +1757,7 @@
     el.win.classList.remove("expanded", "inspecting");
     screen = "";
     el.veil.hidden = true;
+    if(outside&&game.roam())return changeScene();
     music?.sync(game, screen);
     el.content.innerHTML = "";
     el.hud.inert = false;
@@ -1648,7 +1767,7 @@
     save();
     hud();
   }
-  const views = ["", "港城全景", "灯火长街", "东部船坞", "环岛远眺", "北港灯塔", "潮轮引桥"];
+  const views = ["", "港城全景", "灯火长街", "东部船坞", "环岛远眺", "北港灯塔", "潮轮引桥", "东港纸鸢", "六境北门"];
   const skies = ["暮色", "晴昼", "月夜"];
   let pan = null;
   function cameraInfo() {
@@ -1658,6 +1777,14 @@
     el.world.style.cursor = view.vantage ? (zoom > 1 ? "grab" : "zoom-in") : "";
     $('#optics [data-act="lens:-1"]').disabled = zoom <= 1;
     $('#optics [data-act="lens:1"]').disabled = zoom >= 3;
+  }
+  function pierStand(on) {
+    const stand = $("#kiteStand");
+    stand.hidden = !on;
+    if (!on) return;
+    const id = s.kites.display;
+    stand.querySelector("b").textContent = id < 0 ? "纸鸢已收起" : Art.kite.names[id];
+    stand.querySelector("small").textContent = "找回 " + FrostKites.count(s) + "/12　·　Q E 换鸢";
   }
   function viewpoint(n) {
     pan = null;
@@ -1674,6 +1801,7 @@
     $("#landmarks").hidden = !n;
     $("#cameraTools").hidden = !n;
     $("#lookout").textContent = views[n];
+    pierStand(n === 7);
     cameraInfo();
   }
   function savePicture(blob, title) {
@@ -1729,6 +1857,51 @@
       label.textContent = "留影";
     }
   }
+  function paintFromHere() {
+    if (!view || view.gallery || conflict || arrival || film || piloting || view.parley) return;
+    const lodge = view.lodge, photo = view.frozen;
+    if (lodge?.pending || lodge?.hand) return;
+    const menu = { save, copy: savePicture };
+    try {
+      if (lodge) {
+        FrostLodgeUI.blur(view);
+        if (lodge.render.mode === "table") {
+          const h = lodge.render.plan.look[4];
+          menu.selected = h >= 4 && h < 10 ? h - 4 : -1;
+          menu.choose = (i) => FrostLodgeUI.hang(view, i);
+        } else {
+          menu.place = "南堤 · " + lodge.at;
+          menu.subject = "炉边";
+          menu.source = lodge.render.photo(true);
+          if (!menu.source) return;
+        }
+      } else if (screen === "fishmarket") {
+        const art = FrostFishmarketUI.draft(s,counter);
+        if (!art) return;
+        Object.assign(menu,art);
+      } else if (!screen && (photo || view.stroll)) {
+        if (photo) FrostReview.pause(view);
+        clearInput(true);
+        Object.assign(menu, photo ? FrostStill.caption(game, photo) :
+          { place: street.streets(view.stroll), subject: skies[view.mood] });
+        menu.source = view.photograph(true);
+      } else if (screen === "party" || screen === "report") {
+        const stage = screen === "party" ? $("#partyStage") : $(".re-paint");
+        if (!stage?.dataset.round || !stage.width || !stage.height) return;
+        // The expedition keeps resolving while the player frames this instant.
+        if (screen === "report") FrostReprise.hold(stage);
+        menu.source = Expedition.miniature(stage);
+        if (!menu.source) return;
+        menu.place = jobs[stage.dataset.route].name;
+        menu.subject = stage.closest('.reprise[data-trial="true"]') ? "远征试演" :
+          screen === "report" ? "远征回放" : "横版远征";
+      } else if (screen !== "fieldbook" || !game.town || fieldbook.page !== 7) return;
+      FrostGalleryUI.open(view, menu);
+    } catch (err) {
+      console.error(err);
+      say("这幅风景没能绘成，请重试");
+    }
+  }
   async function photograph() {
     const walking = view.stroll,
       district = view.south,
@@ -1756,8 +1929,9 @@
               : !view.vantage
       )
         return;
-      const title = photo
-        ? "烬誓-" + FrostStill.site(game) + "-" + FrostStill.name(game, photo.all[photo.index]) + ".png"
+      const caption = photo && FrostStill.caption(game, photo);
+      const title = caption
+        ? "烬誓-" + caption.place + "-" + caption.subject + ".png"
         : "霜港-" +
           (district ? "南堤街区" : walking ? street.streets(walking) : views[view.vantage]) +
           "-" +
@@ -1773,7 +1947,7 @@
       button.innerHTML = original;
     }
   }
-  function southPlan(at = -1, dispatch = null) {
+  function southPlan(at = -1, dispatch = null, visiting = null) {
     if (!game.town || screen || view.south || view.stroll || view.frozen) return;
     const original = view.build;
     buildMode(true);
@@ -1789,8 +1963,18 @@
       resonance: () => s.sound && audio && music ? { audio, bus: music.effects } : null,
       initialLot: at,
       dispatch,
+      visiting,
       leave: (destination, viewingLot) => {
-        if (destination === "walk") {
+        if (destination === "revisit") {
+          // Use the committed street after building or discarding a draft.
+          viewingLot = FrostHearthTales.door(s.civic.south?.tiles, visiting);
+          if (viewingLot < 0) {
+            buildMode(original);
+            say("这栋民居已拆除");
+            return;
+          }
+        }
+        if (destination === "walk" || destination === "revisit") {
           buildMode(true);
           street.start(view);
           street.quay(view, viewingLot);
@@ -1827,12 +2011,24 @@
     if(view?.parley)return;
     if (game.result && name !== "result") return;
     if (game.moot?.draft && !["mootDraft","leave"].includes(name)) return;
+    if (name === "fishmarket" && !FrostFishmarketUI.open(game,counter)) return;
+    if (name === "map" && game.range) name = "roam";
+    if (screen==="roamTent" && name!=="roamTent") FrostCampingUI.dispose(game,roamPage);
+    if (name==="roamTent" && !FrostCampingUI.open(game,roamPage,view)) return;
+    if ((name==="roam"||name==="roamTalk") && !game.range) return;
+    if(name==="packtrain"){
+      if(view.south||view.build||view.stroll||view.frozen)return;
+      if(!FrostPacktrain.allowed(game))return say("先脱离战斗，到岸上再调派驮队。");
+      FrostPacktrainUI.open(game,freight,screen==="roam"?roamPage.lane:null);
+    }
+    if (name==="roam" && !(screen==="packtrain"&&freight.from&&roamPage.lane)) FrostRoamUI.open(game,roamPage);
     if (name === "map" && game.moot) name = "mootField";
     if (name === "mootField" && !game.moot) return;
     if (name === "mootDraft" && !game.moot?.draft) return;
     if (name === "stitch") {
       if (!game.town || view.south || view.build || view.stroll || view.frozen) return;
       FrostStitchUI.open(s, stitches, screen === "flagstaff" ? staff : null, screen === "mootTour");
+      if (screen==="bag" && origin==="loom" && wardrobe.loom) FrostStitchUI.tapestry(s,stitches,wardrobe.loom);
     }
     if(name==="windpost"){
       if(!game.town||view.south||view.build||view.stroll||view.frozen)return;
@@ -2055,7 +2251,10 @@
       ((school.zone > 0 && !s.wins[school.zone - 1]) || (school.mode === 3 && !s.wins[school.zone]))
     )
       Object.assign(school, { zone: 0, mode: 0 });
-    if (name === "bag" && !(screen === "reliquary" && relicUI.from === "bag")) {
+    if (name === "bag" && screen==="stitch" && origin==="loom" && stitches.loom && stitches.loom===wardrobe.loom) {
+      stitches.loom=null;
+      tab=0;
+    } else if (name === "bag" && !(screen === "reliquary" && relicUI.from === "bag")) {
       category = -1;
       bagScroll = 0;
       selected = 0;
@@ -2083,6 +2282,7 @@
     }
     clearInput();
     if (!game.town && !screen) { clearTimeout(toastTimer); $("#notice").textContent=""; }
+    if (game.town && roamPage.from && name!==roamPage.from.menu) roamPage.from=null;
     if (screen === "courier") FrostCourierUI.leave(courierPage);
     if (screen === "design" && name !== "design") FrostDrawing.leave(design);
     if (name !== "manual") manualKey = null;
@@ -2112,6 +2312,7 @@
     });
   }
   function changeScene() {
+    if (game.town || game.range) roamPage.from=null;
     if (view.stroll) street.stop(view);
     view.build = false;
     view.vantage = 0;
@@ -2168,7 +2369,38 @@
   }
   function walkAction(cmd) {
     const w = view.stroll;
-    if (screen || !w) return;
+    if (screen || !w || view.lodge) return;
+    if(cmd==="house"){
+      if(FrostLodgeUI.atDoor(w)){
+        clearInput();
+        FrostLodgeUI.visit(view, (at, action, visiting, option) => {
+          clearInput();
+          street.stop(view);
+          if (action === "trace" && FrostClockwork.has(option)) {
+            buildMode(false);
+            if (!game.roam()) return;
+            // Start at the usual trailhead or the last safe return point.
+            // Unknown stones still use a search area, not their exact door.
+            const p = FrostClockwork.stones[option];
+            game.range.pin = FrostOutlands.trail(game, p.id);
+            changeScene();
+            if (game.range.pin) show("roam");
+            else say("先沿大道前进，再在旅途手记中查看誓石。");
+            return;
+          }
+          southPlan(at, null, visiting);
+          const d = view.south;
+          if (!d || d.selected !== at || d.net.cells[at]?.k !== 1) return;
+          if (action === "advance") FrostSouth.act(d, "advance");
+          if (action === "edit" || action === "clock") {
+            FrostSouth.act(d, "studio");
+            FrostSouth.act(d, "draft:interior");
+            if (action === "clock") FrostLodgeUI.hangClock(view, option);
+          }
+        }, save);
+      } else say("走近南堤的一户民居，面向屋门按 U");
+      return;
+    }
     if (cmd === "leave") {
       clearInput();
       street.stop(view);
@@ -2251,6 +2483,12 @@
       clearInput();
       FrostCamp.focus(camp, "member," + p.picket);
       return show("camp");
+    }
+    if (p.north) {
+       clearInput();
+       buildMode(false);
+       Object.assign(game.h, FrostOutlands.northGate);
+       return act("rwNorth");
     }
     if (p.gate) return show("gates");
     if (p.bell != null) return Art.carillon.pull(view, p.bell, note);
@@ -2392,6 +2630,27 @@
       return refreshLedger(true);
     }
     if (action === "page") return show("fieldbook", origin);
+    if (game.town && ["wild", "wildLog", "wildRoad"].includes(action)) {
+      // Use the same departure as Shift+G. The map can only open after
+      // entering the actual reach, with the player's safe position intact.
+      close();
+      act("rwRoam");
+      if (!game.range || action === "wild") return;
+      show("roam");
+      if (screen === "roam") return act(action === "wildLog" ? "rwLog" : "rwLanes");
+      return;
+    }
+    if (game.town && ["houseDesign", "houseTown", "housePlans", "houseInside", "houseDoor"].includes(action)) {
+      close();
+      southPlan(origin);
+      const d = view.south;
+      if (!d || action === "houseTown") return;
+      if (action === "housePlans") return FrostSouth.act(d, "plans");
+      if (action === "houseDoor") return FrostSouth.act(d, "walk");
+      FrostSouth.act(d, "studio");
+      if (action === "houseInside") FrostSouth.act(d, "draft:interior");
+      return;
+    }
     if (action === "workbench"){
       show("depot",origin);
       return act("postTab:1");
@@ -2400,9 +2659,69 @@
     if (action === "tips") return show("cantor");
     show(action, origin);
   }
+  // Explicitly bring the right-hand selection back to its own preview.
+  // No wear/refit/claim call is allowed on the return path.
+  function returnTrial({s: copy, slot, preview: pick}) {
+    if (screen === "roamTalk" && pick.kind === "storm") {
+      const {trial, p} = roamPage.reply || {};
+      if (!trial?.seal || p.id !== pick.id || trial.seal !== s.storm.offers[p.id] ||
+          (pick.variant && !trial.seal.echo)) return;
+      trial.variant = pick.variant;
+      act("rwSpoils:" + pick.index);
+      return;
+    }
+    if (screen !== "bag" || !game.town) return;
+    if (pick.kind === "outfit" && (tab === 0 || tab === 1)) {
+      const plan = FrostOutfitter.prepare(game, pick.plan);
+      if (!plan) return say("行装已有变化，请重新试锋");
+      act("tab:4");
+      if (FrostFittingsUI.review(game, wardrobe, plan)) {
+        refreshLedger(true);
+        el.content.querySelector(".tf-scroll")?.focus({preventScroll:true});
+      }
+    } else if (pick.kind === "blade" && tab === 0 && wardrobe.slot === 0) {
+      act("form:" + pick.skin);
+    } else if (pick.kind === "item" && tab === 1) {
+      const held = (pick.stored ? s.kits.chest : s.bag)[pick.at];
+      if (!held || JSON.stringify(held) !== JSON.stringify(copy.equip[slot])) return;
+      wardrobe.stored = pick.stored;
+      wardrobe.query = "";
+      wardrobe.grip = null;
+      wardrobe.revisit = null;
+      category = -1;
+      filterLoot(pick.at);
+      refreshLedger();
+      el.content.querySelector('.loot-grid [data-act="select:' + pick.at + '"]')?.scrollIntoView({block:"nearest"});
+    }
+  }
   function act(action) {
     const [cmd, param] = action.split(":"),
       n = Number(param);
+    if (view?.sparring) return;
+    if (cmd === "spar" && (screen === "bag" || screen === "roamTalk")) {
+      const button = el.content.querySelector('[data-act="spar"]');
+      if (!button || el.win.classList.contains("inspecting")) return;
+      return FrostSparringUI.open(game, view, button, ({ hit, facet }, side, camera) => {
+        if (!audio || !s.sound || !music) return;
+        music.impact(hit, side ? 0.35 : -0.35, 0, facet, camera.matrixWorld.elements, true);
+      }, returnTrial);
+    }
+    if (cmd === "paint") return paintFromHere();
+    if (cmd==="fishOpen" && screen==="civic" && game.town) return show("fishmarket");
+    if (cmd.startsWith("fish") && screen==="fishmarket") return FrostFishmarketUI.action(game,counter,cmd,param,{
+      say,chime,act,save,show,changeScene,copy:savePicture,refresh:refreshChart
+    });
+    if (screen === "gates" && cmd === "rwRoam" && game.town) {
+      if (view.build) buildMode(false);
+      else close();
+    }
+    if(cmd==="ptOpen"&&(!screen||screen==="roam"))return show("packtrain");
+    if(screen==="packtrain"&&cmd.startsWith("pt"))return FrostPacktrainUI.action(game,freight,cmd,n,{
+      show,close,save,act,chime,refresh:refreshChart
+    });
+    if(cmd==="rwRoam"||cmd==="rwNorth"||cmd==="rwReturn"||(game.range&&cmd.startsWith("rw")))return FrostRoamUI.action(game,roamPage,cmd,n,{
+      screen,view,show,changeScene,refresh:refreshChart,say,save,close,courier:courierPage,hud,clearInput
+    });
     if(screen==="glean" && FrostGlean.on(game)){
       if (cmd === "glCompare" || cmd === "glWear")
         return FrostGleanUI.compare(game, view, gleanPage, FrostArmory,
@@ -2745,6 +3064,11 @@
         clearInput();
         last = performance.now();
         hud();
+      } else if (param === "course" && !$("#recordOath").hidden) {
+        if (!game.range?.spoor || view.frozen.outlook || pc.review) return;
+        if (!PC.setting(pc, "review", 1)) return;
+        storePC();
+        FrostWitness.armed(true);
       } else if (param === "save") {
         FrostReview.pause(view);
         photograph();
@@ -2952,6 +3276,7 @@
       return;
     }
     if (screen === "bag" && tab === 0 && cmd.startsWith("loom")) {
+      if (cmd==="loomNeedle" && wardrobe.loom && game.town && !game.result && !game.practice) return show("stitch","loom");
       const button = document.activeElement?.dataset?.act;
       const result = FrostLoom.act(game, view, wardrobe, cmd, n, { say, chime });
       if (!result) return;
@@ -2961,7 +3286,7 @@
       const focus = !wardrobe.loom
         ? "loomOpen"
         : cmd === "loomOpen"
-          ? "loomsymbol:" + wardrobe.loom.draft.symbol
+          ? wardrobe.loom.draft.dots ? "loomNeedle" : "loomsymbol:" + wardrobe.loom.draft.symbol
           : button;
       if (focus)
         Array.from(el.content.querySelectorAll("button"))
@@ -3243,6 +3568,16 @@
       case "close":
         if (!game.result) close();
         return;
+      case "airCycle":
+        if (view.build && view.vantage === 7 && Math.abs(n) === 1 && s.kites.mask) {
+          const list = [-1, ...FrostSoar.spots.filter(p => FrostKites.has(s, p.id)).map(p => p.id)];
+          const i = (list.indexOf(s.kites.display) + n + list.length) % list.length;
+          if (FrostKites.display(s, list[i])) {
+            pierStand(true);
+            save();
+          }
+        }
+        return;
       case "panorama":
         if (view.build) viewpoint(view.vantage ? 0 : 1);
         return;
@@ -3251,6 +3586,8 @@
           const available = [1, 2, 3, 4];
           if (s.tide.tower) available.push(5);
           if (s.tideworks.stage) available.push(6);
+          if (s.lanes.stamps) available.push(8);
+          if (s.kites.mask) available.push(7);
           viewpoint(available[(available.indexOf(view.vantage) + n + available.length) % available.length]);
         }
         return;
@@ -3373,7 +3710,7 @@
         else FrostPursuit.start(view, true);
         mouse = null;
         syncMovement();
-        say(view.chase ? "近身视角 · 中键环视　滚轮缩放　Tab 切换目标" : "俯视战场");
+        say(view.chase ? "近身视角 · 中键环视　滚轮缩放　"+(game.range?.skiff?"Tab 归位":"Tab 切换目标") : game.range?"俯视旷野":"俯视战场");
         hud();
         return;
       case "cycle":
@@ -4035,7 +4372,8 @@
         return;
       }
       case "home":
-        game.home();
+        if(game.range)FrostOutlands.leave(game);
+        else game.home();
         changeScene();
         return;
       case "route": {
@@ -4304,6 +4642,11 @@
     card.querySelector("i").style.width = s.tick * 100 + "%";
   }
   function hud() {
+    if (game.range?.scout) return;
+    if (!$("#airHud").hidden) {
+      $("#airHud").hidden = true;
+      el.hud.classList.remove("aloft");
+    }
     const h = game.h,
       a = game.attributes;
     const surname=$("#vitals strong");
@@ -4524,6 +4867,8 @@
     FrostGadgetsUI.hud(game, $("#gearDevice"), hot);
     const marked = PC.target(game, pc, $("#focusFoe"), view?.camera.matrixWorld.elements, view?.underMouse);
     FrostCounterplay.update(game,marked,pc.focus&&boss,$("#beat"),cursorPoint,hot);
+    const wild=FrostRoamUI.hud(game,$);
+    if(wild)({region,info}=wild);
     $("#place b").textContent = region;
     $("#place small").classList.toggle(
       "alert",
@@ -4560,7 +4905,7 @@
     $("#routeChart").hidden = !trail;
     $("#compass").setAttribute(
       "aria-label",
-      game.town ? "城镇地图与副本" : game.raid ? "常平仓街图与车道" : game.abbey ? "断盘指引与锤路" : game.prism?"镜厅战场与船灯":game.boarding?"沉锚号甲板与战术":game.vigil?"街灯地图与协作":game.caravan?"驿路地图与护送说明":game.delve ? "沉城舆图与寻路" : trail ? "遗迹路线与房间" : "返回霜港",
+      game.town ? "城镇地图与副本" : game.range ? "霜港旷野地图与寻路" : game.raid ? "常平仓街图与车道" : game.abbey ? "断盘指引与锤路" : game.prism?"镜厅战场与船灯":game.boarding?"沉锚号甲板与战术":game.vigil?"街灯地图与协作":game.caravan?"驿路地图与护送说明":game.delve ? "沉城舆图与寻路" : trail ? "遗迹路线与房间" : "返回霜港",
     );
     const call = $("#signal");
     call.hidden = game.town || !s.saga.ship;
@@ -4646,7 +4991,8 @@
       const cap = "战场拾遗 (B)　·　标签 " + FrostGlean.labels[view.gleanMode];
       if(chart.title!==cap)chart.title=cap;
     }
-    FrostMap($("#map"), game);
+    if(game.range)FrostRoamUI.mini($("#map"),game);
+    else FrostMap($("#map"), game);
   }
   let townSigns;
   function labels() {
@@ -4670,6 +5016,13 @@
         e.style.left = clamp(x, 66, view.w - 66) + "px";
         e.style.top = Math.max(top, y) + "px";
       }
+    }
+    const north=$("#northSign");
+    north.hidden=!game.town||view.build||!FrostOutlands.withinGate(game.h);
+    if(!north.hidden){
+      const [x,y]=view.project(FrostOutlands.northGate,2.27);
+      north.style.left=clamp(x,82,view.w-82)+"px";
+      north.style.top=clamp(y,83,view.h-132)+"px";
     }
     if (game.town && !view.build) {
       townSigns ??= FrostViewport.townSigns(el.hud);
@@ -4706,14 +5059,14 @@
         branch = index < 4 && D.variant(s, index);
       if (skill) {
         el.tip.hidden = false;
-        const rhythm=index===0?"<br>三格表示招数。金线退完重起一套，白边表示下一招已接上。":"";
+        const rhythm=index===0?"<br>三格表示招数。金线退完重起一套。疾步收尾也能点按，白边表示已接上。":"";
         el.tip.innerHTML = `<b>${skill.name}　·　${game.skillCost(index)} 魔力</b><br>${skill.desc}${rhythm}${channel.forms[index] ? "<br>按住蓄力，松开发动。" + channel.forms[index].detail : ""}${branch ? "<br><b>" + branch[0] + "</b>　" + branch[1] : ""}${index === 4 && A.traction.worn(game) ? "<br>" + FrostArmory.treadInfo(game) : ""}`;
       }
     });
     $("#skills").onpointerleave = () => (el.tip.hidden = true);
   }
   function cast(i, source = null, point = null, stamp = null) {
-    if (screen || view.build || view.frozen) return;
+    if (screen || view.build || view.frozen || game.range?.skiff) return;
     if (i !== 0) FrostRhythm.clear(game);
     if (i === 0 && source !== null && D.drive(game)) {
       FrostRhythm.clear(game);
@@ -4781,30 +5134,47 @@
     game.direction(d.x, d.z);
   }
   function controls() {
+    // A remapped town shortcut on Shift must leave Shift+G/M/P/T available.
+    // Only standalone taps wait for keyup. Guard and movement stay immediate.
+    function townTap(e, run) {
+      if (PC.canonical(e.code) === "ShiftLeft") shiftTap = { code: e.code, run };
+      else run();
+    }
     document.addEventListener("fullscreenchange", () => {
       view.resize();
       if (screen === "menu" || screen === "controls") display();
     });
     document.addEventListener("pointerdown", (e) => {
+      shiftTap = null;
+      transfer = null;
       if (film) return;
       audioOn();
       if (piloting) return;
       const button = e.target.closest("button");
+      if (button?.id==="boatFish" && !screen && e.button===0 && game.range?.skiff) {
+        e.preventDefault();
+        button.setPointerCapture(e.pointerId);
+        FrostEstuary.cast(game);
+        return
+      }
       if (button?.dataset.steel && !screen && !view.build && e.button === 0) {
         FrostRhythm.clear(game);
         if (button.dataset.steel === "guard") {
           if (D.guard(game, null, "bar" + e.pointerId)) button.setPointerCapture(e.pointerId);
         } else if (D.wind(game)) {
-          charging = e.pointerId;
+          charging = "bar" + e.pointerId;
           button.setPointerCapture(e.pointerId);
         }
         return;
       }
       if (button?.dataset.skill != null && e.button === 0) {
-        held = Number(button.dataset.skill);
-        cast(held, "bar" + e.pointerId, null, e.timeStamp);
+        const i = Number(button.dataset.skill), source = "bar" + e.pointerId;
+        if (!i) held = source;
+        button.setPointerCapture(e.pointerId);
+        cast(i, source, null, e.timeStamp);
       }
     });
+    $("#boatFish").onlostpointercapture=()=>{if(game.range?.angling)FrostShoals.release(game)};
     document.addEventListener("click", (e) => {
       if (piloting) {
         if(!conflict) piloting.click(e);
@@ -4832,6 +5202,7 @@
         return;
       }
       if (button.disabled) return;
+      if(button.id==="boatFish"&&e.detail!==0)return;
       if (button.id === "expedition" && e.target.closest(".picture-key")) return watchKey(e);
       if (button.dataset.steel) {
         if (e.detail === 0 && !view.build && !screen) {
@@ -4856,7 +5227,7 @@
       if (game.practice?.shooting) {
         if (game.practice.shooting.trials.length < FrostRange.limit)
           game.use(0, FrostFX.bank.leadPoint(view, { x, y }));
-        else if (game.practice.shooting.finished) say("本轮已结束，按 Z 再试六箭。");
+        else if (game.practice.shooting.finished) say("本轮已结束，按 " + hot(9) + " 再试六箭。");
         return;
       }
       if (game.town) {
@@ -4866,6 +5237,9 @@
         if (!view.build && talk.hail(FrostFaces.hit(view,x,y)))return;
         if (!view.build && FrostFlagstaffArt.courier(view,x,y)) return show("windpost");
         if (!view.build && FrostFlagstaffArt.hit(view,x,y)) return show("flagstaff");
+        if (!view.build && FrostOutlands.withinGate(game.h) && Frost.distance(p,FrostOutlands.northGate)<1.82) {
+          return act("rwNorth");
+        }
         if (!view.build && Frost.distance(p, Frost.portal) < 2.15) {
           show("gates");
           return;
@@ -4884,7 +5258,9 @@
         game.click(p, allowDrop);
         return;
       }
+      if (game.range?.skiff) return game.click(view.point(x,y));
       const { kind, point } = FrostSightline.pick(view, x, y);
+      if (game.range && kind==="ground" && FrostRoamUI.click(game,point,x,y,act)) return;
       if (kind === "caravan") {
         FrostCaravan.serve(game, point);
         return;
@@ -4902,6 +5278,25 @@
     }
     $("#expedition").addEventListener("contextmenu", watchKey);
     el.world.oncontextmenu = (e) => e.preventDefault();
+    // Chromium sends pointerdown only for the first mouse button. A second
+    // button changes the buttons mask on pointermove, with the same pointerId.
+    function pressRight(e) {
+      if (view.build || view.rightPointer != null) return;
+      mouse = { x: e.clientX, y: e.clientY };
+      const source = "right" + e.pointerId;
+      if (pc.right !== 0) FrostRhythm.clear(game);
+      if (pc.right === 4) {
+        if (!D.guard(game, cursorPoint(), source)) return;
+      } else if (pc.right === 5) {
+        if (!D.wind(game, drawPoint())) return;
+        charging = source;
+      } else if (pc.right === 0) {
+        held = source;
+        cast(0, source, null, e.timeStamp);
+      } else if (!cast(pc.right, source, pc.right === 2 ? view.point(e.clientX, e.clientY) : null)) return;
+      view.rightPointer = e.pointerId;
+      el.world.setPointerCapture(e.pointerId);
+    }
     el.world.onpointerdown = (e) => {
       e = FrostViewport.pointer(view, e);
       if (screen) return;
@@ -4919,26 +5314,13 @@
         return;
       }
       if (view.chase && FrostPursuit.press(view, e)) return FrostSightline.clear(view);
-      if (e.button === 2) {
-        if (view.build) return;
-        mouse = { x: e.clientX, y: e.clientY };
-        if (pc.right !== 0) FrostRhythm.clear(game);
-        if (pc.right === 4) {
-          if (D.guard(game, cursorPoint(), "right" + e.pointerId)) el.world.setPointerCapture(e.pointerId);
-        } else if (pc.right === 5) {
-          if (D.wind(game, drawPoint())) {
-            charging = e.pointerId;
-            el.world.setPointerCapture(e.pointerId);
-          }
-        } else if (pc.right === 0) {
-          held = 0;
-          cast(0, "right" + e.pointerId, null, e.timeStamp);
-        } else if (
-          cast(pc.right, "right" + e.pointerId, pc.right === 2 ? view.point(e.clientX, e.clientY) : null)
-        )
-          el.world.setPointerCapture(e.pointerId);
+      if (game.range?.skiff && e.button===2) {
+        e.preventDefault();
+        if(game.range.angling)FrostShoals.cancel(game);
+        else FrostEstuary.stop(game);
         return;
       }
+      if (e.button === 2) return pressRight(e);
       if (view.vantage) {
         pan = { id: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY };
         el.world.setPointerCapture(e.pointerId);
@@ -4966,6 +5348,8 @@
       if (view.south) return FrostSouth.move(view, e);
       if (view.stroll) return street.drag(view, e);
       if (view.chase && FrostPursuit.drag(view, e)) return;
+      if (e.button === 2 && (e.buttons & 2) && view.walkPointer?.id === e.pointerId &&
+          !screen && !game.range?.skiff && FrostMouseWalk.available(view)) pressRight(e);
       FrostMouseWalk.drag(view, e);
       if (!view.build && !screen) {
         mouse = { x: e.clientX, y: e.clientY };
@@ -4989,27 +5373,63 @@
         el.world.style.cursor = view.selected < 0 ? "default" : "pointer";
       }
     };
+    // End only the released button. Neither a keyboard action nor the
+    // other mouse button should be released by an intermediate edge.
+    function lift(source, cancel = false) {
+      D.lower(game, source);
+      if (held === source) held = null;
+      if (cancel) channel.clear(game, source);
+      else channel.lift(game, source);
+      if (charging !== source) return;
+      if (!cancel && !screen && !view.build) D.release(game);
+      else D.cancel(game);
+      charging = null;
+    }
+    function liftRight(id, cancel = false) {
+      if (view.rightPointer !== id) return;
+      view.rightPointer = null;
+      lift("right" + id, cancel);
+    }
+    // Chromium can drop capture on the *next* move after one of two
+    // buttons is released. Transfer it to the still-held action until
+    // the browser acknowledges its capture or reports no buttons down.
+    function handingOff(e) {
+      return transfer?.id === e.pointerId && transfer.node === e.target && (e.buttons & transfer.mask);
+    }
+    window.addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse") return;
+      const id = e.pointerId;
+      if (transfer?.id === id) {
+        const { node, mask } = transfer;
+        if ((e.buttons & mask) && node.isConnected && !node.hasPointerCapture(id)) node.setPointerCapture(id);
+        else transfer = null;
+        if (!e.buttons) {
+          FrostMouseWalk.end(view, e);
+          liftRight(id, true);
+          lift("bar" + id, true);
+        }
+      }
+      if (e.button === 2 && !(e.buttons & 2)) {
+        liftRight(id);
+        const node = view.walkPointer?.id === id ? el.world : e.target.closest?.("[data-steel],[data-skill]");
+        if ((e.buttons & 1) && node?.hasPointerCapture(id)) transfer = { id, node, mask: 1 };
+      } else if (e.button === 0 && !(e.buttons & 1)) {
+        lift("bar" + id);
+        if ((e.buttons & 2) && view.rightPointer === id) transfer = { id, node: el.world, mask: 2 };
+      }
+    });
     function up(e) {
       e = FrostViewport.pointer(view, e);
+      const cancel = e.type === "pointercancel";
+      if (transfer?.id === e.pointerId) transfer = null;
       FrostMouseWalk.end(view, e);
-      if (e.type === "pointercancel") {
-        D.lower(game, "bar" + e.pointerId);
-        D.lower(game, "right" + e.pointerId);
-      } else D.lower(game, (e.button === 2 ? "right" : "bar") + e.pointerId);
+      liftRight(e.pointerId, cancel);
+      lift("bar" + e.pointerId, cancel);
       if (view.frozen?.drag?.id === e.pointerId) return FrostStill.release(view);
       if (view.chase?.drag?.id === e.pointerId) return FrostPursuit.release(view);
       if (view.south) return FrostSouth.up(view, e);
       if (view.stroll?.drag?.id === e.pointerId) return street.release(view, view.stroll.drag);
-      if (e.type === "pointercancel") {
-        FrostRhythm.clear(game);
-        channel.clear(game);
-      }
-      else channel.lift(game, (e.button === 2 ? "right" : "bar") + e.pointerId);
-      if (charging === e.pointerId) {
-        if (e.type === "pointerup" && !screen && !view.build) D.release(game);
-        else D.cancel(game);
-        charging = null;
-      }
+      if (cancel) FrostRhythm.clear(game);
       if (pan?.id === e.pointerId) {
         if (
           e.type === "pointerup" &&
@@ -5022,12 +5442,18 @@
         pan = null;
         return;
       }
-      held = -1;
     }
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
     el.world.addEventListener("lostpointercapture", (e) => {
-      if (!el.world.hasPointerCapture(e.pointerId)) FrostMouseWalk.end(view, e);
+      if (el.world.hasPointerCapture(e.pointerId)) return;
+      if (handingOff(e)) return;
+      FrostMouseWalk.end(view, e);
+      liftRight(e.pointerId, true);
+    });
+    el.hud.addEventListener("lostpointercapture", (e) => {
+      if (handingOff(e)) return;
+      if (e.target.closest?.("[data-steel],[data-skill]")) lift("bar" + e.pointerId, true);
     });
     el.world.onwheel = (e) => {
       e = FrostViewport.pointer(view, e);
@@ -5063,7 +5489,37 @@
     const movement = syncMovement;
     const walk = ["KeyA", "KeyD", "KeyS", "KeyW", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
     window.onkeydown = (e) => {
+      if (view?.sparring) return;
+      if (!e.repeat) shiftTap = null;
+      if (view?.gallery) return;
+      if (!arrival && !conflict && !film && !piloting && !view?.parley &&
+          !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing &&
+          ((!e.shiftKey && e.code === "KeyP" && (view?.lodge || screen === "fishmarket" ||
+            (!screen && (view?.frozen || view?.stroll)) ||
+            (screen === "fieldbook" && game.town && fieldbook.page === 7))) ||
+            (e.shiftKey && e.code === "KeyF" && (screen === "party" || screen === "report")))) {
+        e.preventDefault();
+        if (!e.repeat) paintFromHere();
+        return;
+      }
+      if(view?.lodge&&!conflict)return FrostLodgeUI.key(view,e,true);
       if (conflict || arrival) return;
+      if (game?.range && (!screen || screen === "menu" || screen === "manual") && !view.frozen &&
+          !transition.hasAttribute("data-muster") && e.code === "F1" &&
+          !e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing) {
+        e.preventDefault();
+        if (!e.repeat) {
+          if (screen === "manual") close();
+          else show("manual");
+        }
+        return;
+      }
+      if(!screen&&game?.range?.scout&&FrostFalconry.key(game,view,e,act,true))return;
+      if(!screen&&game?.range&&!view.frozen&&!transition.hasAttribute("data-muster")&&e.code==="F6"&&!e.ctrlKey&&!e.metaKey&&!e.altKey) {
+        e.preventDefault();
+        if(!e.repeat)act("rwScout");
+        return;
+      }
       FrostSightline.modifier(view, e);
       if (transition.hasAttribute("data-muster")) {
         if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code !== "F11") e.preventDefault();
@@ -5076,6 +5532,12 @@
         if (e.defaultPrevented) return;
       }
       if (e.defaultPrevented && e.target?.id === "mannequin") return;
+      if(screen==="fishmarket" && FrostFishmarketUI.key(game,counter,e,act))return;
+      if(screen==="civic" && e.code==="KeyG" && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        if(!e.repeat)act("fishOpen");
+        return;
+      }
       if (screen === "civic" && guild.tab === 7 && !e.ctrlKey && !e.altKey && !e.metaKey &&
           !e.isComposing && !e.target?.closest?.("input,textarea,select,[contenteditable]")) {
         const move = FrostRationRoll.navigate(guild.edict, e.code);
@@ -5129,6 +5591,43 @@
       }
       if (view.south && e.code !== "F11") return FrostSouth.key(view, e);
       if (screen === "courier" && FrostCourierUI.key(courierPage,e,PC.action(pc,e.code),true)) return;
+      if(screen==="packtrain" && FrostPacktrainUI.key(game,freight,e,act))return;
+      if(screen==="roamTent" && FrostCampingUI.key(game,roamPage,e,act))return;
+      if ((screen === "bag" || screen === "roamTalk") && e.code === "KeyY" &&
+          !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing && !e.shiftKey &&
+          !e.target.closest?.("input,textarea,select,[contenteditable]") && !el.win.classList.contains("inspecting") &&
+          el.content.querySelector('[data-act="spar"]')) {
+        e.preventDefault();
+        if (!e.repeat) act("spar");
+        return;
+      }
+      if(screen==="roamTalk" && !el.win.classList.contains("inspecting") && FrostStormUI.key(game,roamPage,e,act))return;
+      if(screen==="roam" && FrostRoamUI.key(game,roamPage,e,act))return;
+      if(!screen && !e.altKey && !e.metaKey && !e.ctrlKey && !view.frozen && !view.build && !view.stroll){
+        if((e.code==="Slash"||e.code==="NumpadDivide") && !e.shiftKey && !e.isComposing && (game.town||game.range)){
+          e.preventDefault();
+          if(!e.repeat)act("ptOpen");
+          return;
+        }
+        if(e.code==="KeyG" && e.shiftKey && game.town && !e.isComposing){
+          e.preventDefault();
+          if(!e.repeat)act("rwRoam");
+          return;
+        }
+        if (e.code === "Enter" || e.code === "NumpadEnter") {
+          if (e.isComposing || e.target.closest?.("button,a[href],input,textarea,select,[contenteditable]")) return;
+          let interaction;
+          if (game.town && FrostOutlands.withinGate(game.h)) interaction = "rwNorth";
+          else if (game.range?.skiff && FrostFishmarket.near(game)) interaction = "rwFishMarket";
+          else if (game.range && FrostOutlands.spot(game)) interaction = "rwTalk";
+          else if (game.range && FrostEstuary.bank(game)) interaction = game.range.skiff ? "rwDock" : "rwLaunch";
+          if (interaction) {
+            e.preventDefault();
+            if (!e.repeat) act(interaction);
+            return;
+          }
+        }
+      }
       if(e.code==="KeyM" && e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey &&
           !screen && game.town && !view.frozen && !view.build && !view.stroll){
         e.preventDefault();
@@ -5150,6 +5649,11 @@
       }
       if (screen === "footrace" && FrostFootraceUI.key(racePage, e, act)) return;
       if (!el.win.classList.contains("inspecting") && FrostMootUI.key(mootPage, screen, e, act)) return;
+      if (screen === "gale" && e.code==="Escape" && !el.win.classList.contains("inspecting") && FrostRoamUI.back(game,roamPage,screen)){
+         e.preventDefault();
+         if(!e.repeat)close();
+         return
+      }
       if (screen === "gale" && !el.win.classList.contains("inspecting") && FrostGaleUI.key(mootPage, e, act)) return;
       if (e.code === "KeyT" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey &&
           !screen && game.town && !view.frozen && !view.build && !view.stroll) {
@@ -5250,12 +5754,8 @@
         return;
       }
       if (!screen && e.code === "Backquote" && !e.isComposing) return watchKey(e);
-      if (screen==="gates" && !e.altKey && !e.ctrlKey && !e.metaKey && PC.action(pc,e.code)==="KeyX"){
-        e.preventDefault();
-        if(!e.repeat) act("pilot");
-        return;
-      }
-      if (screen === "gates" && FrostCrossroads.key(e, el.content, act)) return;
+      if (screen === "gates" && FrostCrossroads.key(e, el.content,
+        (cmd) => townTap(e, () => act(cmd)), PC.action(pc, e.code))) return;
       if(e.code==="F10"&&game.town&&!view.build&&!view.stroll&&!e.ctrlKey&&!e.altKey){
         e.preventDefault();
         if(screen==="depot")close();
@@ -5305,7 +5805,7 @@
         return;
       }
       if (screen === "fieldbook" && game.town) {
-        if (/^Digit[1-6]$/.test(e.code)) {
+        if (/^(Digit|Numpad)[1-9]$/.test(e.code)) {
           e.preventDefault();
           return act("leafPage:" + (Number(e.code.slice(-1)) - 1));
         }
@@ -5379,6 +5879,30 @@
         return;
       }
       const k = view.build || screen ? e.code : PC.action(pc, e.code);
+      if(!screen && game.range?.skiff && !view.frozen && !e.ctrlKey && !e.metaKey && !e.altKey){
+        if(k==="Escape"&&game.range.angling){
+          e.preventDefault();
+          if(!e.repeat)act("rwReelIn");
+          return;
+        }
+        if(k==="Space"){
+          e.preventDefault();
+          if(!e.repeat&&!FrostEstuary.cast(game)&&!game.range.angling)say("按 M 选择钓点，靠近鱼群后再抛竿。");
+          return
+        }
+        if(k==="Tab"){
+          e.preventDefault();
+          if(!e.repeat&&view.chase){
+            FrostChase.refocus(view.chase);
+            view.chase.yaw=game.range.skiff.angle+Math.PI;
+          }
+          return;
+        }
+        if(PC.defaults.includes(k)&&!walk.includes(k)){
+          e.preventDefault();
+          return;
+        }
+      }
       if (
         screen === "bag" && tab === 4 && wardrobe.fitting &&
         !el.win.classList.contains("inspecting") &&
@@ -5463,7 +5987,7 @@
         KeyK: "book",
         KeyP: "party",
         KeyH: "tide",
-        KeyM: game.moot ? "mootField" : game.raid ? "raidField" : game.abbey ? "abbeyField" : game.prism?"prismField":game.boarding?"gangway":game.vigil?"nightmap":game.caravan?"roadmap":game.delve ? "depths" : game.trail ? "rooms" : "map",
+        KeyM: game.range ? "roam" : game.moot ? "mootField" : game.raid ? "raidField" : game.abbey ? "abbeyField" : game.prism?"prismField":game.boarding?"gangway":game.vigil?"nightmap":game.caravan?"roadmap":game.delve ? "depths" : game.trail ? "rooms" : "map",
         KeyN: "atlas",
         KeyC: "district",
         KeyO: "civic",
@@ -5481,6 +6005,7 @@
         if(k==="KeyZ"&&talk.press()){e.preventDefault();return;}
         const dispatch = {
           KeyE: "near",
+          KeyU: "house",
           KeyR: "landmark",
           KeyG: "meet",
           KeyJ: "watch",
@@ -5523,6 +6048,11 @@
         return;
       }
       if (view.build) {
+        if (view.vantage === 7 && (k === "KeyQ" || k === "KeyE")) {
+          e.preventDefault();
+          if (!e.repeat) act(k === "KeyQ" ? "airCycle:-1" : "airCycle:1");
+          return;
+        }
         if (k === "KeyV") act("panorama");
         else if (view.vantage && k === "KeyL") act("light");
         else if (view.vantage && k === "Equal") act("lens:1");
@@ -5555,6 +6085,11 @@
         act(k === "Tab" ? "cycle" : "chase");
         return;
       }
+      if (k==="KeyZ" && game.range && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        if(!e.repeat)act("rwRide");
+        return;
+      }
       if (k === "KeyZ" && game.moot && !e.altKey && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         if (!e.repeat && !view.frozen) {
@@ -5578,12 +6113,10 @@
         if(!e.repeat)act("postUse");
         return;
       }
-      if (k === "KeyZ" && !view.build && FrostPostroad.office.near(game)) {
+      if (k === "KeyZ" && game.town && !view.build) {
         e.preventDefault();
-        if (!e.repeat) show("depot");
-        return;
+        return townTap(e, () => FrostPostroad.office.near(game) ? show("depot") : talk.press());
       }
-      if(k==="KeyZ"&&game.town&&!view.build&&talk.press()){e.preventDefault();return;}
       if (k === "KeyZ" && game.delve) {
         e.preventDefault();
         act("dpUse");
@@ -5607,8 +6140,7 @@
         return;
       }
       if (k === "KeyX") {
-        if(!e.repeat)act(game.town?"pilot":"signal");
-        return;
+        return game.town ? townTap(e, () => act("pilot")) : act("signal");
       }
       const i = PC.defaults.slice(0, 6).indexOf(k);
       if (i >= 0) {
@@ -5622,7 +6154,17 @@
       }
     };
     window.onkeyup = (e) => {
+      if (view?.sparring) return;
+      if (view?.gallery) return;
+      if(view?.lodge&&!conflict)return FrostLodgeUI.key(view,e,false);
       if (conflict || arrival) return;
+      if (shiftTap?.code === e.code) {
+        const { run } = shiftTap;
+        shiftTap = null;
+        if (game.town && !document.hidden && !e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing) run();
+        return;
+      }
+      if(!screen&&game?.range?.scout&&FrostFalconry.key(game,view,e,act,false))return;
       FrostSightline.modifier(view, e);
       if (screen === "courier" && FrostCourierUI.key(courierPage,e,PC.action(pc,e.code),false)) return;
       if (piloting) return piloting.key(e,false);
@@ -5638,6 +6180,7 @@
         return;
       }
       const k = PC.action(pc, e.code);
+      if(k==="Space"&&game.range?.angling)FrostShoals.release(game);
       if (view.flagAim?.code === e.code) {
         const aim = view.flagAim;
         view.flagAim = null;
@@ -5668,6 +6211,7 @@
       if (walk.includes(k)) movement();
     };
     window.onblur = () => {
+      if(view?.lodge)FrostLodgeUI.blur(view);
       if (conflict) return;
       if (screen==="courier") FrostCourierUI.blur(courierPage);
       piloting?.blur();
@@ -5700,6 +6244,10 @@
       if (conflict) return;
       music?.sync(game, screen);
       if (document.hidden) {
+        outsideSound?.(game, view, false, true);
+        view?.sparring?.halt();
+        if (view?.lodge) FrostLodgeUI.hush(view);
+        stormSound?.hush();
         if (audio) FrostHuntAudio.hush(audio);
         if (screen==="courier") FrostCourierUI.blur(courierPage);
         piloting?.blur();
@@ -5738,7 +6286,7 @@
   let stopped = false;
   const transition = $("#transition");
   function combatStep(step) {
-    if (keys.has("KeyJ") || held === 0) cast(0);
+    if (keys.has("KeyJ") || held) cast(0);
     const sim = step * FrostSchool.tempo(game);
     game.step(sim);
     FrostRhythm.tick(game,step,sim);
@@ -5757,6 +6305,11 @@
       return;
     }
     const preparing = !film && !piloting && !screen && view.needsBackdrop;
+    const quiet = !!(screen || conflict || preparing || !transition.hidden || view.frozen || film || piloting);
+    outsideSound?.(game, view, quiet);
+    if (!stormSound && !quiet && game?.range?.spoor?.storm && audio && music && s.sound)
+      stormSound = FrostStormAudio.create(audio, music.effects);
+    stormSound?.step(game, view?.camera, quiet);
     if (preparing && transition.hidden) {
       // Give the browser a frame to display the destination before the
       // software renderer reads back the terrain. Combat waits for the view.
@@ -5766,6 +6319,7 @@
           : view.build
             ? "城建规划"
             : "霜港城"
+        : game.range ? "霜港旷野"
         : game.siege?.relief ? FrostWinter.title + " · " + FrostBastion.fronts[game.rank-1].name
         : game.gale ? FrostGale.title + " · " + FrostGale.boss
         : game.abbey ? FrostAbbey.title + " · " + game.abbey.q.name
@@ -5791,8 +6345,21 @@
     const dt = preparing || mustering ? 0 : clamp((now - last) / 1000, 0, film ? 0.486 : 0.18);
     last = now;
     if (!arrival?.fresh) {
-      game.designing = !!view.build || FrostSouth.designing(view.south);
+      game.designing = !!view.lodge || !!view.build || FrostSouth.designing(view.south);
       game.advance(Date.now());
+    }
+    if (view.sparring) {
+      view.sparring.frame(dt);
+      if (now - saved > 5000) { save(); saved = now; }
+      requestAnimationFrame(frame);
+      return;
+    }
+    if (view.gallery || view.lodge) {
+      if (!view.gallery) FrostLodgeUI.draw(view, dt, !quiet && s.sound && audio, music?.effects);
+      else if (view.lodge) FrostLodgeUI.hush(view);
+      if(now-saved>5000){save();saved=now;}
+      requestAnimationFrame(frame);
+      return;
     }
     if (arrival) {
       arrival.draw(dt);
@@ -5849,6 +6416,7 @@
       if (game.gadget?.aim) FrostGadgets.guide(game, mouse ? view.point(mouse.x, mouse.y) : null);
       FrostFX.regalia.warning(view, s.sound ? audio : null, music?.effects);
       view.draw(actionTime);
+      if (game.range?.scout) FrostFalconry.render(view);
       if (pc.meter) {
         frameCount++;
         const span = now - frameStart;
@@ -5873,12 +6441,17 @@
       if (now - hudTime > 80) {
         hud();
         hudTime = now;
-      } else if (!game.town && !game.practice && pc.focus) {
+      } else if (!game.town && !game.range?.scout && !game.practice && pc.focus) {
         // A precision guard is shorter than two general HUD intervals.
         // Read the real sweep each painted frame, including hit-stop.
         const mark=PC.marked(game,pc);
         FrostCounterplay.update(game,mark,mark?null:game.enemies.find(e=>e.kind===2),$("#beat"),cursorPoint,hot);
       }
+    } else if(screen==="packtrain" && now-atlasTime>260){
+      FrostPacktrainUI.tick(game,freight,{title,btn});
+      atlasTime=now;
+    } else if(screen==="roamTent"){
+      FrostCampingUI.draw(game,roamPage,dt);
     } else if(screen==="windpost" && now-atlasTime>310){
       FrostWindpostUI.update(game);
       atlasTime=now;

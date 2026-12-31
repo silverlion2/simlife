@@ -394,7 +394,7 @@ const FrostArmory = (() => {
     ${item.soul ? '<i class="soul-diamond" aria-label="已铸魂"></i>' : ""}
     ${sockets(item)}${label ? "<span>" + label + "</span>" : ""}</button>`;
   }
-  function paperdoll(s, slot, preview, tools, label, tide, shortcut = true) {
+  function paperdoll(s, slot, preview, tools, label, tide, shortcut = true, spar = false) {
     const rack = (side, list) =>
       `<div class="rack ${side}">${list.map((i) => tile(preview[i], "outfit:" + i, "", slot === i, tide)).join("")}</div>`;
     return `<section class="showpiece outfit-preview">${tools}
@@ -402,7 +402,7 @@ const FrostArmory = (() => {
     <canvas id="mannequin" width="974" height="1062" tabindex="0" aria-label="骑士装备。拖动或用左右方向键旋转，滚轮或加减键缩放。放大后可用上下方向键移动，按 0 复位。"></canvas>
     ${shortcut ? FrostReliquary.shortcut(s, tide) : ""}
     ${rack("weapon", [4, 5, 1, 6, 0, 2])}${rack("armor", [10, 8, 7, 11, 3, 9])}
-    <div class="rotate"><button data-act="spin:-1" aria-label="向左旋转">↶</button><span>拖动旋转　·　滚轮缩放</span><button data-act="spin:1" aria-label="向右旋转">↷</button></div>
+    <div class="rotate"><button data-act="spin:-1" aria-label="向左旋转">↶</button><span>拖动旋转　·　滚轮缩放</span>${spar ? FrostSparringUI.entry : ""}<button data-act="spin:1" aria-label="向右旋转">↷</button></div>
    </section>`;
   }
   // Empty starter slots can contribute a fractional raw value and still
@@ -1421,7 +1421,7 @@ const FrostArmory = (() => {
     if (spring && focused && angle == null) angle = 1.04;
     title(
       "骑士行装",
-      `<div class="display-case armory${hunt ? " hunting" : ""}">${paperdoll(s, slot, visible, detailTools, label + (mask && !editing ? FrostLiveryUI.compare(state) : ""), kit?.tide || s.tide)}
+      `<div class="display-case armory${hunt ? " hunting" : ""}">${paperdoll(s, slot, visible, detailTools, label + (mask && !editing ? FrostLiveryUI.compare(state) : ""), kit?.tide || s.tide, true, !hunt)}
      <section class="gear-list">
        <div class="tabs gear-nav">${nav}</div>
        <div class="quick-stats" title="按${benchmark}估算持续普攻的单体平均秒伤">${overview}</div>
@@ -1430,6 +1430,16 @@ const FrostArmory = (() => {
    </div>`,
       true,
     );
+    if (!hunt)
+      FrostSparringUI.bind(() => ({
+        slot,
+        equip: proposalGear,
+        label: tab === 3 ? "试锻" : bagItem ? "试穿" : "试装",
+        single: !!bagItem,
+        auto: g.town && (tab === 0 || tab === 1) && !editing && !grip?.changed && !state.revisit,
+        restyle: tab === 0 && slot === 0,
+        plan: kit,
+      }));
     if (tab === 0)
       for (const link of document.querySelectorAll(".lv-shelf button")) {
         const subtitle = link.querySelector("small")?.textContent;

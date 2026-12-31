@@ -180,6 +180,7 @@ const FrostQuayWalk = (() => {
     if (air || u.breeze) (u.breeze ??= P.breeze(u.docks))(view.t, air);
     if (air) u.gateMotion = u.docks.userData.gateMotion;
     Art.watchfire?.step(view, u, true);
+    Art.windowlight?.step(view);
     u.life.userData.advance(dt, view.t, w.camera, u.docks, w);
     Art.hammers?.step(u, dt, view);
     Art.storehouse?.step?.(u, dt, view);
@@ -469,6 +470,7 @@ const FrostQuayWalk = (() => {
       };
     }
     const place = P.center(site.t);
+    const grid = FrostFootways.fromPier(w.grid);
     if (site.t.k === 1) {
       // A carrier may come from the rear of a through lot. Approach
       // the sill from the player's chosen frontage, with the hanging
@@ -481,9 +483,9 @@ const FrostQuayWalk = (() => {
       const entrance = local(-0.45, 1.674);
       for (const [x, z] of [[-1.148, 4.586], [0.813, 4.55], [-0.122, 4.274], [-0.641, 3.769], [0, 3.432]]) {
         const p = local(x, z);
-        if (Math.hypot(x, z) > plotRange || !FrostFootways.clear(w.grid, p.x, p.z)) continue;
-        if (!FrostFootways.visible(w.grid, p, place, plotMargin) ||
-            !FrostFootways.visible(w.grid, p, entrance, 0.487)) continue;
+        if (Math.hypot(x, z) > plotRange || !FrostFootways.clear(grid, p.x, p.z)) continue;
+        if (!FrostFootways.visible(grid, p, place, plotMargin) ||
+            !FrostFootways.visible(grid, p, entrance, 0.487)) continue;
         const dx = p.x - target.x, dz = p.z - target.z;
         const bottom = Math.atan2(-1.348, z - 1.64);
         const top = Math.atan2(1.364, z - 0.96);
@@ -505,7 +507,7 @@ const FrostQuayWalk = (() => {
         const dx = x * Math.cos(yaw) + z * Math.sin(yaw);
         const dz = z * Math.cos(yaw) - x * Math.sin(yaw);
         const p = { x: place.x + dx, z: place.z + dz };
-        if (!FrostFootways.clear(w.grid, p.x, p.z) || !FrostFootways.visible(w.grid, p, place, plotMargin))
+        if (!FrostFootways.clear(grid, p.x, p.z) || !FrostFootways.visible(grid, p, place, plotMargin))
           continue;
         const d = Math.hypot(dx, dz);
         const upper = Math.atan2(height - 1.384, d - 0.487);
@@ -538,13 +540,13 @@ const FrostQuayWalk = (() => {
       const span = counter ? 2.588 : bakery ? 2.164 : field ? 1.982 : 1.657;
       for (const [x, z] of choices) {
         const p = local(x, z);
-        if (!FrostFootways.clear(w.grid, p.x, p.z) || !FrostFootways.visible(w.grid, p, opening)) continue;
+        if (!FrostFootways.clear(grid, p.x, p.z) || !FrostFootways.visible(grid, p, opening)) continue;
         // A narrow gap between two neighbouring houses can frame the
         // front perfectly but still leave E with no visible address.
         if (!site.taken.some((i) => {
           const point = B.point(i);
           return Math.hypot(p.x - point.x, p.z - point.z) <= plotRange &&
-            FrostFootways.visible(w.grid, p, point, plotMargin);
+            FrostFootways.visible(grid, p, point, plotMargin);
         })) continue;
         const dx = p.x - target.x,
           dz = p.z - target.z,
@@ -563,13 +565,13 @@ const FrostQuayWalk = (() => {
         return preference(b) - preference(a);
       })[0];
       const next = B.point(other);
-      const eye = FrostFootways.nearest(w.grid,
+      const eye = FrostFootways.nearest(grid,
         next.x + (next.x - place.x) * 0.416, next.z + (next.z - place.z) * 0.416);
       return { ...eye, yaw: Math.atan2(eye.x - place.x, eye.z - place.z),
         pitch: site.t.k === B.curtain.wall ? 0.078 : 0.319, fov: 78 };
     }
-    const origin = site.linked ? B.point(site.entry) : { x: place.x, z: place.z + 5.059 };
-    const p = FrostFootways.nearest(w.grid, origin.x, origin.z);
+    const origin = site.linked ? B.point(site.entry) : place;
+    const p = FrostFootways.nearest(grid, origin.x, origin.z);
     return { ...p, yaw: Math.atan2(p.x - place.x, p.z - place.z), pitch: 0.056 };
   }
   return { has, init, stop, refresh, advance, at, find, describe, map, arrival };

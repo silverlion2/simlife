@@ -5,6 +5,7 @@ const F = require("../../js/frost/model"),
   A = require("../../js/frost/arsenal"),
   D = require("../../js/frost/fencing"),
   B = require("../../js/frost/brace"),
+  cadence = require("../../js/frost/cadence"),
   P = require("../../js/frost/physics");
 function arena(zone = 0, id = 0, sole = 0) {
   const s = F.initial(19);
@@ -30,6 +31,60 @@ function arena(zone = 0, id = 0, sole = 0) {
   const hit = () => g.hurt(30, e, "claw", e);
   return { g, e, a: g.art, h: g.h, brace, wait, hit, events };
 }
+
+test("a completed roll preserves the full high-guard lowering pose without extending cover", () => {
+  for (const frames of [[1 / 60], [1 / 120], [0.014, 0.016, 0.03, 0.048, 0.064, 0.024]]) {
+    const g = new F.World(F.initial(0));
+    assert(g.roam());
+    const view = { game: g, hold: 0, feedback: 1 };
+    const h = g.h, x = h.x;
+    let frame = 0;
+    function paint() {
+      cadence.run(view, frames[frame++ % frames.length], (dt) => {
+        g.step(dt);
+        return dt;
+      });
+    }
+    g.direction(1, 0);
+    g.use(4);
+    g.direction(0, 0);
+    while (g.time < 0.54) paint();
+    assert(Math.abs(h.x - x - 22 * 0.18) < 1e-8);
+    assert.equal(h.dash, 0);
+    const ahead = { x: h.x + 6, z: h.z };
+    assert(D.guard(g, ahead, "Shift") && B.adjust(g, true));
+    while (g.time < 1.2) paint();
+    assert.equal(B.elevation(g.art.brace), 1);
+    D.lower(g, "Shift");
+    const start = g.time;
+    do {
+      const progress = (g.time - start) / B.lowering;
+      assert(Math.abs(D.pose(g).action.ease - (1 - progress)) < 1e-8);
+      assert(!D.incomingGuard(g, ahead));
+      paint();
+    } while (g.time < start + B.lowering - 1e-8);
+    assert(!D.pose(g).action?.ease);
+  }
+});
+
+test("drinking a potion cannot turn a raised shield or change its interception arc", () => {
+  const { g, h, e, a, wait } = arena();
+  h.hp = g.attributes.hp - 13;
+  const other = { x: h.x, z: h.z + 2 };
+  assert(D.guard(g, other, "Shift"));
+  wait(0.56);
+  const { angle, pots } = h, spent = a.brace.spent;
+  assert(a.brace.raised && g.opponent === e);
+  assert(!D.incomingGuard(g, e));
+  assert(g.use(5));
+  assert.equal(h.hp, g.attributes.hp);
+  assert.equal(h.pots, pots - 1);
+  assert(h.cd[5] > 0);
+  assert.equal(h.angle, angle);
+  assert.equal(a.brace.spent, spent);
+  assert(!D.incomingGuard(g, e));
+  assert(D.incomingGuard(g, other));
+});
 
 test("a tap keeps the counter window, never restarting it while held", () => {
   for (let id = 0; id < 7; id++)

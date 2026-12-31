@@ -3,6 +3,8 @@
 // architectural draft are deliberately independent.
 const FrostStitchUI = (() => {
   const W = FrostStitch,
+    R = FrostRoadSilk,
+    C = FrostClockwork,
     A = FrostFlagstaffArt,
     S = FrostFlagstaff,
     N = W.size;
@@ -21,6 +23,8 @@ const FrostStitchUI = (() => {
     hand: null,
     note: "",
     cursor: -1,
+    loom: null,
+    lastPattern: null,
     fromStaff: false,
     fromTour: false,
   });
@@ -54,7 +58,78 @@ const FrostStitchUI = (() => {
     `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg>`;
   const button = (cmd, text, hint = "", extra = "") =>
     `<button data-act="stitch${cmd}" ${extra} title="${hint}">${text}</button>`;
-  function samples(s) {
+  const compass = glyph(
+    "M12 1L14.5 9.5L23 12L14.5 14.5L12 23L9.5 14.5L1 12L9.5 9.5ZM5 5L7 7M17 7L19 5M17 17L19 19M5 19L7 17"
+  );
+  const lockIcon = glyph("M5 10H19V21H5ZM8 10V7A4 4 0 0 1 16 7V10M12 14V17");
+  const tally = (s) => R.names.filter((_, i) => R.progress(s, i).earned).length + "/" + R.names.length;
+  function atlas(dialog, s, u) {
+    const pitch = window.devicePixelRatio > 1 || Number(document.documentElement.style.zoom) > 1 ? 20 : 10;
+    const pages = R.names
+      .map((name, area) => {
+        const { seen, total, earned } = R.progress(s, area);
+        const region = FrostReach.regions[area];
+        const current = earned && u.weaving.on && u.weaving.dots === R.patterns[area];
+        const status = earned
+          ? current
+            ? "正在绘制"
+            : "取用针稿 " + glyph("M5 12H19M13 6L19 12L13 18")
+          : lockIcon + `地标 ${seen}/${total}`;
+        return button(
+          "Take:" + area,
+          `<span class="stitch-swatch"><canvas width="${N * pitch}" height="${N * pitch}" data-silk="${area}" aria-hidden="true"></canvas></span>
+        <span class="stitch-caption">
+          <span class="stitch-origin">${region}<b>${name}</b></span>
+          <span class="stitch-claim">${status}</span>
+        </span>`,
+          earned ? "取用「" + name + "」，保留绣边，可撤销" : "发现" + region + "的全部地标后可取用",
+          `style="--thread:${R.colors[area]};--sites:${total};--explored:${(seen * 100) / total}%"
+         aria-current="${current}" ${earned ? "" : "disabled"}`
+        );
+      })
+      .join("");
+    const earned = !!C.gift(s);
+    const reward = button(
+      "Gears",
+      `<canvas data-gears width="150" height="150" aria-hidden="true"></canvas>
+       <span>${earned ? "取用" : ""}${C.emblem}</span><small>钟坊 ${C.tally(s)}/6</small>`,
+      earned ? "取用「归时翼」，保留绣边，可撤销" : "在南堤民居按 T，修完六座誓石挂钟",
+      earned ? "" : "disabled"
+    );
+    dialog.innerHTML = `<section class="stitch-atlas">
+      <section class="stitch-cover">
+        ${compass}<strong id="stitchTitle">六境针稿</strong><span>已获 ${tally(s)}</span>
+        <p>找齐一境的地标，就能取用并改绘当地针稿。</p>
+      </section>
+      <section class="stitch-leaves" role="group" aria-label="可改绘的地区针稿">${pages}</section>
+      <section class="stitch-guide">
+        <p>在旷野按 <kbd>M</kbd>、<kbd>J</kbd> 读手记，找地标。</p>
+        ${reward}
+        ${button("Cancel", "返回绘制", "Esc")}
+      </section>
+    </section>`;
+    A.stitches(dialog.querySelector("[data-gears]").getContext("2d"), C.silk, 6);
+    for (const canvas of dialog.querySelectorAll("[data-silk]"))
+      A.stitches(canvas.getContext("2d"), R.patterns[Number(canvas.dataset.silk)], pitch);
+    dialog.showModal();
+  }
+  const parts = ["披风", "盾牌", "城旗", "全身"];
+  const flagPattern = (s) => (s.stitch.dots && s.stitch.dots !== W.blank ? s.stitch.dots : null);
+  function tapestry(s, u, loom) {
+    const dots = loom.draft.dots || flagPattern(s) || W.samples[0];
+    const f = { v: 1, on: true, edge: 0, dots };
+    Object.assign(u, { loom, mode: loom.sample - 1, weaving: f, original: f, lastPattern: dots });
+  }
+  function swatch(s) {
+    const flag = flagPattern(s);
+    const label = flag ? "取战旗针稿" : "读入织纹码";
+    const card = flag
+      ? `<canvas width="175" height="175" data-copy="flag" aria-hidden="true"></canvas>`
+      : "<span>可以直接作画，也可以从织旗坊复制一张针稿。</span>";
+    return `<div class="stitch-label"><strong>我的战旗</strong><span>${flag ? "已保存" : "尚无针稿"}</span></div>
+      <div class="stitch-swatches">${button(flag ? "Flag" : "ReadFlag", card + "<b>" + label + "</b>", label)}</div>`;
+  }
+  function samples(s, personal) {
     const book = W.titles
       .map((title, i) =>
         button(
@@ -76,10 +151,16 @@ const FrostStitchUI = (() => {
       })
       .join("");
     return `<aside class="stitch-book">
-      <div class="stitch-label"><strong>花样本</strong>${button("Clear", "清空", "留下一面空白绣布，可撤销")}</div>
+      <div class="stitch-label"><strong>花样本</strong>
+        ${button("Atlas", compass + "六境 " + tally(s), "六境针稿 · 探索地标，收集各地花样", 'aria-haspopup="dialog"')}
+        ${button("Clear", "清空", "留下一面空白绣布，可撤销")}</div>
       <div class="stitch-samples" role="group" aria-label="可修改的图样">${book}</div>
-      <div class="stitch-label"><strong>绣边</strong><span title="在港城按 Shift + T 进入三旗远猎">三旗远猎</span></div>
-      <div class="stitch-edges" role="group" aria-label="绣边，未获得的款式可以试挂">${rewards}</div>
+      ${
+        personal
+          ? swatch(s)
+          : `<div class="stitch-label"><strong>绣边</strong><span title="在港城按 Shift + T 进入三旗远猎">三旗远猎</span></div>
+      <div class="stitch-edges" role="group" aria-label="绣边，未获得的款式可以试挂">${rewards}</div>`
+      }
     </aside>`;
   }
   function drawing() {
@@ -118,37 +199,37 @@ const FrostStitchUI = (() => {
        <div class="stitch-palette" role="group" aria-label="绣线">${swatches}</div>
     </section>`;
   }
-  function hanging(detailTools) {
-    const modes = ["港城", ...FrostMoot.standards.map((a) => a.name)]
+  function hanging(detailTools, personal) {
+    const modes = (personal ? parts : ["港城", ...FrostMoot.standards.map((a) => a.name)])
       .map((name, i) =>
         button(
           "View:" + (i - 1),
           name,
-          "试挂" + name + "旗",
-          i ? `style="--silk:#${S.schools[i - 1].toString(16)}"` : ""
+          personal ? "查看" + name : "试挂" + name + "旗",
+          i && !personal ? `style="--silk:#${S.schools[i - 1].toString(16)}"` : ""
         )
       )
       .join("");
     return `<article class="showpiece">
-      ${detailTools.replace("保存装备原图", "保存猎旗原图")}
+      ${personal ? detailTools : detailTools.replace("保存装备原图", "保存猎旗原图")}
       <strong class="stitch-heading">立体试挂</strong>
-      <canvas id="mannequin" tabindex="0" width="512" height="640" aria-label="旗帜模型，拖动旋转，滚轮缩放，双击还原"></canvas>
+      <canvas id="mannequin" tabindex="0" width="512" height="640" aria-label="${personal ? "纹章" : "旗帜"}模型，拖动旋转，滚轮缩放，双击还原"></canvas>
       <div class="rotate"><button data-act="spin:-1" aria-label="向左旋转">↶</button>
         <span>拖动旋转 · 滚轮缩放</span><button data-act="spin:1" aria-label="向右旋转">↷</button></div>
-      <div class="stitch-views" role="group" aria-label="试挂">${modes}</div>
+      <div class="stitch-views" role="group" aria-label="${personal ? "试穿部位" : "试挂"}">${modes}</div>
     </article>`;
   }
   function page(g, view, u, { title, detailTools }) {
     const s = g.s;
     title(
-      "织旗坊",
-      `<section class="display-case stitch-room">
-      ${samples(s)} ${drawing()} ${hanging(detailTools)}
+      u.loom ? "纹章工坊 · 自绣针稿" : "织旗坊",
+      `<section class="display-case stitch-room${u.loom ? " stitch-garb" : ""}">
+      ${samples(s, u.loom)} ${drawing()} ${hanging(detailTools, u.loom)}
       <footer class="stitch-footer">
         ${button("Code", "织纹码", "分享或导入一幅绣样")}
-        ${button("Switch", "改用原旗", "可随时换回，保留针稿")}
+        ${u.loom ? button("Switch", "恢复初稿", "取回刚进工坊时的针稿，可撤销") : button("Switch", "改用原旗", "可随时换回，保留针稿")}
         <span class="stitch-note" role="status"></span>
-        ${button("Back", u.fromTour ? "返回远猎" : "返回旗台", "Esc")}
+        ${button("Back", u.loom ? "返回工坊" : u.fromTour ? "返回远猎" : "返回旗台", "Esc")}
         ${button("Save", "保存并悬挂", "Ctrl + S", 'class="primary"')}
       </footer>
       <dialog class="stitch-dialog" aria-labelledby="stitchTitle"></dialog>
@@ -159,9 +240,12 @@ const FrostStitchUI = (() => {
     for (const canvas of root.querySelectorAll("[data-pattern]")) {
       A.stitches(canvas.getContext("2d"), W.samples[Number(canvas.dataset.pattern)], 4);
     }
+    const copy = root.querySelector("[data-copy=flag]");
+    if (copy) A.stitches(copy.getContext("2d"), s.stitch.dots, 7);
     bind(root, s, view, u);
     refresh(root, s, u);
-    A.preview(view, root.querySelector("#mannequin"), s, u);
+    if (u.loom) FrostLoom.showDraft(g, view, root.querySelector("#mannequin"), u, true);
+    else A.preview(view, root.querySelector("#mannequin"), s, u);
   }
 
   const at = (root, name) => root.querySelector('[data-act="stitch' + name + '"]');
@@ -169,7 +253,11 @@ const FrostStitchUI = (() => {
     const c = canvas.getContext("2d"),
       w = canvas.width,
       p = w / N;
-    const field = u.mode < 0 ? S.colors[u.draft.dye] : S.schools[u.mode];
+    const field = u.loom
+      ? FrostHeraldry.pigments[u.loom.draft.field][1]
+      : u.mode < 0
+        ? S.colors[u.draft.dye]
+        : S.schools[u.mode];
     const grad = c.createLinearGradient(0, 0, w, w);
     grad.addColorStop(0, "#" + field.toString(16).padStart(6, "0") + "69");
     grad.addColorStop(0.6, "#132737");
@@ -216,7 +304,7 @@ const FrostStitchUI = (() => {
       allowed = W.unlocked(s, f.edge);
     const press = (id, active) => at(root, id).setAttribute("aria-pressed", String(active));
     W.threads.forEach((_, i) => press("Ink:" + i, u.ink === i));
-    W.edges.forEach((_, i) => press("Edge:" + i, f.edge === i));
+    if (!u.loom) W.edges.forEach((_, i) => press("Edge:" + i, f.edge === i));
     W.samples.forEach((sample, i) => press("Sample:" + i, sample === f.dots));
     for (let i = 0; i < 3; i++) press("Tool:" + i, u.tool === i);
     for (let i = -1; i <= 2; i++) press("View:" + i, u.mode === i);
@@ -226,11 +314,26 @@ const FrostStitchUI = (() => {
     at(root, "Undo").disabled = !u.undo.length;
     at(root, "Redo").disabled = !u.redo.length;
     at(root, "Clear").disabled = f.dots === W.blank;
+    root.querySelector(".stitch-thread").textContent = W.threads[u.ink];
+    root.querySelector(".stitch-thread").style.color = W.colors[u.ink] || "";
+    if (u.loom) {
+      const empty = f.dots === W.blank;
+      const preview = u.mode < 2 && !(u.loom.draft.apply & (1 << (u.mode + 1)));
+      at(root, "Switch").disabled = W.same(f, u.original);
+      at(root, "Save").disabled = empty;
+      at(root, "Save").textContent = "带回工坊";
+      if (at(root, "Flag")) at(root, "Flag").setAttribute("aria-pressed", String(f.dots === s.stitch.dots));
+      root.querySelector(".stitch-heading").textContent =
+        parts[u.mode + 1] + (empty ? " · 上一稿" : preview ? " · 仅供预览" : " · 试穿");
+      root.querySelector(".stitch-note").textContent = empty
+        ? "针稿为空，右侧暂留上一稿。"
+        : u.note || "回到工坊保存纹章。战旗会保留原样。";
+      paint(root.querySelector("#stitchCanvas"), u);
+      return;
+    }
     at(root, "Switch").textContent = f.on ? "改用原旗" : "改用织纹";
     at(root, "Save").disabled = !allowed || W.same(s.stitch, f);
     at(root, "Save").textContent = !f.on ? "保存原旗" : s.flagstaff.level ? "保存并悬挂" : "保存织纹";
-    root.querySelector(".stitch-thread").textContent = W.threads[u.ink];
-    root.querySelector(".stitch-thread").style.color = W.colors[u.ink] || "";
     root.querySelector(".stitch-heading").textContent = f.on
       ? W.edges[f.edge] + "绣边 · " + (allowed ? "试挂" : "未获得")
       : "原旗 · 未用织纹";
@@ -260,6 +363,11 @@ const FrostStitchUI = (() => {
   }
   function bind(root, s, view, u) {
     const canvas = root.querySelector("#stitchCanvas");
+    const dialog = root.querySelector("dialog");
+    // Release the six high-resolution swatches when the book is put away.
+    dialog.addEventListener("close", () => {
+      if (!dialog.open && dialog.querySelector(".stitch-atlas")) dialog.replaceChildren();
+    });
     function locate(e) {
       const b = canvas.getBoundingClientRect();
       const clamp = (v) => Math.min(N - 1, Math.max(0, Math.floor(v * N)));
@@ -376,15 +484,15 @@ const FrostStitchUI = (() => {
   function paper(dialog, u, leave) {
     if (leave) {
       dialog.innerHTML = `<strong id="stitchTitle">舍弃这版针稿？</strong>
-        <p>离开后只保留上次保存的旗面。</p>
+        <p>${u.loom ? "离开后还原进来时的纹章。" : "离开后只保留上次保存的旗面。"}</p>
         <div>${button("Cancel", "继续绘制", "", "autofocus")}${button("Leave", "舍弃并返回")}</div>`;
     } else {
       dialog.innerHTML = `<strong id="stitchTitle">织纹码</strong>
-        <p>复制这幅图样与绣边，交给另一座港城。不含城镇进度。</p>
+        <p>${u.loom ? "织纹码只含图样。想带上配色与应用部位，回工坊复制纹章码。" : "复制这幅图样与绣边，交给另一座港城。不含城镇进度。"}</p>
         <div><input id="stitchOutput" aria-label="当前针稿织纹码" readonly spellcheck="false">${button("Copy", "复制织纹码")}</div>
         <label for="stitchInput">读入其他图样</label>
         <textarea rows="4" id="stitchInput" maxlength="${W.length + 33}" spellcheck="false" autocomplete="off" placeholder="粘贴 WX1. 开头的织纹码" autofocus></textarea>
-        <p id="stitchResult" role="status">读入后可继续修改。未获得的绣边会换成素金。</p>
+        <p id="stitchResult" role="status">${u.loom ? "读入只取图样，沿用工坊的金属和边饰。" : "读入后可继续修改。未获得的绣边会换成素金。"}</p>
         <div>${button("Cancel", "返回绘制")}${button("Read", "读入针稿", "Ctrl + Enter", 'class="primary"')}</div>`;
       dialog.querySelector("#stitchOutput").value = W.encode(u.weaving);
     }
@@ -409,13 +517,27 @@ const FrostStitchUI = (() => {
       s = g.s,
       f = u.weaving;
     const leave = () =>
-      u.fromTour
-        ? actions.show("mootTour", "stitch")
-        : u.fromStaff
-          ? actions.show("flagstaff", "stitch")
-          : actions.show("flagstaff");
+      u.loom
+        ? actions.show("bag", "loom")
+        : u.fromTour
+          ? actions.show("mootTour", "stitch")
+          : u.fromStaff
+            ? actions.show("flagstaff", "stitch")
+            : actions.show("flagstaff");
     const index = (length) => Number.isInteger(n) && n >= 0 && n < length;
-    if (dialog.open) {
+    if (u.loom && cmd === "stitchEdge") return;
+    if (dialog.open && (cmd === "stitchTake" || cmd === "stitchGears")) {
+      const clock = cmd === "stitchGears";
+      if (!dialog.querySelector(".stitch-atlas") || (!clock && !index(R.names.length))) return;
+      // Recheck discovery at selection. Only the editable stitches change,
+      // leaving an unfinished border, the undo chain and saved flag intact.
+      const dots = clock ? C.gift(s) : R.take(s, n);
+      if (!dots) return;
+      dialog.close();
+      if (f.on && f.dots === dots) return;
+      remember(u, f, { ...f, on: true, dots });
+      u.note = "已选「" + (clock ? C.emblem : R.names[n]) + "」，可改绘或撤销。";
+    } else if (dialog.open) {
       if (cmd === "stitchCancel" || cmd === "stitchBack") return dialog.close();
       if (cmd === "stitchLeave" && at(dialog, "Leave")) {
         dialog.close();
@@ -433,15 +555,27 @@ const FrostStitchUI = (() => {
         return;
       }
       const locked = !W.unlocked(s, parsed.edge);
-      if (locked) parsed.edge = 0;
+      if (locked || u.loom) parsed.edge = 0;
       dialog.close();
       remember(u, f, parsed);
-      u.note = locked ? "已读入图样，未获得的绣边已换成素金。" : "已读入针稿，保存后才会生效。";
+      u.note = u.loom
+        ? "已读入针稿，可改绘或撤销。"
+        : locked
+          ? "已读入图样，未获得的绣边已换成素金。"
+          : "已读入针稿，保存后才会生效。";
     } else if (cmd === "stitchBack") {
       if (!W.same(u.original, f)) return paper(dialog, u, true);
       return leave();
-    } else if (cmd === "stitchCode") return paper(dialog, u, false);
+    } else if (cmd === "stitchAtlas") return atlas(dialog, s, u);
+    else if (cmd === "stitchCode" || (u.loom && cmd === "stitchReadFlag")) return paper(dialog, u, false);
+    else if (u.loom && cmd === "stitchFlag" && flagPattern(s))
+      remember(u, f, { ...f, dots: s.stitch.dots });
+    else if (u.loom && cmd === "stitchSwitch") remember(u, f, u.original);
     else if (cmd === "stitchSave") {
+      if (u.loom) {
+        if (FrostLoom.embroider(u.loom, f.dots, u.mode + 1)) return leave();
+        return;
+      }
       if (W.same(s.stitch, f) || !W.valid({ stitch: f, tour: s.tour })) return;
       s.stitch = { ...f };
       u.original = f;
@@ -513,5 +647,5 @@ const FrostStitchUI = (() => {
     // text editing still receive their normal browser actions.
     return true;
   }
-  return { state, open, page, act, key };
+  return { state, open, page, act, key, tapestry };
 })();

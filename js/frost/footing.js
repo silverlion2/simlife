@@ -75,7 +75,69 @@ Art.footing = (() => {
     sole.tilt = f.pitch;
     sole.turn = f.turn;
   }
-  function bend(sole, hip, foot, turn, pole = 1) {
+  // The world supplies the root's height. Only add the difference at
+  // the final footprint, after pivots and stride limits. The tangent
+  // rotation belongs to the visible pad and never changes gait events.
+  const up = new T.Vector3(0, 1, 0),
+    normal = new T.Vector3(),
+    bank = new T.Quaternion();
+  function grade(actor, p, s, c, air = 0, root = actor.position) {
+    const altitude = actor.userData.altitude;
+    if (!altitude || actor.userData.paving || air >= 0.541) return null;
+    const scale = actor.scale.y;
+    const wx = root.x + scale * (c * p.x + s * p.z),
+      wz = root.z + scale * (c * p.z - s * p.x);
+    const weight = 1 - ease(cap((air - 0.164) / 0.377, 0, 1));
+    const lift = ((altitude(wx, wz) - altitude(root.x, root.z)) * weight) / scale;
+    // Sample across the pad, rather than snapping its angle to either
+    // side of a triangle edge while the heel rolls over the ridge.
+    const span = 0.146 * scale;
+    const dx = (weight * (altitude(wx + span, wz) - altitude(wx - span, wz))) / (2 * span);
+    const dz = (weight * (altitude(wx, wz + span) - altitude(wx, wz - span))) / (2 * span);
+    normal.set(s * dz - c * dx, 1, -s * dx - c * dz);
+    const length = normal.length();
+    p.y += lift + max(0, p.y - air) * (length - 1);
+    if (length === 1) return null;
+    return bank.setFromUnitVectors(up, normal.multiplyScalar(1 / length));
+  }
+
+  // Conform the existing translucent draw, including the long shadows
+  // of leaping quadrupeds. A single flat quad can cut through a crest.
+  function shade(actor, mesh, origin) {
+    const altitude = actor.userData.altitude;
+    if (actor.userData.paving || (!altitude && !mesh.userData.onHill)) return;
+    const geo = mesh.geometry;
+    if (altitude && geo.parameters.widthSegments === 1) {
+      const { width, height } = geo.parameters;
+      // A returning hero reuses the denser grid on the town stairs.
+      const hero = !!actor.userData.saddleRig;
+      mesh.geometry = new T.PlaneGeometry(width, height, hero ? 10 : 4, hero ? 8 : 4);
+      geo.dispose();
+    }
+    mesh.userData.onHill = !!altitude;
+    mesh.userData.relief = null;
+    const p = mesh.geometry.attributes.position;
+    const { x, z } = origin ?? actor.position,
+      scale = actor.scale.y;
+    const s = sin(actor.rotation.y) * scale,
+      c = cos(actor.rotation.y) * scale;
+    const sr = sin(mesh.rotation.z),
+      cr = cos(mesh.rotation.z);
+    const h = altitude ? altitude(x, z) : 0;
+    let dirty = false;
+    for (let i = 0; i < p.count; i++) {
+      const a = p.getX(i) * mesh.scale.x,
+        b = p.getY(i) * mesh.scale.y;
+      const u = mesh.position.x + cr * a - sr * b,
+        v = mesh.position.z - sr * a - cr * b;
+      const dy = altitude ? (altitude(x + c * u + s * v, z + c * v - s * u) - h) / scale : 0;
+      if (abs(p.getZ(i) - dy) < 1e-6) continue;
+      p.setZ(i, dy);
+      dirty = true;
+    }
+    if (dirty) p.needsUpdate = true;
+  }
+  function bend(sole, hip, foot, turn, pole = 1, slope = null) {
     const { l1, l2, leg } = sole;
     v.subVectors(foot, hip);
     const dist = max(0.001, v.length());
@@ -99,7 +161,9 @@ Art.footing = (() => {
       0,
     );
     spin.copy(leg.thigh.quaternion).multiply(leg.shin.quaternion).invert();
-    leg.ankle.quaternion.setFromEuler(angles.set(sole.tilt, sole.turn, 0, "YXZ")).premultiply(spin);
+    leg.ankle.quaternion.setFromEuler(angles.set(sole.tilt, sole.turn, 0, "YXZ"));
+    if (slope) leg.ankle.quaternion.premultiply(slope);
+    leg.ankle.quaternion.premultiply(spin);
   }
   // How much of the turn takes place at a full sprint. Keep the blend
   // continuous as a runner slows across the threshold into a walking cut.
@@ -163,6 +227,9 @@ Art.footing = (() => {
         Math.hypot(dx, dz) > 1.62 * scale ||
         (!dt && !state.freeze);
       if (reset) {
+        settled = false;
+        crossing.fill(0);
+        swivel = step = null;
         load.at = -Infinity;
         load.rush = false;
       }
@@ -240,6 +307,7 @@ Art.footing = (() => {
         if (!moving) firstPush = switchLead;
         else if (!state.active || snap || time < 0.094) firstPush = false;
       }
+      priorHeading = heading;
       heading = angle;
       return state;
     }
@@ -372,17 +440,303 @@ Art.footing = (() => {
         }
       }
     }
-    function keep(f, p, foot, sd, cd) {
+    // The weapon solver has already measured how far the shoulders
+    // must descend. Now plant the visible boots without changing that
+    // height or the sweep of an edge resolved between two samples.
+    // Only the player uses these timed cuts. Enemy contacts must stay
+    // on the original stance used by the weapon surface solver.
+    const visible = actor.userData.mantle ? soles.map(() => ({})) : null;
+    const display = visible && plan.map((f) => ({ ...f }));
+    const crossing = [0, 0];
+    let step = null, swivel = null, settled = false, priorHeading = 0;
+    function start(cut) {
+      const rush = cut.special && cut.travel > 0.18;
+      if (!rush && (cut.age > dt + 0.007 || !visible.every((p) => p.down))) return null;
+      const origin = visible.map((p) => {
+        const dx = (p.plantX - state.x) / scale;
+        const dz = (p.plantZ - state.z) / scale;
+        return { x: c * dx - s * dz, z: s * dx + c * dz, turn: wrap(p.direction - heading), pitch: p.angle };
+      });
+      if (rush && cut.advanced > 0.015) {
+        for (let i = 0; i < 2; i++) {
+          const d = plan[i].d;
+          Object.assign(origin[i], { x: d * 0.237, z: -d * 0.089, turn: d * 0.137, pitch: 0 });
+        }
+      }
+      return { lead: cut.combo === 1 ? 1 : 0, id: cut.id, combo: cut.combo, origin, age: cut.age, life: cut.life, rush };
+    }
+    function thrust(f, p, cut, front) {
+      const { age } = cut;
+      const dist = cut.travel / scale;
+      const gone = cut.advanced / scale, left = dist - gone;
+      const reach = min(1, dist / 1.23), phase = cap(gone / dist, 0, 1);
+      // A couched lance can carry the knight several metres. Drive off
+      // the back toe, float through the middle and brake over the front
+      // heel. Measure the stance windows from actual, clipped travel.
+      if (front) {
+        const landing = min(dist * 0.097, 0.097);
+        const open = ease(cap((age - 0.014) / 0.16, 0, 1));
+        const fold = ease(cap((phase - 0.508) / 0.392, 0, 1));
+        const end = 0.144 + min(0.194, left);
+        f.x = p.x + (f.d * 0.253 - p.x) * open;
+        f.z = p.z + (0.368 - p.z) * open + fold * (end - 0.368);
+        f.turn = p.turn + (f.d * 0.11 - p.turn) * open;
+        const clear = ease(cap((left - landing) / min(dist * 0.39, 0.86), 0, 1));
+        f.pitch = (1 - open) * p.pitch - 0.168 * open * ease(cap(left / 0.37, 0, 1));
+        f.clearance = open * clear * (0.082 + reach * 0.079);
+        return age > 0.014 && left > landing;
+      }
+      const thrust = min(0.19, dist * 0.156);
+      const arc = ease(cap((gone - thrust) / min(0.754, dist * 0.386), 0, 1));
+      const close = ease(cap((age - 0.242) / 0.163, 0, 1));
+      const push = ease(cap(gone / thrust, 0, 1));
+      const fold = arc * (1 - close);
+      f.x = p.x + (f.d * 0.256 - p.x) * arc;
+      f.z = p.z - min(thrust, gone) + arc * (-0.137 - p.z + thrust) - 0.30 * fold;
+      f.turn = p.turn + (f.d * 0.178 - p.turn) * arc;
+      f.pitch = p.pitch * (1 - push) + 0.249 * push * (1 - close) + 0.39 * fold;
+      f.clearance = fold * (0.056 + 0.065 * reach);
+      return gone > thrust && close < 1;
+    }
+    function strike(f, p, cut, front) {
+      const age = cut.age;
+      if (!front) {
+        const rise = sin(Math.PI * cap(age / cut.life, 0, 1));
+        f.x = p.x;
+        f.z = p.z;
+        f.turn = p.turn;
+        f.pitch = p.pitch * (1 - ease(cap(age / 0.071, 0, 1))) + 0.097 * rise * rise;
+        return false;
+      }
+      const wind = cut.wind || cut.parts?.[0].wind || cut.life * 0.313;
+      const land = cap(wind - 0.009, 0.063, 0.121), gather = cut.life - 0.027;
+      const back = min(land + 0.094, gather - min(0.119, cut.life * 0.359));
+      const out = cap(age / land, 0, 1), home = cap((age - back) / (gather - back), 0, 1);
+      const stride = ease(out) - ease(home);
+      const x = f.d * (cut.overhead ? 0.293 : 0.279);
+      const z = cut.overhead ? 0.292 : cut.combo === 1 ? 0.139 : 0.254;
+      f.x = p.x + (x - p.x) * stride;
+      f.z = p.z + (z - p.z) * stride;
+      f.turn = p.turn + (f.d * 0.079 - p.turn) * stride;
+      f.pitch = p.pitch * (1 - ease(out)) + 0.112 * sin(2 * Math.PI * out) - 0.133 * sin(2 * Math.PI * home);
+      f.clearance = (cut.overhead ? 0.081 : 0.066) * sin(Math.PI * out) ** 2 + 0.054 * sin(Math.PI * home) ** 2;
+      return out > 0 && out < 1 || home > 0 && home < 1;
+    }
+    // Aiming can reverse during a step without changing travel
+    // direction. Support until the heel would cross the other lane,
+    // then transfer with a short arc, keeping the normal strike clock.
+    function turning(u) {
+      if (!state.active || state.braking || (!time && !u.cut) || actor.userData.paving ||
+        state.dash || state.catch || state.swivel) return false;
+      const off = wrap(yaw - heading), sd = sin(off), cd = cos(off);
+      let active = false;
+      for (let j = 0; j < 2; j++) {
+        const f = Object.assign(display[j], state.feet[j]), p = visible[j];
+        if (!f.down || f.strike || p.down) crossing[j] = 0;
+        const x = (p.plantX - state.x) / scale, z = (p.plantZ - state.z) / scale;
+        const a = c * x - s * z, b = s * x + c * z;
+        const shift = Math.hypot(f.x - a, f.z - b);
+        if (!f.strike && f.down && (shift > 0.00001 || !p.down)) {
+          const room = (a * cd - b * sd) * f.d;
+          if (p.down && room >= 0.107 && Math.hypot(x, z) < 0.546) {
+            f.x = a;
+            f.z = b;
+          } else {
+            const k = min(1, (crossing[j] + dt) / 0.089);
+            crossing[j] = k * 0.089;
+            f.clearance = 0.077 * sin(k * Math.PI);
+            f.down = f.locked = k === 1;
+          }
+          active = true;
+        }
+        // The pelvis may turn faster than an airborne heel. Limit its
+        // speed in world space, including through the contact frame.
+        const travel = dt * max(11.94, 2.47 * state.pace);
+        if ((u.cut || crossing[j]) && shift > travel && (!f.down || !p.down)) {
+          const w = travel / shift;
+          f.x = a + (f.x - a) * w;
+          f.z = b + (f.z - b) * w;
+          active = true;
+        }
+        if (!f.down && f.clearance < 0.008) {
+          f.clearance = 0.008;
+          active = true;
+        }
+      }
+      return active;
+    }
+    // A thrust can carry the knight past the selected target. The
+    // recovery, or the next cut, turns the shoulders first. Turn the
+    // trailing boot around the lead one, then transfer the load while
+    // that lead heel comes around. The last step may outlive the cut.
+    function aboutFace(u) {
+      if (!swivel) {
+        const pole = u.poleFacing;
+        const span = pole
+          ? pole.angle - u.cut.angle + wrap(u.cut.angle - priorHeading)
+          : wrap(u.angle - priorHeading);
+        if (!pole && (!time || !u.cut || abs(span) < 0.94 || !visible.every((p) => p.down))) return false;
+        const origin = visible.map((p, i) => {
+          const x = plan[i].d * (p.plantX - state.x) / scale;
+          const z = plan[i].d * (p.plantZ - state.z) / scale;
+          return { arc: wrap(Math.atan2(-z, x) - priorHeading), length: Math.hypot(x, z),
+            turn: wrap(p.direction - priorHeading) };
+        });
+        swivel = { origin, at: state.t - dt, from: priorHeading, span };
+        step = null;
+      }
+      const r = swivel, age = state.t - r.at, delta = r.from - heading;
+      if (r.landed && (!time || abs(wrap(delta + r.span)) > 0.348)) return false;
+      for (let i = 0; i < 2; i++) {
+        const f = Object.assign(display[i], state.feet[i]), p = r.origin[i];
+        const front = i === 0;
+        const k = cap((age - (front ? 0.101 : 0)) / (front ? 0.129 : 0.101), 0, 1);
+        const reach = ease(k);
+        const end = front ? r.span + 0.36 : p.arc + r.span * 0.577;
+        const phase = p.arc + (end - p.arc) * reach + delta;
+        const length = p.length + (0.253 - p.length) * reach;
+        const foot = ease(cap((age - (front ? 0.034 : 0)) / (front ? 0.198 : 0.173), 0, 1));
+        f.x = f.d * length * cos(phase);
+        f.z = -f.d * length * sin(phase);
+        f.turn = wrap(delta + foot * r.span + p.turn);
+        f.pitch = 0.144 * sin(2 * Math.PI * k);
+        f.clearance = 0.098 * sin(Math.PI * k);
+        const close = front ? 0 : cap((age - 0.232) / 0.122, 0, 1);
+        if (close) {
+          f.x += (0.237 - f.x) * ease(close);
+          f.z += (-0.089 - f.z) * ease(close);
+          f.pitch = -0.117 * sin(2 * Math.PI * close);
+          f.clearance = 0.071 * sin(Math.PI * close);
+          r.landed = close === 1;
+        }
+        land(f, visible[i], k > 0 && k < 1 || close > 0 && close < 1, front ? 0.51 : close ? 0.4 : 0.77);
+      }
+      return true;
+    }
+    function land(f, p, air, weight) {
+      // Replace the planner's touchdown, including its sound/print id.
+      if (f.strike) state.steps--;
+      f.down = f.locked = !air;
+      f.air = air ? (p.air || 0) + dt : 0;
+      f.strike = 0;
+      f.kind = "";
+      if (!air) {
+        f.clearance = 0;
+        if (!p.down) {
+          f.strike = weight;
+          state.steps++;
+          f.kind = "step";
+        }
+      }
+    }
+    // If a guard or a cancelled cut takes over mid-step, finish the
+    // transfer on the already unloaded side instead of resetting both.
+    function gather() {
+      if (!step || step.rush) return false;
+      const p = visible[step.lead], target = step.origin[step.lead];
+      if (!step.recover) {
+        const dx = (p.plantX - state.x) / scale, dz = (p.plantZ - state.z) / scale;
+        const x = c * dx - s * dz, z = s * dx + c * dz;
+        const d = Math.hypot(x - target.x, z - target.z);
+        if (d < 0.013 && p.down) return false;
+        step.recover = { x, z, turn: wrap(p.direction - heading), pitch: p.angle,
+          gap: p.raised, at: state.t - dt, span: cap(0.065 + 0.28 * d, 0.073, 0.122) };
+      }
+      const r = step.recover;
+      const k = cap((state.t - r.at) / r.span, 0, 1), w = 1 - ease(k);
+      for (let j = 0; j < 2; j++) {
+        const front = j === step.lead;
+        const f = Object.assign(display[j], state.feet[j]);
+        const from = front ? r : step.origin[j], to = step.origin[j];
+        f.x = to.x + w * (from.x - to.x);
+        f.z = to.z + w * (from.z - to.z);
+        f.turn = to.turn + w * wrap(from.turn - to.turn);
+        f.pitch = front ? r.pitch * w - 0.095 * sin(2 * Math.PI * k) : visible[j].angle * w;
+        f.clearance = front ? w * r.gap + (0.053 - 0.41 * r.gap) * sin(Math.PI * k) ** 2 : 0;
+        land(f, visible[j], front && k < 1, 0.451);
+      }
+      if (k === 1) step = null;
+      return true;
+    }
+    function stance(u) {
+      const clear = actor.userData.paving || state.active || state.dash || state.catch ||
+        state.flinch || state.swivel || state.settle || dt > 0.153 || dt <= 0 || u.pierRelax != null;
+      if (!clear && aboutFace(u)) return true;
+      swivel = null;
+      if (clear || time || u.poleFacing) {
+        step = null;
+        return turning(u);
+      }
+      if (!step && !settled && !u.cut && !u.action) return false;
+      const a = u.action;
+      const cut = u.cut || (a?.id < 3 && a.strike > 0 ? {
+        life: 0.425, age: 0.425 * (1 - a.strike), wind: 0.128, combo: u.combo, id: a.id, overhead: true,
+      } : null);
+      if (!cut && gather()) return true;
+      const finish = step && !cut && step.age > step.life * 0.69;
+      if (!cut?.life) step = null;
+      else if (!step || step.recover || step.id !== cut.id || step.combo !== cut.combo || cut.age < step.age)
+        step = start(cut);
+      if (step) step.age = cut.age;
+      let active = false;
+      for (let i = 0; i < 2; i++) {
+        const p = visible[i], f = Object.assign(display[i], state.feet[i]);
+        if (step) {
+          const front = i === step.lead, push = step.rush ? thrust : strike;
+          const air = push(f, step.origin[i], cut, front);
+          land(f, p, air, front ? (step.rush ? 1.07 : 0.615) : 0.42);
+          active = true;
+        } else if ((p.down || finish) && f.down && !f.strike && !f.scuff && !f.braced) {
+          const dx = (p.plantX - state.x) / scale, dz = (p.plantZ - state.z) / scale;
+          const x = c * dx - s * dz, z = s * dx + c * dz;
+          const turn = wrap(p.direction - heading);
+          if (abs(turn) < 0.49 && Math.hypot(x - f.x, z - f.z) < 0.254 &&
+            f.d * x > 0.135 && Math.hypot(x - f.d * 0.17, z) < 0.227) {
+            f.x = x;
+            f.z = z;
+            f.turn = turn;
+            active = true;
+          }
+        }
+      }
+      return active;
+    }
+    function place(u, body) {
+      if (!visible) return;
+      if (!state.freeze) settled = stance(u);
+      if (!settled) return;
+      if (state.freeze) {
+        for (const f of display) {
+          f.strike = 0;
+          f.kind = "";
+          f.scuff = null;
+        }
+      }
+      for (let j = 0; j < 2; j++) {
+        const p = soles[j];
+        ankleTarget(body, p);
+        record(state.feet[j], p, p, b, 0, 1);
+      }
+      state.feet = display;
+      for (let j = 0; j < 2; j++) fit(display[j], soles[j]);
+    }
+    function record(f, p, q, foot, sd, cd) {
       // Undo the toe roll and include any reach limit from the IK pass.
       const dx = foot.x - p.target.x, dz = foot.z - p.target.z;
       const x = f.x + dx * cd - dz * sd,
         z = f.z + dz * cd + dx * sd;
-      p.plantX = state.x + scale * (c * x + s * z);
-      p.plantZ = state.z + scale * (c * z - s * x);
-      p.direction = heading + f.turn;
-      p.angle = f.pitch;
-      p.raised = f.clearance;
-      p.down = f.down;
+      q.plantX = state.x + scale * (c * x + s * z);
+      q.plantZ = state.z + scale * (c * z - s * x);
+      q.direction = heading + f.turn;
+      q.angle = f.pitch;
+      q.raised = f.clearance;
+      q.down = f.down;
+      q.air = f.air;
+    }
+    function keep(f, p, foot, sd, cd) {
+      const print = visible ? visible[+(f.d > 0)] : p;
+      record(f, p, print, foot, sd, cd);
+      if (visible && !settled) Object.assign(p, print);
       // An Euler X angle includes twist when the leg points sideways.
       // Use the actual hip-to-knee line projected into the sagittal
       // plane. Ease in before the yaw singularity, not after it flips.
@@ -395,13 +749,13 @@ Art.footing = (() => {
           raw = -leg.thigh.rotation.x;
         leg.plateStride = raw + (lift - raw) * q * q * (3 - 2 * q);
       } else leg.plateStride = null;
-      if (time && f.down) {
-        f.heading = p.direction;
-        f.stampX = p.plantX;
-        f.stampZ = p.plantZ;
+      if ((time || settled) && f.down) {
+        f.heading = print.direction;
+        f.stampX = print.plantX;
+        f.stampZ = print.plantZ;
       }
     }
-    return { advance, reach, keep };
+    return { advance, reach, place, keep };
   }
   // Fold each hinged tasset over *both* thighs. A lateral step can
   // put the right knee below the left panel, especially with a drawn
@@ -550,7 +904,7 @@ Art.footing = (() => {
     const inverse = new T.Matrix4(),
       point = new T.Vector3();
     shade.onBeforeRender = () => {
-      const ground = actor.userData.paving;
+      const ground = actor.userData.paving || actor.userData.altitude;
       inverse.copy(shade.matrixWorld).invert();
       // As a fallen body reaches the ground its wider contact takes over.
       plane.z = cap(1 - 3.7 * abs(shade.scale.x - 1), 0, 1);
@@ -672,6 +1026,7 @@ Art.footing = (() => {
       }
       if (!aligned) align(u);
       aligned = false;
+      turn.place(u, body);
       const offset = actor.userData.paving ? (u.angle || 0) - actor.rotation.y : 0;
       const sd = sin(offset), cd = cos(offset);
       if (offset) {
@@ -707,6 +1062,9 @@ Art.footing = (() => {
         loaded = true;
       } else load.at = -Infinity;
       if (loaded) support(body, soles);
+      const terrain = actor.userData.altitude && !actor.userData.paving;
+      const sn = terrain ? sin(actor.rotation.y) : 0,
+        cs = terrain ? cos(actor.rotation.y) : 1;
       for (let i = 0; i < 2; i++) {
         const f = state.feet[i],
           p = soles[i],
@@ -716,13 +1074,27 @@ Art.footing = (() => {
           l.thigh.position.add(seat);
           a.add(seat);
         }
+        let slope = null;
+        if (terrain) {
+          const before = b.y;
+          slope = grade(actor, b, sn, cs, f.clearance);
+          if (b.y < before) {
+            // Yield at the hip socket only when the downhill leg runs
+            // out of length. Leave the weapon, guard and bow line intact.
+            const span = p.l1 + p.l2 - 0.0009;
+            const reach = sqrt(max(0, span * span - (b.x - a.x) ** 2 - (b.z - a.z) ** 2));
+            const lower = min(before - b.y, max(0, a.y - b.y - reach));
+            l.thigh.position.y -= lower;
+            a.y -= lower;
+          }
+        }
         // Retain the turn of the combat pose without dragging the
         // planted boot when the torso drives a heavy cut.
         const swivel = cap(l.thigh.rotation.y - f.d * 0.18, -0.35, 0.35);
         // Open the knees under a sprinting turn without separating the
         // boots or moving a planted heel to make room for the armour.
         const open = state.active && !actor.userData.paving ? state.brake * sprint(state.pace) : 0;
-        bend(p, a, b, p.turn + f.d * (0.071 + 0.246 * open) + swivel * 0.391);
+        bend(p, a, b, p.turn + f.d * (0.071 + 0.246 * open) + swivel * 0.391, 1, slope);
         turn.keep(f, p, b, sd, cd);
         l.sliding = field;
         if (field && (loaded || bearing || u.cut || u.charging || u.wind || u.swing > 0))
@@ -736,5 +1108,5 @@ Art.footing = (() => {
     }
     return { begin, align, place };
   }
-  return { bind, rim, fit, bend, tasset };
+  return { bind, rim, fit, bend, tasset, grade, shade };
 })();

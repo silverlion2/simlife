@@ -107,6 +107,14 @@ module.exports = function make(A, id) {
             : [-0.44, -1.39, s * 0.95];
       const elbow = joint(top, hand, pole, 23, 22.9);
       const upper = bone("upper", false, true, s, elbow, top, 23);
+      if (!p.enemy && s === 1) {
+        // Project the actual gem seat and its surface normal. A high
+        // elbow turns the pauldron edge-on while the wrist stays visible.
+        const centre = upper.localToWorld(v(garb.clasp(p))).toArray();
+        const axis = v([0, 0, 1]).applyQuaternion(upper.quaternion).toArray();
+        const facing = project([0, axis[2], -axis[1]])[1];
+        data.clasp = [...project(centre), ...project(axis), facing];
+      }
       if (q.fall) upper.position.y += max(0, -foes.floor(upper));
       const arm = bone("fore", false, false, s, hand, elbow, 22.9);
       const glove = part("fist" + s, (f) => garb.fist(f, p, s), hand);

@@ -309,6 +309,7 @@ Art.harborlife = (() => {
     if (v.gl) v.gl.shadowMap.needsUpdate = true;
   }
   function update(v, t) {
+    Art.quarterwork?.update(v, t);
     const c = v.game.s.civic,
       f = c.open && c.convoy;
     let state = v.harborlife;

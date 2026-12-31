@@ -410,7 +410,7 @@ const FrostFittingsUI = (() => {
     const lost = labels(q),
       swap = switchNote(q);
     return `<div class="tf-line tf-title">
-      <strong>${done ? "已穿戴" : "确认穿戴"} · ${q.changes.length} 件</strong>
+      <strong>${done ? "已穿戴" : u.automatic ? "自动配装核对" : "确认穿戴"} · ${q.changes.length} 件</strong>
       <span>${zones[q.zone].boss} · ${A.schools[q.school]}</span></div>
       ${metrics(q, q.current, q.scores)}
       <div class="tf-line tf-rooms">
@@ -484,7 +484,7 @@ const FrostFittingsUI = (() => {
     const prior = view.inspection?.tailor === mode ? view.inspection : null;
     const crop = prior?.crop?.(),
       angle = u.angle ?? prior?.angle?.();
-    const display = ui.paperdoll(s, u.slot, parts, ui.detailTools, caption(g, u), s.tide, false);
+    const display = ui.paperdoll(s, u.slot, parts, ui.detailTools, caption(g, u), s.tide, false, true);
     ui.title(
       "套装试搭",
       `<div class="display-case armory tailor">${display}
@@ -492,6 +492,11 @@ const FrostFittingsUI = (() => {
       true,
     );
     mark(g, u);
+    FrostSparringUI.bind(() => ({
+      equip: u.stage === "piece" ? u.compare.equip : u.q.equip,
+      slot: u.slot,
+      label: "套装试搭",
+    }));
     view.preview(
       document.getElementById("mannequin"),
       mode >= 0 ? { part: mode } : null,
@@ -517,10 +522,10 @@ const FrostFittingsUI = (() => {
     };
   }
 
-  function start(g, state) {
+  function start(g, state, trial = null) {
     const family = state.family,
       target = T.stock(g.s, family).next;
-    const q = T.design(g, { family, target });
+    const q = trial || T.design(g, { family, target });
     if (!q) return null;
     const slot = q.changes[0]?.slot ?? state.slot;
     return {
@@ -546,6 +551,7 @@ const FrostFittingsUI = (() => {
     if (!plan) return false;
     if (u.q.family !== plan.family) u.route = plan.available.missing >= 0 ? plan.available.missing : u.slot;
     u.q = plan;
+    u.automatic = false;
     mainPage(u, u.page);
     return true;
   }
@@ -774,5 +780,16 @@ const FrostFittingsUI = (() => {
     if (!e.repeat) dispatch(next.dataset.act);
     return true;
   }
-  return { entry, panel, act, key };
+  function review(g, state, q) {
+    if (!q?.changes.length || !T.fresh(g, q)) return false;
+    state.family = q.family;
+    const u = start(g, state, q);
+    u.stage = "check";
+    u.raw = true;
+    u.page = 0;
+    u.automatic = true;
+    state.fitting = u;
+    return true;
+  }
+  return { entry, panel, act, key, review };
 })();

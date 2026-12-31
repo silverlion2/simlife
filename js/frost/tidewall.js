@@ -84,7 +84,7 @@ const FrostTidewall = (() => {
     // combo, pass the same wave twice or mint a bonus loot roll.
     g.hit(e, e.max * 0.011 + g.attributes.attack * 3.2, kinds[m.standard], p, 0);
   }
-  function meet(g, w, x) {
+  function meet(g, w, x, time) {
     const r = g.gale,
       h = g.h;
     w.hit = true;
@@ -100,7 +100,7 @@ const FrostTidewall = (() => {
     }
     const p = at(w, dot(w, h) - 1.4, x),
       life = h.hp;
-    g.hurt(Math.round(r.t.harm * 0.93), p, "spell", r.owner);
+    g.hurt(Math.round(r.t.harm * 0.93), p, "spell", r.owner, time);
     if (h.hp < life) {
       r.hits++;
       r.washed++;
@@ -144,7 +144,7 @@ const FrostTidewall = (() => {
       const from = side(w, before),
         to = side(w, h);
       w.contact = from + (to - from) * contact;
-      meet(g, w, w.contact);
+      meet(g, w, w.contact, g.time - dt * (1 - contact));
     }
     if (r.finished || r.failed || g.result) return;
     if (cut > contact && cut < Infinity) divide(g, w, x, b);

@@ -205,7 +205,7 @@ const FrostGale = (() => {
     const u = min(1, max(0, ((p.x - a.x) * x + (p.z - a.z) * z) / (x * x + z * z || 1)));
     return gap(p, mix(a, b, u));
   }
-  function signal(g, name, where = g.gale.owner) {
+  function signal(g, name, where = g.gale.owner, elapsed = 0) {
     const r = g.gale,
       e = r.owner,
       a = r.action;
@@ -218,7 +218,7 @@ const FrostGale = (() => {
       end: place(a?.end || e),
       origin: place(a?.origin || e),
       r: name === "wind" || name === "strike" ? a.span : 0,
-      delay: name === "strike" ? (contact[e.motion] || 0) * a.span : 0,
+      delay: name === "strike" ? max(0, (contact[e.motion] || 0) * a.span - elapsed) : 0,
     });
   }
   const dead = (g) =>
@@ -331,14 +331,14 @@ const FrostGale = (() => {
     )
       fracture(g, a);
   }
-  function strike(g, a, where, kind) {
+  function strike(g, a, where, kind, at) {
     if (a.hit || dead(g)) return;
     a.hit = true;
     const r = g.gale,
       life = g.h.hp,
       guard = g.art.parried,
       dive = g.parries;
-    g.hurt(round(r.t.harm * a.meta.harm * (1 + r.phase * 0.089)), where, kind, r.owner);
+    g.hurt(round(r.t.harm * a.meta.harm * (1 + r.phase * 0.089)), where, kind, r.owner, at);
     if (g.h.hp < life) r.hits++;
     if (g.art.parried > guard) r.parries++;
     if (g.parries > dive) r.dives++;
@@ -349,19 +349,25 @@ const FrostGale = (() => {
     )
       fracture(g, a);
   }
-  function sweep(g, a, before, lo, hi) {
-    const h = g.h;
+  function sweep(g, a, before, h, lo, hi, clock) {
     // Sweep from tail root to tip along a moving ray. ≤ 6° between
     // neighbouring samples; substep time is shared with player movement.
     const n = max(1, Math.ceil((hi - lo) * 60));
+    const tip = (t) => offset(a.start, a.bearing + 2 * PI * (lo + (hi - lo) * t) * a.side, -2.82);
+    const touches = (t) => distance(mix(before, h, t), a.start, tip(t)) <= 0.65;
     for (let i = 0; i <= n; i++) {
-      const progress = lo + ((hi - lo) * i) / n;
-      const end = offset(a.start, a.bearing + 2 * PI * progress * a.side, -2.82);
-      const p = mix(before, h, i / n);
-      if (distance(p, a.start, end) <= 0.65) {
-        strike(g, a, end, "claw");
-        return;
+      let end = i / n;
+      if (!touches(end)) continue;
+      // Refine only a confirmed crossing. A single six-degree interval
+      // can otherwise cost the last 14 ms of a roll or counter.
+      let start = (i - 1) / n;
+      for (let j = 0; i && j < 25; j++) {
+        const mid = (start + end) / 2;
+        if (touches(mid)) end = mid;
+        else start = mid;
       }
+      strike(g, a, tip(end), "claw", clock + end * (hi - lo) * a.span);
+      return;
     }
   }
   function perform(g, a, dt, before, lo, u) {
@@ -370,6 +376,9 @@ const FrostGale = (() => {
       h = g.h,
       n = a.motion,
       base = a.start;
+    const clock = g.time - dt;
+    const span = (u - lo) * a.span;
+    const last = dt > span + 1e-9 ? mix(before, h, span / dt) : h;
     e.swing = 0.31;
     if (n === "ram") {
       const prev = offset(mix(base, a.end, smooth(lo)), a.bearing, 1.48);
@@ -385,18 +394,28 @@ const FrostGale = (() => {
         const t = Ray.capsule(born ? mix(prev, nose, born) : prev, nose, flag, flag, range.ram);
         if (t <= 1) pole = born + (1 - born) * t;
       }
-      const body = Ray.capsule(prev, nose, before, h, range.ram);
+      const body = Ray.capsule(prev, nose, before, last, range.ram);
       if (!a.hit && pole < Infinity && pole <= body) {
         const stop = mix(base, a.end, smooth(lo) + (smooth(u) - smooth(lo)) * pole);
         e.x = stop.x;
         e.z = stop.z;
         fracture(g, a);
-      } else if (body < Infinity) strike(g, a, mix(prev, nose, body), "claw");
+      } else if (body < Infinity && !a.hit) {
+        // For a stationary target the contact is an exact distance along
+        // the dive. Invert smoothstep to read its time through acceleration.
+        let lag = body * span;
+        if (body > 0 && last.x === before.x && last.z === before.z) {
+          const d = smooth(lo) + (smooth(u) - smooth(lo)) * body;
+          const phase = 0.5 + sin(Math.asin(max(-1, min(1, 2 * d - 1))) / 3);
+          lag = (phase - lo) * a.span;
+        }
+        strike(g, a, mix(prev, nose, body), "claw", clock + lag);
+      }
       return;
     }
     if (n === "tail") {
       e.angle = a.bearing + 2 * PI * a.side * u;
-      if (!a.hit) sweep(g, a, before, lo, u);
+      if (!a.hit) sweep(g, a, before, last, lo, u, clock);
       return;
     }
     if (n === "vortex" && !a.fired) {
@@ -414,18 +433,21 @@ const FrostGale = (() => {
     if (a.fired || u < contact[n]) return;
     a.fired = true;
     signal(g, "hit", a.end);
+    const lag = max(0, min(dt, (contact[n] - lo) * a.span));
+    const at = clock + lag;
+    const foot = mix(before, h, dt > 0 ? lag / dt : 0);
     if (n === "bolt") {
-      const t = max(0, min(1, (contact.bolt - lo) / (u - lo || 1)));
       if (
-        (a.crossed && g.evading > 0 && h.inv > 0) ||
-        distance(mix(before, h, t), a.origin, a.end) <= range.bolt
+        (a.crossed && g.evadingAt(at) && g.protectedAt(at)) ||
+        distance(foot, a.origin, a.end) <= range.bolt
       )
-        strike(g, a, a.origin, "missile");
-    } else if (gap(h, a.end) <= range[n]) strike(g, a, a.end, n === "breach" ? "claw" : "spell");
+        strike(g, a, a.origin, "missile", at);
+    } else if (gap(foot, a.end) <= range[n]) strike(g, a, a.end, n === "breach" ? "claw" : "spell", at);
   }
   function advance(g, r, a, dt, before) {
     const e = r.owner;
     const lo = a.t / a.span;
+    const tail = max(0, dt - (a.span - a.t));
     a.t = min(a.span, a.t + dt);
     const u = (e.u = a.t / a.span);
     // A dash can leave the narrow lightning stroke completely between
@@ -462,7 +484,10 @@ const FrostGale = (() => {
     if (a.beat === 1) {
       e.angle = a.bearing;
       if (a.motion === "ram") a.span = min(1, max(0.57, gap(a.start, a.end) / 13.6));
-      signal(g, "strike");
+      // The tell can end mid-frame. Start the sweep at that exact
+      // point on the runner's path, keeping the warning clock honest.
+      signal(g, "strike", e, tail);
+      if (tail > 1e-9) advance(g, r, a, tail, mix(before, g.h, 1 - tail / dt));
     }
   }
   function ai(g, e, dt, before) {

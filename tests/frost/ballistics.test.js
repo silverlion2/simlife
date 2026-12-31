@@ -122,6 +122,8 @@ test("a shot can be interrupted while drawing, but a released shot survives guar
       if (guard) assert(D.guard(g));
       else g.use(4);
       assert(!log.draw);
+      assert.equal(g.combo, 0);
+      assert(g.h.cd[0] > 0);
       wait(g, 0.98);
       assert.equal(e.hp, e.max);
       g.use(0);
@@ -129,9 +131,34 @@ test("a shot can be interrupted while drawing, but a released shot survives guar
       assert.equal(log.flying.length, 1);
       if (guard) g.use(4);
       else assert(D.guard(g));
+      assert(g.combo > 0);
+      assert.equal(log.flying[0].combo, 0);
       wait(g, 0.523);
       assert(e.hp < e.max);
+      g.use(0);
+      assert.equal(log.draw.combo, 1);
     }
+  }
+});
+test("cancelling two draws never promotes the first real shot to a finisher", () => {
+  for (const id of [3, 4]) {
+    const { g, log, events } = make(id, 0);
+    for (const guard of [true, false]) {
+      g.use(0);
+      wait(g, 0.03);
+      assert(log.draw);
+      if (guard) assert(D.guard(g));
+      else g.use(4);
+      wait(g, 0.65);
+    }
+    g.use(0);
+    wait(g, 0.65);
+    assert.deepEqual(events.filter(([n]) => n === "loose").map(([, o]) => o.combo), [0]);
+    g.use(0);
+    assert.equal(log.draw.combo, 1);
+    assert(D.wind(g));
+    assert.equal(g.combo, 0);
+    assert(!log.draw);
   }
 });
 test("a manual aim and ranged lock never pull the shooter into melee", () => {

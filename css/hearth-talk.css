@@ -1,0 +1,190 @@
+/* The left-hand view is the same real room and its current lighting.
+   Keep the inspection leaf clear of the face, even at 960 × 540. */
+#lodgeHud.ld-chat :is(.ld-walk-tools,.ld-tour,.ld-walk-help) {display:none}
+#lodgeHud .ht-stage {
+  position:absolute;
+  inset:0;
+  z-index:2;
+  container: hearth / size;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  color:#eddec0;
+  background:linear-gradient(90deg,transparent 37%,#130e075c 71%,#080c0fc4),
+    linear-gradient(0deg,#08070660,transparent 20%,transparent 84%,#07060547);
+}
+.ht-card {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  gap:.9em;
+  margin-right:4cqw;
+  font-size:clamp(14px,min(1.28cqw,1.98cqh),25px);
+  --ld-key:2.6em;
+  width:clamp(394px,39cqw,31em);
+  max-width:44cqw;
+  max-height:94cqh;
+  padding:1.26em 1.44em 1.31em;
+  border:1px solid #bd9b69;
+  outline:1px solid #4a3727;
+  outline-offset:2px;
+  border-radius:3px;
+  background:radial-gradient(105% 76% at 10% 2%,#7c64471a,transparent 93%),
+    linear-gradient(165deg,#273034fa,#0f1a21fa 49%,#10161bf7);
+  box-shadow:inset 0 0 0 3px #100d0a, inset 0 0 0 4px #ad85555f, inset 0 0 52px #100e0b8c,0 12px 48px #000a;
+}
+.ht-head,.ht-bottom,.ht-tools,.ht-topic,.ht-line,.ht-reason{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:.65em;
+}
+.ht-head svg {
+  width:2.78em;
+  flex:none;
+  color:#f6c07d;
+  filter:drop-shadow(0 1px 3px #a86725a3);
+}
+.ht-head>div{flex:1;min-width:0}
+.ht-head small,.ht-topic span,.ht-story+.ht-reason span{
+  color:#cebd9f;
+  letter-spacing:.067em;
+  font-size:.86em;
+}
+.ht-head h2 {
+  color:#ffdd9d;
+  font:700 1.71em/1.34 var(--serif,serif);
+  margin:.12em 0 0;
+  text-shadow:0 2px 5px #060b0e;
+}
+.ht-head h2 span{
+  color:#dde7df;
+  font:500 .56em/1.35 var(--sans);
+  margin-left:1em;
+}
+#lodgeHud .ht-close {
+  align-self:flex-start;
+  border-radius:50%;
+  font-size:1.41em;
+  width:1.38em;
+  height:1.38em;
+  min-height:0;
+  font-family:serif;
+  padding:0;
+  background:#09121772;
+  color:#d1bf9f;
+  border-color:#967447b8;
+}
+#lodgeHud .ht-tabs {gap:.32em}
+#lodgeHud .ht-tabs button{
+  padding:.28em .39em;
+  font-size:.982em;
+  flex:1;
+}
+#lodgeHud .ht-tabs button[aria-pressed="true"] {
+  background:linear-gradient(180deg,#856732,#53341d);
+  color:#fff0be;
+  text-shadow:0 1px 2px #401d08;
+}
+.ht-tabs [aria-pressed="true"] kbd {background:#25160f8f}
+.ht-main{
+  min-height:0;
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-color:#ad855599 transparent;
+  scrollbar-width:thin;
+}
+.ht-topic strong {
+  font:660 1.14em/1.45 var(--serif,serif);
+  color:var(--ld-gilt);
+  letter-spacing:.036em;
+}
+.ht-quote {
+  font:540 1.07em/1.67 var(--serif,serif);
+  letter-spacing:.02em;
+  margin:.48em 0 .69em;
+  color:#fff2d6;
+  text-wrap:pretty;
+  text-shadow:0 1px 3px #080803;
+}
+.ht-lines {
+  padding:.37em .82em;
+  border-inline:1px solid #9f7f4f50;
+  border-block:1px solid #b1935c6c;
+  background:#040e1499;
+  box-shadow:inset 0 0 18px #0003;
+}
+.ht-line {
+  padding:.28em 0;
+  color:var(--ld-dust);
+  font-size:.93em;
+}
+.ht-line+.ht-line {border-top:1px solid #82959121}
+.ht-line span{flex:none}
+.ht-line b {
+  color:#abebd9;
+  font-size:1.02em;
+  font-weight:500;
+  text-align:right;
+}
+.ht-reason{
+  font-size:.94em;
+  color:#f0d299;
+  margin-top:.66em;
+}
+.ht-main .ht-low{color:#ffba95}
+#lodgeHud .ht-flip{
+  min-height:2.1em;
+  margin:.1em;
+  gap:.65em;
+  background:#40372470;
+  border-color:#9a825989;
+  color:#eed1a1;
+  padding:.14em .61em;
+}
+.ht-feedback{
+  margin-top:.46em;
+  line-height:1.51;
+  color:#c8d9d6;
+  font-size:.87em;
+}
+.ht-bottom {
+  border-top:1px solid #bf9e625c;
+  padding-top:.86em;
+}
+.ht-bottom button{flex-grow:1}
+.ht-bottom .ld-primary{flex-grow:2}
+.ht-tools {
+  position:absolute;
+  bottom:3.8cqh;
+  left:3.1cqw;
+  font-size:clamp(12px,min(1.13cqw,1.78cqh),21px);
+  --ld-key:2.55em;
+}
+#lodgeHud .ht-tools button {
+  background:#0a171fcb;
+  border-color:#a884569c;
+  color:#eed6ae;
+}
+#lodgeHud .ht-tools button:hover,#lodgeHud .ht-close:hover,#lodgeHud .ht-flip:hover {border-color:#efd09d;background:#4b3622cc}
+#lodgeHud .ht-stage button:focus-visible{outline:2px solid #ebc680;outline-offset:-3px}
+.ht-story{
+  padding:.45em 1em 1.25em;
+  margin-top:.72em;
+  background:radial-gradient(ellipse at 100% 80%,#90663824,transparent),#15181c8a;
+  border:1px solid #a0764452;
+  text-indent:1.12em;
+}
+.ht-story .ht-quote{font-size:1.18em;line-height:1.86}
+@container hearth (max-height:650px) {
+  .ht-card{gap:.68em;font-size:13.5px;padding:1.08em 1.27em;--ld-key:2.43em}
+  .ht-quote{line-height:1.48;margin:.42em 0 .56em}
+  .ht-head h2{font-size:1.54em}
+  .ht-line{padding:.194em 0}
+  .ht-reason{margin-top:.52em}
+  .ht-bottom{padding-top:.65em}
+}
+@container hearth (max-width:1100px) {
+  .ht-card {margin-right:3.2cqw}
+  #lodgeHud .ht-tools button{padding-inline:.72em}
+}

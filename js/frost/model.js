@@ -1,6 +1,11 @@
 "use strict";
 // The two games share this model. It has no dependencies on Three, the DOM, or a wall clock.
 const Frost = (() => {
+  const kites = typeof module !== "undefined" ? require("./kites") : FrostKites;
+  const estuary = typeof module !== "undefined" ? require("./estuary") : FrostEstuary;
+  const outlands = typeof module !== "undefined" ? require("./outlands") : FrostOutlands;
+  const storm = typeof module !== "undefined" ? require("./storm") : FrostStorm;
+  const packtrain = typeof module !== "undefined" ? require("./packtrain") : FrostPacktrain;
   const stitch = typeof module !== "undefined" ? require("./stitch") : FrostStitch;
   const tour = typeof module !== "undefined" ? require("./tour") : FrostTour;
   const wayfire = typeof module !== "undefined" ? require("./wayfire") : FrostWayfire;
@@ -19,12 +24,14 @@ const Frost = (() => {
   const knell = typeof module !== "undefined" ? require("./knell") : FrostKnell;
   // A late contact from a duel that was left and re-entered cannot
   // credit the current run or strike a copy in a different encounter.
-  const foreignDuelist = (g,e) => (e.lookingGlass&&g.prism?.owner!==e) ||
+  const foreignDuelist = (g,e) => (e.legend!=null&&g.range?.spoor?.foe!==e&&!storm.receipt(g,e)) ||
+    (e.lookingGlass&&g.prism?.owner!==e) ||
     (e.plunder != null && !raid.own(g,e)) ||
     (e.chainbearer && g.abbey?.owner !== e) ||
     (e.knell&&g.trail?.night?.owner!==e) ||
     (e.reliquary&&g.trail?.night?.keeper!==e) ||
     (e.boarder!=null&&g.boarding?.captain!==e&&g.boarding?.gunner!==e);
+  const gallery = typeof module !== "undefined" ? require("./gallery") : FrostGallery;
   const journal = typeof module !== "undefined" ? require("./journal") : FrostJournal;
   const armor = typeof module !== "undefined" ? require("./armor") : FrostArmor;
   const channel = typeof module !== "undefined" ? require("./channel") : FrostChannel;
@@ -63,6 +70,7 @@ const Frost = (() => {
   const partners = typeof module !== "undefined" ? require("./partners") : FrostPartners;
   const quarry = typeof module !== "undefined" ? require("./quarry") : FrostQuarry;
   const civic = typeof module !== "undefined" ? require("./civic") : FrostCivic;
+  const borough = typeof module !== "undefined" ? require("./borough") : FrostBorough;
   const tideworks = typeof module !== "undefined" ? require("./tideworks") : FrostTideworks;
   const atelier = typeof module !== "undefined" ? require("./atelier") : FrostAtelier;
   const dispatches = typeof module !== "undefined" ? require("./dispatches") : FrostDispatches;
@@ -80,6 +88,7 @@ const Frost = (() => {
   const seaway = typeof module !== "undefined" ? require("./seaway") : FrostSeaway;
   const curfew = typeof module !== "undefined" ? require("./curfew") : FrostCurfew;
   const alleys = typeof module !== "undefined" ? require("./alleys") : FrostAlleys;
+  const townPaths = typeof module !== "undefined" ? require("./townpaths") : FrostTownPaths;
   const marionette = typeof module !== "undefined" ? require("./marionette") : FrostMarionette;
   const boarding = typeof module !== "undefined" ? require("./boarding") : FrostBoarding;
   const impact = typeof module !== "undefined" ? require("./impact") : FrostImpact;
@@ -342,12 +351,15 @@ const Frost = (() => {
     batch.delivered[delivery.kind] = delivery.received;
     batch.cityDays = delivery.days;
     batch.revenue = delivery.profit;
+    // An open market tries one delivery per victory. A full civic bin
+    // restricts just that good, never the squad's other deposits.
+    batch.capped ||= delivery.received < runCount(batch);
   }
   const runCount = (r) => r.runs.reduce((sum, n) => sum + n, 0);
   /** @typedef {{x:number,z:number}} Position */
   /** @typedef {{slot:number,base:number,plus:number,tier:number,name:string,bonus:number,attr:number,kit?:number,locked?:boolean,soul?:number,imprint?:ReturnType<typeof arsenal.profile>}} Gear */
   /** @typedef {Position & {t:number,r:number,max:number,shape?:string,angle?:number,arc?:number,spent?:boolean,inner?:number,width?:number,cast?:{spent:boolean}}} Hazard */
-  /** @typedef {Position & {kind:number,max:number,hp:number,plunder?:number,plunderState?:any,chainbearer?:boolean,knell?:boolean,reliquary?:boolean,bellArmor?:boolean,tutor?:number,mooring?:number,roadborn?:number,marionette?:boolean,boarder?:number,mimic?:boolean,veiled?:boolean,raider?:{wind:number,max:number,delay:number},deep?:number,hollow?:number,pack?:number,awake?:boolean,dents?:number,firstBreak?:number,fasteners?:number[],angle:number,turn:number,spellDue?:boolean,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,claws?:{hostile?:boolean},aim?:{kind:number,t:number,ram?:object},hunt?:{time:number}|null,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,buckler?:ReturnType<typeof bulwark.create>,squad?:ReturnType<typeof formation.create>,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
+  /** @typedef {Position & {kind:number,max:number,hp:number,plunder?:number,plunderState?:any,chainbearer?:boolean,knell?:boolean,reliquary?:boolean,bellArmor?:boolean,tutor?:number,province?:number,mooring?:number,roadborn?:number,marionette?:boolean,boarder?:number,mimic?:boolean,veiled?:boolean,raider?:{wind:number,max:number,delay:number},deep?:number,hollow?:number,pack?:number,awake?:boolean,returning?:boolean,dents?:number,firstBreak?:number,fasteners?:number[],angle:number,turn:number,spellDue?:boolean,cool:number,stun:number,iceTime?:number,swing:number,flash:number,walk:number,intent?:Hazard,from?:Position,shield?:boolean,creature?:number,claws?:{hostile?:boolean},aim?:{kind:number,t:number,ram?:object},hunt?:{time:number}|null,anchor?:boolean,chimes?:number,calling?:boolean,elite?:number,buckler?:ReturnType<typeof bulwark.create>,squad?:ReturnType<typeof formation.create>,opening?:number,strain?:number,breach?:number,star?:{id:number,until:number},starEcho?:number,hotUntil?:number,dewUntil?:number,scorch?:{amount:number,t:number,left:number},wind?:{angle:number,t:number,max:number,range:number,ranged:boolean}|null}} Foe */
   /** @typedef {[number,number,number,number,number]} Joinery */
   /** @typedef {{skin:number,style:number,ornament:number,joinery?:Joinery}} Drawing */
   /** @typedef {{site:number,type:number,level:number,skin:number,style:number,turn:number,ornament?:number,joinery?:Joinery,standing?:number}} Building */
@@ -355,12 +367,20 @@ const Frost = (() => {
     const state = {
       version: 1,
       fights: journal.initial(),
+      gallery: gallery.initial(),
       tide: tideState(),
       saga: fleet.initial(),
       canto: canto.initial(),
       vigil: nightfall.initial(),
       pilot: seaway.initial(),
       bookmark: 0,
+      range: outlands.initial(),
+      storm: storm.initial(),
+      wayfarers: outlands.W.initial(),
+      shoals: estuary.A.initial(),
+      kites: kites.initial(),
+      lanes: outlands.D.L.initial(),
+      packtrain: packtrain.initial(),
       moot: moot.initial(),
       gale: gale.initial(),
       tour: tour.initial(),
@@ -435,6 +455,13 @@ const Frost = (() => {
     if (!raw) return initial(now);
     const s = JSON.parse(raw);
     arsenal.migrate(s);
+    if (s && typeof s === "object" && s.range === undefined) s.range = outlands.initial();
+    if (s && typeof s === "object" && s.storm === undefined) s.storm = storm.initial();
+    if (s && typeof s === "object" && s.shoals === undefined) s.shoals = estuary.A.initial();
+    if (s && typeof s === "object" && s.kites === undefined) s.kites = kites.initial();
+    if (s && typeof s === "object" && s.lanes === undefined) s.lanes = outlands.D.L.initial();
+    if (s && typeof s === "object" && s.packtrain === undefined) s.packtrain = packtrain.initial();
+    if (s && typeof s === "object" && s.wayfarers === undefined) s.wayfarers = outlands.W.initial();
     if (s && typeof s === "object" && s.moot === undefined) s.moot = moot.initial();
     if (s?.moot?.version===1){
       if(s.moot.reserve===undefined)s.moot.reserve=null;
@@ -446,6 +473,7 @@ const Frost = (() => {
     if (s && typeof s === "object" && s.roost === undefined) s.roost = roost.initial();
     if (s && typeof s === "object" && s.pennants === undefined) s.pennants = pennants.initial();
     if (s && typeof s === "object" && s.flagstaff === undefined) s.flagstaff = flagstaff.initial(true);
+    if (s && typeof s === "object" && s.gallery === undefined) s.gallery = gallery.initial();
     if (s && typeof s === "object" && s.fights === undefined) s.fights = journal.initial();
     if (s && typeof s === "object" && s.canto === undefined) s.canto = canto.initial();
     if (s && typeof s === "object" && s.vigil === undefined) s.vigil = nightfall.initial();
@@ -605,7 +633,15 @@ const Frost = (() => {
       !fleet.valid(s) ||
       !canto.valid(s) ||
       (s.callSign !== undefined && !writ.validName(s.callSign)) ||
-      !ok(s.bookmark, 5) ||
+      !ok(s.bookmark, 8) ||
+      !gallery.valid(s) ||
+      !outlands.valid(s) ||
+      !storm.valid(s) ||
+      !estuary.A.valid(s) ||
+      !kites.valid(s) ||
+      !outlands.D.L.valid(s) ||
+      !packtrain.valid(s) ||
+      !outlands.W.valid(s) ||
       !moot.valid(s) ||
       !gale.valid(s) ||
       !pennants.valid(s) ||
@@ -645,7 +681,7 @@ const Frost = (() => {
     designing = false;
     /** @type {Foe[]} */ enemies;
     /** @type {Hazard[]} */ danger;
-    /** @type {Array<Position & {vx:number,vz:number,owner?:Foe,y?:number,plume?:any,comet?:{start:Position & {y:number},age:number,grace?:number,zone:number},flight?:{r:number,left:number,limit?:Position & {shape:string,angle:number,span:number,r:number}}}>} */ shots;
+    /** @type {Array<Position & {vx:number,vz:number,owner?:Foe,grace?:number,y?:number,plume?:any,comet?:{start:Position & {y:number},age:number,grace?:number,zone:number},flight?:{r:number,left:number,limit?:Position & {shape:string,angle:number,span:number,r:number}}}>} */ shots;
     /** @type {ReturnType<typeof partners.create>} */ pet = null;
     art = fencing.state();
     /** @type {null|{mode:number,started:number,slow:boolean,sequence?:ReturnType<typeof sequence.session>,shooting?:ReturnType<typeof fencing.archery.create>,sluice?:any,relay?:ReturnType<typeof fencing.relay.state>,profile?:boolean,dummy?:number,displacement?:{x:number,z:number,initial:number,distance:number,speed:number,angle:number,at:number},finished?:number,downs:number,resets:number}} */
@@ -656,6 +692,8 @@ const Frost = (() => {
     nextThorn = 0;
     canShatter = false;
     evading = 0;
+    protectedUntil = 0;
+    evadeUntil = 0;
     /** @type {Gear[]} */ trophies;
     /** @type {ReturnType<typeof hallmark.mark>|null} */ hunt = null;
     /** @type {ReturnType<typeof gadgets.start>} */ gadget = null;
@@ -666,6 +704,7 @@ const Frost = (() => {
     /** @type {ReturnType<typeof caravan.state>|null} */ caravan = null;
     /** @type {ReturnType<typeof curfew.state>|null} */ vigil = null;
     /** @type {ReturnType<typeof boarding.begin>|null} */ boarding = null;
+    /** @type {any} */ range = null;
     /** @type {ReturnType<typeof moot.create>|null} */ moot = null;
     /** @type {ReturnType<typeof kindling.begin>|null} */ kindling = null;
     /** @type {ReturnType<typeof arena.profile>|null} */ arena = null;
@@ -694,10 +733,14 @@ const Frost = (() => {
     squall = 4;
     online = report();
     support = report();
+    // As with online and offline deliveries, orders have a parallel
+    // receipt. The one for this outing can contain both kinds of deposit.
+    supportOrders = pennants.record(0);
     /** @type {Position | null} */ target;
     /** @type {Foe | null} */ lock;
     /** @type {Foe | null} */ sight = null;
     /** @type {Position} */ move;
+    /** @type {"direct" | "circle" | "click"} */ stepIntent;
     /** @type {number} */ time;
     /** @type {number} */ rank;
     /** @type {number} */ intro;
@@ -863,15 +906,21 @@ const Frost = (() => {
       const period = this.period;
       s.tick = company.itinerary.elapsed(s, dt, period);
       if (!(s.tick >= 1)) return 0;
+      // A restored PC can reach the exact same millisecond as the preceding
+      // offline receipt. Only legs in this settlement share a pennant tally.
+      if (away) s.pennants.away = null;
       // A detour only selects a route and count. This is still the sole
       // authoritative deposit for a whole batch on any one route.
       const arrive = (n, span) => {
         const treasure = relicRuns.tally(s, route(s), n);
         const batch = this.shipment(route(s), n, treasure);
         dispatches.record(this, route(s), n, batch, away, span);
-        pennants.deposit(s, route(s), n, away, batch);
+        const orders = pennants.deposit(s, route(s), n, away, batch);
         if (treasure) s.relics.sites[route(s)] = treasure.next;
-        s.laps += company.credit(s.laps, n);
+        const delivered = company.credit(s.laps, n);
+        s.laps += delivered;
+        outlands.settle(this, n - delivered);
+        packtrain.accrue(s, delivered);
         this.gain(batch.cargo);
         company.receive(s, route(s), n, batch.spoils[route(s)]);
         quarry.collect(s, route(s), batch);
@@ -889,6 +938,7 @@ const Frost = (() => {
             this.emit("ward", this.h.ward);
           }
           appendReport(this.support, batch);
+          pennants.add(this.supportOrders, orders);
           if (!away) civic.wheel.support(this);
           if(this.kindling && !away) kindling.help(this);
           if(this.prism && !away) prism.help(this);
@@ -1129,6 +1179,9 @@ const Frost = (() => {
         if (!s.tide.crest) return ["铸于深海", "用龙鳞和潮晶铭刻潮刃", "tide", false];
         return fleet.task(this);
       }
+      // Only paid plots live here. Match the South Quay workshop tab regardless of occupancy or fire.
+      const southBuilt =
+        s.quest === 2 && !!s.civic.south?.tiles.some((t) => t.k === 1 || borough.types[t.k].group === 2);
       return [
         [
           "点燃炉火",
@@ -1137,7 +1190,7 @@ const Frost = (() => {
           s.equip.some((g) => g.plus) || s.bag.some((g) => g.plus) || s.kits.chest.some((g) => g.plus),
         ],
         ["暮林的呼唤", "击败暮林遗迹的守门人", "gates", s.wins[0] > 0],
-        ["城邦初兴", "新建一座工坊或民居", "build", s.buildings.length >= 4],
+        ["城邦初兴", "新建一座工坊或民居", "build", s.buildings.length >= 4 || southBuilt],
         ["远征之约", "将横版远征小队升至 2 级", "party", s.party >= 2],
         ["炉心余烬", "穿过熔炉，击败熔心暴君", "gates", s.wins[1] > 0],
         ["终夜破晓", "在永夜王庭击败霜王", "gates", s.wins[2] > 0],
@@ -1156,6 +1209,7 @@ const Frost = (() => {
       this.gadget = gadgets.start(this);
     }
     command() {
+      if (this.range?.skiff || this.range?.scout) return false;
       return partners.command(this);
     }
     home() {
@@ -1183,6 +1237,7 @@ const Frost = (() => {
       this.vigil = null;
       this.boarding = null;
       this.kindling = null;
+      this.range = null;
       this.moot = null;
       this.gale = null;
       this.arena = null;
@@ -1192,6 +1247,7 @@ const Frost = (() => {
       this.charge = this.salutes = this.signalCooldown = this.dustGained = this.surges = 0;
       this.squall = 4;
       this.support = report();
+      this.supportOrders = pennants.record(0);
       this.zone = -1;
       this.rank = 1;
       this.wave = 0;
@@ -1211,6 +1267,7 @@ const Frost = (() => {
       this.nextThorn = 0;
       this.canShatter = false;
       this.evading = 0;
+      this.protectedUntil = this.evadeUntil = 0;
       this.h = {
         x: 0,
         z: 0,
@@ -1232,6 +1289,7 @@ const Frost = (() => {
       this.lock = this.sight = null;
       this.combo = 0;
       this.move = { x: 0, z: 0 };
+      this.stepIntent = "direct";
       this.recall();
     }
     clears(zone) {
@@ -1401,6 +1459,9 @@ const Frost = (() => {
       if (!winter.can(this.s, rank, lead)) return false;
       return this.enter(bastion.zone, rank, -1, false, lead);
     }
+    roam(entry = -1) {
+      return outlands.start(this, entry);
+    }
     enterGale(rank, standard, picks) {
       if (!gale.can(this, rank, standard, picks)) return false;
       this.home();
@@ -1535,8 +1596,18 @@ const Frost = (() => {
       this.emit("text", text);
     }
     direction(x, z, cancelOrder = false) {
+      if (this.range?.scout && (x || z)) return;
+      // A fresh step (or a reversal) can break pursuit. A succession of
+      // adjacent directions steers a held attack around the opponent.
+      // Ignore camera drift smaller than half an eight-way turn.
+      const dot = this.move.x * x + this.move.z * z;
+      if (dot <= 0 || this.stepIntent === "click") this.stepIntent = "direct";
+      else if (dot < 0.92 * Math.hypot(this.move.x, this.move.z) * Math.hypot(x, z))
+        this.stepIntent = "circle";
       this.move = { x, z };
       if (x || z || cancelOrder) {
+        if (this.range?.skiff) estuary.stop(this);
+        if (this.range) outlands.cancel(this);
         if (this.boarding) boarding.cancel(this.boarding);
         if(this.vigil)curfew.cancel(this.vigil);
         if(this.caravan) caravan.cancel(this);
@@ -1557,7 +1628,12 @@ const Frost = (() => {
     }
     /** @param {(piece:Gear)=>boolean} [allowPickup] */
     click(point, allowPickup) {
+      if (this.range?.scout) return;
       if (this.result) return;
+      if (this.range?.skiff) {
+        if (!estuary.sail(this,point)&&!this.range.angling) this.say("选一片开阔的水面。靠近岸边按 Enter 上岸。");
+        return;
+      }
       this.sight = null;
       if (this.delve && crates.has(this, point)) {
         delve.clear(this);
@@ -1584,6 +1660,18 @@ const Frost = (() => {
         return;
       }
       const { near, loot } = this.atPoint(point, allowPickup);
+      if (this.range) {
+        if (!near) {
+          if (!outlands.travel(this, loot || point)) {
+            this.direction(0, 0, true);
+            this.say("前方无路 · 按 M 查看附近的桥");
+          }
+          return;
+        }
+        // Selecting a foe cancels automatic travel but preserves the
+        // player's held strafe through the next strike.
+        outlands.cancel(this);
+      }
       if (this.delve) {
         delve.clear(this);
         if (!near) {
@@ -1615,16 +1703,40 @@ const Frost = (() => {
       if (this.trail && !near && this.trail.active >= 0)
         point = trails.path(this.trail, this.h, point).at(-1) || this.h;
       this.lock = near;
+      if (near) this.stepIntent = "click";
       this.target = near || loot || (this.abbey ? abbey.destination(this.abbey, point) : point);
-      this.emit("mark", this.target);
+      this.emit("mark", this.town ? townPaths.destination(this.s, this.h, this.target) : this.target);
     }
     // A camera focus may guide an attack, but must never start one or
     // keep the hero walking. Movement cancels click orders independently.
     get opponent() {
       const e = this.lock || this.sight;
-      return e && e.hp > 0 && !e.shield && this.enemies.includes(e) ? e : this.nearest(this.h);
+      if (e && e.hp > 0 && !e.shield && this.enemies.includes(e)) return e;
+      // A circuit of a clearing can take the player closer to a sleeping
+      // patrol. Keep the duel on its visible guardian unless the player
+      // deliberately selects another opponent.
+      const guardian = /** @type {Foe | undefined} */ (this.range?.spoor?.foe);
+      if (
+        guardian &&
+        guardian.hp > 0 &&
+        !guardian.shield &&
+        this.enemies.includes(guardian) &&
+        this.clearSight(this.h, guardian)
+      )
+        return guardian;
+      if (this.range) {
+        // Stay with a visible pursuer. After a pack breaks, a held attack
+        // should neither recall a retreating sentry nor cross the map to
+        // pull a fresh pack. Explicit clicks and Tab were handled above.
+        const threat = this.nearest(this.h, 100, outlands.active);
+        if (threat) return threat;
+        const reach = shots.reach(fencing.weapon(this.s)) || 6.5;
+        return this.nearest(this.h, 100, (u, d) => !u.returning && d <= reach);
+      }
+      return this.nearest(this.h);
     }
-    nearest(from, r = 100) {
+    /** @param {(e:Foe, distance:number) => boolean} [eligible] */
+    nearest(from, r = 100, eligible) {
       /** @type {Foe|null} */ let res = null;
       for (const e of this.enemies) {
         const d = distance(e, from);
@@ -1632,7 +1744,8 @@ const Frost = (() => {
           d < r &&
           e.hp > 0 &&
           !e.shield &&
-          (!(this.raid || this.vigil || this.boarding) || from !== this.h || this.clearSight(from,e)) &&
+          (!eligible || eligible(e, d)) &&
+          (!(this.range || this.raid || this.vigil || this.boarding) || from !== this.h || this.clearSight(from,e)) &&
           (!this.delve || from !== this.h || cave.line(this.delve.map, from, e, 0.122))
         ) {
           r = d;
@@ -1641,7 +1754,8 @@ const Frost = (() => {
       }
       return res;
     }
-    clearSight(a, b) {
+    clearSight(a, b, margin = 0.12) {
+      if (this.range) return outlands.R.clear(a, b, margin);
       if (this.raid) return raid.D.clear(this.raid.map,a,b);
       if (this.boarding) return boarding.line(this.boarding,a,b);
       if(this.vigil)return alleys.clear(this.vigil.map,a,b,.119);
@@ -1652,6 +1766,7 @@ const Frost = (() => {
     }
     // Used for both creature targeting and collision in inland combat.
     combatFloor(x, z) {
+      if (this.range) return outlands.R.free(x, z, 0.39);
       if (this.raid) return raid.D.free(this.raid.map,x,z);
       if (this.boarding) return boarding.inside(this.boarding,x,z);
       if(this.vigil)return alleys.open(this.vigil.map,x,z);
@@ -1676,6 +1791,8 @@ const Frost = (() => {
       return this.trail ? trails.inside(this.trail, x, z) : Math.hypot(x, z) < 10.7;
     }
     moveBy(unit, x, z) {
+      if (this.town) return townPaths.move(this.s, unit, x, z);
+      if (this.range) return outlands.R.move(unit, x, z);
       if (this.raid) return raid.D.move(this.raid.map,unit,x,z);
       if (this.abbey) return abbey.move(this.abbey, unit, x, z);
       if (this.boarding) return boarding.move(this.boarding,unit,x,z);
@@ -1702,37 +1819,26 @@ const Frost = (() => {
         unit.z = clamp(unit.z + z, -shore.z, shore.z);
         return;
       }
-      const lim = this.town ? 18 : 10.7;
-      const booth = (x, z) => this.s.civic.open && Math.abs(x - civic.granary.x) < 1.27 &&
-        Math.abs(z - civic.granary.z) < 1.01;
-      const allowed = (x, z) =>
-        this.town
-          ? (!booth(x, z) || booth(unit.x, unit.z)) &&
-            !postroad.office.blocked(this.s, x, z) && !this.s.buildings.some((b) => {
-              const p = plots[b.site];
-              return Math.abs(p.x - x) < 2.55 && Math.abs(p.z - z) < 2.15;
-            })
-          : this.combatFloor(x, z);
-      if (allowed(unit.x + x, unit.z)) unit.x = clamp(unit.x + x, -lim, lim);
-      if (allowed(unit.x, unit.z + z)) unit.z = clamp(unit.z + z, -lim, lim);
+      if (this.combatFloor(unit.x + x, unit.z)) unit.x = clamp(unit.x + x, -10.7, 10.7);
+      if (this.combatFloor(unit.x, unit.z + z)) unit.z = clamp(unit.z + z, -10.7, 10.7);
     }
     use(i, point, charge = 0) {
       const h = this.h,
         skill = skills[i];
-      if (this.result || this.moot?.draft || !skill || h.cd[i] > 0 || h.dash > 0) return;
+      if (this.range?.scout || this.range?.skiff || this.result || this.moot?.draft || !skill || h.cd[i] > 0 || h.dash > 0) return;
       if (
         i === 0 &&
         (channel.occupied(this) || this.practice?.shooting?.trials.length === fencing.archery.limit)
       )
         return;
+      if(this.range && i!==5)outlands.off(this);
       charge = i >= 1 && i <= 3 && Number.isFinite(charge) ? clamp(charge, 0, 1) : 0;
       if (i === 4) {
         fencing.cancelChange(this);
         channel.interrupt(this);
         fencing.cancel(this);
         melee.interrupt(this);
-        this.art.volley.draw = null;
-        this.art.volley.snap = null;
+        shots.interrupt(this);
         fencing.lower(this);
         this.art.guard = 0;
         this.art.press = null;
@@ -1766,7 +1872,12 @@ const Frost = (() => {
       const fixture =
         i === 0 &&
         ((physics.training(this) && physics.posts(this).includes(point)) || crates.has(this, point));
-      const enemy = fixture ? null : this.opponent || (this.raid && i===0 && !point && !this.target ? raid.pursue(this) : null);
+      // A potion has no aim. Auto-facing here would turn a held shield
+      // towards the nearest enemy without spending any time or stamina.
+      const enemy =
+        fixture || i === 5
+          ? null
+          : this.opponent || (this.raid && i === 0 && !point && !this.target ? raid.pursue(this) : null);
       const reach = firing
         ? shots.reach(id)
         : this.zone === 3 || ((this.siege || this.wreck || this.delve || this.caravan) && enemy?.kind === 2)
@@ -1779,6 +1890,17 @@ const Frost = (() => {
         (distance(h, enemy) > reach || ((this.delve || this.raid || this.boarding) && !shots.line(this, h, enemy))) &&
         !(firing && (point || this.move.x || this.move.z))
       ) {
+        // A fresh retreat (including a diagonal step) overrides a held
+        // attack once the target is beyond reach. Releasing the direction
+        // or clicking the target again lets pursuit resume.
+        const { x, z } = this.move;
+        if (
+          !this.lock &&
+          this.stepIntent !== "circle" &&
+          (x || z) &&
+          (h.x - enemy.x) * x + (h.z - enemy.z) * z > 0.68 * Math.hypot(x, z) * distance(h, enemy)
+        )
+          return;
         if (this.delve) delve.clear(this);
         this.lock = this.target = enemy;
         return;
@@ -1792,6 +1914,10 @@ const Frost = (() => {
         }
       }
       if (i === 4) {
+        if (h.cast === 0 && shots.ranged(id)) {
+          h.swing = 0;
+          h.cast = -1;
+        }
         if (this.move.x || this.move.z) h.angle = bearing({ x: 0, z: 0 }, this.move);
         else if (this.target) h.angle = bearing(h, this.target);
         h.inv = 0.42;
@@ -1853,7 +1979,10 @@ const Frost = (() => {
           )
             continue;
           if (i === 1)
-            conditions.freeze(e, fencing.freezeWindow(this.attributes, e.kind === 2, charge));
+            conditions.freeze(
+              e,
+              fencing.freezeWindow(this.attributes, e.kind === 2 || this.range?.spoor?.foe === e, charge),
+            );
           this.hit(
             e,
             dmg * (i === 1 ? 1.65 : 3.9),
@@ -1921,6 +2050,7 @@ const Frost = (() => {
       );
       const n = this.gale ? gale.damage(e, damage, origin) : this.raid ? raid.A.damage(this,e,damage,origin) : this.prism ? prism.damage(this,damage) : this.boarding ? boarding.damage(this,e,damage) : this.vigil ? curfew.damage(this,e,damage) : this.finale ? canto.damage(this.finale, damage) : fleet.guard(this, e, Math.max(1, damage));
       const dealt = Math.min(n, e.hp);
+      if (this.range && dealt > 0) outlands.stir(this, e);
       if (this.practice && this.practice.started < 0) this.practice.started = this.time;
       this.tally.hits++;
       talismans.record(this, source, dealt);
@@ -2015,6 +2145,7 @@ const Frost = (() => {
       if (e.marionette) marionette.contact(this,e,contact);
       if (exposed) {
         if (turned) this.tally.returns++;
+        if (turned && e.legend != null) outlands.legend().pursue(this, e);
         this.tally.counters++;
         talismans.dodge(this);
         this.emit("punish", { x: e.x, z: e.z, damage: dealt, turned });
@@ -2082,6 +2213,7 @@ const Frost = (() => {
           this.emit("death",e);
           return;
         }
+        if (this.range) return outlands.fallen(this, e);
         if (this.raid) return raid.down(this, e);
         if (this.gale) return gale.down(this, e);
         if (this.abbey) return abbey.down(this, e);
@@ -2094,8 +2226,8 @@ const Frost = (() => {
         else this.reward(e);
       }
     }
-    roll(gear, guaranteed = false, seed = 0) {
-      return arsenal.decorate(this, gear, guaranteed, seed);
+    roll(gear, guaranteed = false, seed = 0, region = this.lootZone) {
+      return arsenal.decorate(this, gear, guaranteed, seed, region);
     }
     get lootZone() {
       // An early defense should never bypass a chapter of item progression.
@@ -2105,6 +2237,7 @@ const Frost = (() => {
     }
     reward(e,quiet=false) {
       if (this.town || this.practice || this.result || this.rewarded.has(e) || foreignDuelist(this,e)) return;
+      if (e.legend != null && !storm.receipt(this,e)) return;
       // An unfinished boarding can be retried from the same gangway.
       if (this.raid && (!this.raid.granted || !raid.own(this,e))) return;
       if (this.gale && (!this.gale.granted || this.gale.owner !== e)) return;
@@ -2140,7 +2273,19 @@ const Frost = (() => {
         this.summary.xp -= s.xp - 1e9;
         s.xp = 1e9;
       }
-      if (boss || this.random() < (this.delve ? 0.215 : 0.33) || this.summary.kills === 1) {
+      // An optional rematch reserves one choice at the seal in place of
+      // a random drop. The first guardian still awards a real item now.
+      if (storm.receipt(this,e)?.storm) {
+        if(!quiet)this.emit("death",e);
+        return;
+      }
+      // Outlands.fallen has just recorded this member. Leaving the island
+      // or saving between kills must not reset the same pack's guarantee.
+      const opening = this.range
+        ? Number.isInteger(e.nest) && s.range.down[e.nest] === (1 << e.member)
+        : this.summary.kills === 1;
+      if (boss || (this.range && e.legend != null) ||
+          this.random() < (this.delve ? 0.215 : 0.33) || opening) {
         const randomSlot = Math.floor(this.random() * slots.length);
         const order = boss ? hallmark.target(this) : null;
         const watch = e.reliquary ? this.trail?.night : null;
@@ -2163,7 +2308,7 @@ const Frost = (() => {
             : 2
           : r < 0.03
             ? 3
-            : r < 0.18
+            : r < 0.18 || storm.receipt(this, e)?.traced > 0
               ? 2
               : r < 0.67
                 ? 1
@@ -2367,16 +2512,33 @@ const Frost = (() => {
       journal.record(this, win);
       this.emit("end", this.result);
     }
+    // Swept strikes can land partway through a frame. Keep the full
+    // immunity of a dodge separate from its one riposte opportunity.
+    protectedAt(at = Infinity) {
+      if (!(at >= 0 && at < Infinity)) return this.h.inv > 0;
+      return this.h.inv > 1e-9 || this.protectedUntil > at + 1e-9;
+    }
+    evadingAt(at = Infinity) {
+      return this.evading > 0 || (at >= 0 && this.evadeUntil > at + 1e-9);
+    }
+    // A raised guard can first intercept at the instant a dash expires.
+    guardStart(at, span) {
+      if (this.h.inv > 1e-9) return Infinity;
+      const ready = this.protectedUntil;
+      if (!ready || !(ready > at + 1e-9)) return 0;
+      return ready > at + span + 1e-9 ? Infinity : Math.min(1, (ready - at) / span);
+    }
     hurt(
       dmg,
       origin = /** @type {Position | null} */ (null),
       source = "direct",
       owner = /** @type {Foe|undefined} */ (undefined),
+      at = Infinity,
     ) {
       if (this.result || this.moot?.draft) return;
-      if (this.h.inv > 0) {
-        if (!this.town && this.evading > 0) {
-          this.evading = 0;
+      if (this.protectedAt(at)) {
+        if (!this.town && this.evadingAt(at)) {
+          this.evading = this.evadeUntil = 0;
           this.parries++;
           talismans.dodge(this);
           fencing.fill(this, 15);
@@ -2395,12 +2557,15 @@ const Frost = (() => {
       // loss is already denominated in life and bypasses armor and block.
       const combatZone =
         this.practice?.sluice && (source === "claw" || source === "missile") ? bastion.zone : this.vigil?.chapter ?? this.zone;
+      // A spell keeps the element of the caster's home pack. Its travel
+      // across the survey does not change the expedition difficulty.
+      const schoolZone = this.vigil ? this.zone : source === "missile" ? owner?.province ?? combatZone : combatZone;
       const reduction =
         source === "direct"
           ? 0
-          : arsenal.mitigation(stats, combatZone, this.rank, impact.typeFor(source, this.vigil ? this.zone : combatZone));
+          : arsenal.mitigation(stats, combatZone, this.rank, impact.typeFor(source, schoolZone));
       if (this.practice?.mode === 2 && this.practice.started < 0) this.practice.started = this.time;
-      const manual = fencing.defend(this, origin, source, owner);
+      const manual = fencing.defend(this, origin, source, owner, at);
       if (manual < 1 && this.moot) battleflag.counter(this);
       if (!manual) {
         journal.deflect(this, 0);
@@ -2479,7 +2644,8 @@ const Frost = (() => {
         this.h.mp = 100;
         this.h.inv = 1.25;
         this.say("演武继续 · 已恢复生命");
-      } else if (this.h.hp === 0) this.finish(false);
+      } else if (this.h.hp === 0 && this.range) outlands.recover(this);
+      else if (this.h.hp === 0) this.finish(false);
       else if (n > blocked && this.s.sigil === 0 && this.time >= this.nextThorn) {
         this.nextThorn = this.time + 2;
         this.triggerSigil(0, this.h);
@@ -2490,7 +2656,7 @@ const Frost = (() => {
       }
     }
     /** @param {{r:number,left:number,limit?:Position & {shape:string,angle:number,span:number,r:number}}} [flight] */
-    fire(from, angle, speed, flight = undefined) {
+    fire(from, angle, speed, flight = undefined, grace = /** @type {number|undefined} */ (undefined)) {
       this.shots.push({
         x: flight?.limit?.x ?? from.x,
         z: flight?.limit?.z ?? from.z,
@@ -2498,6 +2664,7 @@ const Frost = (() => {
         vz: Math.cos(angle) * speed,
         owner: from.hp > 0 ? from : undefined,
         flight,
+        grace,
       });
     }
     area(p, r, t) {
@@ -2576,6 +2743,7 @@ const Frost = (() => {
       }
       if (this.raid) return raid.ai(this,e,dt,prior);
       if (impact.step(this, e, dt, true, prior)) return;
+      if (this.range && outlands.patrol(this, e, dt, prior)) return;
       if (this.gale) return gale.ai(this, e, dt, prior);
       if (this.abbey) return abbey.ai(this, e, dt, prior);
       if (this.prism) return prism.ai(this, e, dt, prior);
@@ -2706,8 +2874,13 @@ const Frost = (() => {
     }
     step(dt) {
       if (this.result || this.moot?.draft) return;
+      if (this.range?.rescue) { outlands.aid(this); return; }
       const h = this.h;
-      journal.mark(this);
+      const startX = h.x,
+        startZ = h.z;
+      const lastRide = this.range && {x:h.x,z:h.z};
+      if (this.range) outlands.mountStep(this,dt);
+      else journal.mark(this);
       const previous = missiles.poses(this, dt);
       const gadgetPoses = gadgets.capture(this, previous);
       const lightStep = this.kindling || this.prism || this.abbey || this.trail?.night || this.moot
@@ -2730,6 +2903,10 @@ const Frost = (() => {
       // Share one set of starting poses for projectiles and blades.
       // Intercepts retain priority before enemy blades can reach a body.
       const sweep = !this.town && fencing.capture(this, dt, previous);
+      // Only cache a boundary crossed *during* this step. A longer
+      // immunity is still live on the actor, and can be cleared by a reset.
+      this.protectedUntil = h.inv > 0 && h.inv <= dt + 1e-9 ? this.time + h.inv : 0;
+      this.evadeUntil = this.evading > 0 && this.evading <= dt + 1e-9 ? this.time + this.evading : 0;
       this.time += dt;
       if (this.practice?.shooting) this.practice.shooting.elapsed += dt;
       if (this.caravan) {
@@ -2742,6 +2919,16 @@ const Frost = (() => {
       this.signalCooldown = Math.max(0, this.signalCooldown - dt);
       this.intro -= dt;
       this.combo -= dt;
+      // During a moving shot the legs can strafe under the firing line.
+      // Include the tick that frees the next shot so a held attack cannot
+      // turn back to the walking heading for a single frame between arrows.
+      // A weapon art clears the combo. The next basic can restart it
+      // while the hands are still following through on that art.
+      const finishingShot =
+        h.cast === 0 &&
+        h.cd[0] > 0 &&
+        (!this.art.released || this.combo > 0) &&
+        shots.ranged(fencing.weapon(this.s));
       h.cd = h.cd.map((x) => Math.max(0, x - dt));
       impact.decay(h, dt);
       if (h.padding) arsenal.lining.tick(h, dt);
@@ -2761,58 +2948,77 @@ const Frost = (() => {
           this.healBank %= 1;
         }
       }
+      if (this.range?.scout) {
+        kites.step(this, dt);
+        outlands.tick(this, dt);
+        return;
+      }
+      if (this.range?.skiff) {
+        // The hero rides the hull, never the walkable strip on a bridge.
+        // Keep the same day, vendors, expeditions and campaign timers.
+        estuary.step(this,dt);
+        outlands.tick(this,dt);
+        return;
+      }
       if (h.dash > 0) {
         physics.walk(this, 0, 0, dt);
         const step = 22 * Math.min(h.dash, dt);
-        h.dash -= dt;
+        h.dash = Math.max(0, h.dash - dt);
         this.moveBy(h, step * Math.sin(h.angle), step * Math.cos(h.angle));
       } else {
         let { x, z } = this.move;
+        let standoff = 0;
         if (this.delve && this.target && !this.lock) delve.redirect(this);
         if (this.target && !this.art.held && !this.art.guard && !channel.occupied(this)) {
           const range = shots.reach(fencing.weapon(this.s));
           const test =
             (physics.training(this) && physics.posts(this).some((b) => b === this.target)) ||
             crates.has(this, this.target);
-          const detour = (this.delve || this.raid || this.vigil || this.boarding) && this.lock && !shots.line(this, h, this.lock);
-          if (
-            !detour &&
-            distance(this.target, h) <
-              (this.lock
-                ? range
-                  ? range - 0.2
-                  : this.zone === 3 || ((this.siege || this.wreck || this.delve || this.caravan) && this.lock.kind === 2)
-                    ? techniques.lock(fencing.weapon(this.s)) + 0.8
-                    : techniques.lock(fencing.weapon(this.s)) - 0.25
-                : test
-                  ? range || 2.072
-                  : 0.18)
-          ) {
+          const detour = (this.range || this.delve || this.raid || this.vigil || this.boarding) && this.lock && !shots.line(this, h, this.lock);
+          const stop = this.lock
+            ? range
+              ? range - 0.2
+              : this.zone === 3 || ((this.siege || this.wreck || this.delve || this.caravan) && this.lock.kind === 2)
+                ? techniques.lock(fencing.weapon(this.s)) + 0.8
+                : techniques.lock(fencing.weapon(this.s)) - 0.25
+            : test
+              ? range || 2.072
+              : this.range || this.town ? 0.055 : 0.18;
+          const gap = distance(this.target, h);
+          // A moving enemy can drift just beyond the stopping point.
+          // Allow ten centimetres of slack only until the next swing.
+          const settled = this.lock && this.stepIntent !== "circle" && (x || z);
+          if (!detour && gap < stop + (settled && h.cd[0] > 0 ? 0.1 : 0)) {
             if (test) {
               if (h.cd[0] <= 0 && h.dash <= 0) {
                 this.use(0, this.target);
                 this.target = null;
               }
-            } else if (this.lock) this.use(0);
-            else this.target = this.delve?.path.shift() || this.trail?.path.shift() || this.caravan?.path.shift() || this.vigil?.path.shift() || this.boarding?.path.shift() || null;
+            } else if (this.lock) {
+              this.use(0);
+              if (settled) standoff = Math.max(stop - 0.05, gap);
+            } else this.target = this.range?.path.shift() || this.delve?.path.shift() || this.trail?.path.shift() || this.caravan?.path.shift() || this.vigil?.path.shift() || this.boarding?.path.shift() || null;
           } else {
-            const next = this.raid ? raid.D.steer(this.raid.map,h,this.target) : this.abbey ? abbey.steer(this.abbey, h, this.target) :
+            const next = this.town ? townPaths.steer(this.s, h, this.target) :
+              this.range ? outlands.steer(this, this.target) : this.raid ? raid.D.steer(this.raid.map,h,this.target) : this.abbey ? abbey.steer(this.abbey, h, this.target) :
               this.boarding ? boarding.steer(this.boarding,h,this.target) : this.vigil ? curfew.steer(this.vigil,h,this.target) : detour && this.delve ? cave.steer(this.delve.map, h, this.target) : this.target;
             if (next) {
               x = next.x - h.x;
               z = next.z - h.z;
-            }
+            } else if (this.town) this.target = null;
           }
         }
         if (this.art.assault || this.art.guard > 0 || this.art.released > 0.201) x = z = 0;
-        if (x || z) {
+        if (this.range?.ride.on) {
+          const d=outlands.rein(this,x,z,dt);
+          physics.walk(this,d.x,d.z,dt);
+        } else if (x || z) {
           const cut = this.art.cut;
           const active = cut && cut.age < cut.wind + cut.half;
-          if (!this.art.aim && !this.art.volley.draw && !active && !channel.occupied(this))
-            h.angle = Math.atan2(x, z);
           const n =
             (this.attributes.speed *
               traction.step(this) *
+              (this.range && !this.range.anger ? 1.24 * outlands.D.stride(this.s,h) : 1) *
               dt *
               (this.art.held
                 ? 0.32
@@ -2824,9 +3030,38 @@ const Frost = (() => {
                       ? 0.491
                       : 1)) /
             Math.hypot(x, z);
-          const step = (this.raid || this.abbey || this.boarding || this.vigil || this.delve || this.caravan) && this.target ? Math.min(1, n) : n;
-          physics.walk(this, x * step, z * step, dt);
+          const step = (this.town || this.range || this.raid || this.abbey || this.boarding || this.vigil || this.delve || this.caravan) && this.target ? Math.min(1, n) : n;
+          // A direction held before the click can still sidestep or
+          // close in. Trim just the outward motion that would send the
+          // knight back in pursuit on the very next tick.
+          let dx = x * step,
+            dz = z * step;
+          if (standoff && this.lock) {
+            const rx = h.x + dx - this.lock.x,
+              rz = h.z + dz - this.lock.z;
+            const radius = Math.hypot(rx, rz);
+            if (radius > standoff) {
+              const excess = 1 - standoff / radius;
+              dx -= rx * excess;
+              dz -= rz * excess;
+              if (Math.abs(dx) + Math.abs(dz) < 0.0001) dx = dz = 0;
+            }
+          }
+          if (
+            (dx || dz) &&
+            !this.art.aim &&
+            !this.art.volley.draw &&
+            !finishingShot &&
+            !active &&
+            !channel.occupied(this)
+          )
+            h.angle = standoff ? Math.atan2(dx, dz) : Math.atan2(x, z);
+          physics.walk(this, dx, dz, dt);
         } else physics.walk(this, 0, 0, dt);
+      }
+      if (this.range && lastRide) {
+        outlands.advance(this,h.x-lastRide.x,h.z-lastRide.z,dt);
+        outlands.tick(this, dt);
       }
       partners.step(this, dt);
       if (this.town) return;
@@ -2917,7 +3152,7 @@ const Frost = (() => {
         this.finish(true);
         return;
       }
-      if (!this.enemies.length && !this.delve) {
+      if (!this.enemies.length && !this.delve && !this.range) {
         if (sweep) fencing.crossings(this, dt, sweep);
         if ((this.art.press?.stroke ?? -1) >= 0) this.art.guard = 0;
         this.art.press = null;
@@ -2984,6 +3219,7 @@ const Frost = (() => {
       }
       physics.advance(this, dt);
       fleet.current(this, dt);
+      if (this.range) outlands.rally(this);
       formation.arrange(this, dt);
       warband.step(this, dt);
       for (const e of this.enemies) if (e.hp > 0 && !this.result) this.ai(e, dt, this.prism || this.abbey || this.gale ? lightStep : prior);
@@ -3000,12 +3236,18 @@ const Frost = (() => {
       if (this.pet?.field) partners.waves(this, dt, previous);
       if (this.practice?.relay) fencing.relay.tick(this, dt);
       if (this.practice?.shooting) fencing.archery.settle(this);
+      const runner = this.shots.length
+        ? previous?.get(h) ?? { x: startX, z: startZ, angle: h.angle }
+        : null;
       this.shots = this.shots.filter((p) => {
         if (p.plume) return !this.result && wild.plume.fly(this, p, dt, previous);
         if (p.comet) return !this.result && missiles.fly(this, p, dt, previous);
         const f = p.flight;
-        let step = dt;
-        const before = f || this.raid || this.boarding || this.vigil || this.delve || physics.training(this) ? { x: p.x, z: p.z } : null;
+        const narrow =
+          f || this.range || this.raid || this.boarding || this.vigil || this.delve || physics.training(this);
+        const before = { x: p.x, z: p.z };
+        const available = missiles.elapsed(p, dt);
+        let step = available;
         if (f) {
           const speed = Math.hypot(p.vx, p.vz);
           step = Math.min(step, f.left / speed);
@@ -3014,9 +3256,9 @@ const Frost = (() => {
         p.x += step * p.vx;
         p.z += step * p.vz;
         if (
-          before &&
+          narrow &&
           ((this.delve && !cave.line(this.delve.map, before, p, 0.061)) ||
-            ((this.raid || this.boarding || this.vigil || physics.training(this)) && !this.clearSight(before, p)))
+            ((this.range || this.raid || this.boarding || this.vigil || physics.training(this)) && !this.clearSight(before, p)))
         ) {
           physics.clash(
             this,
@@ -3028,20 +3270,20 @@ const Frost = (() => {
           );
           return false;
         }
-        if (!f?.limit || hollows.covers(f.limit, h)) {
-          const board = missiles.shard(this, p, previous, step);
-          if (board || (before ? wild.swept(before, p, h) <= (f?.r ?? 0.626) : distance(h, p) < 0.7)) {
-            const origin =
-              board !== undefined
-                ? { x: h.x - p.vx, z: h.z - p.vz, board }
-                : { x: p.x - p.vx, z: p.z - p.vz };
-            this.hurt(this.zone === 3 ? 22 : 13, origin, "missile", p.owner);
-            return false;
-          }
+        const radius = f?.r ?? (narrow ? 0.626 : 0.7);
+        const hit = missiles.shard(this, p, before, runner, dt, available, step, radius);
+        if (hit && (!f?.limit || hollows.covers(f.limit, hit))) {
+          const origin =
+            hit.board !== undefined
+              ? { x: h.x - p.vx, z: h.z - p.vz, board: hit.board }
+              : { x: p.x - p.vx, z: p.z - p.vz };
+          this.hurt(this.zone === 3 ? 22 : 13, origin, "missile", p.owner, hit.at);
+          return false;
         }
         if (f) return f.left > 1e-5;
         if (this.delve) return true;
         if (this.raid || this.vigil || this.boarding) return true;
+        if (this.range) return distance(h, p) < 21 && this.combatFloor(p.x, p.z);
         if (this.caravan) return this.combatFloor(p.x,p.z);
         if (this.trail) return trails.inside(this.trail, p.x, p.z);
         return this.zone === 3 ? Math.abs(p.x) < 10.5 && Math.abs(p.z) < 9.6 : Math.hypot(p.x, p.z) < 12;
@@ -3059,11 +3301,16 @@ const Frost = (() => {
         }
         if (p.t > 0) return true;
         this.emit("blast", p);
+        // Sample a one-shot blast when the warning expires, not where the
+        // runner will be at the end of the tick. The drill uses the same point.
+        const back = dt > 0 ? clamp(-p.t / dt, 0, 1) : 0;
+        const foot = { x: h.x + (startX - h.x) * back, z: h.z + (startZ - h.z) * back };
+        const inside = dangerAt(p, foot);
         if (p.shape === "lob") {
-          if (!dangerAt(p, h)) this.tally.avoidedLobs++;
+          if (!inside) this.tally.avoidedLobs++;
           if (this.practice?.mode === 8) this.practice.finished = this.time;
         }
-        if (dangerAt(p, h) && (!(this.raid || this.vigil) || this.clearSight(p, h))) {
+        if (inside && (!(this.raid || this.vigil) || this.clearSight(p, foot))) {
           if (p.cast) resolved = p.cast.spent = true;
           this.hurt(
             p.shape === "lob"
@@ -3079,6 +3326,8 @@ const Frost = (() => {
                       : 34,
             p,
             "spell",
+            undefined,
+            this.time - back * dt,
           );
         }
         return false;
@@ -3107,6 +3356,7 @@ const Frost = (() => {
     lineup,
     jobs,
     plots,
+    townPaths,
     trades,
     district,
     runCount,

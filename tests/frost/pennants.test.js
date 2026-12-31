@@ -305,3 +305,22 @@ test("the signed itinerary carries a single override across its legs, with one e
   const row = D.frame(first.item, first.offset);
   assert.equal(P.encounter(row.state, 2, row.plan).id, 2);
 });
+
+test("a clock correction can end a second expedition on the previous receipt's stamp", () => {
+  const s = state(),
+    g = new F.World(s);
+  const now = 1777788880000;
+  assert(P.choose(s, 0));
+  assert(g.advance(now, true) > 100);
+  assert(s.pennants.away.issued > 100);
+  const restored = F.load(JSON.stringify(s), now - 60000),
+    next = new F.World(restored);
+  const old = structuredClone(restored.pennants.away);
+  assert.equal(next.advance(restored.time, true), 0);
+  assert.deepEqual(restored.pennants.away, old);
+  assert(next.advance(now, true) > 0);
+  assert.equal(restored.offline.end, now);
+  assert(restored.offline.leaders > 0);
+  assert.equal(restored.pennants.away.issued, restored.offline.leaders);
+  assert.deepEqual(load(restored), restored);
+});

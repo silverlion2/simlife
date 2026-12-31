@@ -155,7 +155,7 @@ const FrostPC = (() => {
            ${options("战斗提示字号", "ink", ["标准", "加大"])}
            ${options("帧率读数", "meter", ["关闭", "显示"])}
          </section>
-         ${options("秘境与海岬回看 · F3", "review", ["关闭", "记录当前波次"])}
+         ${options("实战回看 · F3", "review", ["关闭", "记录当前波次"])}
        </div></div>
        <div class="pc-actions">${btn("menu", "返回设置")}${btn("fullscreen", document.fullscreenElement ? "退出全屏　F11" : "全屏游戏　F11", "", !document.fullscreenEnabled)}${btn("close", "继续游戏", "primary")}</div>`,
       true,

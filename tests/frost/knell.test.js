@@ -439,6 +439,46 @@ test("no lamp or timed block earns two sockets, and no forged record can light a
   load(s);
 });
 
+test("the bell's first crest honours the dodge and perfect guard at contact before opening its shell", () => {
+  const D = require("../../js/frost/fencing");
+  for (const hz of [40, 120])
+    for (const lead of [0.175, 0.185, 0.415, 0.42]) {
+      const g = sailed(17);
+      assert(g.explore(1, 1, 0));
+      const t = g.trail,
+        n = t.night,
+        room = t.rooms.find((r) => r.kind === "guard");
+      board(g, room);
+      g.step(0.025);
+      clear(g);
+      stepUntil(g, () => n.waves.length === 2);
+      const w = n.waves[0];
+      const angle = Math.atan2(room.x - w.x, room.z - w.z);
+      const x = Math.sin(angle),
+        z = Math.cos(angle);
+      const defend = lead < 0.2;
+      const d = 1.94,
+        from = d + (defend ? 0 : 3.96);
+      board(g, w, x * from, z * from);
+      assert(!K.safe(w, g.h, w.wind));
+      const contact = w.wind + (d - K.rim) / w.speed;
+      const input = contact - lead;
+      while (w.age < input - 1e-8 && !g.result) g.step(Math.min(1 / hz, input - w.age));
+      if (defend) assert(D.guard(g, w));
+      else {
+        g.direction(-x, -z);
+        g.use(4);
+        g.direction(0, 0);
+      }
+      for (let i = 0; i < hz && !w.spent; i++) g.step(1 / hz);
+      assert(Math.abs(w.contact - contact) < 1e-8);
+      assert.equal(g.parries, Number(lead === 0.415));
+      assert.equal(g.art.parried, Number(lead === 0.175));
+      assert.equal(n.returns, Number(lead === 0.175));
+      assert.equal(n.unbound, lead === 0.175);
+    }
+});
+
 test("the second peal takes the guide even on a stagger, a lethal shield return still opens a third socket", () => {
   const D = require("../../js/frost/fencing");
   for (const lethal of [false, true]) {

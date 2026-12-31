@@ -24,7 +24,7 @@ const FrostQuayPatterns = (() => {
     t.r <= (["court", "house"].includes(id) ? 3 : 0);
   function read(raw) {
     let v;
-    if (typeof raw === "string" && raw.length <= 4096) {
+    if (typeof raw === "string" && raw.length <= 8192) {
       try {
         v = JSON.parse(raw);
       } catch {}

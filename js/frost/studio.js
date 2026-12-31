@@ -6,7 +6,8 @@ const FrostStudio = (() => {
   const B = FrostBorough,
     A = B.architect,
     D = B.deeds,
-    P = FrostQuayPatterns;
+    P = FrostQuayPatterns,
+    K = FrostKiln;
   const model = Art.modelstand;
   const turn = ["朝南", "朝东", "朝北", "朝西"];
   const numerals = ["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ"];
@@ -66,9 +67,11 @@ const FrostStudio = (() => {
     return `<div class="st-left">
       <div class="st-view">
         <div class="st-track"><div><strong>${name}</strong><small>${note}</small></div>
+          ${d.dialog === "studio" && s.id === "house" && !K.open(s) ? btn("interior", "室内 " + key("V"), "st-clay", "布置家具和内饰 (V)") : ""}
+          ${d.dialog === "studio" && A.pattern(s.pages[s.id].craft) ? btn("tilezoom", (s.pose.detail ? "全貌 " : "近看 ") + key("Z"), "st-clay", s.pose.detail ? "查看整个建筑 (Z)" : "近看彩釉 (Z)") : ""}
           ${btn("light", s.pose.light ? "晴昼" : "暮色", "", s.pose.light ? "恢复晴昼" : "查看暮色")}
         </div>
-        <canvas data-sq-maquette aria-label="${name}，拖动环绕，滚轮缩放，双击重置"></canvas>
+        <canvas data-sq-maquette${d.dialog === "studio" ? ` data-style="${s.pages[s.id].craft}"` : ""} aria-label="${name}，拖动环绕，滚轮缩放，双击重置"></canvas>
         <small class="st-tips">拖动环绕　·　滚轮缩放　·　双击复位</small>
       </div>${below}</div>`;
   }
@@ -92,6 +95,7 @@ const FrostStudio = (() => {
       : id === "yard"
         ? "街市示范"
         : "新建样式";
+    const kiln = K.open(s);
     const custom = !group.designs.some(([, a, c]) => a === page.craft && c === page.c);
     const book = d.drawers[id],
       slot = s.slot;
@@ -114,20 +118,32 @@ const FrostStudio = (() => {
         <nav>${P.families.map((k, i) => btn("tab-" + i, A.families[k].name, k === id ? "on" : "", A.families[k].name + " (" + (i + 1) + ")")).join("")}</nav>
         <div>${undo}${redo}${closed()}</div></header>
       <main>${easel(d, (custom ? "自绘 · " : "") + name, from + "　" + B.types[t.k].w + " × " + B.types[t.k].d, presets)}
+        ${
+          kiln
+            ? K.page(d, btn, key)
+            : `
         <section class="st-plates">
           <div class="st-heading"><b>${id === "court" ? "庭院布局" : id === "street" ? "街道细部" : id === "yard" ? "门前陈设" : "房屋构件"}</b>
+            ${btn("glaze", (A.pattern(page.craft) ? "改彩釉" : "绘彩釉") + " " + key("G"), "st-clay", "自绘彩釉 (G)")}
             ${rotate}${btn("blank", "留白", "", "清空自选部件")}</div>
           <div class="st-fields">${(id === "court" ? group.fields.slice(0, 3) : group.fields).map((pair, i) => field(page, pair, i)).join("")}
           ${id === "court" ? inset(page, group.fields) : ""}</div>
           ${palette(page, id)}${row}
-        </section>
+        </section>`
+        }
       </main>
+      ${
+        kiln
+          ? `<footer><div><b aria-live="polite">${s.message || K.tip(s)}</b><small>左绘右擦 · 方向键选格 · 空格落笔 · Ctrl+Z 撤销</small></div>
+        ${btn("glaze", "完成绘制 " + key("Enter"), "sq-primary", "保留图案并返回构件 · 施工前还可更改")}</footer>`
+          : `
       <footer><div><b aria-live="polite">${s.message || (existing ? "改造免费 · 保留等级与库存" : id === "yard" ? "只装修已有建筑" : "新建每格　" + money(d, B.types[group.k].cost))}</b>
         <small>${text[id][1]}</small></div>
         ${existing && target.craft ? btn("original", "还原外观", "", "恢复默认外观，保留朝向") : ""}
         ${existing ? btn("apply", act, "sq-primary") : ""}
         ${btn("take", (id === "yard" ? "刷门前" : id === "street" ? "刷街道" : id === "court" ? "铺庭院" : "建同款") + (existing ? "" : " " + key("Enter")), existing ? "" : "sq-primary")}
-      </footer></section>`;
+      </footer>`
+      }</section>`;
   }
   const stageNames = ["初建", "扩建", "精建"];
   function stats(t, season) {
@@ -252,8 +268,10 @@ const FrostStudio = (() => {
   }
   function mount(d) {
     const s = d.studio;
-    if (d.dialog === "studio") model.mount(d, P.lot(d), s.pose);
-    else if (d.dialog === "advance") model.mount(d, upgrade(d).preview, s.pose);
+    if (d.dialog === "studio") {
+      model.mount(d, P.lot(d), s.pose);
+      K.mount(d, FrostQuayside.render);
+    } else if (d.dialog === "advance") model.mount(d, upgrade(d).preview, s.pose);
     else model.clear(d);
   }
   function write(d) {
@@ -310,10 +328,33 @@ const FrostStudio = (() => {
       target = P.target(d);
     s.message = "";
     if (cmd !== "save") s.replace = false;
+    if (cmd === "interior" && s.id === "house" && !K.open(s)) {
+      model.clear(d);
+      const lot = P.lot(d);
+      FrostLodgeUI.open(d.view, lot, target ? B.address(target.at) : "新建样式", true, (plan) => {
+        if (d.studio !== s || d.dialog !== "studio") return;
+        if (plan) {
+          P.edit(s, id, { ...page, craft: A.furnish(page.craft, plan) });
+          s.message = "内装已保留 · 收藏样式或列入图纸";
+        }
+        refresh(d);
+      });
+      return;
+    }
+    if (cmd === "tilezoom" && A.pattern(page.craft)) {
+      pose.detail = pose.detail ? null : {};
+      return refresh(d);
+    }
+    if (K.act(d, cmd, n)) return refresh(d);
     if (cmd === "undo" || cmd === "redo") P.recall(s, cmd === "undo");
     else if (cmd === "tab" && P.families[n]) s.id = P.families[n];
-    else if (cmd === "theme" && group.designs[n]) P.edit(s, id, { ...P.prime(id, n), r: page.r });
-    else if (cmd === "blank") P.edit(s, id, { ...page, craft: A.empty });
+    else if (cmd === "theme" && group.designs[n]) {
+      const choice = P.prime(id, n);
+      const motif = A.pattern(page.craft);
+      if (motif) choice.craft = A.decorate(choice.craft, motif);
+      choice.craft += A.inside(page.craft);
+      P.edit(s, id, { ...choice, r: page.r });
+    } else if (cmd === "blank") P.edit(s, id, { ...page, craft: A.empty + A.inside(page.craft) });
     else if (cmd === "rotate" && ["house", "court"].includes(id))
       P.edit(s, id, { ...page, r: count(page.r + 1, 4) });
     else if (cmd === "hue") P.edit(s, id, { ...page, c: n });
@@ -360,6 +401,11 @@ const FrostStudio = (() => {
   }
   function keypress(d, e) {
     const k = e.code;
+    if (d.dialog === "studio" && !e.ctrlKey) {
+      if (k === "KeyV" && d.studio.id === "house" && !K.open(d.studio)) return "draft:interior";
+      const code = K.key(d, e);
+      if (code) return "draft:" + code;
+    }
     if (k === "Escape" || k === "F6" || k === "KeyN") return "dismiss";
     if (e.ctrlKey) return k === "KeyZ" && !e.shiftKey ? "draft:undo" : "draft:redo";
     if (k === "Enter" || k === "NumpadEnter")

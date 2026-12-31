@@ -232,9 +232,12 @@ const FrostOrdnance = (() => {
   }
   function trace(g, p, dt, prior, preview = /** @type {any} */ (null)) {
     const end = min(p.duration, p.elapsed + dt);
-    const h = preview?.pose ?? C.snap(g),
-      old = prior?.h ?? h;
     const from = preview?.time ?? g.time - dt;
+    const h = preview?.pose ?? C.snap(g, from),
+      old = prior?.h ?? h;
+    // A dodge lets the shell pass. If the body still overlaps when
+    // protection ends, resume both the flesh and shield sweeps there.
+    const ready = preview ? max(0, g.time + g.h.inv - from) : g.guardStart(from, dt) * dt;
     // Less than 0.1 mm of sagitta per linear interval. Shield sweeps use
     // the exact quadratic inside each one, even while the wrist rotates.
     const parts = max(1, Math.ceil((end - p.elapsed) * 120));
@@ -273,14 +276,19 @@ const FrostOrdnance = (() => {
             best = { ...contact(p, lo + span * t, "return"), victim: e };
           }
         }
-      } else if (g.h.inv <= (preview ? from + hi - start - g.time : 0)) {
+      } else if (hi - start + 1e-9 >= ready) {
         const [r, , , cap] = Physics.profile(g, g.h);
-        const body = flesh(a, b, ha, hb, r, cap + 0.296, p.r);
+        const first = clamp((ready + start - lo) / span);
+        const guard = preview ? 1 : Face.release(g, from + lo - start, span);
+        const ball = first ? at(p, lo + span * first) : a;
+        const knight = first ? C.between(ha, hb, first) : ha;
+        let body = flesh(ball, b, knight, hb, r, cap + 0.296, p.r);
+        if (body <= 1 && first) body = mix(first, 1, body);
         if (body < t) {
           t = body;
           best = {
             ...contact(p, lo + span * t, "body"),
-            board: hb.board || g.art.guard > 0 ? null : undefined,
+            board: (hb.board || g.art.guard > 0) && t <= guard ? null : undefined,
           };
           const x = mix(ha.x, hb.x, t) - best.x,
             z = mix(ha.z, hb.z, t) - best.z;
@@ -296,9 +304,10 @@ const FrostOrdnance = (() => {
             p.r,
             (s) => a.y + s * (vy - s * 0.5 * gravity),
             max(abs(vy), abs(vy - gravity * span)),
-            min(1, t),
+            min(guard, t),
             gravity,
             hb,
+            first,
           );
           if (shield && shield.fraction <= t) {
             t = shield.fraction;
@@ -416,6 +425,7 @@ const FrostOrdnance = (() => {
   function advance(g, p, dt, prior, breach) {
     const hit = trace(g, p, dt, prior);
     const age = hit?.age ?? min(p.duration, p.elapsed + dt);
+    const travel = age - p.elapsed;
     Object.assign(p, at(p, age));
     p.elapsed = age;
     p.left = max(0, p.life - age);
@@ -442,7 +452,8 @@ const FrostOrdnance = (() => {
       return false;
     }
     const hero = hit.kind === "body" || hit.kind === "shield";
-    const area = hypot(p.x - g.h.x, p.z - g.h.z);
+    const foot = prior?.h && dt > 0 && travel < dt ? C.between(prior.h, g.h, travel / dt) : g.h;
+    const area = hypot(p.x - foot.x, p.z - foot.z);
     const caught = hero || area < blast;
     const old = g.art.block;
     const parry = g.art.parried;
@@ -456,7 +467,8 @@ const FrostOrdnance = (() => {
         round: hero ? hit : undefined,
       };
       const damage = p.owner.kind === 2 ? 19 : 13;
-      g.hurt(hero ? damage : damage * (1 - (0.63 * area) / blast), o, "missile", p.owner);
+      const at = g.time - dt + travel;
+      g.hurt(hero ? damage : damage * (1 - (0.63 * area) / blast), o, "missile", p.owner, at);
     }
     const block = old !== g.art.block ? g.art.block : null;
     hit.harm = g.tally.taken - before;

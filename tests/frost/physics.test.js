@@ -6,6 +6,7 @@ const P = require("../../js/frost/physics");
 const I = require("../../js/frost/impact");
 const C = require("../../js/frost/catacomb");
 const D = require("../../js/frost/delve");
+const Cadence = require("../../js/frost/cadence");
 const close = (a, b, eps = 1e-8) => assert(Math.abs(a - b) < eps, `${a} not within ${eps} of ${b}`);
 function setup(count = 1) {
   const events = [];
@@ -96,6 +97,57 @@ test("two spawned bodies separate without inventing an impact, a dodge can pass 
   close(h.z, 0);
   assert(Math.hypot(e.x - b.x, e.z - b.z) > 0.876);
   assert.equal(hits().length, 0);
+});
+test("running past the first guard glances off a shoulder without reversing the guard in one frame", () => {
+  for (const pace of [[1 / 30], [1 / 120], [0.014, 0.064, 0.01, 0.048]]) {
+    for (const click of [false, true]) {
+      const g = new F.World(F.initial(0), () => {}, () => 0.557);
+      assert(g.enter(0));
+      const h = g.h, e = g.enemies[0], view = { game: g, hold: 0 };
+      const yaw = Math.atan2(e.x - h.x, e.z - h.z);
+      const x = Math.sin(yaw), z = Math.cos(yaw);
+      if (click) g.click({ x: e.x + 1.8 * x, z: e.z + 1.8 * z });
+      else g.direction(1, -1);
+      let near = Infinity, passed = false;
+      for (let i = 0; g.time < 2.2; i++) {
+        const angle = e.angle;
+        Cadence.run(view, pace[i % pace.length], (dt) => {
+          g.step(dt);
+          near = Math.min(near, F.distance(h, e));
+          if ((h.x - e.x) * x + (h.z - e.z) * z > 0) passed = true;
+          return dt;
+        });
+        const turn = e.angle - angle;
+        assert(Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) < 1);
+      }
+      assert(passed && near < 1 && near >= P.profile(g, h)[4] + P.profile(g, e)[4]);
+      assert.equal(g.tally.hits, 0);
+    }
+  }
+});
+test("a close wall leaves the inner shoulder open, without dragging a retreat or stopping a dodge", () => {
+  for (const sign of [-1, 1]) {
+    const { g, h, e, hits } = setup();
+    h.x = e.x = sign * 10.12;
+    e.kind = 2;
+    for (let i = 0; i < 60; i++) {
+      P.walk(g, 0, -0.125, 1 / 60);
+      P.settle(g, 1 / 60);
+      assert(F.distance(h, e) >= P.profile(g, h)[4] + P.profile(g, e)[4]);
+      assert(g.combatFloor(h.x, h.z));
+    }
+    assert(h.z < -1 && Math.abs(h.x) < Math.abs(e.x));
+    assert.equal(hits().length, 0);
+  }
+  const { g, h } = setup();
+  h.z = 0.15;
+  P.walk(g, 0, 0.09, 1 / 60);
+  close(h.x, 0);
+  close(h.z, 0.24);
+  g.evading = 0.2;
+  P.walk(g, 0, -0.47, 1 / 60);
+  close(h.x, 0);
+  close(h.z, -0.23);
 });
 test("a guard cannot cross timber and masonry, even through a single long step", () => {
   const { g, h, e, hits } = setup();

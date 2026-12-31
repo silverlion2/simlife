@@ -182,35 +182,50 @@ FrostFX.bank = (() => {
     const cap = v.quality === "fast" ? 6 : 14;
     let count = v.fx.filter((f) => f.o.userData.shaft).length;
     const spot = FrostFX.surface.fixture(v, p);
-    const z = spot.z - 0.201 * p.nz,
-      x = spot.x - 0.201 * p.nx;
+    const tail = new T.Vector3(sin(p.angle), p.slope ?? 0.066, cos(p.angle)).normalize();
     const incoming = p.angle + PI;
-    const bounce = Math.atan2(sin(incoming) - p.nx * p.dot * 1.61, cos(incoming) - p.nz * p.dot * 1.61);
+    let bounce = Math.atan2(sin(incoming) - p.nx * p.dot * 1.61, cos(incoming) - p.nz * p.dot * 1.61);
+    const at = new T.Vector3(spot.x - 0.201 * p.nx, spot.y, spot.z - 0.201 * p.nz);
+    let lift = 0,
+      inside;
+    if (spot.terrain) {
+      // Both halves keep the local tip station of the flying arrow.
+      // Rebound against the struck face, including a sloping ledge.
+      const n = new T.Vector3(spot.nx, spot.ny, spot.nz);
+      const incidence = tail.dot(n);
+      const velocity = tail
+        .clone()
+        .negate()
+        .addScaledVector(n, 1.61 * max(0.16, incidence));
+      bounce = Math.atan2(velocity.x, velocity.z);
+      lift = velocity.y * 1.68;
+      at.copy(spot).addScaledVector(tail, 0.198);
+      inside = (x, z, y) => {
+        const dx = x - spot.x,
+          dz = z - spot.z;
+        if (dx * dx + dz * dz > 1.44) return true;
+        return dx * n.x + dz * n.z + (y - spot.y) * n.y > -0.046;
+      };
+    }
     const thrust = p.speed * (0.097 + p.dot * 0.034);
     for (const side of p.split ? [1, 2] : [0]) {
       if (count++ >= cap) break;
       const shaft = FrostFX.surface.arrow(side, p.head ?? 0);
       shaft.userData.shaft = true;
-      shaft.position.set(x, spot.y, z);
-      shaft.quaternion.setFromUnitVectors(
-        up,
-        new T.Vector3(sin(p.angle), p.slope ?? 0.066, cos(p.angle)).normalize(),
-      );
+      shaft.position.copy(at);
+      shaft.quaternion.setFromUnitVectors(up, tail);
       const sign = side === 1 ? 1 : -1;
       const angle = bounce + (side ? 0.482 : 0.151) * sign;
-      FrostFX.loose.throwPiece(
-        v,
-        shaft,
-        { x, z },
-        {
-          angle,
-          speed: thrust * (side === 1 ? 0.481 : 0.867),
-          lift: side === 1 ? 0.245 : 1.291,
-          spin: (side === 1 ? 14.29 : 8.154) * sign,
-          side: 0.734 * sign,
-          material: side === 1 ? "plate" : "wood",
-        },
-      );
+      FrostFX.loose.throwPiece(v, shaft, at, {
+        angle,
+        inside,
+        heightAt: spot.terrain ? v.rangeGround.userData.highlands.heightAt : undefined,
+        speed: thrust * (side === 1 ? 0.481 : 0.867),
+        lift: (side === 1 ? 0.245 : 1.291) + lift,
+        spin: (side === 1 ? 14.29 : 8.154) * sign,
+        side: 0.734 * sign,
+        material: side === 1 ? "plate" : "wood",
+      });
     }
   }
   function flash(v, p) {

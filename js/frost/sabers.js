@@ -621,7 +621,7 @@ Art.sabers = (() => {
       actor.position.distanceToSquared(foe.position) > 16
     ) return;
     const { clear, shell } = Art.clearance;
-    const rival = shell(foe);
+    const rival = shell(foe), armour = shell(actor);
     // The same easing envelope as the main withdrawal bounds the
     // correction at either end, even for sub-frame retargets.
     const limit = PI * Math.sqrt(w * (1 - w));
@@ -629,8 +629,9 @@ Art.sabers = (() => {
       const arm = arms[i], blade = arm.weapon;
       blade.getWorldPosition(wrist);
       blade.getWorldQuaternion(staged);
-      if (clear(rival, wrist, staged, core)) continue;
-      const armour = shell(actor);
+      // The other wrist can cross the knight's raised vambrace even
+      // after both points have cleared the opponent.
+      if (clear(rival, wrist, staged, core) && clear(armour, wrist, staged, core)) continue;
       bendAxes(staged, i ? 1 : -1);
       // Choose the smallest clear change of bearing. Pivot at the grip
       // and keep the palm and blade locked together. No frame history

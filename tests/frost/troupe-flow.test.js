@@ -316,3 +316,171 @@ test("new recoil, brace and collapse poses break up the largest authored shoulde
     assert.equal(seen, count);
   }
 });
+
+// Sample the same rigid transformation as the theatre. Apply its
+// formation offset before checking a foot or the head of a weapon.
+function landmarks(id, row, body, travel) {
+  check(row, body);
+  const pins = Crew.guide(row);
+  const scale = Crew.build[id] * 1.5;
+  return [row.slice(6, 8), row.slice(8, 10), row.slice(10, 12), pins.slice(0, 2), pins.slice(2, 4)]
+    .map(([x, h]) => {
+      const [u, v] = point(body, x, h);
+      return [(u + travel) * scale, v * scale];
+    });
+}
+
+test("the last running stride and the first charge meet the new atlas on a planted sole", () => {
+  for (const [id, { clips }] of actors.entries()) {
+    // A formation offset changes when each character switches sheets.
+    // Find the displayed handoff without copying the selection formula.
+    const sample = (d) => {
+      const { frame, body, offset } = Crew.march(id, d, Scenic.pace, { back: false, feedback: 1 });
+      return { frame, marks: landmarks(id, frame, body, d + offset) };
+    };
+    for (const braking of clips.depart ? [true, false] : [true]) {
+      let left = braking ? -48 : 0, right = braking ? -0.001 : 38;
+      for (let j = 0; j < 16; j++) {
+        const mid = (left + right) / 2;
+        if (clips.run.includes(sample(mid).frame) === braking) left = mid;
+        else right = mid;
+      }
+      const a = sample(left), b = sample(right);
+      assert.equal(a.frame, braking ? clips.run[14] : clips.depart.at(-1));
+      assert.equal(b.frame, braking ? clips.arrive[0] : clips.run[6]);
+      assert.notEqual(Crew.sheet(a.frame), Crew.sheet(b.frame));
+      const sole = braking ? 4 : 3;
+      assert(distance(a.marks[sole], b.marks[sole]) < 0.25, "sliding boot " + id);
+      assert(distance(a.marks[0], b.marks[0]) < 0.9, "rolling shoulder " + id);
+      assert(distance(a.marks[1], b.marks[1]) < 6, "swinging weapon " + id);
+    }
+  }
+});
+
+test("a last stride hands off to the opening guard without a sword, shoulder or heel jump", () => {
+  for (const [id, actor] of actors.entries()) {
+    const sample = (d) => {
+      const { frame, body, offset } = Crew.march(id, d, Scenic.pace, { back: false, feedback: 1 });
+      return { frame, marks: landmarks(id, frame, body, d + offset) };
+    };
+    let before;
+    const seen = new Set();
+    for (let i = -380; i < 0; i++) {
+      const { frame, marks } = sample(i / 10);
+      if (!actor.clips.arrive.includes(frame)) continue;
+      seen.add(frame);
+      if (before) {
+        assert(distance(marks[0], before[0]) < 3.2, "shoulder " + id);
+        assert(distance(marks[1], before[1]) < 21, "weapon " + id);
+        assert(Math.abs(marks[4][0] - before[4][0]) < 0.24, "rear sole " + id);
+      }
+      before = marks;
+    }
+    assert.equal(seen.size, 7);
+    // Test before and after with no playback history. A former cut
+    // put the blade 178 px away on an 1800-wide theatre.
+    const d = Crew.opening(0, -0.34);
+    close(d, -0.38);
+    const last = sample(-0.001).marks;
+    for (const t of [0, 1.664, 4.735, 35.2]) {
+      const first = id === 0 || id === 3 ? Crew.lead(id, t, d, -1, false) : Crew.travel(id, t, false);
+      const body = Crew.balance(id, first, { t, d, feedback: 1 });
+      const marks = landmarks(id, first, body, 0);
+      const bound = [6.1, 8.4, 6.5, 1.7, 1.7];
+      for (const [k, pt] of marks.entries())
+        assert(distance(pt, last[k]) < bound[k], [id, k, distance(pt, last[k])].join(" "));
+    }
+    for (const d of [-0.22, -0.09, -0.019, 0, 0.033, 0.068, 0.135])
+      close(Crew.opening(0.34 + d, d), d);
+  }
+});
+
+test("departure and retreat transfer weight between actual soles, including held and broken guards", () => {
+  for (let id = 0; id < 6; id++) {
+    const { clips } = actors[id];
+    const depart = new Set();
+    let stride;
+    for (let i = 0; i < 250; i++) {
+      const d = i / 10;
+      const { frame, body, offset } = Crew.march(id, d, Scenic.pace, { back: false, feedback: 1 });
+      if (!clips.depart.includes(frame)) continue;
+      const marks = landmarks(id, frame, body, d + offset);
+      if (stride) {
+        assert(Math.abs(stride[3][0] - marks[3][0]) < 0.24);
+        assert(distance(stride[1], marks[1]) < 22);
+      }
+      stride = marks;
+      depart.add(frame);
+    }
+    assert.equal(depart.size, 5);
+    for (const guard of clips.brace ? [null, false, true] : [null]) {
+      const steps = new Set(), heels = [];
+      let before, loaded;
+      for (let i = 0; i < 1310; i++) {
+        const d = i / 10;
+        const hurt = guard == null ? -1 : 0.064 + (d * 0.51) / 131;
+        const { frame, body, heel } = Crew.march(id, -d, Scenic.pace, { back: true, feedback: 1, hurt, guard });
+        if (!i && guard != null) {
+          const hit = Crew.lead(id, 0, 2, hurt, guard);
+          const pose = Crew.balance(id, hit, { d: 2, hurt, feedback: 1 });
+          before = landmarks(id, hit, pose, -Crew.recoil(hurt, guard) * (guard ? 8 : 19));
+        }
+        const marks = landmarks(id, frame, body, -d);
+        if (before) {
+          assert(distance(before[1], marks[1]) < 37, "backstep weapon " + id);
+          assert(distance(before[0], marks[0]) < 10.7, "backstep shoulder " + id);
+        }
+        if (heel) {
+          const p = marks[3 + heel.foot / 2];
+          if (!loaded || heel.foot !== heels.at(-1)) {
+            loaded = p;
+            heels.push(heel.foot);
+          }
+          assert(Math.abs(p[0] - loaded[0]) < 0.24);
+          assert(Crew.guide(frame)[heel.foot + 1] < 0.51);
+        } else loaded = null;
+        before = marks;
+        steps.add(frame);
+      }
+      assert.equal(steps.size, 15);
+      assert.deepEqual(heels, [0, 2, 0]);
+      const idle = clips.idle[2], body = Crew.balance(id, idle, { t: 1.664 });
+      const settled = landmarks(id, idle, body, -131);
+      for (const [i, pt] of settled.entries()) assert(distance(before[i], pt) < 5.8);
+    }
+  }
+});
+test("each companion clasp follows its 3D shoulder fitting through the approach, strike and escape", () => {
+  const { kit } = require("../../scripts/render-frost-ballads");
+  const make = require("../../scripts/frost-troupe/actor");
+  const { dye, clasp } = require("../../scripts/frost-troupe/garb");
+  const { project } = require("../../scripts/frost-troupe/pose");
+  const art = kit();
+  let sockets = 0;
+  for (const [id, actor] of actors.entries()) {
+    const rig = id < 6 ? make(art, id) : null;
+    for (const [mode, rows] of Object.entries(actor.clips)) {
+      for (const [k, frame] of rows.entries()) {
+        const pin = Crew.clasp(frame);
+        if (!rig) {
+          assert.equal(pin, undefined);
+          continue;
+        }
+        sockets++;
+        const [x, h, u, v, facing] = pin;
+        assert(pin.every(Number.isFinite));
+        assert(Math.abs(Math.hypot(u, v, facing) - 1) < 0.009);
+        assert(Math.hypot(x - frame[6], h - frame[7]) < 16);
+        if (k !== (rows.length >> 1)) continue;
+        rig.pose([mode, k]);
+        const arm = rig.root.getObjectByName("upper1");
+        const centre = arm.localToWorld(new art.T.Vector3(...clasp(dye(art, id))));
+        const axis = new art.T.Vector3(0, 0, 1).applyQuaternion(arm.quaternion);
+        assert(distance([x, h], project(centre.toArray())) < 0.0071);
+        assert(distance([u, v], project(axis.toArray())) < 0.0071);
+        for (const stretch of Object.values(rig.data.lengths)) assert(Math.abs(stretch - 1) < 0.005);
+      }
+    }
+  }
+  assert.equal(sockets, 574);
+});

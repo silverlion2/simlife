@@ -115,7 +115,8 @@ test("worker deeds supply actual labor, merchant households pay on service and b
     assert.equal(q.displaced, 0);
     assert(q.payment.every((n) => !n));
     const moved = tile(g, "E5");
-    assert.deepEqual(moved, { ...h, at: street("E5"), r: 1, c: 5, craft: seal });
+    assert.deepEqual(moved, { ...h, at: street("E5"), kin: h.at, r: 1, c: 5, craft: seal });
+    assert.equal(B.household(moved), B.household(h));
     const removal = propose(g, { op: "remove", at: moved.at });
     assert.equal(removal.displaced, residents);
     assert.deepEqual(removal.credit, [9, 3, 0, 0, 6]);
@@ -129,6 +130,8 @@ test("worker deeds supply actual labor, merchant households pay on service and b
     const back = tile(g, "H2");
     assert.equal(back.l, 2);
     assert.equal(back.permit, h.permit);
+    assert.equal(B.household(back), B.household(h));
+    assert(!Object.hasOwn(back, "kin"));
     assert.equal(back.craft, seal);
     assert(B.population(back) > 0);
     assert.deepEqual(read(g.s), g.s);

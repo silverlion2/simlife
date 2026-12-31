@@ -4,6 +4,93 @@
 Art.drape = (() => {
   const { T } = Art,
     F = FrostFabric;
+  // Keep the short gust history in world space. When the rider turns,
+  // the old wind still blows across the same landmark. This is local to
+  // one wardrobe, separate from the shared weather or the recorded pose.
+  function breeze() {
+    let time = -Infinity,
+      pose = -Infinity,
+      x = 0, z = 0, fromX = 0, fromZ = 0;
+    const tip = new T.Vector3();
+    const wind = { active: false, x: 0, y: 0, z: 0, speed: 0, phase: 0, sample, project, trail };
+    function sample(air, t) {
+      if (!Number.isFinite(air?.time) || !Number.isFinite(air.cross) || !Number.isFinite(air.down)) {
+        wind.active = false;
+        time = pose = -Infinity;
+        return null;
+      }
+      if (pose === t) return wind.active ? wind : null;
+      const dt = air.time - time;
+      const open = Math.max(0, Math.min(1, 1 - (air.cover || 0)));
+      const cross = air.cross * open, down = air.down * open;
+      const jump = dt < 0 || dt > 0.257 || t < pose || t - pose > 0.257;
+      const pull = jump ? 1 : -Math.expm1(-dt * 9.3);
+      fromX = jump ? cross : x;
+      fromZ = jump ? down : z;
+      x = fromX + (cross - fromX) * pull;
+      z = fromZ + (down - fromZ) * pull;
+      pose = t;
+      time = air.time;
+      wind.phase = time * 5.24;
+      wind.speed = Math.hypot(x, z);
+      wind.active = wind.speed > 0.0001;
+      return wind.active ? wind : null;
+    }
+    // The full rotation includes the lean of the cuirass, hull or saddle.
+    // These three frames are rigid, with uniform character scale.
+    function project(matrix, u = 1) {
+      const m = matrix.elements,
+        scale = Math.hypot(m[0], m[1], m[2]) || 1;
+      const a = (fromX + (x - fromX) * u) / scale;
+      const b = (fromZ + (z - fromZ) * u) / scale;
+      wind.x = a * m[0] + b * m[2];
+      wind.y = a * m[4] + b * m[6];
+      wind.z = a * m[8] + b * m[10];
+      return wind;
+    }
+    // Both seated poses replace the walking fold over a rigid support.
+    // Retain the lateral momentum in that fold, freeing only the tail.
+    function trail(d, side) {
+      const { x, z, speed, phase } = wind;
+      const free = d * d * T.MathUtils.smoothstep(d, 0.18, 0.73);
+      const curl = speed * Math.sin(phase - 4.61 * d + 2.48 * side);
+      const head = Math.max(0, -z), back = Math.max(0, z);
+      const lift = 0.159 * Math.abs(x) + 0.247 * head + 0.067 * back + 0.055 * curl - 0.058 * side * x;
+      return tip.set(0.067 * x + 0.023 * curl, Math.max(0, lift), 0.108 * back - 0.081 * head + 0.019 * curl)
+        .multiplyScalar(free);
+    }
+    return wind;
+  }
+  // Accelerate the free folds before solving thread, limb and ground
+  // contacts. A headwind lifts the trailing edge, a following wind
+  // presses it toward the back plate and escapes around both sides.
+  function pressure(skin, hem, wind, dt, floor) {
+    const { x, y, z, speed, phase } = wind;
+    const { width, height, first, weight, shock } = skin;
+    const across = Math.abs(x), front = Math.max(0, -z), back = Math.max(0, z);
+    const tail = 8 * back - 29 * front;
+    const lift = 12 * across + 17 * front + 4 * back;
+    // Long substeps project the same thread fewer times per second.
+    // Limit the extra deflection at 24–30 Hz without adding a solve.
+    const step = dt / (weight * (0.66 + 0.34 * weight) * (1 + 16 * Math.max(0, dt - 1 / 120)));
+    for (let j = 3; j <= height; j++) {
+      const d = (j - 2) / (height - 2);
+      const loose = step * d * (0.36 + 0.64 * d);
+      const wave = phase - 4.81 * d;
+      const ripple = Math.sin(wave) * speed * 4.5;
+      const curl = Math.cos(wave) * speed * 4.5;
+      const roll = curl - 5.7 * x;
+      for (let i = 0; i <= width; i++) {
+        const index = j * first + i * 3;
+        const side = (2 * i) / width - 1;
+        const k = loose * (1 - (hem?.[index / 3] ?? 0));
+        const up = lift + d * (ripple + side * roll);
+        shock[index] += k * (33 * x + 8 * side * back + up * floor[0]);
+        shock[index + 1] += k * (11 * y + up * floor[1]);
+        shock[index + 2] += k * (tail + up * floor[2] + d * (side * (ripple + 4 * x) - curl));
+      }
+    }
+  }
   // The cloth above the fork keeps the original grid and attachment
   // coordinates. Below it, use adjacent columns as two independent
   // selvedges. They share the tip, never a triangle across the opening.
@@ -269,7 +356,7 @@ Art.drape = (() => {
         point.toArray(p, i);
       }
     }
-    return function follow(u, t) {
+    return function follow(u, t, wind) {
       // The corpse has its own fold-and-spread constraint against
       // the ground. Never integrate a jump from a previous location.
       if (u.fall) {
@@ -309,6 +396,7 @@ Art.drape = (() => {
             frame.compose(at, drag, size);
             relative.copy(frame).invert().multiply(old);
             floorPlane();
+            if (wind) pressure(skin, opening?.hem, wind.project(frame, (j - 0.5) / steps), span / steps, floor);
             F.step(skin, span / steps, relative.elements, target, contacts, floor);
             old.copy(frame);
           }
@@ -327,5 +415,5 @@ Art.drape = (() => {
       if (moved) geometry.computeVertexNormals();
     };
   }
-  return { bind, vent };
+  return { bind, vent, breeze };
 })();

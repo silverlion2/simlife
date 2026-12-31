@@ -39,9 +39,15 @@
     <link rel="stylesheet" href="css/battles.css" />
     <link rel="stylesheet" href="css/bastion.css" />
     <link rel="stylesheet" href="css/quayside.css" />
+    <link rel="stylesheet" href="css/folio.css" />
     <link rel="stylesheet" href="css/sally.css" />
     <link rel="stylesheet" href="css/foundry.css" />
     <link rel="stylesheet" href="css/studio.css" />
+    <link rel="stylesheet" href="css/faience.css" />
+    <link rel="stylesheet" href="css/lodge.css" />
+    <link rel="stylesheet" href="css/hearth-talk.css" />
+    <link rel="stylesheet" href="css/dial-desk.css" />
+    <link rel="stylesheet" href="css/gallery.css" />
     <link rel="stylesheet" href="css/grain-desk.css" />
     <link rel="stylesheet" href="css/charter.css" />
     <link rel="stylesheet" href="css/lantern.css" />
@@ -61,6 +67,11 @@
     <link rel="stylesheet" href="css/footrace.css" />
     <link rel="stylesheet" href="css/gale.css" />
     <link rel="stylesheet" href="css/moot.css" />
+    <link rel="stylesheet" href="css/reach.css" />
+    <link rel="stylesheet" href="css/landmarks.css" />
+    <link rel="stylesheet" href="css/fishmarket.css" />
+    <link rel="stylesheet" href="css/storm.css" />
+    <link rel="stylesheet" href="css/field-notes.css" />
     <link rel="stylesheet" href="css/flagstaff.css" />
     <link rel="stylesheet" href="css/pennants.css" />
     <link rel="stylesheet" href="css/prism.css" />
@@ -82,6 +93,7 @@
     <link rel="stylesheet" href="css/handbook.css" />
     <link rel="stylesheet" href="css/wrought.css" />
     <link rel="stylesheet" href="css/glean.css" />
+    <link rel="stylesheet" href="css/sparring.css" />
   </head>
   <body>
     <!-- Inverted silver, enamel and copper inlays stay crisp at any text size. -->
@@ -261,6 +273,11 @@
             <i></i><span></span><i></i>
           </output>
           <nav id="chartLinks" aria-label="港口海图">
+            <button id="cargoLink" data-act="ptOpen" title="驿道驮队　/" hidden><span></span><b></b></button>
+            <button id="roamGate" data-act="rwRoam" title="从霜港北门出发　Shift + G">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#182d29" stroke="#dbc38d" stroke-width="1.5"/><path d="m5 19 4-10 10-4-4 10Z" fill="#e6c471"/><path d="m5 19 4-10 6 6Z" fill="#75c2aa"/><circle cx="12" cy="12" r="2" fill="#193735"/></svg>
+              <span>出城</span>
+            </button>
             <button id="mootLink" data-go="moot" title="风旗会猎 · 掷旗、选猎技、夺王缨 (Shift + T)"><i aria-hidden="true"></i>会猎</button>
             <button class="chart-handle" id="chart" data-go="atlas" title="打开航海图 (N)">航海图 <kbd>N</kbd></button>
             <button id="helmLink" data-act="pilot" title="七帆之约 · 驾船探索近海">掌舵 <kbd data-keycap="8">X</kbd></button>
@@ -284,6 +301,7 @@
           </button>
         </section>
         <button class="worldLabel" id="enter" data-go="gates">秘境之门</button>
+        <button class="worldLabel" id="northSign" data-act="rwNorth" title="从北门出发，进入霜港旷野" hidden>北门出城 <kbd>Enter</kbd></button>
         <button id="windSign" class="worldLabel" data-go="windpost" title="风旗来信 · 会猎与飞递（Shift + M）" hidden>
           <svg viewBox="0 0 36 30" width="28" height="24" aria-hidden="true">
             <path fill="#eac982" d="M10 23 2 3h29l3 20z"/><path d="M3 3l16 12L31 3M9 22l8-9m16 9L21 13" fill="none" stroke="#563726" stroke-width="1.4"/>
@@ -295,6 +313,40 @@
         <button class="worldLabel" id="postSign" data-go="depot" hidden>北境驿亭</button>
         <button class="worldLabel" id="smith" data-go="forge">铁匠铺</button>
         <button id="return" data-go="leave" hidden>返回霜港　T</button>
+        <aside id="roamStack" aria-label="野外向导" hidden>
+          <button id="roamGuide" data-go="roam" hidden title="打开旷野地图，选择地标或自由标记目的地"><b><strong>霜港旷野</strong><kbd>M</kbd></b><span></span></button>
+          <div id="roamTools">
+            <button id="roamRide" data-act="rwRide" title="在安全处骑乘或下骑，遇敌自动下骑">
+            <svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12C6 10 2 7 3 2m4 7-1-6m6 9-2-7m6 7c6-2 10-5 9-10m-4 7 1-6m-6 9 2-7M10 14c-2-2-5-2-7-2 3 3 3 4 7 4l2 7 2 1 2-1 2-7c4 0 4-1 7-4-2 0-5 0-7 2q-4-3-8 0Z"/></svg><b>骑赤麋</b><kbd data-keycap="9">Z</kbd>
+            </button>
+            <button id="roamTent" data-act="rwTent" title="在附近扎营、换骑装或搬迁　M 后按 B">
+              <svg viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 21 13 4l4-3m-7 0 5 3 11 17H2m8 0 4-9 4 9M8 12h12M6 17l-2-5m18 5 2-5"/></svg><b>扎营</b>
+            </button>
+          </div>
+          <button id="roamScout" data-act="rwScout" title="操纵信隼，飞越林梢寻回纸鸢　F6">
+            <svg viewBox="0 0 32 26" stroke="currentColor" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+              <path d="M16 24l-3-6L2 7l8 4L4 2l10 8 2-3 3 1-2 1 1 2L28 2l-5 9 7-4-11 11-3 6ZM10 11l4 4m9-4-5 4"/>
+            </svg><b>放隼</b><kbd>F6</kbd>
+          </button>
+          <button id="roamLaunch" data-act="rwLaunch" hidden title="在岸边放下小舟">
+            <svg viewBox="0 0 26 24" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 13h22l-4 5H6zM9 13l7-9M13 4h3v3M2 21q3-2 6 0t6 0 6 0h4"/></svg>
+            <b>放舟</b><kbd>Enter</kbd>
+          </button>
+        </aside>
+        <section id="boatHud" hidden aria-label="舟上操作">
+          <div class="ws-note">
+            <strong id="boatTitle"></strong>
+            <div id="boatBars" hidden aria-label="收线进度与鱼线拉力"><i></i><i></i></div>
+            <span id="boatInfo"></span>
+          </div>
+          <div>
+            <button id="boatFish" data-act="rwLine" hidden><b>钓鱼</b><kbd data-keycap="4">空格</kbd></button>
+            <button id="boatMarket" data-act="rwFishMarket" hidden>靠港 <kbd>Enter</kbd></button>
+            <button id="boatDock" data-act="rwDock" hidden>上岸 <kbd>Enter</kbd></button>
+            <button id="boatStop" data-act="rwReelIn" hidden>收竿 <kbd>Esc</kbd></button>
+          </div>
+        </section>
+        <button id="roamTalk" data-act="rwTalk" hidden><kbd>Enter</kbd><span></span></button>
         <button id="dpTracker" data-go="depths" hidden><b>沉城舆图 <kbd>M</kbd></b><span></span></button>
         <button id="dpUse" data-act="dpUse" hidden><kbd data-keycap="9">Z</kbd><span></span></button>
         <section id="eveHud" hidden aria-label="守夜灯绳">
@@ -393,6 +445,34 @@
         </section>
         <nav id="nav"></nav>
       </div>
+      <aside id="airHud" hidden aria-label="信隼巡野">
+        <div id="airPrimary">
+          <div class="air-telemetry">
+            <header>信隼巡野 <b id="airRegion"></b></header>
+            <span>高度 <strong id="airHeight"></strong></span>
+            <span>航速 <strong id="airSpeed"></strong></span>
+          </div>
+          <button data-act="rwTrack" id="airNearest" title="飞向最近一只还没找回的纸鸢">
+            <span><b id="airTarget"></b><small id="airLift"></small></span><kbd>Tab</kbd>
+          </button>
+        </div>
+        <button data-act="rwAirMap" id="airChart" title="打开风筝地图，选择航点或在霜港放飞纸鸢">
+          <canvas width="320" height="320" id="airRose"></canvas>
+          <span><b id="airTotal"></b> <kbd>M</kbd></span>
+        </button>
+        <div id="airReceipt" hidden aria-live="polite"><b id="airClaim"></b><span id="airReward"></span></div>
+        <button id="airSignal" hidden data-act="rwTrack"><b></b><i></i></button>
+        <footer>
+          <div class="air-directions"><span><kbd>A D</kbd> 转向</span><span><kbd>W S</kbd> 加速 / 减速</span><span><kbd>空格</kbd> 上升</span><span><kbd>Shift</kbd> 下降</span></div>
+          <div class="air-actions">
+            <button data-act="rwHover"><b id="airBrake">悬停</b> <kbd>X</kbd></button>
+            <button data-act="still">定格 <kbd>F3</kbd></button>
+            <button data-act="rwSend" title="收隼，骑士赶往信隼下方的地点">前往下方 <kbd>Enter</kbd></button>
+            <button data-act="rwRecall">收隼 <kbd>Esc</kbd></button>
+          </div>
+        </footer>
+        <button id="airClear" data-act="rwHide" title="拖动环视　滚轮缩放　R 归位　H 显示或隐藏界面">净景 <kbd>H</kbd></button>
+      </aside>
       <section id="fireside" role="dialog" aria-modal="true" aria-labelledby="speakerName" aria-describedby="speakerLine" hidden>
         <div class="talk-head">
           <div class="talk-page"></div>
@@ -412,12 +492,24 @@
           <span>战场定格</span>
           <strong id="stillTitle"></strong>
           <small id="stillSite"></small>
-          <button id="stillSolo" type="button" data-act="still:solo" aria-pressed="false" title="暂时收起其他角色、散落装备与招式特效，再按 V 恢复"><kbd>V</kbd>只看主体</button>
+          <div class="still-options">
+            <button type="button" id="stillPaint" data-act="paint" aria-keyshortcuts="P"><kbd>P</kbd>作画</button>
+            <button id="stillPlace" type="button" data-act="still:landscape" aria-keyshortcuts="B" aria-pressed="false" hidden><kbd>B</kbd><span>拍风景</span></button>
+            <button id="stillSolo" type="button" data-act="still:solo" aria-pressed="false" title="暂时收起其他角色、散落装备与招式特效，再按 V 恢复"><kbd>V</kbd><span>只看主体</span></button>
+          </div>
         </header>
+        <button type="button" data-act="still:course" aria-keyshortcuts="Y" id="recordOath" hidden>
+          <b><kbd>Y</kbd> 开启实战回看</b>
+          <small>从返回战斗时记录，可在「键鼠与战场」关闭</small>
+        </button>
         <div id="reviewHead" hidden>
           <span>演武回看</span><small id="reviewCount"></small>
           <div><strong id="reviewValue"></strong><b id="reviewInfo"></b></div>
           <output id="reviewTravel" aria-live="off" hidden></output>
+          <nav id="reviewWitness" aria-label="守护兽走位" hidden>
+            <button type="button" data-act="still:course" aria-pressed="false" title="俯看走位，标出实际经过的路"><kbd>Y</kbd> <span>看走位</span></button>
+            <span id="reviewPhases"></span>
+          </nav>
         </div>
         <div class="still-ribbon">
           <div id="reviewBar" role="group" aria-label="演武回看" hidden>
@@ -454,6 +546,11 @@
         <button id="southPlan" data-act="south" title="南堤街区建设 (F6)">南堤街区 · F6</button>
         <button id="portOffice" data-go="civic" title="霜港城政 (O)">霜港城政 · O</button>
         <span id="plotTip">选择地块 · 建造或改造建筑</span>
+        <div id="kiteStand" hidden aria-label="东码头放飞纸鸢">
+          <button data-act="airCycle:-1" title="上一只　Q" aria-label="上一只纸鸢">‹</button>
+          <span><b></b><small></small></span>
+          <button data-act="airCycle:1" title="下一只　E" aria-label="下一只纸鸢">›</button>
+        </div>
         <div id="landmarks" hidden>
           <button data-act="angle:-1" aria-label="上一处景观">‹</button>
           <strong id="lookout"></strong>
@@ -470,6 +567,7 @@
         </div>
       </div>
       <section id="southHud" aria-label="南堤街区建设" hidden></section>
+      <section id="lodgeHud" role="dialog" aria-modal="true" aria-label="南堤民居" hidden></section>
       <section id="sallyHud" aria-label="潮线之围 · 南堤指挥台" hidden></section>
       <aside id="strollHud" aria-label="步行巡城" hidden>
         <div class="street-caption"><strong id="streetTitle">灯市长街</strong><small id="streetDay"></small></div>
@@ -477,6 +575,7 @@
         <div class="street-bar">
           <button data-act="street:sky" title="切换光照"><kbd>L</kbd> <span id="streetLight">暮色</span></button>
           <button data-act="street:landmark"><kbd>R</kbd> 换景</button>
+          <button data-act="paint" aria-keyshortcuts="P"><kbd>P</kbd> 作画</button>
           <button data-act="street:snap"><kbd>F</kbd> 保存风景</button>
           <button data-act="street:leave"><kbd>Esc</kbd> 返回</button>
         </div>
@@ -538,6 +637,7 @@
         </div>
       </div>
     </main>
+    <dialog id="galleryHud" aria-labelledby="galleryTitle"></dialog>
     <dialog id="saveGuard" aria-labelledby="saveGuardTitle" aria-describedby="saveGuardHint">
       <div>
         <h2 id="saveGuardTitle">霜港已在另一个窗口打开</h2>
@@ -622,6 +722,7 @@
     <script src="js/frost/wake-log.js"></script>
     <script src="js/frost/winter-log.js"></script>
     <script src="js/frost/pacesetter.js"></script>
+    <script src="js/frost/gallery.js"></script>
     <script src="js/frost/journal.js"></script>
     <script src="js/frost/lattice.js"></script>
     <script src="js/frost/windlass.js"></script>
@@ -637,6 +738,7 @@
     <script src="js/frost/engineworks.js"></script>
     <script src="js/frost/larder.js"></script>
     <script src="js/frost/supper.js"></script>
+    <script src="js/frost/lodge.js"></script>
     <script src="js/frost/architect.js"></script>
     <script src="js/frost/deeds.js"></script>
     <script src="js/frost/borough.js"></script>
@@ -730,7 +832,31 @@
     <script src="js/frost/airmail.js"></script>
     <script src="js/frost/roost.js"></script>
     <script src="js/frost/flight-log.js"></script>
+    <script src="js/frost/reach.js"></script>
+    <script src="js/frost/road-silk.js"></script>
+    <script src="js/frost/elevation.js"></script>
+    <script src="js/frost/weather.js"></script>
+    <script src="js/frost/bridle.js"></script>
+    <script src="js/frost/wayfarers.js"></script>
+    <script src="js/frost/camping.js"></script>
+    <script src="js/frost/lanes.js"></script>
+    <script src="js/frost/waypost.js"></script>
+    <script src="js/frost/pack-path.js"></script>
+    <script src="js/frost/packtrain.js"></script>
+    <script src="js/frost/storm.js"></script>
+    <script src="js/frost/clockwork.js"></script>
+    <script src="js/frost/foothold-plan.js"></script>
+    <script src="js/frost/outlands.js"></script>
+    <script src="js/frost/spoor.js"></script>
+    <script src="js/frost/skiff.js"></script>
+    <script src="js/frost/shoals.js"></script>
+    <script src="js/frost/estuary.js"></script>
+    <script src="js/frost/fishmarket.js"></script>
+    <script src="js/frost/soar.js"></script>
+    <script src="js/frost/kites.js"></script>
+    <script src="js/frost/townpaths.js"></script>
     <script src="js/frost/model.js"></script>
+    <script src="js/frost/sparring.js"></script>
     <script src="js/frost/vault.js"></script>
     <script src="js/frost/records.js"></script>
     <script src="js/frost/archives.js"></script>
@@ -783,11 +909,14 @@
     <script src="js/frost/polearms.js"></script>
     <script src="js/frost/invocation.js"></script>
     <script src="js/frost/brocade.js"></script>
+    <script src="js/frost/mosaic.js"></script>
     <script src="js/frost/emblems.js"></script>
     <script src="js/frost/plates.js"></script>
     <script src="js/frost/patina.js"></script>
+    <script src="js/frost/windowlight.js"></script>
     <script src="js/frost/obelisk.js"></script>
     <script src="js/frost/town.js"></script>
+    <script src="js/frost/quarterwork.js"></script>
     <script src="js/frost/workshop.js"></script>
     <script src="js/frost/upworks.js"></script>
     <script src="js/frost/guildroof.js"></script>
@@ -805,6 +934,7 @@
     <script src="js/frost/engineyard.js"></script>
     <script src="js/frost/watchfire.js"></script>
     <script src="js/frost/laurels.js"></script>
+    <script src="js/frost/faience.js"></script>
     <script src="js/frost/grounds.js"></script>
     <script src="js/frost/manor.js"></script>
     <script src="js/frost/parcels.js"></script>
@@ -902,6 +1032,7 @@
     <script src="js/frost/woodline.js"></script>
     <script src="js/frost/citadel.js"></script>
     <script src="js/frost/pursuit.js"></script>
+    <script src="js/frost/witness.js"></script>
     <script src="js/frost/rewind.js"></script>
     <script src="js/frost/review.js"></script>
     <script src="js/frost/portrait-arc.js"></script>
@@ -925,7 +1056,31 @@
     <script src="js/frost/grainbook.js"></script>
     <script src="js/frost/grain-desk.js"></script>
     <script src="js/frost/quaypatterns.js"></script>
+    <script src="js/frost/folio.js"></script>
+    <script src="js/frost/harbor-drawings.js"></script>
+    <script src="js/frost/folio-chart.js"></script>
+    <script src="js/frost/folio-desk.js"></script>
+    <script src="js/frost/pigment.js"></script>
+    <script src="js/frost/furnishings.js"></script>
+    <script src="js/frost/lodge-kit.js"></script>
+    <script src="js/frost/lodge-display.js"></script>
+    <script src="js/frost/hearth-seat.js"></script>
+    <script src="js/frost/hearth-ledger.js"></script>
+    <script src="js/frost/hearth-tales.js"></script>
+    <script src="js/frost/hearth-guest.js"></script>
+    <script src="js/frost/hearth-scene.js"></script>
+    <script src="js/frost/lodge-scene.js"></script>
+    <script src="js/frost/hearth-talk.js"></script>
+    <script src="js/frost/hearth-audio.js"></script>
+    <script src="js/frost/spring-audio.js"></script>
+    <script src="js/frost/dial-motion.js"></script>
+    <script src="js/frost/oath-clock.js"></script>
+    <script src="js/frost/dial-view.js"></script>
+    <script src="js/frost/dial-desk.js"></script>
     <script src="js/frost/modelstand.js"></script>
+    <script src="js/frost/gallery-ui.js"></script>
+    <script src="js/frost/lodge-ui.js"></script>
+    <script src="js/frost/faience-ui.js"></script>
     <script src="js/frost/studio.js"></script>
     <script src="js/frost/quayside.js"></script>
     <script src="js/frost/sally-audio.js"></script>
@@ -1018,7 +1173,31 @@
     <script src="js/frost/devourer.js"></script>
     <script src="js/frost/tidewall-art.js"></script>
     <script src="js/frost/gale-art.js"></script>
+    <script src="js/frost/river.js"></script>
+    <script src="js/frost/hills.js"></script>
+    <script src="js/frost/front-art.js"></script>
+    <script src="js/frost/highlands.js"></script>
+    <script src="js/frost/waystones-art.js"></script>
+    <script src="js/frost/harborvessels.js"></script>
+    <script src="js/frost/soundfront.js"></script>
+    <script src="js/frost/northgate.js"></script>
+    <script src="js/frost/lantern-road.js"></script>
+    <script src="js/frost/pack-mule.js"></script>
+    <script src="js/frost/bivouac-art.js"></script>
+    <script src="js/frost/storm-art.js"></script>
+    <script src="js/frost/spoor-art.js"></script>
+    <script src="js/frost/wayfarers-art.js"></script>
+    <script src="js/frost/wildlife.js"></script>
+    <script src="js/frost/hart.js"></script>
+    <script src="js/frost/breath.js"></script>
+    <script src="js/frost/rider.js"></script>
+    <script src="js/frost/skiff-art.js"></script>
+    <script src="js/frost/shoals-art.js"></script>
+    <script src="js/frost/soar-art.js"></script>
+    <script src="js/frost/kite-art.js"></script>
     <script src="js/frost/view.js"></script>
+    <script src="js/frost/sparring-hall.js"></script>
+    <script src="js/frost/sparring-stage.js"></script>
     <script src="js/frost/sentries.js"></script>
     <script src="js/frost/scenic.js"></script>
     <script src="js/frost/pilgrims.js"></script>
@@ -1082,12 +1261,15 @@
     <script src="js/frost/gadgets-ui.js"></script>
     <script src="js/frost/astrolabe.js"></script>
     <script src="js/frost/fittings.js"></script>
+    <script src="js/frost/outfitter.js"></script>
     <script src="js/frost/fittings-ui.js"></script>
     <script src="js/frost/mainspring-ui.js"></script>
     <script src="js/frost/armory.js"></script>
     <script src="js/frost/loom.js"></script>
     <script src="js/frost/soulbook.js"></script>
     <script src="js/frost/glean-ui.js"></script>
+    <script src="js/frost/soundscape.js"></script>
+    <script src="js/frost/storm-audio.js"></script>
     <script src="js/frost/music.js"></script>
     <script src="js/frost/warband-audio.js"></script>
     <script src="js/frost/regalia-audio.js"></script>
@@ -1146,11 +1328,25 @@
     <script src="js/frost/stitch-ui.js"></script>
     <script src="js/frost/assay-ui.js"></script>
     <script src="js/frost/windpost-ui.js"></script>
+    <script src="js/frost/reach-chart.js"></script>
+    <script src="js/frost/wayneedle.js"></script>
+    <script src="js/frost/camping-ui.js"></script>
+    <script src="js/frost/fish-print.js"></script>
+    <script src="js/frost/fishmarket-ui.js"></script>
+    <script src="js/frost/waters-ui.js"></script>
+    <script src="js/frost/falconry.js"></script>
+    <script src="js/frost/waypost-ui.js"></script>
+    <script src="js/frost/packtrain-ui.js"></script>
+    <script src="js/frost/storm-ui.js"></script>
+    <script src="js/frost/field-notes.js"></script>
+    <script src="js/frost/landmarks.js"></script>
+    <script src="js/frost/roam-ui.js"></script>
     <script src="js/frost/moot-ui.js"></script>
     <script src="js/frost/hunt-audio.js"></script>
     <script src="js/frost/gale-ui.js"></script>
     <script src="js/frost/footrace-ui.js"></script>
     <script src="js/frost/tour-ui.js"></script>
+    <script src="js/frost/sparring-ui.js"></script>
     <script src="js/frost/play.js"></script>
   </body>
 </html>

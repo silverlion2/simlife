@@ -893,7 +893,12 @@ Art.workshop = (() => {
     for (let i = -2; i < 3; i++)
       for (let j = 0; j < 2; j++) bread(f, k + i * 0.342, 1.072, d + 0.661 + j * 0.298, 0.263);
     for (const s of both) f.box(post, k + s * 0.865, 1.238, d + 1.151, 0.083, 2.434, 0.086);
-    awning(f, k, 2.834, d + 0.261, 2.017, c);
+    // Follow the two real stall posts at the front. At the back the
+    // struts land on the corner upright and the stone arch over the door.
+    awning(f, k, 2.834, d + 0.261, 2.017, c, [
+      [-w * 0.95, d + 0.11, k - 0.865],
+      [-0.617, d + 0.355, k + 0.865],
+    ]);
     streetSign(f, "bread", 0.031, h + 0.423, d + 1.128, 1.27);
     for (const x of [-2.472, -2.015]) sheaf(f, x, d - 0.469, 0.817);
     barrel(f, -2.412, d + 0.208, 0.097, 0.281);

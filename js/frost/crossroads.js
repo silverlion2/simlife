@@ -183,7 +183,7 @@ const FrostCrossroads = (() => {
       tip: "首领生命 " + value + "　·　" + lead + "已通 " + n + " 次。",
     };
   }
-  function page(g, rank, { portrait, resource, hot = (_i) => "X" }) {
+  function page(g, rank, { portrait, resource, hot = (i) => ({ 0: "J", 5: "F", 8: "X" })[i] }) {
     const { s } = g;
     const max = 1 + Math.max(...s.wins);
     const seek = s.kindling.follow;
@@ -253,16 +253,17 @@ const FrostCrossroads = (() => {
     return `<section class="cross-board">
       <div class="cross-main">
         <div class="cross-head"><h2>主线秘境</h2>
-          <div class="cross-modes" role="group" aria-label="秘境玩法">${modes}</div><button class="cross-moot" data-act="moot" data-hint="风旗会猎 · 掷旗夺缨，阵间选择猎技。带回猎印兑换套装。">会猎</button>${prism}
+          <div class="cross-modes" role="group" aria-label="秘境玩法">${modes}</div><button class="cross-moot" data-act="moot" data-hint="风旗会猎 [${hot(5)}] · 掷旗夺缨，阵间选择猎技。带回猎印兑换套装。">会猎</button>${prism}
           <div class="cross-shift" data-hint="当前可选最高难度为第 ${max} 阶。每座秘境的挑战阶级分别解锁。">
             ${step(-1, "降低", rank === 1)}<strong>第 ${rank} 阶</strong>${step(1, "提高", rank >= max)}
           </div>
         </div>${areas}
       </div>
-      <div class="cross-more"><div class="cross-head"><h2>北境诸途</h2>
-        <button class="cross-abbey" data-act="abbey" data-hint="断链修院 · 引锤砸断绞盘，指定战利品部位与孔数。${s.wins[0]?"":"通关第一座秘境后可出战。"}">断链修院 <kbd>J</kbd></button>
+      <div class="cross-more"><div class="cross-head">
+        <div class="cross-region"><h2>北境诸途</h2><small>旅程 ${under(Book.progress(s))} / 16</small></div>
+        <button class="cross-wild" data-act="rwRoam" aria-keyshortcuts="Shift+G" data-hint="${s.range.where ? "回到上次停留的位置。想从北门出发，走上城中北面的台阶按 Enter。" : "从北门走进旷野，骑鹿、露营、划船。按 M 查看地图，T 回港。"}">${s.range.where ? "续探" : "北门"}旷野 <kbd>Shift+G</kbd></button>
+        <button class="cross-abbey" data-act="abbey" data-hint="断链修院 · 引锤砸断绞盘，指定战利品部位与孔数。${s.wins[0]?"":"通关第一座秘境后可出战。"}">断链修院 <kbd>${hot(0)}</kbd></button>
         <button class="cross-pilot" data-act="pilot" data-hint="掌舵出海 · 营救、追逐、护航与登舰作战。首航由霜港借船。">${s.pilot.moored ? "继续登舰" : "掌舵出海"} <kbd>${hot(8)}</kbd></button>
-        <span>旅程 ${under(Book.progress(s))} / 16</span>
       </div>${paths}</div>
       <div class="cross-note"><span role="status">${hint}</span>${warning ? `<span class="cross-load">${warning}</span>` : "<span>方向键选择　Enter 确认</span>"}</div>
       <div class="cross-foot">${bottom}</div>
@@ -286,8 +287,11 @@ const FrostCrossroads = (() => {
     }
   }
   // Keep navigation spatial as the layout changes and skip unavailable ranks.
-  function key(e, box, act) {
+  function key(e, box, act, logical = e.code) {
+    if (e.isComposing) return false;
     const action = {
+      KeyG: e.shiftKey ? "rwRoam" : null,
+      KeyX: "pilot",
       KeyJ: "abbey",
       KeyM: "close",
       KeyT: "close",
@@ -305,7 +309,7 @@ const FrostCrossroads = (() => {
       NumpadSubtract: "rank:-1",
       Equal: "rank:1",
       NumpadAdd: "rank:1",
-    }[e.code];
+    }[logical];
     if (action) {
       e.preventDefault();
       if (action === "civic" && box.querySelector('[data-act="supplies"]')) act("supplies");

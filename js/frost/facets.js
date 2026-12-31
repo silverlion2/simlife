@@ -87,7 +87,9 @@ const FrostFacets = (() => {
       if (i === 0) return 0;
       let lo = (i - 1) / steps,
         hi = i / steps;
-      for (let j = 0; j < 9; j++) {
+      // A cue can span the full sweep while a live test only spans a
+      // tick. Agree at the exact boundary of a timed defence.
+      for (let j = 0; j < 26; j++) {
         const mid = (lo + hi) * 0.5;
         if (at(mid)) hi = mid;
         else lo = mid;

@@ -216,6 +216,26 @@ test("a crest is spent against a dash even when the knight immediately exits inv
   assert.deepEqual([h.hp, r.hits, r.washed], [hp, 0, 0]);
   assert.deepEqual(names(c), ["flood"]);
 });
+test("a moving wall samples invulnerability at the crest, between two steps", () => {
+  for (const hz of [40, 120])
+    for (const lead of [0.415, 0.42]) {
+      const c = edge();
+      const { r, g, h } = c;
+      const w = r.tide;
+      const z = 1.16;
+      Object.assign(h, W.at(w, z + 3.96));
+      const hit = g.time + ((z + W.reach - W.half) * w.span) / (2 * W.reach) - w.time;
+      const input = hit - lead;
+      while (g.time < input - 1e-8 && !g.result) g.step(Math.min(1 / hz, input - g.time));
+      g.direction(-w.dx, -w.dz);
+      g.use(4);
+      g.direction(0, 0);
+      until(c, () => w.hit, hz);
+      assert.equal(w.through, lead < 0.42 ? "dodge" : "wash");
+      assert.equal(g.parries, Number(lead < 0.42));
+    }
+});
+
 test("defeat in the first tide suppresses the counterwave, rewards and further contacts", () => {
   const c = edge(3),
     { r, g, h, s, m } = c,

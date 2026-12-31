@@ -224,7 +224,7 @@ const FrostView = (() => {
       const first = this.surfaces.get(-1);
       this.surfaces.clear();
       if (first?.baked && this.fitsHarborPass()) this.surfaces.set(-1, { ...first, quality: this.quality });
-      this.inspection?.resize();
+      if (!this.sparring) this.inspection?.resize();
       this.gl.setSize(this.w, this.h, false);
       this.overlay.width = this.w * ratio;
       this.overlay.height = this.h * ratio;
@@ -236,6 +236,7 @@ const FrostView = (() => {
       this.quality = q;
       Art.lighting.release(this);
       this.paving?.dispose();
+      this.rangeGround?.userData.highlands?.water?.dispose();
       Art.detail = q;
       try {
         localStorage.setItem(this.qualityKey, q);
@@ -256,6 +257,56 @@ const FrostView = (() => {
       try {
         localStorage.setItem(this.feedbackKey, String(level));
       } catch {}
+    }
+    initActors(town) {
+      this.units = new Map();
+      this.waymarks = [];
+      this.barrage = new Map();
+      this.relief = null;
+      this.items = new Map();
+      this.lootLabels = [];
+      this.fx = [];
+      this.hold = this.freeAt = this.aftermath = this.impactId = 0;
+      this.impulse = null;
+      this.origin = this.focus;
+      this.flare = null;
+      this.finishStroke = null;
+      this.text = [];
+      this.gate = null;
+      this.scene = new T.Scene();
+      this.scene.userData.quay=town;
+      if(!town)this.scene.userData.melee=new T.Vector3();
+      this.treads = FrostFX.treads.create(this);
+    }
+    // A small practice stage owns its actors, contact FX and motion history.
+    // No extra WebGL context, town, HUD, input, audio or world reset.
+    static exhibition(game, host) {
+      const stage = Object.create(this.prototype);
+      Object.assign(stage, {
+        game,
+        exhibit: true,
+        t: 0,
+        software: host.software,
+        quality: host.quality,
+        feedback: host.feedback,
+        pc: { numbers: 2 },
+        gl: host.studio,
+        frostTint: new T.Color(),
+        focus: { x: 0, z: 0 },
+        camera: new T.PerspectiveCamera(32, 1.7, 0.08, 48),
+        actorsByArms: new Map(),
+      });
+      FrostCadence.reset(stage);
+      stage.initActors(false);
+      if (game.practice.mode === 4) stage.camera.position.set(6.08, 2.81, -0.36);
+      else stage.camera.position.set(1.77, 2.81, 5.82);
+      stage.camera.lookAt(0, 1.25, 0);
+      stage.camera.updateMatrixWorld();
+      stage.attachKnight(stage.readyKnight(game.s.equip));
+      stage.ring = circle(0.58, 0xffd47e);
+      stage.light = new T.PointLight(0xffeccf, 3.6, 4, 1.65);
+      stage.scene.add(stage.light);
+      return stage;
     }
     reset() {
       FrostVitality.clear();
@@ -279,7 +330,16 @@ const FrostView = (() => {
       this.vigilCity=null;
       this.watches=null;
       this.lampTrace=null;
+      if (this.rangeSkiff) Art.skiff.reset(this);
+      if (this.rangeHart) Art.rider.reset(this);
+      this.rangeSkiff = this.rangeShoals = this.rangeFront = null;
+      this.rangeSpoor = this.rangeTent = this.rangeDisplay = null;
+      this.rangeHart = this.rangeFauna = this.breath = null;
+      this.rangeScout = this.rangeKites = this.harborKite = null;
+      this.rangeRoads = this.rangeGround = this.rangeSites = this.rangeCart = null;
+      this.rangeMule = null;
       if (this.chase) FrostPursuit.stop(this);
+      this.rangeSky = null;
       if (this.south) FrostSouth.stop(this);
       if (this.stroll) FrostPromenade.stop(this);
       if (this.scene) {
@@ -292,6 +352,9 @@ const FrostView = (() => {
         this.gearwork = null;
         this.gearAim = null;
         this.silhouette = null;
+        // These two lights are only replaced on entering town. Their parent
+        // links would otherwise keep the entire retired harbor in memory.
+        this.gateLight = this.torch = null;
         this.portLights = this.beacon = this.beam = this.houses = this.chimneys = this.people = null;
         this.trees = this.fleet = this.traffic = this.machines = null;
         this.cityTerrain = null;
@@ -310,27 +373,11 @@ const FrostView = (() => {
       }
       const zone = this.game.zone,
         town = this.game.town;
+      this.northgate = null;
       this.ensign = null;
       this.flagCode = -1;
       this.planSignature = "";
-      this.units = new Map();
-      this.waymarks = [];
-      this.barrage = new Map();
-      this.relief = null;
-      this.items = new Map();
-      this.lootLabels = [];
-      this.fx = [];
-      this.hold = this.freeAt = this.aftermath = this.impactId = 0;
-      this.impulse = null;
-      this.origin = this.focus;
-      this.flare = null;
-      this.finishStroke = null;
-      this.text = [];
-      this.gate = null;
-      this.scene = new T.Scene();
-      this.scene.userData.quay=town;
-      if(!town)this.scene.userData.melee=new T.Vector3();
-      this.treads = FrostFX.treads.create(this);
+      this.initActors(town);
       const fog = [0x60788d, 0x2d574e, 0x722820, 0x556a95, 0x264365, 0x171024, 0x775959, 0x244458, 0x193753, 0x273853][
         zone + 1
       ];
@@ -403,7 +450,8 @@ const FrostView = (() => {
         this.scene.add(this.monuments);
       }
       if (this.game.wreck) this.planSignature = "distress/" + this.game.wreck.port;
-      const terrain = this.game.gale ? Art.headland.scene(this.game) : this.game.raid ? Art.raidCity.scene(this.game) : this.game.abbey ? Art.abbeyShore.scene(this.game) : this.game.prism ? Art.mirrorCourt.scene(this.game) : this.game.boarding ? Art.prizeDeck.scene(this.game) : this.game.vigil ? Art.vigilCity.scene(this.game) : this.game.caravan?Art.upland.scene(this.game):this.game.finale
+      if (this.backdrop && !this.chase && !this.liveArrival) this.backdrop.hidden = !!this.game.range;
+      const terrain = this.game.range ? Art.highlands.build(this) : this.game.gale ? Art.headland.scene(this.game) : this.game.raid ? Art.raidCity.scene(this.game) : this.game.abbey ? Art.abbeyShore.scene(this.game) : this.game.prism ? Art.mirrorCourt.scene(this.game) : this.game.boarding ? Art.prizeDeck.scene(this.game) : this.game.vigil ? Art.vigilCity.scene(this.game) : this.game.caravan?Art.upland.scene(this.game):this.game.finale
         ? Art.aurora.shore()
         : this.game.delve
           ? Art.canals.scene(this.game)
@@ -446,6 +494,30 @@ const FrostView = (() => {
         this.lamps = [light(-4.3, 2.5, -3.7, 0xff9038, 27, 6), light(4.65, 2, 1.92, 0xff8d32, 39, 5.8)];
         for (const l of this.lamps) l.userData.strength = l.intensity;
         this.city();
+      } else if (this.game.range) {
+        this.planSignature = "reach";
+        this.rangeGround = terrain;
+        // Both F2 and F3 use this horizon. Build the islands during loading
+        // and let the scene own their geometry and cloud texture until reset.
+        this.rangeSky = Art.highlands.backdrop();
+        this.rangeSky.visible = false;
+        this.scene.add(this.rangeSky);
+        this.rangeSites = Art.waystones.build(this);
+        this.rangeRoads = Art.lanternRoad.build(this);
+        this.rangeCart = Art.wayfarers.build(this);
+        this.rangeFauna = Art.wildlife.build(this);
+        this.rangeHart = Art.hart.build(this);
+        this.breath = Art.breath.build(this);
+        this.scene.add(this.breath);
+        this.rangeDisplay = Art.hart.build(this);
+        this.rangeTent = Art.bivouac.build(this);
+        this.rangeSpoor = Art.spoor.build(this);
+        this.rangeSkiff = Art.skiff.build(this);
+        this.rangeShoals=Art.shoals.build(this);
+        this.rangeFront = Art.soundfront.build(this);
+        this.scene.add(this.rangeSkiff, this.rangeShoals, this.rangeFront);
+        this.scene.add(this.rangeDisplay,this.rangeTent,this.rangeSpoor);
+        this.scene.add(this.rangeSites, this.rangeRoads, this.rangeCart, this.rangeFauna, this.rangeHart);
       } else if (this.game.gale) {
         this.headland = terrain;
         Art.headland.light(this, light);
@@ -544,7 +616,7 @@ const FrostView = (() => {
       this.scene.add(this.weather);
       this.light = light(0, 2, 1, 0xffeccf, 3.6, 4);
       this.dress();
-      this.ring = circle(0.86, 0xffd47e, 0.033);
+      this.ring = this.game.range ? Art.wayneedle.build() : circle(0.86, 0xffd47e, 0.033);
       this.ring.position.y = 0.047;
       this.scene.add(this.ring);
       this.garrison = Art.garrison(this.game);
@@ -564,7 +636,7 @@ const FrostView = (() => {
     raiseStandard() {
       if (this.standard) release(this.standard);
       this.standard = null;
-      if (this.game.s.company.banner < 0) return;
+      if (this.game.range || this.game.s.company.banner < 0) return;
       const m = Art.traffic.standard(this.game.s.company, FrostCompany.badge(this.game.s)),
         town = this.game.town;
       m.position.set(town ? 0.933 : -3.14, town ? 0.065 : 0.02, town ? -3.295 : this.game.h.z + 1.246);
@@ -681,6 +753,8 @@ const FrostView = (() => {
       return entry;
     }
     attachKnight(entry) {
+      if (this.rangeSkiff) Art.skiff.reset(this);
+      if (this.rangeHart) Art.rider.reset(this);
       this.hero?.removeFromParent();
       this.hero = entry.actor;
       this.silhouette = entry.outline;
@@ -693,6 +767,8 @@ const FrostView = (() => {
       else this.dress();
     }
     dress() {
+      if (this.rangeSkiff) Art.skiff.reset(this);
+      if (this.rangeHart) Art.rider.reset(this);
       this.flags();
       this.clearRacks();
       if (this.hero) release(this.hero);
@@ -723,6 +799,7 @@ const FrostView = (() => {
         Art.carillon.stamp(s) +
         Art.tidewheel.stamp(s) +
         (s.flagstaff?.level ? "/quay-arm" : "") +
+        (s.kites?.display >= 0 ? "/kite/" + s.kites.display : "") +
         (fleet ? "/fleet/" + fleet.proa + "/" + fleet.lamp : "");
       return fleet;
     }
@@ -773,6 +850,9 @@ const FrostView = (() => {
         this.fleet = launch.bake();
       }
       this.landscape.add(this.fleet);
+      if (this.northgate) release(this.northgate);
+      this.northgate = this.game.s.lanes?.stamps ? Art.northgate.build(this) : null;
+      if (this.northgate) this.landscape.add(this.northgate);
       if (this.beam) release(this.beam);
       if (this.beacon) release(this.beacon);
       this.beacon = this.beam = null;
@@ -948,7 +1028,7 @@ const FrostView = (() => {
     }
     // Export the actual city and current crop from the WebGL scene. A temporary
     // target also gives the software path a full-resolution, depth-tested view.
-    photograph() {
+    photograph(plate = false) {
       if (!this.frozen && (!this.build || (!this.vantage && !this.stroll && !this.south)))
         throw Error("No photo view selected");
       if (this.frozen) FrostStill.draw(this);
@@ -959,7 +1039,7 @@ const FrostView = (() => {
         this.reflectHarbor();
       }
       const ratio = Math.min(
-        Math.min(3840, this.gl.capabilities.maxTextureSize) / Math.max(this.w, this.h),
+        Math.min(plate ? 1280 : 3840, this.gl.capabilities.maxTextureSize) / Math.max(this.w, this.h),
         Math.sqrt(8294400 / (this.w * this.h)),
       );
       const w = Math.max(1, Math.floor(this.w * ratio)),
@@ -1005,6 +1085,7 @@ const FrostView = (() => {
       for (let i = 3; i < data.length; i += 4) data[i] = 255;
       const pixels = new ImageData(new Uint8ClampedArray(data.buffer), w, h);
       canvas.getContext("2d", { alpha: false }).putImageData(pixels, 0, 0);
+      if (plate) return canvas;
       return new Promise((resolve, reject) =>
         canvas.toBlob((blob) => (blob ? resolve(blob) : reject(Error("PNG export failed")))),
       );
@@ -1897,6 +1978,10 @@ const FrostView = (() => {
       this.scene.fog.far += amount;
     }
     cameraStep(dt) {
+      if (this.chase && this.game.range?.scout) {
+        this.chase.sky.userData.advance(this.feedback === 0 ? 0 : this.t,0);
+        return Art.soar.camera(this,this.game.range.scout,dt);
+      }
       if (this.chase) return FrostPursuit.step(this, dt);
       const g = this.game,
         b = this.build,
@@ -1911,6 +1996,8 @@ const FrostView = (() => {
           [0, 1.77, 0, -9, 25, 32, 49.9, 73.8],
           [0, 4.01, -30.21, -13, 10, -22, 20.96, 30.18],
           [-10.63, 2.31, -26.25, 19.6, 12.7, -7.75, 10.12, 16.88],
+          [22.31, 3.42, 3.12, -7.5, 5.27, 8.94, 6.84, 11.32],
+          [0, 4.91, -10.67, -1.14, 1.81, 10.63, 6.18, 11.82],
         ][this.vantage - 1];
         const h = Math.max(minH, minW / aspect) / 2,
           w = h * aspect;
@@ -1996,6 +2083,8 @@ const FrostView = (() => {
             ? Math.max(35.8, 41 / aspect)
             : angle === Art.vespers.gallery
               ? Math.max(Art.vespers.galleryHeight, Math.min(22, 13.6 / aspect)) / g.s.zoom
+            : g.range
+              ? (Math.max(18.45, 23.26/aspect) + (g.range.skiff?1:g.range.ride.vision) * 2.92) / g.s.zoom
             : g.raid
               ? Math.max(15.3,20.62/aspect) / g.s.zoom
             : g.gale
@@ -2027,7 +2116,7 @@ const FrostView = (() => {
         tz = b ? 1 : g.h.z;
       const boss = g.enemies.find((e) => e.kind === 2);
       const limit = g.trail ? 23.04 : 10.7;
-      if (!g.town && !g.caravan && !g.raid && !g.vigil && !g.boarding && !boss && !g.delve) {
+      if (!g.town && !g.range && !g.caravan && !g.raid && !g.vigil && !g.boarding && !boss && !g.delve) {
         // Give central enemies headroom under the wave announcement. Limit
         // the camera movement to keep the knight above the controls.
         const pad = this.w <= 550 ? 132 : this.h <= 520 ? 64 : this.w <= 760 ? 76 : 103;
@@ -2038,7 +2127,12 @@ const FrostView = (() => {
           tz = Math.max(-limit, Math.min(tz, g.h.z - shift / angle.floor));
         }
       }
-      if(g.raid){
+      if (g.range) {
+        const p = g.lock || g.sight || g.target;
+        const amount = p ? Math.min(.24, 1.84 / Math.max(1, Frost.distance(p,g.h))) : 0;
+        tx += p ? (p.x-g.h.x) * amount : 0;
+        tz += (p ? (p.z-g.h.z) * amount : 0) - 1.1;
+      } else if(g.raid){
         const p=g.lock||g.sight||g.nearest(g.h,9)||boss||g.raid.door;
         const weight=(p===g.raid.door?.112:.346)*(1-Frost.clamp((g.s.zoom-1)*1.26,0,.86));
         tx+=Frost.clamp((p.x-g.h.x)*weight,-w*.32,w*.32);
@@ -2150,12 +2244,17 @@ const FrostView = (() => {
       if (b) this.pullBack(cam, h * 0.84 - 12);
     }
     project(p, y = 0) {
+      if (this.game.range) y += Art.hills.offset(this, p);
       if (this.chase && !FrostPursuit.visible(this, p, y)) return [-1e5, -1e5];
       v.set(p.x, y, p.z).project(this.camera);
       return [((v.x + 1) * this.w) / 2, ((1 - v.y) * this.h) / 2];
     }
     point(x, y) {
       this.cast.setFromCamera({ x: (x / this.w) * 2 - 1, y: 1 - (y / this.h) * 2 }, this.camera);
+      if (this.game.range) {
+        const hit = Art.hills.pick(this);
+        if (hit && (!this.chase || Frost.distance(hit, this.game.h) <= 46)) return hit;
+      }
       if (this.chase) return FrostPursuit.pick(this, x, y);
       const p = this.cast.ray.intersectPlane(this.floor, new T.Vector3());
       return { x: p.x, z: p.z };
@@ -2221,7 +2320,7 @@ const FrostView = (() => {
         if (model) {
           // Articulated limbs and weapons live under pivots. Skip
           // detached plates and decorations on hidden joints.
-          const hit = FrostSightline.distance(this.cast, model);
+          const hit = this.game.range ? Art.hills.probe(this, model) : FrostSightline.distance(this.cast, model);
           if (hit < depth) {
             depth = hit;
             target = e;
@@ -2577,7 +2676,7 @@ const FrostView = (() => {
         });
       }
       if (type === "hit" || type === "hurt") {
-        if (this.feedback) {
+        if (this.feedback && !this.exhibit) {
           if (type === "hurt") FrostVitality.lose(this.game, h, p);
           else FrostVitality.lose(this.game, p.unit, p.n, p.contact, p.crit);
         }
@@ -2712,7 +2811,7 @@ const FrostView = (() => {
                           : Art.keeper()
                         : g.zone === 3
                           ? Art.drake()
-                          : Art.warrior(e.kind, e.tutor ?? g.zone, [], false, null, {
+                          : Art.warrior(e.kind, e.tutor ?? e.province ?? g.zone, [], false, null, {
                               elite: e.elite,
                               vault: !!g.trail,
                               night: !!g.vigil,
@@ -2728,7 +2827,8 @@ const FrostView = (() => {
         if (g.wreck) rig.occlude(g.h, this.chase ? 2 : 1);
         if (rig.canBind && e.wind) Art.bindSteel.approach(this, e, actor);
         FrostFX.cinders.prepare(this, actor, e);
-        rig.pose(e, this.t, g);
+        rig.altitude = this.rangeGround?.userData.highlands?.altitude;
+        rig.pose(e.legend != null ? Art.spoor.pose(e,g) : e, this.t, g);
         FrostFX.cinders.attach(this, actor, e);
         this.treads.contact(actor, false, e.kind === 2);
         FrostFX.starlight.track(actor, e, g, this.t);
@@ -2800,11 +2900,35 @@ const FrostView = (() => {
       if (this.south) return FrostSouth.draw(this, dt);
       if (this.game.town) Art.picket.refresh(this);
       if (this.game.town) FrostFlagstaffArt.step(this);
+      if (this.game.town && (this.harborKite || this.game.s.kites?.display >= 0)) Art.skyPier(this);
       if (this.stroll) return FrostPromenade.draw(this, dt);
       const t = this.t,
         g = this.game,
         h = g.h;
-      this.cameraStep(dt);
+      if (!this.exhibit) this.cameraStep(dt);
+      if (g.range) {
+        Art.highlands.step(this, this.rangeGround, dt);
+        Art.soundfront.step(this, this.rangeFront, dt);
+        Art.waystones.step(this, this.rangeSites, dt);
+        Art.lanternRoad.step(this,this.rangeRoads,dt);
+        if (g.s.packtrain.slot>=0 && !this.rangeMule) {
+          this.rangeMule = Art.packMule.build(this);
+          this.scene.add(this.rangeMule);
+        }
+        if (this.rangeMule) Art.packMule.step(this,this.rangeMule,dt);
+        Art.wayfarers.step(this, this.rangeCart, dt);
+        Art.bivouac.step(this,this.rangeTent,dt);
+        Art.wildlife.step(this, this.rangeFauna, dt);
+        if (g.range.scout && !this.rangeScout) {
+          this.rangeScout = Art.soar.build(this);
+          this.rangeKites = Art.kite.build(this);
+          this.scene.add(this.rangeScout, this.rangeKites);
+        }
+        if (this.rangeScout) {
+          Art.soar.step(this, this.rangeScout, dt);
+          Art.kite.step(this, this.rangeKites, dt);
+        }
+      }
       if (g.result) this.aftermath += dt;
       let knight = FrostFencing.pose(g);
       // A room transition cancels the simulation's live hit sets. Let
@@ -2839,6 +2963,10 @@ const FrostView = (() => {
           !knight.cut.wide) ||
         Art.measure.withdrawing(g.art);
       if (posed) this.poseUnits();
+      if (this.rangeSkiff) Art.skiff.reset(this);
+      if (this.rangeHart) Art.rider.reset(this);
+      this.hero.userData.altitude = this.rangeGround?.userData.highlands?.altitude;
+      this.hero.userData.breeze = this.rangeGround?.userData.highlands?.coating;
       this.hero.userData.paving = g.town && !this.build ? this.people?.userData.paving : null;
       this.hero.userData.pose(
         g.result === "defeat" && !g.delve?.left
@@ -2846,7 +2974,14 @@ const FrostView = (() => {
           : knight,
         t,
         g,
+        !!(this.rangeHart && this.hero.userData.saddleRig && (g.range?.skiff || g.range?.ride.mix > 0)),
       );
+      if (g.range && this.rangeHart) {
+        const seat = Art.hart.step(this, this.rangeHart, dt);
+        if (g.range.ride.mix > 0) Art.rider.step(this, seat, dt);
+        Art.skiff.step(this,this.rangeSkiff,dt);
+        Art.shoals.step(this,this.rangeShoals,dt);
+      }
       if (this.floorHit) {
         this.treads.strike(this.floorHit);
         this.floorHit = null;
@@ -2855,7 +2990,9 @@ const FrostView = (() => {
       this.waylight?.step(t);
       this.duelLights?.step(t,dt);
       this.capstans?.step(t,dt);
-      this.hero.visible = this.ring.visible = !this.build;
+      this.hero.visible = !this.build && !(g.range?.skiff?.cover >= .97);
+      if (g.range) Art.wayneedle.step(this);
+      else this.ring.visible = !this.build;
       FrostFX.companions.draw(this, t);
       if (g.gadget || this.gearwork || this.gearAim) FrostFX.gadgets.draw(this);
       if (this.standard) {
@@ -2974,12 +3111,13 @@ const FrostView = (() => {
         }
         this.fire.userData.time.value = t;
       }
-      this.weather.visible = !this.build && !this.seasonal && !g.gale && !g.raid && !g.vigil && !g.boarding && !g.prism && !g.abbey;
-      if (this.weather.visible) this.weather.userData.advance(t, this.feedback, this.quality);
+      if (this.weather) this.weather.visible = !g.range && !this.build && !this.seasonal && !g.gale && !g.raid && !g.vigil && !g.boarding && !g.prism && !g.abbey;
+      if (this.weather?.visible) this.weather.userData.advance(t, this.feedback, this.quality);
       const rain = this.scene.userData.rain;
-      if (rain) rain.set(+this.weather.visible, this.feedback && this.quality !== "fast" ? t : 0);
-      if (!g.result) this.treads.contact(this.hero, true);
+      if (rain && !g.range) rain.set(+this.weather.visible, this.feedback && this.quality !== "fast" ? t : 0);
+      if (!g.result && !g.range?.skiff && !(g.range?.ride.mix>.15)) this.treads.contact(this.hero, true);
       this.objects(dt, posed);
+      if (g.range) Art.spoor.step(this, this.rangeSpoor, dt);
       if (g.moot) {
         if (g.gale) {
           Art.headland.step(this,dt);
@@ -2990,7 +3128,8 @@ const FrostView = (() => {
         if (g.moot.rival || this.pacer) FrostPacerArt.update(this,dt);
       }
       this.treads.update();
-      if (FrostRewind.encounter(this)) FrostRewind.record(this);
+      if (this.rewind?.keeper || FrostRewind.encounter(this)) FrostRewind.record(this);
+      if (this.breath) Art.breath.step(this, dt);
       if (sample) return;
       Art.watchtrail.update(this);
       if (g.siege || g.practice?.sluice) FrostFX.barrage.step(this);
@@ -3016,7 +3155,7 @@ const FrostView = (() => {
       if (g.town && (!this.software || this.needsBackdrop || (this.liveArrival && !this.water?.key)))
         this.reflectHarbor();
       this.scene.userData.duel = FrostDaylight.marks(this);
-      if (this.software && !this.chase && !this.liveArrival) this.drawCached();
+      if (this.software && !g.range && !this.chase && !this.liveArrival) this.drawCached();
       else {
         this.scene.background = this.scene.fog.color;
         this.landscape.visible = true;
@@ -3053,7 +3192,7 @@ const FrostView = (() => {
         s.civic.day === this.arrivalDay && s.time < this.arrivalUntil && !this.surfaces.has(-1);
     }
     get needsBackdrop() {
-      if (!this.software || this.stroll || this.chase || this.south || this.liveArrival) return false;
+      if (!this.software || this.game.range || this.stroll || this.chase || this.south || this.liveArrival) return false;
       const last = this.surfaces.get(this.surfaceKey);
       if (!last || last.design !== Art.picket.scenery(this) || last.quality !== this.quality) return true;
       return !!this.vantage && (last.crowd !== this.crowdSignature || last.merchant !== !!this.harborlife);
@@ -3284,6 +3423,7 @@ const FrostView = (() => {
       const c = this.ctx,
         g = this.game;
       c.clearRect(0, 0, this.w, this.h);
+      if (g.range?.scout) return;
       if (this.shimmer) this.tide(c);
       c.textAlign = "center";
       const label = (text, x, y, color, sz) => {
@@ -3394,6 +3534,7 @@ const FrostView = (() => {
       if(g.raid) this.raidFx?.labels(label);
       if(g.vigil) FrostNightmap.labels(this,label);
       if(g.caravan) FrostWaybill.labels(this,label);
+      if(g.range) FrostRoamUI.labels(this,label);
       FrostFX.warband.labels(this, label);
       const drawn = g.enemies.length || this.text.length ? FrostPursuit.visors(this) : [];
       const bars = FrostVitality.layout(this, drawn);
@@ -3413,9 +3554,13 @@ const FrostView = (() => {
           label(
             e.anchor
               ? "钟摆"
-              : e.hollow != null
-                ? FrostHollows.temper[e.elite]
-                : FrostTrail.affixes[e.elite - 1],
+              : e.legend != null
+                ? FrostSpoor.lairs[e.legend].name
+                : e.nest != null
+                  ? FrostOutlands.denNames[FrostReach.camps[e.nest].zone]
+                  : e.hollow != null
+                    ? FrostHollows.temper[e.elite]
+                    : FrostTrail.affixes[e.elite - 1],
             x,
             y - 5,
             e.anchor ? "#ddbdff" : "#ffcb6c",

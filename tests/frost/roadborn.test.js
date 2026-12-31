@@ -91,6 +91,33 @@ test("each physical lane, crossing pair and arc charges one wound across frame r
     }
   }
 });
+test("a roadside blow reaches the hero before the end of a slow frame", () => {
+  for (const id of attacks)
+    for (const hz of [40, 60, 120])
+      for (const lead of [0.175, 0.415, 0.425]) {
+        if (id === 4 && lead < 0.2) continue; // The beam ignores shields.
+        const { g, e, a, until } = fight(id, hz);
+        const h = g.h;
+        const hit = R.first(a, 0, 1, h, h, P.knightRadius);
+        const contact = a.tell + a.span * hit.u;
+        const input = contact - lead;
+        const hp = h.hp;
+        if (lead > 0.4) h.z += 3.96;
+        while (g.time < input - 1e-8) g.step(Math.min(1 / hz, input - g.time));
+        if (lead < 0.2) assert(D.guard(g, e));
+        else {
+          g.direction(0, -1);
+          g.use(4);
+          g.direction(0, 0);
+        }
+        until(contact + 0.03);
+        const key = [id, hz, lead].join("/");
+        assert.equal(a.heroDodged, lead === 0.415, key);
+        assert.equal(g.art.parried, Number(lead === 0.175), key);
+        assert.equal(h.hp < hp, lead === 0.425, key);
+      }
+});
+
 test("a timely guard before the wagon stops body, charges one opening and saves the cargo", () => {
   for (const hz of rates)
     for (const id of attacks) {

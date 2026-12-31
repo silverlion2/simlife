@@ -486,17 +486,17 @@ const FrostArsenal = (() => {
     const kind = pool[rand(pool.length)];
     return { id: kind.id, rank: modRank(level, rand(2)), roll: rand(101) };
   }
-  function decorate(g, gear, guaranteed = false, seedBonus = 0) {
+  function decorate(g, gear, guaranteed = false, seedBonus = 0, region = g.lootZone ?? g.zone) {
     const a = g.s.arsenal;
     a.serial = (a.serial + 1) % 999999999;
     const { slot, tier } = gear;
     const rand = generator(a.serial + g.s.kills * 517 + gear.base * 177 + seedBonus * 127);
     const m = profile(gear);
-    m.level = itemLevel(g.lootZone ?? g.zone, g.rank, g.leg?.depth || 0, rand(4));
+    m.level = itemLevel(region, g.rank, g.leg?.depth || 0, rand(4));
     m.skin = rand(names[slot].length);
     m.family =
       tier >= 2 && (guaranteed || rand(100) < (tier === 3 ? 62 : 36))
-        ? Math.min(4, 1 + (g.lootZone ?? g.zone))
+        ? Math.min(4, 1 + region)
         : 0;
     m.dye = m.family ? [0, 5, 2, 1, 6][m.family] : tier > 0 ? rand(dyes.length) : 0;
     m.holes = tier === 0 ? 0 : Math.min(3, 1 + rand(tier));

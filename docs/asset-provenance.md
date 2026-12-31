@@ -2,6 +2,12 @@
 
 ## Frost Harbor
 
+The three new journal panels in `leaves-journey.webp` are an original 1024 × 1536 ImageGen triptych, with a hart crossing a stone bridge, a furnished harbor home and a hunt near the cape. These remain in the book. The outdoor world, interiors and battles are rendered in real time.
+
+The six 1392 × 783 `reach-*.webp` landscape thumbnails and the three 752 × 940 `storm-*.webp` guardian portraits come from the project's own real-time renderer. Exploration, the mobile camp, saddle, skiff, river, trail markings, courier animals, day cycle, terrain, weather effects and structure fronts are assembled from original geometry and materials. The metal, earthenware and stitching ornaments are projected onto their own meshes. Designs are bounded color indices stored in the player's save.
+
+The lodge structure, furniture, animated fire and room decorations come from the local models in `lodge-kit.js`, `furnishings.js` and `lodge-display.js`. The suit on the plinth uses the player's fitted model. The chart uses known locations in the player's save. The new weather, surfaces, steps and combat cues are synthesized locally.
+
 The seven local WebP illustrations for the 2.5 hunt were generated for this project using ImageGen. `hunting-grounds.webp` and `hunting-arts.webp` are 1254 × 1254 sheets for three landscape crops and sixteen square icons. `hunting-chart.webp` is a 1448 × 1086 illustration used behind the route controls. `wind-letter.webp` is a 1024 × 1536 portrait plate. `skyway-0.webp` through `skyway-2.webp` are 2172 × 724 panoramas in the falcon routes. Labels, paths, timers, rings, player markings and collision tests run in the game.
 
 The flags, cloth, pennants, coast, giant ray, falcons, lamp sockets and flame effects use original in-project geometry, painted or procedural surfaces, and skeletons. The chase figure reuses the player's rig with a separate presentation material. The hunt effects are synthesised locally. The [capture notes](hunt-pc.md) distinguish rendered footage, interface screenshots and test setups. The movie and animated WebP files in the documentation are excluded from the game package.
@@ -15,7 +21,7 @@ The twelve rescuable travellers and four obstacles in `assets/frost/escorts.webp
 
 The aged landing, tidal arch, lighthouse foundations, glacial shelves and loose ice are original meshes built in `landing.js`, `obelisk.js` and `calving.js`. The ice and the wake use the same generated wave data. Mountain folds in `fjord.js` are computed from neighboring points on each ridge. No network texture or environment map is needed.
 
-The expedition cast, equipment and enemies in `assets/frost/troupe0.webp` through `troupe4.webp` come from the authored meshes and poses in `scripts/frost-troupe/`. Run `npm run art:frost:troupe` to produce those files and the matching placement data in `js/frost/pilgrims.js` with the local depth renderer. The four earlier sheets `knights.png`, `company.png`, `companions.png` and `foes.png` are retained as historical source art and excluded from the shipped desktop manifest.
+The expedition cast, equipment and enemies in `assets/frost/troupe0.webp` through `troupe5.webp` come from the authored meshes and poses in `scripts/frost-troupe/`. Run `npm run art:frost:troupe` to produce those files and the matching placement data in `js/frost/pilgrims.js` with the local depth renderer. The four earlier sheets `knights.png`, `company.png`, `companions.png` and `foes.png` are retained as historical source art and excluded from the shipped desktop manifest.
 
 The six transparent portraits in `assets/frost/sentry-0.webp` through `sentry-2.webp` and `assets/frost/invader-0.webp` through `invader-2.webp` were rendered from this project's original game meshes. Rebuild with `node tests/frost/sentry-portraits.js --source --write` and `node tests/frost/invader-portraits.js --source --write`. The real-time defense of the South Quay uses articulated soldiers, shells, banners, arrows, procedural particle effects and the existing city parcels. Physical impact and warning sounds are synthesized at runtime through the effects bus.
 
@@ -69,7 +75,7 @@ The remaining local PNGs in `assets/frost` are original artwork generated for th
 | `armory.png` | 1448 × 1086 | Generic illustrations for manufacturing plans and empty categories |
 | `icons.png` | 1254 × 1254 | Portrait, skills, gear and interface icons |
 | `path.png`, `mine.png`, `stars.png` | 1983 × 793 each | Woodland pass, foundry and observatory backgrounds |
-| `troupe0.webp` through `troupe4.webp` | 5 sheets, up to 4096 × 4096 | Original fitted 3D characters rendered as 994 alpha poses. The 826 earlier samples retain their source geometry and anchors. Each moving rig has 24 run poses and 30 attack poses. Hit reactions have 11 poses, blocks have 9 and falls have 22 where applicable. Five extra transition poses for each of the six armed opponents connect a finishing hit to the fall without resetting the grip. Each also has one recovery pose for returning to idle after a lighter blow. |
+| `troupe0.webp` through `troupe5.webp` | 6 sheets, up to 4096 × 4096 | Original fitted 3D characters rendered as 1,210 alpha poses. The 994 earlier samples retain their source geometry and anchors. The new sheet adds 216 transitions between approach and engagement across six party members and six armed rivals. Each moving rig has 24 run poses and 30 attack poses. Hit reactions have 11 poses, blocks have 9 and falls have 22 where applicable. Five extra transition poses for each of the six armed opponents connect a finishing hit to the fall without resetting the grip. Each also has one recovery pose for returning to idle after a lighter blow. |
 | `colors.png` | 1774 × 887 | The four company banners and four route materials |
 | `masonry.png` | 1536 × 1024 | Wood, stucco, stone, tile, rock and metal |
 | `biomes.png` | 1254 × 1254 | Paving, woodland, lava and ice |

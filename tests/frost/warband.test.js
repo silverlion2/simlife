@@ -174,6 +174,29 @@ test("the forge emits at most one armoured floor strike and has a safe rear", ()
       }
     }
 });
+test("stepping back onto the forge fan uses the advancing ring's contact time", () => {
+  for (const hz of [40, 120])
+    for (const lead of [0.415, 0.42]) {
+      const { g, pair, until } = field(1, hz);
+      pair();
+      until(() => W.current(g)?.phase === "signal");
+      g.h.z = 4.96;
+      until(() => W.current(g)?.phase === "pulse");
+      const b = W.current(g);
+      const goal = { x: 0, z: 1 };
+      const touch = W.crossing(b.arc, goal, goal, 0, 1);
+      const input = g.time + touch.at * b.span - lead;
+      const hp = g.h.hp;
+      while (g.time < input - 1e-8) g.step(Math.min(1 / hz, input - g.time));
+      g.direction(0, -1);
+      g.use(4);
+      g.direction(0, 0);
+      until(() => b.arc.spent);
+      assert.equal(g.parries, Number(lead < 0.42));
+      assert.equal(g.h.hp === hp, lead < 0.42);
+    }
+});
+
 test("relative motion on the release frame can intercept a rush without taking contact damage", () => {
   const { g, pair, until, step, count } = field(0, 10);
   const { leader } = pair();

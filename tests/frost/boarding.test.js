@@ -218,6 +218,57 @@ test("a locked hook is a straight, finite trajectory. Entering cover catches the
     assert.equal(g.tally.returns, 1);
   }
 });
+test("a hook cannot drag a dodging runner, and a swivel round uses one defence", () => {
+  for (const id of ["hook", "load"])
+    for (const hz of [40, 60, 120])
+      for (const lead of [0.175, 0.185, 0.415, 0.425, 0.44, 0.455, 0.465]) {
+        const cannon = id === "load";
+        if (!cannon && lead === 0.44) continue;
+        const { g, h, e, m, a, b } = launch(id);
+        (cannon ? e : m).stun = 6;
+        const tap = lead < 0.2 || lead > 0.45;
+        const until = (t) => {
+          while (g.time < t - 1e-8 && !g.result) g.step(Math.min(t - g.time, 1 / hz));
+        };
+        let hit;
+        if (cannon) {
+          const p = S.shot(a.post, a.angle, a.mark);
+          const body = S.trace(g, p, p.duration, C.snap(g));
+          // On this straight pass the shield boss meets the ball 26.68 ms
+          // before the chest. A late tap must not extend to body contact.
+          hit = a.tell + body.age - (tap ? 0.02668 : 0);
+        } else hit = a.tell + a.span * S.touch(a, 0, 1, h, h, D.reach).u;
+        const hp = h.hp;
+        if (!tap) {
+          until(a.lock);
+          if (cannon) h.x -= 3.96;
+          else h.z += 3.96;
+        }
+        const input = hit - lead;
+        until(input);
+        if (tap) assert(G.guard(g, cannon ? a.post : e));
+        else {
+          g.direction(cannon ? 1 : 0, cannon ? 0 : -1);
+          g.use(4);
+          g.direction(0, 0);
+          if (lead === 0.44) {
+            until(input + 0.32);
+            assert(G.guard(g, a.post, "Shift"));
+          }
+        }
+        while (g.time < hit + 0.06 && !g.result) g.step(1 / hz);
+        const key = [id, hz, lead].join("/");
+        const evaded = lead === 0.415 || lead === 0.44;
+        const caught = lead === 0.425 || lead === 0.465;
+        assert.equal(g.parries, Number(evaded), key);
+        assert.equal(g.art.parried, Number(lead === 0.175), key);
+        assert.equal(b.rebounds, Number(cannon && lead === 0.175), key);
+        assert.equal(b.dragged, Number(!cannon && caught), key);
+        assert.equal(g.tally.blocked, Number(tap && !caught), key);
+        assert.equal(h.hp < hp, !(evaded || lead === 0.175), key);
+      }
+});
+
 test("hook pulls the body toward the windlass. A dash or a real weapon impact frees it", () => {
   for (const method of ["dash", "steel", "stay"]) {
     const { g, b, e, h, s, tick, until } = launch("hook");

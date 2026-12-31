@@ -10,7 +10,10 @@ const FrostFieldbook = (() => {
   const T = typeof module !== "undefined" ? require("./trail") : FrostTrail;
   const R = typeof module !== "undefined" ? require("./postroad") : FrostPostroad;
   const Coach = typeof module !== "undefined" ? require("./caravan") : FrostCaravan;
-  const tabs = ["归航之路", "远征小队", "营造港城", "兵甲与战技", "雾尽长歌","北境驿路"];
+  const Silk = typeof module !== "undefined" ? require("./road-silk") : FrostRoadSilk;
+  const Borough = typeof module !== "undefined" ? require("./borough") : FrostBorough;
+  const Moot = typeof module !== "undefined" ? require("./moot") : FrostMoot;
+  const tabs = ["归航之路", "远征小队", "营造港城", "兵甲与战技", "雾尽长歌","北境驿路","六境旷野","南堤筑家","风旗会猎"];
   const state = () => ({ page: 0, rank: 1 });
   const goal = (label, action, origin = -1) => ({ label, action, origin });
   const numbered = (n) => String(n).padStart(2, "0");
@@ -48,6 +51,12 @@ const FrostFieldbook = (() => {
           : "兵甲与战技";
       case 5:
         return s.road.journey ? "灯车 · "+Coach.stampName(s.road.journey) : "北境驿路 · "+R.total(s.road)+" 趟";
+      case 6:
+        return "六境 · " + count(s.range.seen) + "/" + s.range.seen.length + " 处";
+      case 7:
+        return "南堤 · " + homes(s).length + " 户";
+      case 8:
+        return s.moot.letters === 3 ? "会猎 · " + count(s.moot.wins) + "/3 地" : "风旗 · " + s.moot.letters + "/3 信";
       default:
         return C.total(s) ? "雾尽长歌 · " + C.total(s) + " 次" : "雾尽长歌";
     }
@@ -66,12 +75,12 @@ const FrostFieldbook = (() => {
     [
       "去选地建造",
       "码头堆满了漂木。把它们变成房梁，让归来的人有屋可住。",
-      "点击空地，选择民居或工坊。屋顶、墙面和朝向建好后还能改。",
+      "点击空地选民居或工坊。南堤的民居或「工坊」栏建筑也算。",
     ],
     [
       "扩编小队",
       "有个年轻人把行李放在门外。他想去海峡找自己的父亲。",
-      "在横版远征中招募队员，把小队升到二级。小队在你亲自出战时照常行动。",
+      "在横版远征中点「小队 Lv.1　训练」升到二级，开放射手。",
     ],
     [
       "去燎骨熔炉",
@@ -127,9 +136,16 @@ const FrostFieldbook = (() => {
         prose = `${w.name}　·　${w.tip}${help}`;
         side = goal("演武练习", "yard");
       } else if (q === 2) {
-        plan = { cost: F.plans[2].cost };
+        plan = F.plans[2];
         side = goal("街区规划", "district");
+        const home = Borough.types[1];
+        if (needs(g, plan) && s.stock[4] >= home.cost[4]) {
+          plan = home;
+          side = primary;
+          primary = goal("南堤建屋", "houseDesign");
+        }
       } else if (q === 3) {
+        prose += s.paused ? "点「继续远征」结束休整。" : "你亲自出战时，小队仍会继续远征。";
         plan = { cost: g.recruitCost };
         side = goal("查看战技", "book");
       } else side = goal("演武练习", "yard");
@@ -312,6 +328,85 @@ const FrostFieldbook = (() => {
       extra:pass?goal("灯车工坊","workbench",zone):null,
     };
   }
+  // The three optional routes are read-only views of real discoveries,
+  // construction and hunting records. Opening a leaf cannot claim a prize.
+  const count = values => values.filter(Boolean).length;
+  const homes = s => (s.civic.south?.tiles || []).filter(t => t.k === 1);
+  function wander(g, u, mountKey = "Z") {
+    const s = g.s;
+    const seen = count(s.range.seen);
+    const stitched = count(Silk.names.map((_, i) => Silk.progress(s, i).earned));
+    const laid = count(s.lanes.lines);
+    const riding = s.packtrain.slot !== -1;
+    const rested = s.range.where != null;
+    const all = stitched === Silk.names.length;
+    const knows = seen > 1;
+    const filled = s.packtrain.boxes.reduce((sum, q) => sum + q, 0);
+    return {
+      ribbon: "六境旷野　·　地标 " + seen + " / " + s.range.seen.length,
+      title: all ? "沿途的六枚针脚" : knows ? "找一处没去过的地方" : "从北门到河岸",
+      prose: all
+        ? "织旗坊已经收齐了六张针稿。想看自己的图案随风展开，就选一张底稿，挑线色，在画布上补上你的记号。"
+        : knows
+          ? "打开手记，选一条未查明的线索。沿着金线走，进入虚圈后按 F6 放隼侦察。走遍一地，便能将沿途的风物绣上战旗。"
+          : "刚到霜港也能出发。按 " + mountKey + " 上鹿，朝河岸走。用 M 开地图，点空地选路线，按 Enter 出发。按 T 随时回港。",
+      shortage: "针稿 " + stitched + " / 6　·　驿道 " + laid + " / 6" + (riding || filled ? "　·　货箱 " + filled + " / 6" : ""),
+      line: riding || filled
+        ? (s.paused ? "小队在休整。恢复远征，驮队才能继续运货。" : "霜港在等货。驮队跟着小队的战报赶路，按 / 查货。")
+        : laid
+          ? "走完至少三十米的传灯路，便能派驮队。"
+          : "路途想清静些，开地图按 X 避开兽群。",
+      primary: goal(rested ? "继续探索" : "出城", "wild"),
+      side: all ? goal("绣战旗", "stitch") : goal("寻迹", "wildLog"),
+      extra: riding || filled ? goal("查货", "packtrain") : goal(laid ? "改驿道" : "铺驿道", "wildRoad"),
+    };
+  }
+  function dwelling(g) {
+    const s = g.s;
+    const lots = homes(s);
+    const decorated = lots.filter(t => Borough.architect.inside(t.craft));
+    const home = decorated[0] || lots[0];
+    const first = !home;
+    const where = home ? home.at : -1;
+    const address = home ? Borough.address(where) : "";
+    return {
+      ribbon: "南堤筑家　·　" + (first ? "民居营造" : address + " 民居"),
+      title: first ? "我的第一户人家" : decorated.length ? "炉火前留了个位子" : "给家里添一张桌",
+      prose: first
+        ? "先挑屋型，按 V 试摆家具。也可以直接试铺街区图纸，核对工料再施工。住户想安居，记得让街道接到桥头。"
+        : decorated.length
+          ? "门前按 U 进屋，按 E 和住户聊聊吃水和晚餐。去过旷野的誓石吗？按 T 修一座挂钟，听听炉边的故事。"
+          : "进屋按 3 选一个样板，点家具挪位，按 R 转向。保留内装，再选「仅改」并确认施工，就能从街上推门进屋。",
+      shortage: "民居 " + lots.length + " 户　·　自选内装 " + decorated.length + " 户",
+      line: first ? "南堤按 K 看两份赠图。试铺不花木料。" : "想给另一户换样，按 F6 选中那户，按 N 再按 V。",
+      primary: first ? goal("设计民居", "houseDesign") : goal("室内布置", "houseInside", where),
+      side: first ? goal("街区图纸", "housePlans") : goal("去门前", "houseDoor", where),
+      extra: goal("南堤", "houseTown", where),
+    };
+  }
+  function standards(g) {
+    const s = g.s;
+    const letters = s.moot.letters, regions = count(s.moot.wins);
+    const next = letters < 3 ? Moot.goals(s, letters).indexOf(false) : -1;
+    const reply = next < 0 && letters < 3;
+    const steps = [
+      ["给远征小队下一道随队令，或者先放信隼走一趟松影河谷。", "给广场的猎旗台免费立起第一面旗。", "赢一场会猎。可以带霜潮旗去暮林，进入旗圈后再按掷旗键疗伤。"],
+      ["带信隼在松影河谷穿过风环，把信送到终点。", "换个猎场，赢下第二地会猎。", "回广场将猎旗台升到二级，看看旗缘上的新纹样。"],
+      ["去沉帆海岬见吞帆鳐。把旗插在自己和第一道浪墙之间。", "练习信隼飞递，六条航线上一共拿到六颗星。", "把广场的猎旗台升到三级。"],
+    ];
+    return {
+      ribbon: "风旗会猎　·　回信 " + letters + " / 3",
+      title: reply ? "写一封回信" : ["风里的第一面旗", "信隼认得归路", "听见海岬的钟声", "选一条新的猎路"][letters],
+      prose: reply ? "这封信的三件事都做完了。打开制帆所的来信，亲手写下答复，领走附在回信上的赠礼。" :
+        letters < 3 ? steps[letters][next] + " 读信可直达每一项委托，不必按顺序完成。" :
+        "三封信都有了回音。三地会猎各胜一次，就能安排远猎的先后次序。每站留下一面不同的旗，试试新的终战打法。",
+      shortage: "猎场 " + regions + " / 3　·　飞递 " + s.roost.stars.reduce((a,b) => a + b, 0) + " 星",
+      line: letters === 3 ? "画一面只属于你的旗，把它带到海岬去。" : "立旗时，矿桥上的远征小队仍在赶路。",
+      primary: goal(letters === 3 ? "远猎航图" : reply ? "去回信" : "读来信", letters === 3 ? "mootTour" : "windpost"),
+      side: goal("会猎", "moot"),
+      extra: letters === 3 ? goal("绣战旗", "stitch") : goal("放信隼", "courier"),
+    };
+  }
   function battle(g) {
     const i = g.zone;
     const hints = [
@@ -360,9 +455,9 @@ const FrostFieldbook = (() => {
       side: goal("查看图鉴", "codex"),
     };
   }
-  function sheet(g, u) {
+  function sheet(g, u, mountKey) {
     if (!g.town) return battle(g);
-    return [path, party, port, armory, coda, north][u.page](g, u);
+    return [path, party, port, armory, coda, north, wander, dwelling, standards][u.page](g, u, mountKey);
   }
   const rankName = (n) => C.ranks[n - 1][0];
   const bookmark = (g, page) => {

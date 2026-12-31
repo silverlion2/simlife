@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const desktop = require("./pc-fixture");
 const F = require("../../js/frost/model");
 const W = require("../../js/frost/stitch");
+const R = require("../../js/frost/road-silk");
 
 function surfaces(s) {
   const A = FrostFlagstaffArt;
@@ -64,6 +65,18 @@ function surfaces(s) {
 async function verify({ context, key, origin, open, ready, saved, shot, check }) {
   const s = F.initial(Date.now());
   s.sound = false;
+  // One completed region, five partial routes. Only the ordinary
+  // discovery record crosses the save boundary.
+  const region = 4;
+  const traveller = new F.World(s);
+  assert(traveller.roam());
+  for (const places of R.places) {
+    for (const place of places.slice(0, Math.ceil(places.length / 3))) R.discover(traveller, place);
+  }
+  assert.equal(R.take(s, region), null);
+  for (const place of R.places[region]) R.discover(traveller, place);
+  assert.equal(R.take(s, region), R.patterns[region]);
+  assert(require("../../js/frost/outlands").leave(traveller));
   delete s.stitch;
   const p = await open(context, "empty");
   await p.clock.setFixedTime(s.time);
@@ -83,7 +96,9 @@ async function verify({ context, key, origin, open, ready, saved, shot, check })
     assert.equal(await button(name).getAttribute("aria-pressed"), "true", name);
   const inspect = async (name) => {
     const problems = await p
-      .locator(".stitch-room button:visible,#content,#mannequin,#stitchCanvas:visible")
+      .locator(
+        ".stitch-room button:visible,#content,#mannequin,#stitchCanvas:visible,.stitch-dialog[open],.stitch-atlas:visible"
+      )
       .evaluateAll((list) =>
         list.flatMap((el) => {
           const r = el.getBoundingClientRect();
@@ -132,6 +147,38 @@ async function verify({ context, key, origin, open, ready, saved, shot, check })
   await click("staffStitch");
   await selected("stitchSample:0");
   await inspect("01-loom");
+  await click("stitchAtlas");
+  assert.equal(await button("stitchAtlas").textContent(), "六境 1/6");
+  assert(await p.locator(".stitch-dialog").evaluate((el) => el.matches(":modal")));
+  const pages = await p.locator(".stitch-leaves button").evaluateAll((nodes) =>
+    nodes.map((node, i) => {
+      const tile = node.querySelector("canvas[data-silk]");
+      const { x, y } = node.getBoundingClientRect();
+      const { data } = tile.getContext("2d").getImageData(0, 0, tile.width, tile.height);
+      const pitch = tile.width / FrostStitch.size;
+      const matches = FrostRoadSilk.patterns[i].split("").every((thread, index) => {
+        const col = (index % FrostStitch.size) * pitch + pitch / 2;
+        const row = Math.floor(index / FrostStitch.size) * pitch + pitch / 2;
+        return !!data[(row * tile.width + col) * 4 + 3] === (thread !== "0");
+      });
+      return { x, y, matches, disabled: node.disabled, label: node.textContent, area: FrostReach.regions[i] };
+    })
+  );
+  assert.equal(pages.length, 6);
+  assert.equal(new Set(pages.map((p) => p.x)).size, 3);
+  assert.equal(new Set(pages.map((p) => p.y)).size, 2);
+  for (const [i, { matches, disabled, label, area }] of pages.entries()) {
+    const progress = R.progress(s, i);
+    assert.equal(disabled, !progress.earned);
+    assert(matches && label.includes(R.names[i]) && label.includes(area));
+    if (!progress.earned) assert(label.includes("地标 " + progress.seen + "/" + progress.total));
+  }
+  assert(await button("stitchGears").isDisabled());
+  assert.match(await button("stitchGears").textContent(), /钟坊 0\/6/);
+  await inspect("01-atlas");
+  await press("Escape");
+  await selected("stitchSample:0");
+  assert(await button("stitchUndo").isDisabled());
   // Unclaimed expedition rewards can be tried, but cannot be equipped.
   await click("stitchEdge:4");
   await click("stitchView:2");
@@ -228,6 +275,29 @@ async function verify({ context, key, origin, open, ready, saved, shot, check })
   await press("l");
   await inspect("05-banner");
   await press("Escape");
+  await click("stitchAtlas");
+  await inspect("06-regions");
+  await click("stitchTake:" + region);
+  assert.equal((await code()).dots, R.patterns[region]);
+  await inspect("07-north-gate");
+  await press("4");
+  await draw(0, 0);
+  const changed = W.stroke(R.patterns[region], 0, 0, 4, false, false);
+  assert.notEqual(changed, R.patterns[region]);
+  assert.equal((await code()).dots, changed);
+  assert.deepEqual((await saved(p)).stitch, last.stitch, "editing is local to the loom");
+  await press("Control+z");
+  assert.equal((await code()).dots, R.patterns[region]);
+  await press("Control+z");
+  await selected("stitchSample:0");
+  assert(await button("stitchSave").isDisabled());
+  await press("Control+y");
+  await press("Control+y");
+  await click("stitchSave");
+  const stitched = await saved(p);
+  assert.deepEqual(stitched.stitch, { ...last.stitch, dots: changed });
+  assert.deepEqual(stitched.range, last.range);
+  assert.deepEqual(F.load(JSON.stringify(stitched), stitched.time), stitched);
   await press("Escape");
   await selected("staffLevel:1");
   check();

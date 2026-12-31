@@ -181,10 +181,13 @@ Art.momentum = (() => {
       relaxed = !!g?.town;
       source = g?.h;
       const evading = p.hero && u.dash > 0;
-      soft = !(u.fall || u.action || u.bowSnap || u.spell || u.wind || u.cut ||
+      // Pressure at a wall or against an animal loads the shoulder.
+      // Suppress the arm swing, but still let the feet turn away.
+      const stepping = !(u.fall || u.action || u.bowSnap || u.spell || u.wind || u.cut ||
         u.change || u.castTime > 0 || u.swing > 0 || u.stun > 0 ||
         u.reaction || u.spellDue || u.breach > 0 || u.buckler?.lift > 0 || u.rush || u.charging ||
-        u.intent || u.showCut || u.resistance || actor.userData.bind || g?.result);
+        u.intent || u.showCut || actor.userData.bind || g?.result);
+      soft = stepping && !u.resistance;
       // A sentry can turn back to the player on the very tick its
       // attack misses. The far end of that swing is still in motion.
       // Let the feet turn under it without adding a running arm swing.
@@ -206,14 +209,41 @@ Art.momentum = (() => {
       const interrupted = u.reaction && (!hit?.defender || hit.block || hit.lethal || hit.broken);
       const a = u.action;
       const draw = a && g?.art?.volley?.draw;
-      const free = p.hero && !reset && !u.fall && !interrupted && !u.stun && !u.resistance &&
-        !evading && !u.change && !u.knockX && !u.knockZ && !(g?.art?.guard > 0);
+      // At 0.65 m/s the remaining knockback carries the feet just
+      // 5 cm under floor drag. Let them plant again for the next turn.
+      const pushed = (u.knockX || u.knockZ) && hypot(u.knockX || 0, u.knockZ || 0) > 0.65;
+      const mobile = p.hero && !reset && !u.fall && !interrupted && !u.stun &&
+        !u.change && !pushed && !(g?.art?.guard > 0);
+      // A dodge or a new stride can start as a glancing hit wears off.
+      const slip = mobile && hit?.defender && (evading || u.reaction.life < 0.42 * u.reaction.span) &&
+        !a && !c && !u.spell && !u.bowSnap;
+      const free = mobile && !evading;
+      // Walking can resume during a follow-through. Keep the original
+      // line through release and until the arrow has cleared the hands.
+      // A last-hit spell can clear its own echo when the wave advances.
+      // Its wrist is still recovering on the ordinary swing clock.
+      const spentSpell = !u.spell && u.cast > 0 && u.cast < 4 && u.swing > 0 && u.swing < 0.32;
+      const spentArt = a?.strike > 0 && a.strike < 0.5 && !(g?.combo > 0);
+      const recovering = free && !c && (a
+        ? (a.ease > 0 || spentArt) && !draw && !a.held && !a.recoil && !a.press
+        : u.spell?.age > 0 || spentSpell || (u.bowSnap?.age > 0.15 && u.swing <= 0));
       const blade = free && !a && c && c === g?.art?.cut &&
         (c.id <= 2 || c.id === 5 || c.id === 6) && !c.crossing && !c.wide &&
         !c.special && !c.fixture && !c.stopped && !c.bite && !c.wall && !c.taken?.size && c.age < c.wind;
+      // A new draw steers the feet even as the arms finish a charged shot.
       const ranged = free && draw && draw.id === a.id && (a.id === 3 || a.id === 4) &&
-        !a.held && !a.guard && !a.strike && !a.press && !a.recoil && !u.bowSnap && draw.life > 0;
-      const start = blade ? c : ranged ? draw : null;
+        !a.held && !a.guard && !a.press && !a.recoil && !u.bowSnap && draw.life > 0;
+      // Spell poses are transient. Follow the live cast itself so that a
+      // repeated frame can't restart the pivot after a roll.
+      const spell = free && u.spell?.age < 0 && g?.art?.casting?.pending[0];
+      const charge = free && a?.held && g?.art?.held && g.art;
+      // On a short tap the shoulder can still be turning into a charge
+      // on the release tick. The opening slash has its own preparation.
+      // Finish the remaining turn by its first possible contact.
+      const lead = free && c?.special && c.id === 6 && c === g?.art?.assault &&
+        !c.taken?.size && c.parts?.[0];
+      const flurry = lead && c.age < lead.wind - lead.half;
+      const start = blade || flurry ? c : ranged ? draw : spell || charge || null;
       if (!blade || c !== pivot || g.result || g.town) opening = false;
       if (!start) pivot = null;
       else if (pivot !== start) {
@@ -236,6 +266,15 @@ Art.momentum = (() => {
           // hand sets the deadline for aligning both of them.
           const first = c.parts?.[0] || c;
           span = max(first.wind - first.half, (approach.get(c) ?? first.wind) * 0.98);
+        } else if (flurry) {
+          span = lead.wind - lead.half;
+        } else if (charge) {
+          // Turn as the weapon rises. Even an early release takes
+          // over immediately at the committed attack heading.
+          span = 0.135;
+        } else if (spell) {
+          // Even the briefest tap must be aligned on the release tick.
+          span = spell.style.wind;
         } else {
           // Seat the bow for the last 15% of the draw. The staff
           // only needs to line up its tip before the spark leaves.
@@ -245,9 +284,10 @@ Art.momentum = (() => {
       }
       // Formation.survey already integrates acceleration for a sentry.
       // A second filter here would turn its planted foot off the mark.
-      if (reset || (!miss && (!soft || u.squad))) {
+      const turning = miss || slip || recovering || (stepping && !u.squad);
+      if (reset || !turning) {
         yaw = target;
-        const age = ranged ? draw.span - draw.life : c?.age;
+        const age = ranged ? draw.span - draw.life : spell ? spell.age : charge ? charge.elapsed : c?.age;
         if (pivot && age < span) {
           // Ease out of the pivot by the first predicted touch. Read
           // stroke time so a hit stop or a second camera can't advance it.
@@ -255,9 +295,9 @@ Art.momentum = (() => {
           // If the windup and belt turn the same way, give the
           // weapon shoulder a lead and finish more of the pivot on
           // extension. The planted boot brakes before contact.
-          const together = ranged ? 0 : Math.sign(offset) * (pivot.combo === 1 ? -1 : 1);
+          const together = blade ? Math.sign(offset) * (pivot.combo === 1 ? -1 : 1) : 0;
           const progress = q - together * (pivot.id ? 0.088 : 0.187) * q * (1 - q);
-          const rise = ranged ? 0.15 : 0, brake = pivot.id ? 0.225 : 0.15;
+          const rise = blade || flurry ? 0 : 0.15, brake = pivot.id ? 0.225 : 0.15;
           const travel = 1 - 0.5 * (rise + brake);
           const remain = progress < rise ? travel - progress ** 2 / (2 * rise) :
             progress < 1 - brake ? 1 - 0.5 * brake - progress : (1 - progress) ** 2 / (2 * brake);

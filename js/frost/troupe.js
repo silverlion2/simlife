@@ -7,8 +7,8 @@ const FrostTroupe = (() => {
   const contact = timeline.attack.indexOf(0);
   const wrap = (x) => x - Math.floor(x);
   const mode = (id, key) => actors[id].clips[key];
-  const fallStart = 0.066;
-  const fallAge = (age) => Math.max(0, Math.min(1, (age - fallStart) / 0.345));
+  const fallStart = 0.066, fallSpan = 0.345;
+  const fallAge = (age) => Math.max(0, Math.min(1, (age - fallStart) / fallSpan));
   function nearest(clip, beats, age) {
     for (let i = 1; i < beats.length; i++) if (age < (beats[i - 1] + beats[i]) * 0.5) return clip[i - 1];
     return clip[clip.length - 1];
@@ -101,14 +101,19 @@ const FrostTroupe = (() => {
   // Match the sampled armor, weapon or coat to the same exposed frame
   // used by the silhouette solver. Hosts face left on the stage.
   const poses = new WeakMap();
+  const cuts = new Set(["arrive", "depart", "retreat", "yield", "parry"]);
   for (const actor of actors) {
     for (const [key, rows] of Object.entries(actor.clips))
       rows.forEach((row, i) => {
         poses.set(row, {
           key, i, rows, marks: actor.surfaces?.[key]?.[i], guide: actor.guides[key][i],
+          clasp: actor.clasps?.[key]?.[i],
+          sheet: cuts.has(key) ? data.crossing : actor.atlas,
         });
       });
   }
+  const sheet = (row) => poses.get(row).sheet;
+  const clasp = (row) => poses.get(row).clasp;
   const guide = (row) => poses.get(row).guide;
   function profile(frame, height) {
     const band = Math.max(0, Math.min(12, Math.round((height - 68) / 2)));
@@ -151,6 +156,88 @@ const FrostTroupe = (() => {
     const angle = lean + 0.078 * Math.tanh(through / (0.078 * row[7]));
     const x = -travel + pins[foot] * (1 - Math.cos(angle)) - pins[foot + 1] * Math.sin(angle);
     return { ...planted(pins, x, angle), phase: index + fraction };
+  }
+  // The last rear sole of the run meets the braking clip at exposure
+  // 14. The first charge pays the travel back through the other foot
+  // and rejoins exposure 6. Both distances are measured ankle to ankle.
+  const approach = 33.9, launch = 22.52;
+  const approachCut = (timeline.arrive[0] - approach) / 2;
+  const launchCut = (timeline.depart[timeline.depart.length - 1] + launch) / 2;
+  const transfer = [4, 8, 11].map((i) => (timeline.retreat[i - 1] + timeline.retreat[i]) / 2);
+  const spacing = [0, 10, -13, 0, -9, 11];
+  const stagger = (id, d, back) =>
+    !back && id < 6 ? spacing[id] * smooth(Math.abs(d) / 59) : 0;
+  // A short first windup can already be two exposures old on arrival.
+  // Start at the open guard. Recover the original clock before the step,
+  // the low-cut warp, and the first blade trail can begin.
+  function opening(p, d) {
+    if (d >= -0.22 || p >= 0.16) return d;
+    return d - Math.max(0, 0.38 + d - p) * (1 - smooth(p / 0.16));
+  }
+  // Every transition uses a complete baked pose. Fit the exposed stance
+  // sole exactly to the road and carry the shoulder between two samples.
+  // Returning a signed offset keeps a formation stagger out of the rig.
+  function march(id, distance, pace, { back, feedback, hurt = -1, guard = false }) {
+    const clips = actors[id].clips;
+    const offset = stagger(id, distance, back), d = distance + offset;
+    const begin = d < 0;
+    const join = begin ? -approach : launch;
+    const at = begin ? 65.98 : 30.41;
+    // Select the true run exposure down to the midpoint of its cell.
+    if (!back && (begin ? d <= approachCut : d >= launchCut)) {
+      const step = pace(at + d - join);
+      return { frame: clips.run[step.index], body: stride(id, step, false), offset };
+    }
+    const key = back ? "retreat" : begin ? "arrive" : "depart";
+    const times = timeline[key], rows = mode(id, key);
+    const clock = back ? -d : d;
+    const i = poses.get(nearest(rows, times, clock)).i;
+    const caught = back && hurt >= 0 && hurt < 0.24 && (id === 0 || id === 3);
+    const held = caught ? (guard ? clips.parry : clips.yield) : null;
+    const hit = caught ? frame(id, guard ? "brace" : "recoil", 0.064) : null;
+    const row = held?.[i] ?? rows[i], pins = guide(row);
+    const delta = clock - times[i], dir = Math.sign(delta);
+    const j = i + dir;
+    let next = held?.[j] ?? rows[j], end = times[j];
+    if (!next) {
+      const between = !back && (begin ? j < 0 : j >= rows.length);
+      next = between ? clips.run[begin ? 14 : 6] : hit && j < 0 ? hit : clips.idle[2];
+      end = between ? join : back && j > 0 ? 131 : 0;
+    }
+    const through = back ? -delta : delta;
+    const rear = times[i] < transfer[0] || (times[i] >= transfer[1] && times[i] < transfer[2]);
+    const foot = (back ? rear : begin) ? 2 : 0;
+    const amount = delta ? delta / (end - times[i]) : 0;
+    const carry = through + (next[6] - row[6]) * amount;
+    let lean = 0, push = 0;
+    if (back) {
+      if (hit) {
+        const quiet = feedback ? 1 : 0.45;
+        const ease = 1 - smooth(clock / 23);
+        lean = reaction(hit, 0.064, guard, quiet) * ease;
+        push = -recoil(0.064, guard) * (guard ? 8 : 19) * quiet * ease;
+      }
+    } else {
+      const loaded = stride(id, pace(at), false);
+      lean = Math.asin(loaded.s) * smooth(d / join);
+    }
+    const angle = lean + 0.072 * Math.tanh(carry / (0.072 * row[7]));
+    const x = push - through + pins[foot] * (1 - Math.cos(angle)) - pins[foot + 1] * Math.sin(angle);
+    const body = planted(pins, x, angle);
+    if (back) {
+      // Age the spray from the latest loaded heel. Only the three
+      // actual weight transfers leave debris during a withdrawal.
+      const landing = clock >= transfer[2] ? transfer[2] : clock >= transfer[1] ? transfer[1] : transfer[0];
+      const age = (clock - landing) * (0.51 / 131);
+      const heel = age >= 0 && age < 0.138 && pins[foot + 1] < 0.51 ? { foot, age } : null;
+      return { frame: row, body, offset, heel };
+    }
+    const step = pace(at + d - join);
+    return {
+      frame: row,
+      body: { ...body, phase: step.index + step.fraction, fade: smooth(Math.abs(d) / 17) },
+      offset,
+    };
   }
   function smooth(t) {
     const x = Math.max(0, Math.min(1, t));
@@ -326,11 +413,17 @@ const FrostTroupe = (() => {
     cast,
     castAge,
     guide,
+    sheet,
+    clasp,
+    march,
+    stagger,
+    opening,
     point,
     stride,
     balance,
     recoil,
     fallAge,
+    fallEnd: fallStart + fallSpan,
     lead,
     foe,
     build,

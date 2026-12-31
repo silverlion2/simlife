@@ -31,11 +31,20 @@ const FrostBallistics = (() => {
     wells: /** @type {any[]} */ ([]),
     serial: 0,
   });
+  function interrupt(g) {
+    const a = g.art.volley;
+    if (!a) return;
+    // Only the wind-up can forfeit the chain. Released shots keep their own combo.
+    if (a.draw) g.combo = 0;
+    a.draw = null;
+    a.snap = null;
+  }
   const clear = (g) => {
+    interrupt(g);
     g.art.volley = state();
   };
   function line(g, a, b) {
-    if (g.vigil || g.raid || g.boarding || physics.training(g)) return g.clearSight(a, b);
+    if (g.range || g.vigil || g.raid || g.boarding || physics.training(g)) return g.clearSight(a, b);
     if (!g.trail && !g.delve) return true;
     const n = Math.ceil(distance(a, b) / 0.162);
     for (let i = 1; i <= n; i++)
@@ -47,7 +56,7 @@ const FrostBallistics = (() => {
       const block=physics.obstacle(g,p,direction(p,yaw,d),.081);
       return block?Math.max(0,block.at-.041):d;
     }
-    if (!g.trail && !g.delve && !g.siege && !g.wreck && !physics.training(g)) return d;
+    if (!g.range && !g.trail && !g.delve && !g.siege && !g.wreck && !physics.training(g)) return d;
     for (let k = 0.08; k <= d; k += 0.106) {
       const stop = direction(p, yaw, k);
       if (!g.combatFloor(stop.x, stop.z)) return Math.max(0, k - 0.134);
@@ -99,7 +108,7 @@ const FrostBallistics = (() => {
     let d = id === bow ? 0 : clamp(target ? distance(h, target) : 6.1, 0.72, span - 0.16);
     d = extent(g, h, h.angle, d);
     let dest = direction(h, h.angle, d);
-    if (id === staff && !g.raid && !g.vigil && !g.boarding && !g.trail && !g.delve && !g.siege && !g.wreck) {
+    if (id === staff && !g.range && !g.raid && !g.vigil && !g.boarding && !g.trail && !g.delve && !g.siege && !g.wreck) {
       if (g.zone === 3) dest = { x: clamp(dest.x, -9.65, 9.65), z: clamp(dest.z, -8.7, 8.7) };
       else {
         const r = Math.hypot(dest.x, dest.z);
@@ -395,7 +404,9 @@ const FrostBallistics = (() => {
       // The missile grazes a much smaller margin than a walking hero.
       // Process nearer creatures first even on the final short segment.
       const yard = physics.training(g);
-      const block = g.vigil || g.raid || g.boarding || g.delve || yard ? physics.obstacle(g, o, { x, z }, reflect.margin) : null;
+      const block = g.range || g.vigil || g.raid || g.boarding || g.delve || yard
+        ? physics.obstacle(g, o, { x, z }, reflect.margin) : null;
+      if (g.range && !block && !g.clearSight(o, { x, z }, reflect.margin)) return false;
       const stop = block ? Math.min(d, block.at) : d;
       if (
         !block &&
@@ -603,6 +614,7 @@ const FrostBallistics = (() => {
     drawTime,
     reach,
     state,
+    interrupt,
     clear,
     extent,
     choose,

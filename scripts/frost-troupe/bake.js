@@ -18,10 +18,10 @@ const destination = path.resolve(process.env.FROST_TROUPE_DEST || path.join(__di
 const out = path.join(destination, "artifacts/troupe");
 const modes = (id) =>
   id >= 6
-    ? ["run", "idle", "attack", "recoil", "fall", "kneel", "settle"]
+    ? ["run", "idle", "attack", "recoil", "fall", "kneel", "settle", "arrive"]
     : id === 0 || id === 3
-      ? ["run", "idle", "attack", "recoil", "brace"]
-      : ["run", "idle", "attack"];
+      ? ["run", "idle", "attack", "recoil", "brace", "arrive", "depart", "retreat", "yield", "parry"]
+      : ["run", "idle", "attack", "arrive", "depart", "retreat"];
 async function render(A, id) {
   const actor = make(A, id),
     scale = id < 6 ? 2 : 1.884;

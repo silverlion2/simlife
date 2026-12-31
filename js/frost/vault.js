@@ -5,12 +5,16 @@ function frostVault(rules, key, showcase) {
   const previous = key + ".before-restore";
   const format = "frost-harbor";
   const slot = showcase ? "showcase" : "campaign";
-  const maxBytes = 128 * 1024;
+  // Per-lot decoration, interiors, the workshop, the journal and a full
+  // locker can exceed 128 KiB together. Keep all six local copies bounded.
+  const maxBytes = 576 * 1024;
   function pack(data) {
     return JSON.stringify({ format, slot, version: 1, progress: data });
   }
   function read(text, now) {
     if (typeof text !== "string" || !text.length || text.length > maxBytes) throw Error("文件大小不符");
+    if (text.length > maxBytes / 3 && new TextEncoder().encode(text).length > maxBytes)
+      throw Error("文件大小不符");
     const envelope = JSON.parse(text);
     if (envelope?.format !== format || envelope.version !== 1 || envelope.slot !== slot || !envelope.progress)
       throw Error("存档类型不符");

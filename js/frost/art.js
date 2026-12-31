@@ -181,6 +181,7 @@ const Art = (() => {
     engraved = keep(metal.clone()),
     mail = keep(metal.clone()),
     enamel = keep(metal.clone()),
+    glass = keep(metal.clone()),
     skinTone = keep(surface.clone()),
     wool = keep(surface.clone()),
     feather = keep(surface.clone()),
@@ -205,6 +206,12 @@ const Art = (() => {
   }
   function lacquer(tint) {
     return { material: enamel, tint };
+  }
+  // Glass-filled cells sit on the chased disc. The coloured glass has
+  // its own surface response. It must never inherit the gold floral stamp
+  // or the shield's bluing, both of which belong to the metal underneath.
+  function glaze(tint) {
+    return { material: glass, tint };
   }
   function alloy(tint) {
     return { material: metal, tint };
@@ -339,12 +346,13 @@ const Art = (() => {
       this.box(lit(c), ...args);
     }
     // Counter-clockwise vertex order facing the viewer. Optional per-vertex ambient occlusion.
-    face(paint, pts, uv = square, ao) {
+    face(paint, pts, uv = square, ao, normals) {
       const b = this.start(paint),
         base = b.p.length / 3;
       pos.fromArray(pts[0]);
       faceNormal.fromArray(pts[1]).sub(pos).cross(edge.fromArray(pts[2]).sub(pos)).normalize();
       for (let j = 0; j < pts.length; j++) {
+        if (normals) faceNormal.fromArray(normals[j]);
         this.vertex(b, pos.fromArray(pts[j]), faceNormal, uv[j][0], uv[j][1], ao?.[j]);
         if (j > 1) b.idx.push(base, base + j - 1, base + j);
       }
@@ -605,6 +613,22 @@ const Art = (() => {
     varying float vPolish;
     float method(){return mod(floor(vPolish+.5),8.);}
     float piece(){return floor((vPolish+.5)*.125)-1.;}
+    // Vitreous enamel over foil. Diffuse pigment, light returned by the
+    // backing, then a narrow untinted reflection from the outer glaze.
+    // The contact factor affects the foil more than the surface reflection.
+    vec3 vitreous(vec3 diffuse,vec3 pigment,vec3 n){
+      vec3 r=roomRay(n);
+      vec3 cut=(vec4(n,0.)*viewMatrix).xyz;
+      float edge=pow(1.-abs(clamp(n.z,-1.,1.)),4.);
+      vec3 dome=mix(roomSoil,roomSky,cut.y*.5+.5);
+      vec3 foil=pigment*(.15+.647*dome);
+      vec3 body=(1.08*diffuse+foil)*(.32+.68*vContact);
+      vec3 glow=roomSky*max(.0,r.y)*(.053+.124*edge);
+      glow+=roomKey*roomHighlight(r,roomSun,28.)*.328;
+      glow+=roomEdge*roomHighlight(r,roomRim,24.)*.362;
+      vec3 excess=max(body-.72,vec3(0.));
+      return body-excess+excess/(1.+excess*3.7)+glow;
+    }
     float veneer(float kind,vec3 pos){
       if(vPolish<.5)return 1.;
       if(kind>1.19&&kind<1.31)return 1.;
@@ -931,7 +955,7 @@ const Art = (() => {
         float lacquer=0.;
         float emboss=0.;
         vec2 relief=vec2(0.);
-        if(vFinish>1.06 && vFinish<1.5){
+        if(vFinish>1.06 && vFinish<1.42){
           chain=step(1.19,vFinish)*(1.-step(1.31,vFinish));
           lacquer=step(1.31,vFinish);
           chased=1.-chain;
@@ -988,6 +1012,9 @@ const Art = (() => {
       else if(vFinish>1.5) {
         outgoingLight=jewel(diffuseColor.rgb,normal,castAt,density);
       }
+      else if(vFinish>1.42) {
+        outgoingLight=vitreous(outgoingLight,diffuseColor.rgb,normal);
+      }
       else if(vFinish>0.5) {
         vec3 r=roomRay(normal);
         float face=dot(normal,normalize(vViewPosition));
@@ -1008,6 +1035,7 @@ const Art = (() => {
       }
       if(vFinish<=.5)outgoingLight*=.183+.817*vContact;
       outgoingLight=rainFinish(outgoingLight,normal,localUV,vFinish,metalDepth);
+      outgoingLight=powderFinish(outgoingLight,normal,localUV,vFinish,metalDepth);
       outgoingLight=lampWash(outgoingLight,diffuseColor.rgb,normal,vFinish);
       outgoingLight=skinExposure(outgoingLight,vFinish,vPolish);
       #include <opaque_fragment>
@@ -1024,9 +1052,11 @@ const Art = (() => {
         roomMelee: lightRoom.uniforms.roomMelee,
         roomDuel: lightRoom.uniforms.roomDuel,
         roomRain: lightRoom.uniforms.roomRain,
+        roomPowder: lightRoom.uniforms.roomPowder,
       },
       vertexShader: lightRoom.border + lightRoom.reflectors + `
       uniform vec2 roomRain;
+      uniform vec4 roomPowder;
       attribute float finish;
       attribute float polish;
       varying vec3 tint;
@@ -1055,6 +1085,8 @@ const Art = (() => {
           else steel=steel*vec3(.77,.866,.984)+vec3(.071,.148,.187)*rim;
         }
         tint=finish>1.5?color:finish>.5?steel:color*env;
+        if(finish>1.42&&finish<1.5)
+          tint=color*(.193+.921*env)+glint*.32+vec3(.076,.113,.153)*rim;
         tint*=.65+.35*smoothstep(.0,1.,position.y);
         // The fast material keeps broad wet/dry separation at vertex cost.
         if(roomRain.x>0. && finish<1.5 && (finish>-.5 || finish< -1.5)){
@@ -1063,6 +1095,13 @@ const Art = (() => {
           float wet=roomRain.x*(.383+.617*min(1.,above));
           tint*=1.-wet*mix(.313,.074,hard);
           tint+=wet*vec3(.037,.068,.092)*(rim+.52*above)*(.34+.66*hard);
+        }
+        if(roomPowder.x+roomPowder.y>.0004 && finish<1.5 && abs(finish+1.)>.5){
+          vec3 face=(vec4(n,0.)*viewMatrix).xyz;
+          vec3 air=normalize(vec3(-.317*roomPowder.z,1.,-.317*roomPowder.w));
+          float coat=smoothstep(.026,.893,dot(face,air))*(.713-.189*step(.5,finish));
+          tint=mix(tint,vec3(.193,.134,.107)*env,roomPowder.y*coat*.73);
+          tint=mix(tint,vec3(.609,.747,.797)*env,roomPowder.x*coat);
         }
         tint=lineLight(tint,color,n,finish,bearer());
         tint=edgeWash(tint,color,n,finish,targetLight());
@@ -1108,6 +1147,7 @@ const Art = (() => {
     roomMelee: lightRoom.uniforms.roomMelee,
     roomDuel: lightRoom.uniforms.roomDuel,
     roomRain: lightRoom.uniforms.roomRain,
+    roomPowder: lightRoom.uniforms.roomPowder,
     lace: { value: null },
     line: { value: 0 },
     summit: { value: 1 },
@@ -1191,6 +1231,7 @@ const Art = (() => {
         }
         else if(layer<-.5)result=portraitLight(result,base,n,vPolish,grainAt,length(fwidth(grainAt)),0.);
         else if(layer>1.5)result=jewel(base,n,grainAt,density);
+        else if(layer>1.42)result=vitreous(result,base,n);
         else if(layer>.5){
           vec3 r=roomRay(n);
           float horizon=smoothstep(-.43,.147,r.y);
@@ -1218,6 +1259,7 @@ const Art = (() => {
         else if(layer>-.5)result*=1.+grain*.438;
         if(layer<=.5)result*=.183+.817*vContact;
         result=rainFinish(result,n,localUV,layer,grain);
+        result=powderFinish(result,n,localUV,layer,grain);
         result=lampWash(result,base,n,layer);
         result=skinExposure(result,layer,vPolish);
         gl_FragColor=vec4(result,1.);
@@ -1234,7 +1276,7 @@ const Art = (() => {
       surface,
       metal,
       luminous,
-      ...(skin?.materials ?? [engraved, mail, enamel, skinTone, wool, feather, keratin, leather, patina]),
+      ...(skin?.materials ?? [engraved, mail, enamel, skinTone, wool, feather, keratin, leather, patina, glass]),
     ];
     // Collect the source ranges first, then write directly into final
     // attributes. Keep bind points independent of the animated draw:
@@ -1269,7 +1311,7 @@ const Art = (() => {
     const bind = textured
       ? new T.Float32BufferAttribute(vertices * 2, 2)
       : new T.Float32BufferAttribute(vertices * 3, 3);
-    const finishes = [0, 1, 2, 1.12, 1.24, 1.38, -1, -2, -3, -4, -5, 0.816];
+    const finishes = [0, 1, 2, 1.12, 1.24, 1.38, -1, -2, -3, -4, -5, 0.816, 1.46];
     for (const part of parts) {
       const o = part.mesh,
         origin = o.geometry,
@@ -1450,6 +1492,11 @@ const Art = (() => {
     const restore = Art.contours?.photo(scene);
     const saved = [];
     scene.traverse((o) => {
+      if (o.userData.packMaterial) {
+        saved.push([o, o.material]);
+        o.material = o.userData.packMaterial(armour);
+        return;
+      }
       if (
         !o.isMesh ||
         !(o.material === polished || lightRoom.original(o.material) === tempered || o.material === hoarfrost)
@@ -1517,6 +1564,7 @@ const Art = (() => {
     hide,
     links,
     lacquer,
+    glaze,
     leaf,
     roofs,
   };

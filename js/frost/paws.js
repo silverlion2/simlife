@@ -9,6 +9,7 @@ Art.paws = (() => {
     const a = max(0, min(1, n));
     return a * a * (3 - 2 * a);
   };
+  const wrist = new T.Vector3();
   function bind(actor, legs) {
     actor.updateMatrixWorld(true);
     const feet = legs.map((l) => ({
@@ -38,6 +39,7 @@ Art.paws = (() => {
       s = 0,
       c = 1,
       size = 1,
+      origin = actor.position,
       x = 0,
       z = 0,
       t = -Infinity,
@@ -46,6 +48,7 @@ Art.paws = (() => {
     function begin(unit, now, heading = actor.rotation.y, restart = false) {
       dt = now - t;
       const p = unit.footOrigin ?? actor.position;
+      origin = p;
       reset = restart || dt < 0 || dt > 0.315 || hypot(p.x - x, p.z - z) > 3.31 || !!unit.fall;
       t = now;
       x = p.x;
@@ -135,15 +138,25 @@ Art.paws = (() => {
       // the two rigid bones above it. Only shorten the horizontal stride
       // if the fully extended leg would miss the floor.
       const target = sole.target;
+      const level = target.y;
+      const slope = footing.grade(actor, target, s, c, f.clearance, origin);
+      const drop = level - target.y;
       const offset = sin(tilt) * ankle;
-      target.x += sin(turn) * offset;
-      target.z += cos(turn) * offset;
-      target.y += cos(tilt) * ankle;
+      // Invert the pastern in the pad's own tilted frame. Rotating just
+      // the toes would slide a planted foot several centimetres downhill.
+      wrist.set(sin(turn) * offset, cos(tilt) * ankle, cos(turn) * offset);
+      if (slope) wrist.applyQuaternion(slope);
+      target.add(wrist);
       const dx = target.x - hip.x,
         dz = target.z - hip.z;
       const reach = high + low - 0.001;
-      const flat = max(0, reach * reach - (target.y - hip.y) ** 2);
       const d2 = dx * dx + dz * dz;
+      if (drop > 0) {
+        const limit = sqrt(max(0, reach * reach - d2));
+        const yieldToGround = 1 - smooth((f.clearance - 0.004) / 0.132);
+        hip.y -= yieldToGround * min(drop, max(0, hip.y - target.y - limit));
+      }
+      const flat = max(0, reach * reach - (target.y - hip.y) ** 2);
       if (d2 > flat) {
         const w = sqrt(flat / d2);
         // In flight an extended elbow may lift the pad. The wrist
@@ -157,7 +170,7 @@ Art.paws = (() => {
         target.y = max(target.y, hip.y - sqrt(max(0, reach * reach - k * k * d2)));
       }
       sole.tilt = tilt;
-      footing.bend(sole, hip, target, turn + d * 0.097, front ? -1 : 1);
+      footing.bend(sole, hip, target, turn + d * 0.097, front ? -1 : 1, slope);
       l.foot.rotation.set(pitch - tilt, 0, 0);
       // Strike on the transition back to support. Re-posing a frame
       // for a contact query or a photograph cannot double the step.

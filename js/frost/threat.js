@@ -114,7 +114,7 @@ const FrostThreat = (() => {
     return { x: sin(a), z: cos(a), y, l, heel, a, q };
   }
   function start(g, e) {
-    const id = e.tutor ?? (e.hollow != null ? 1 : g.zone === 1 ? 1 : g.zone === 2 ? 2 : 0);
+    const id = e.tutor ?? e.province ?? (e.hollow != null ? 1 : g.zone === 1 ? 1 : g.zone === 2 ? 2 : 0);
     const move = moves[id],
       speed = e.elite ? 0.879 : 1;
     const range = e.elite ? 2.32 : 1.912;
@@ -188,7 +188,7 @@ const FrostThreat = (() => {
     return { x: b.x * d, y: b.y, z: b.z * d, a: b.a, q: b.q };
   }
   function cover(g, e, w, b) {
-    if (!g.vigil && !g.delve && !P.training(g)) return null;
+    if (!g.range && !g.vigil && !g.delve && !P.training(g)) return null;
     const to = { x: e.x + b.x * b.l, z: e.z + b.z * b.l };
     const hit = P.obstacle(g, e, to, w.move.width);
     if (!hit) return null;
@@ -198,7 +198,7 @@ const FrostThreat = (() => {
     if (hit.height + w.move.width < min(b.y, height)) return null;
     return hit;
   }
-  function resolve(g, e, w, b, x, z, block, board = /** @type {any} */ (undefined)) {
+  function resolve(g, e, w, b, x, z, block, board, at) {
     const mark = sample(w, b, x, z);
     if (board) {
       mark.x = b.x * board.reach;
@@ -247,11 +247,11 @@ const FrostThreat = (() => {
         y: b.y,
       };
       try {
-        g.hurt(w.move.damage ?? 10, e, "claw");
+        g.hurt(w.move.damage ?? 10, e, "claw", undefined, at);
       } finally {
         delete e.striking;
       }
-    } else if (g.h.inv <= 0 && hypot(x, z) < w.range + 1.241 && visible(g, e, x, z)) {
+    } else if (!g.protectedAt(at) && hypot(x, z) < w.range + 1.241 && visible(g, e, x, z)) {
       e.opening = w.move.opening;
       g.tally.openings++;
       g.emit("opening", e);
@@ -336,7 +336,9 @@ const FrostThreat = (() => {
         if (i > 0) {
           let lo = k - (b - a) / steps;
           // A shield rim and a helmet can arrive within microseconds.
-          for (let j = 0; j < (g.art?.brace?.raised || w.id === 1 ? 16 : 7); j++) {
+          const timed = g.art?.guard || g.art?.guardUntil || g.protectedUntil;
+          const refine = timed ? 22 : g.art?.brace?.raised || w.id === 1 ? 16 : 7;
+          for (let j = 0; j < refine; j++) {
             const mid = (lo + k) / 2,
               probe = frame(mid);
             if (check(probe, mid) || cover(g, e, w, probe)) {
@@ -364,11 +366,12 @@ const FrostThreat = (() => {
     const board = Face.frame(g);
     return board ? { angle: g.h.angle, board } : null;
   }
-  function trace(g, e, w, dt, prior = /** @type {any} */ (null)) {
+  function trace(g, e, w, dt, prior = /** @type {any} */ (null), guardFrom = 0) {
     const body = bodyTrace(g, e, w, dt);
     if (!g.art?.brace?.raised || !(dt > 0) || w.t - dt > w.span || !Face.frame(g)) return body;
-    const first = clamp((w.t - w.span) / dt),
+    const first = max(guardFrom, clamp((w.t - w.span) / dt)),
       last = body ? body.time / dt : clamp(w.t / dt);
+    if (first > last) return body ? { ...body, board: null } : null;
     const endX = g.h.x - e.x,
       endZ = g.h.z - e.z;
     const edgeAt = (k) => blade(w, phase(w, w.t - dt * k));
@@ -404,14 +407,15 @@ const FrostThreat = (() => {
   }
   function advance(g, e, w, dt, prior = /** @type {any} */ (null)) {
     const old = w.t,
-      hit = trace(g, e, w, dt, prior);
+      start = g.time - dt,
+      hit = trace(g, e, w, dt, prior, g.guardStart(start, dt));
     w.t -= dt;
     if (old > w.span && w.t <= w.span && dt > 0)
       g.emit("cutAir", { x: e.x, z: e.z, id: w.id, lord: !!w.lord });
-    if (hit) return resolve(g, e, w, hit.edge, hit.x, hit.z, hit.block, hit.board);
+    if (hit) return resolve(g, e, w, hit.edge, hit.x, hit.z, hit.block, hit.board, start + hit.time);
     w.x = g.h.x - e.x;
     w.z = g.h.z - e.z;
-    if (w.t <= 1e-10) return resolve(g, e, w, blade(w, 1), w.x, w.z, null);
+    if (w.t <= 1e-10) return resolve(g, e, w, blade(w, 1), w.x, w.z, null, undefined, start + old);
     return true;
   }
   const opened = (e) => e.opening > 0;

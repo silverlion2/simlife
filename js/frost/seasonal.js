@@ -69,7 +69,7 @@ Art.seasonal = (() => {
   // Keep a narrow trunk in the same walking footprint as the conifers.
   // Boughs fork above the visitor's head. The forks and leaf angles are
   // seeded per plot, so a neighbouring construction never moves the tree.
-  function tree(f, x, z, h, q, rng) {
+  function tree(f, x, z, h, q, rng, trim) {
     f.sweep(
       dark,
       [
@@ -85,7 +85,9 @@ Art.seasonal = (() => {
     for (let i = 0; i < 10; i++) {
       const fwd = i / 10;
       const a = start + i * 2.397 + rng() * 0.4;
-      const length = h * (0.196 + 0.044 * rng()) * (1 - 0.61 * fwd * fwd);
+      const reach = h * (0.196 + 0.044 * rng()) * (1 - 0.61 * fwd * fwd);
+      const length = trim ? reach * trim(x + 0.083, z,
+        sin(a) * reach * 0.535, cos(a) * reach * 0.535, reach * 0.605) : reach;
       const dx = sin(a) * length,
         dz = cos(a) * length;
       const y = base + fwd * height * 0.721;
@@ -143,7 +145,8 @@ Art.seasonal = (() => {
           : q === 0 && i % 5
             ? 0xffe3e0
             : 0xe1efba;
-      const crown = h * (0.237 + 0.042 * rng());
+      const radius = h * (0.237 + 0.042 * rng());
+      const crown = radius * (trim?.(end[0] - 0.17 * dx, end[2] - 0.17 * dz, 0, 0, radius * 1.13) ?? 1);
       const cell = q === 0 && i % 5 ? 1 : 0;
       for (let k = 0; k < 5; k++) {
         const angle = a + (tau * k) / 5;
@@ -868,10 +871,11 @@ Art.seasonal = (() => {
     return (v.seasonal?.quarter ?? -1) !== q || (q >= 0 && !!c.festival !== v.seasonal.festival);
   }
   function install(v) {
+    const terrain = v.landscape?.children.find((obj) => obj.userData.year);
+    terrain?.userData.plant?.(v.game.s.buildings);
     if (!changed(v)) return;
     const c = v.game.s.civic,
       q = season(c);
-    const terrain = v.landscape.children.find((obj) => obj.userData.year);
     terrain?.userData.year(q, ...soil[q + 1]);
     if (v.seasonal) Art.release(v.seasonal.live);
     v.seasonal = null;

@@ -1,5 +1,5 @@
 "use strict";
-const { sides, add, sub, unit, along, curve } = require("./pose");
+const { sides, add, sub, unit, along, curve, pickup } = require("./pose");
 const { sin, cos, PI } = Math;
 const { ruby } = require("./garb");
 const from = (point, angle, length = 1, z = 0) => add(point, [cos(angle) * length, sin(angle) * length, z]);
@@ -73,9 +73,9 @@ function grip(r) {
   let a, b, angle;
   let third;
   if (q.running) {
-    angle = 0.41 - 0.62 * flex;
-    a = add(s[1], [19 + 8 * flex, -29 + 4 * all, 2]);
-    b = add(s[0], [16 - 17 * flex, -30 - 3 * all, -1]);
+    angle = pickup(q, [0.41 - 0.62 * flex], [0.943 + 0.017 * breath])[0];
+    a = pickup(q, add(s[1], [19 + 8 * flex, -29 + 4 * all, 2]), [26, 87 + 0.8 * breath, 11]);
+    b = pickup(q, add(s[0], [16 - 17 * flex, -30 - 3 * all, -1]), from(a, angle, -12.52, -8.7));
   } else if (q.brace || hurt) {
     angle = 0.957 + 0.812 * hurt;
     a = [29 - 15 * hurt, 90 + 8 * hurt, 11];
@@ -189,7 +189,7 @@ function archer(r) {
   const { body, part, stance: q, p } = r;
   const { id, all, breath, pull, drive, flex, running, t, follow } = q;
   const [x, y, m, theta] = running
-    ? [29 + 4 * flex, 84 + 3 * all, 0, -0.19]
+    ? pickup(q, [29 + 4 * flex, 84 + 3 * all, 0, -0.19], [29, 87, 0.07, -0.516])
     : curve(t, [
         [-0.382, 29, 87, 0.07, -0.516],
         [-0.18, 35, 96, 0.23, 0.034],
@@ -206,16 +206,15 @@ function archer(r) {
   const palm = [x, y + 0.42 * breath, -2.42];
   const nock = from(palm, theta, -13.54 - 39.15 * m, 7.16);
   nock[1] += 2.6;
-  const draw = running
-    ? add(r.shoulders[1], [11 - 15 * flex, -31 + 3 * all, 0.94])
-    : [
-        nock[0] - (release ? 21.38 * sin(Math.max(0, PI * Math.min(1, t / 0.32))) : 0),
-        nock[1] + (release ? 3.51 * follow : 0),
-        nock[2] + 5.32 + 1.4 * (1 - m) + 7 * follow,
-      ];
+  const draw = pickup(q, add(r.shoulders[1], [11 - 15 * flex, -31 + 3 * all, 0.94]), [
+    nock[0] - (release ? 21.38 * sin(Math.max(0, PI * Math.min(1, t / 0.32))) : 0),
+    nock[1] + (release ? 3.51 * follow : 0),
+    nock[2] + 5.32 + 1.4 * (1 - m) + 7 * follow,
+  ]);
   part("bow", (f) => bow(f, p), palm).rotation.z = theta;
   part("quiver", (f) => quiver(f, p), body([-14.41, 25, -5])).rotation.z = 0.37 + q.pitch * 0.81;
-  const cord = release || running ? from(palm, theta, -14.611 + 0.83 * sin(79 * t), 0) : nock;
+  const loose = running && (q.rest ?? 0) < 0.72;
+  const cord = release || loose ? from(palm, theta, -14.611 + 0.83 * sin(79 * t), 0) : nock;
   const tips = sides.map((s) => from(from(palm, theta, -7.13), theta + PI / 2, 44.8 * s));
   part(null, (f) => {
     f.sweep(
@@ -228,7 +227,7 @@ function archer(r) {
       5,
     );
   });
-  if (!running && !release) {
+  if (!loose && !release) {
     const arrow = part(
       "arrow",
       (f) => {
@@ -257,7 +256,7 @@ function archer(r) {
     tip: tips[1],
     base: tips[0],
     angle: theta,
-    muzzle: running || t > 0 ? palm : tip,
+    muzzle: loose || t > 0 ? palm : tip,
   };
 }
 
@@ -293,7 +292,7 @@ function staff(r) {
   const { part, p, shoulders, stance: q } = r;
   const { t, running, flex, all, drive, follow, pull, breath } = q;
   const [x, y, angle] = running
-    ? [18 + 6 * flex, 81 + all * 2.12, 0.346 - 0.32 * flex]
+    ? pickup(q, [18 + 6 * flex, 81 + all * 2.12, 0.346 - 0.32 * flex], [26, 75, 1.322])
     : curve(t, [
         [-0.39, 26, 75, 1.322],
         [-0.236, 17, 88, 1.711],
@@ -305,9 +304,14 @@ function staff(r) {
         [0.415, 26, 75, 1.322],
       ]);
   const grip = [x, y + breath * 0.492, 19.76];
-  const second = running
-    ? add(shoulders[0], [16 - 14 * flex, -27, -2])
-    : add(shoulders[0], [21 + 17 * drive - 5 * follow, -21 + 13 * drive + 26 * pull + breath, 9.34 - drive]);
+  const second = add(
+    shoulders[0],
+    pickup(q, [16 - 14 * flex, -27, -2], [
+      21 + 17 * drive - 5 * follow,
+      -21 + 13 * drive + 26 * pull + breath,
+      9.34 - drive,
+    ]),
+  );
   part("rod", (f) => scepter(f, p), grip).rotation.z = angle;
   const tip = from(grip, angle, 49.1);
   return { hands: [second, grip], tip, base: grip, angle, muzzle: tip };
@@ -383,7 +387,7 @@ function gun(r) {
   const { stance: q, p, shoulders, part } = r;
   const { running, t, all, flex, drive, breath, pitch } = q;
   const [x, y, theta] = running
-    ? [17 + flex * 4, 85 + all * 2, 0.48 + 0.181 * flex]
+    ? pickup(q, [17 + flex * 4, 85 + all * 2, 0.48 + 0.181 * flex], [18, 84, 0.627])
     : curve(t, [
         [-0.39, 18, 84, 0.627],
         [-0.204, 19, 90, 0.44],
@@ -479,7 +483,7 @@ function bard(r) {
   const { p, part, stance: q } = r;
   const { running, t, all, flex, breath, drive, pull, follow } = q;
   const [x, y, angle, rake] = running
-    ? [9 + 0.614 * all, 81 + all, 0.56 + 0.092 * flex, -3.981]
+    ? pickup(q, [9 + 0.614 * all, 81 + all, 0.56 + 0.092 * flex, -3.981], [11, 81, 0.643, -1.96])
     : curve(t, [
         [-0.39, 11, 81, 0.643, -1.96],
         [-0.221, 8, 86, 0.795, 4.41],
@@ -591,7 +595,7 @@ function shield(r) {
   const { part, p, stance: q, shoulders } = r;
   const { running, all, breath, flex, hurt, brace, t, pull, drive, follow } = q;
   const [x, y, z, theta] = running
-    ? [14 + 14 * flex, 78 + 4 * all, 18, -0.873 + 0.44 * flex]
+    ? pickup(q, [14 + 14 * flex, 78 + 4 * all, 18, -0.873 + 0.44 * flex], [11, 82, 18, -0.294])
     : q.mode === "brace" || hurt
       ? [14 - 12 * hurt, 74 + 7 * hurt, 14, -0.38 + 0.11 * hurt]
       : curve(t, [
@@ -610,14 +614,16 @@ function shield(r) {
           [0.424, 11, 82, 18, -0.294],
         ]);
   const grip = [x, y + 0.47 * breath, z];
-  const stop = running
-    ? add(shoulders[0], [28 - 5 * flex, -18 + 3 * all, 1])
-    : add(shoulders[0], [
-        26.85 + 5.91 * pull - 14.55 * drive - 2 * follow + (brace ? 10 : 0),
-        -15.97 + 6.1 * pull - 7 * drive + (brace ? 9.46 : 0),
-        7.85 + (brace ? 6.91 : 0),
-      ]);
-  const turn = 0.826 + (brace ? -0.054 : -drive * 0.482) + hurt * 0.148;
+  const held = brace ? (q.catch ?? 1) : 0;
+  const stop = add(
+    shoulders[0],
+    pickup(q, [28 - 5 * flex, -18 + 3 * all, 1], [
+      26.85 + 5.91 * pull - 14.55 * drive - 2 * follow + 10 * held,
+      -15.97 + 6.1 * pull - 7 * drive + 9.46 * held,
+      7.85 + 6.91 * held,
+    ]),
+  );
+  const turn = 0.826 + (brace ? -0.054 * held : -drive * 0.482) + hurt * 0.148;
   const plate = part("shield", (f) => rampart(f, p), stop);
   plate.rotation.set(0, turn, 0.12 - 0.14 * drive - 0.24 * hurt, "ZYX");
   part("mace", (f) => sunMace(f, p), grip).rotation.z = theta;

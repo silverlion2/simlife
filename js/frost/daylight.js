@@ -21,6 +21,7 @@ const FrostDaylight = (() => {
   const uniforms = {
     roomQuay: { value: 0 },
     roomRain: { value: new T.Vector2() },
+    roomPowder: { value: new T.Vector4(0, 0, 0, 0) },
     roomMelee: { value: v() },
     roomDuel: { value: new T.Vector4(16384, 16384, 16384, 16384) },
     roomSky: { value: sky },
@@ -47,6 +48,9 @@ const FrostDaylight = (() => {
     const rain = scene.userData?.rain;
     if (rain) uniforms.roomRain.value.copy(rain);
     else uniforms.roomRain.value.set(0, 0);
+    const powder = scene.userData?.powder;
+    if (powder) uniforms.roomPowder.value.copy(powder);
+    else uniforms.roomPowder.value.set(0, 0, 0, 0);
     const duel = scene.userData?.duel;
     if (duel) uniforms.roomDuel.value.copy(duel);
     else uniforms.roomDuel.value.set(16384, 16384, 16384, 16384);
@@ -386,6 +390,45 @@ const FrostDaylight = (() => {
       vec3 q=fract(p.xyx*vec3(.1037,.11369,.12987));
       q+=dot(q,q.yzx+31.32);
       return fract((q.xxy+q.yzz)*q.zyx);
+    }
+    uniform vec4 roomPowder;
+    // Varied patches collect in the rest coordinates of each piece. The
+    // slope is evaluated *after* posing, even on a rolling or mounted arm.
+    vec3 powderFinish(vec3 rgb, vec3 n, vec2 uv, float kind, float relief){
+      if(roomPowder.x+roomPowder.y<.0004)return rgb;
+      float footprint=max(length(dFdx(uv)),length(dFdy(uv)));
+      if(kind>1.5 || (kind<-.5 && kind> -1.5))return rgb;
+      vec3 face=(vec4(n,0.)*viewMatrix).xyz;
+      vec3 incoming=normalize(vec3(-.317*roomPowder.z,1.,-.317*roomPowder.w));
+      float top=dot(incoming,face);
+      float exposure=smoothstep(-.094,.87,top)*(.211+.789*vContact);
+      if(exposure<=.001)return rgb;
+      float hard=step(.5,kind);
+      float hide=kind< -1.5?1.:0.;
+      float age=roomPowder.x;
+      vec2 q=uv*mix(17.41,24.336,hide);
+      vec2 cell=floor(q), f=fract(q);
+      f=f*f*(3.-2.*f);
+      // Large soft islands and pinpricks have separate pixel cutoffs.
+      float coarse=mix(mix(beadHash(cell).r,beadHash(cell+vec2(1.,0.)).r,f.x),
+                       mix(beadHash(cell+vec2(0.,1.)).r,beadHash(cell+1.).r,f.x),f.y);
+      float pocket=(coarse-.5)*(1.-smoothstep(.008,.054,footprint));
+      vec3 flake=beadHash(floor(q*6.37));
+      float fine=1.-smoothstep(.0018,.0087,footprint);
+      float grain=(flake.y-.5)*fine;
+      float amount=clamp(exposure*(.87-.147*hard+.063*hide-.17*relief)
+                      +pocket*.66+grain*.41,0.,1.);
+      float cap=smoothstep(.21,.69,amount)*smoothstep(.0,.204,exposure);
+      vec3 sunlit=roomKey*max(0.,dot(face,roomSun))+
+                  roomEdge*max(0.,dot(face,roomRim));
+      vec3 light=roomSky*.67+sunlit*.51+vec3(.081);
+      vec3 ash=vec3(.313,.251,.216)*light;
+      vec3 result=mix(rgb,ash,roomPowder.y*(.26*exposure+.469*cap));
+      float settle=clamp(age*(.203*exposure+.61*cap),0.,.86);
+      vec3 frost=vec3(.737,.866,.986)*light;
+      float glint=smoothstep(.869,.998,flake.z)*fine;
+      vec3 spark=vec3(.394,.507,.563)*glint*(.21+.79*dot(sunlit,vec3(.333)));
+      return mix(result,(frost+spark)*(1.+grain*.371),settle);
     }
     vec3 rainFinish(vec3 rgb,vec3 n,vec2 uv,float kind,float bite){
       if(roomRain.x<=.0)return rgb;

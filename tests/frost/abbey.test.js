@@ -118,6 +118,33 @@ test("a locked cast does not follow a sidestep, and the return can still reach i
   assert(!r.mask);
 });
 
+test("the chain head reaches the body on the same clock as its cue", () => {
+  for (const hz of [40, 60, 120])
+    for (const lead of [0.18, 0.415, 0.42]) {
+      const g = hunt();
+      g.h.x = 3.111;
+      until(g, () => {
+        const c = A.cue(g);
+        return c && !c.clear && c.a.t >= c.a.track;
+      });
+      const cue = A.cue(g);
+      const hit = g.time + cue.eta;
+      const input = hit - lead;
+      if (lead > 0.4) g.h.z -= 3.96;
+      while (g.time < input - 1e-8 && !g.result) g.step(Math.min(1 / hz, input - g.time));
+      if (lead === 0.18) assert(G.guard(g, cue.source));
+      else {
+        g.direction(0, 1);
+        g.use(4);
+        g.direction(0, 0);
+      }
+      while (g.time < hit + 0.04 && !g.result) g.step(1 / hz);
+      assert.equal(g.abbey.tumbles, Number(lead === 0.415));
+      assert.equal(g.abbey.parries, Number(lead === 0.18));
+      assert.equal(g.abbey.hits, Number(lead === 0.42));
+    }
+});
+
 test("parry turns the actual head, and retreat cannot farm a seal in mid-flight", () => {
   const g = hunt();
   const r = g.abbey, e = r.owner;

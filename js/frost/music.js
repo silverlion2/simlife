@@ -241,7 +241,8 @@ const FrostMusic = (() => {
       if (!effects.gain.value) return;
       // Both the blade's rasp and the target's acoustic tail should use
       // the surface actually caught, including a trim over a wooden core.
-      if (facet?.edgeHit) p = { ...p, material: facet.material, point: facet };
+      if (facet?.edgeHit || (p.creature && facet?.garment))
+        p = { ...p, material: facet.material, point: facet };
       const now = ctx.currentTime;
       const power = p.force + (p.broken ? 0.6 : p.lethal ? 0.3 : 0);
       if (now < nextImpact && power <= lastPower + 0.4 && !p.defender) return;
@@ -706,6 +707,25 @@ const FrostMusic = (() => {
       if (type === "bronze" || type === "redBell") bell(type === "bronze" ? 283 : 182, 0.129);
     }
     const footsteps = new Map();
+    function river(action, side=false, power=1) {
+      if(!effects.gain.value)return;
+      const key="water/"+action+(side?"/right":"/left");
+      let clip=footsteps.get(key);
+      if(!clip) {
+        const data=FrostFoley.river(ctx.sampleRate,action,side);
+        if(!data.length)return;
+        clip=ctx.createBuffer(1,data.length,ctx.sampleRate);
+        clip.copyToChannel(data,0);footsteps.set(key,clip);
+      }
+      const paddle=action==="oar";
+      const source=ctx.createBufferSource(),pan=ctx.createStereoPanner(),level=ctx.createGain();
+      source.buffer=clip;
+      const weight=Math.max(0,Math.min(1,power));
+      source.playbackRate.value=paddle?.92+.13*weight+.044*Math.sin(ctx.currentTime*2.11):1;
+      level.gain.value=paddle?.09+.15*weight:action==="nibble"?.52:.34;
+      pan.pan.value=paddle?(side?.61:-.61):0;
+      source.connect(level).connect(pan).connect(effects);source.start(ctx.currentTime);
+    }
     let nearStep = -Infinity,
       ownStep = -Infinity;
     let nextScrape = -Infinity;
@@ -718,7 +738,7 @@ const FrostMusic = (() => {
         return substrate(p, now, false);
       }
       if (p.hero ? now < ownStep : now < nearStep) return;
-      if (p.hero) ownStep = now + 0.064;
+      if (p.hero) ownStep = now + (p.hoof ? 0.037 : 0.064);
       else nearStep = now + 0.118;
       substrate(p, now, false);
     }
@@ -807,12 +827,13 @@ const FrostMusic = (() => {
         p.material +
         "/" +
         sole +
+        (p.hoof ? (p.front ? "-front" : "-rear") : "") +
         (p.scrape ? "-skid" : "") +
         (strike ? "-hit" : p.right ? "-R" : "-L") +
         (depth ? "/rain" + depth : "");
       let buffer = footsteps.get(id);
       if (!buffer) {
-        const dry = p.scrape
+        const dry = p.hoof ? FrostFoley.hoof(ctx.sampleRate, p.material, p.right, p.front) : p.scrape
           ? FrostFoley.scrape(ctx.sampleRate, p.material, p.right, sole)
           : FrostFoley.render(ctx.sampleRate, p.material, p.right, strike, sole);
         const pcm = depth ? FrostFoley.spray(ctx.sampleRate, dry, p.right, depth, p.scrape, strike) : dry;
@@ -835,7 +856,7 @@ const FrostMusic = (() => {
         ),
       );
       gain.gain.value =
-        ((strike ? 0.26 : p.scrape ? 0.21 : p.hero ? 0.157 : 0.127) * force) /
+        ((strike ? 0.26 : p.scrape ? 0.21 : p.hoof ? 0.133 : p.hero ? 0.157 : 0.127) * force) /
         (1 + (strike ? 0.097 : 0.282) * p.distance);
       pan.pan.value = Math.max(-0.91, Math.min(0.91, p.pan));
       source.connect(gain).connect(pan).connect(effects);
@@ -845,6 +866,7 @@ const FrostMusic = (() => {
     return {
       effects,
       sync,
+      river,
       strike,
       impact,
       deflect,

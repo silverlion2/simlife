@@ -904,7 +904,7 @@ Art.longarms = (() => {
       (r.buckler ??= new T.Quaternion()).copy(shield.quaternion);
       (r.pin ??= new T.Vector3()).copy(shaft.position);
       r.visible = shaft.scale.x > 0.5;
-      if (r.visible) r.pin.sub(weapon.worldToLocal(front.fist.getWorldPosition(spot)));
+      if (r.visible && !r.cancel) r.pin.sub(weapon.worldToLocal(front.fist.getWorldPosition(spot)));
       return;
     }
     shield.position.lerp(r.cuff, r.mix);
@@ -921,7 +921,13 @@ Art.longarms = (() => {
       return;
     }
     weapon.worldToLocal(front.fist.getWorldPosition(spot));
-    if (r.visible) {
+    if (r.cancel && r.visible) {
+      // The draw was cancelled. Let go of the serving as the fingers
+      // open. Following the glove all the way back to the belt would
+      // overextend the string and aim a second arrow during the roll.
+      nock.lerpVectors(shaft.position, r.pin, r.mix);
+      if (r.mix > 0.61) shaft.scale.setScalar(1);
+    } else if (r.visible) {
       nock.copy(spot).addScaledVector(r.pin, r.mix);
       shaft.scale.setScalar(1);
     } else {

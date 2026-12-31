@@ -37,6 +37,8 @@ const FrostThreshold = (() => {
           : q?.[1] || "打开守灯人手记，看看港里还需要什么。",
       ];
     }
+    if (g.range) return ["hunt", "北门以外　·　自由探索", g.range.name,
+      "按 M 选一处目的地，或自己走。靠近地标和行商按 Enter。点亮驿火后可在脱战时传送。"];
     if (g.gale) return ["sea", "沉帆海岬　·　" + g.gale.t.name, g.gale.owner.name,
       "将战旗投到冲锋路线上。吞帆鳐撞旗后铜甲会裂开，趁它伏地时追斩。"];
     if (g.moot) {

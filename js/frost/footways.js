@@ -9,10 +9,15 @@ const FrostFootways = (() => {
     mx = 330,
     mz = 285;
   const regions = new WeakMap();
+  const approaches = new WeakMap();
   // A waist-high planter blocks a visitor's feet but need not hide an
   // object on the wall behind it. Only streets with a barracks allocate
   // this optional eye slice. It never participates in movement.
   const eyes = new WeakMap();
+  // The lateral quay rises .71 m under some first-storey eaves. A low
+  // overhang can make the visitor dip their head, never close a path.
+  // Store clearances separately so feet, sight rays and traffic stay put.
+  const headroom = new WeakMap();
   const berths = [-10.42, 0.614, 11.668];
   const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
   const key = (x, z) => Math.round(z * unit + mz) * W + Math.round(x * unit + mx);
@@ -31,6 +36,28 @@ const FrostFootways = (() => {
       out = clamp((Math.abs(z) - 20.02) / 0.77, 0, 1);
     return Math.max(0.71 * east - 0.325 * clamp((Math.abs(x) - 19.58) / 0.59, 0, 1), 0.513 * out);
   }
+  function eyeFloor(map, x, z) {
+    const ground = floor(x, z), cap = headroom.get(map);
+    if (!cap || ground < 0.27 || Math.abs(x) < 17 || Math.abs(x) > 21 || Math.abs(z) > 21) return ground;
+    const u = x * unit + mx, v = z * unit + mz;
+    const i = Math.floor(u) + Math.floor(v) * W, tx = u % 1, tz = v % 1;
+    const row = (k) => cap[k] + (cap[k + 1] - cap[k]) * tx;
+    return Math.min(ground, (row(i) * (1 - tz) + row(i + W) * tz) / 100);
+  }
+  function cover(grid, eaves) {
+    // Ease down over 1.3 metres before a beam, with a .2 m flat margin.
+    // Bake once in centimetres. Bilinear sampling is independent of FPS.
+    if (!eaves.size) return;
+    const cap = new Uint8Array(W * H).fill(71), offsets = [];
+    for (let x = -15; x <= 15; x++) for (let z = -15; z <= 15; z++) {
+      const t = Math.max(0, (Math.hypot(x, z) - 2) / 13);
+      if (t < 1) offsets.push({ k: x + z * W, f: t * t * (3 - 2 * t) });
+    }
+    for (const [i, y] of eaves) for (const { k, f } of offsets) {
+      if (cap[i + k] > y) cap[i + k] = Math.min(cap[i + k], y + (71 - y) * f);
+    }
+    headroom.set(grid, cap);
+  }
   const lookouts = [
     ["灯市长街", -0.176, 10.657, 0.071, 0.053],
     ["东港船台", 18.82, 3.77, -1.29, -0.04],
@@ -45,6 +72,17 @@ const FrostFootways = (() => {
   function make(extension = null, sight = false) {
     const cells = new Uint8Array(W * H);
     const eye = sight ? new Uint8Array(W * H) : null;
+    const eaves = new Map();
+    function fill(start, end, overhead) {
+      if (!overhead) return cells.fill(1, start, end);
+      // 1.816 m eye + .144 m for head sway, the near plane and rounding.
+      const y = Math.floor((overhead - 1.96) * 100);
+      for (let i = start; i < end; i++) {
+        const x = Math.abs((i % W) - mx) / unit;
+        if (x < 17.5 || x > 20.5 || y >= (eaves.get(i) ?? 71)) continue;
+        if (y < 100 * floor(clamp(18.34, x - 0.17, x + 0.17), 0)) eaves.set(i, y);
+      }
+    }
     function block(x, z, r, t = r) {
       const x0 = clamp(Math.round((x - r) * unit + mx), 0, W - 1),
         x1 = clamp(Math.round((x + r) * unit + mx), 0, W - 1);
@@ -80,14 +118,16 @@ const FrostFootways = (() => {
           v = coords[b + 1],
           w = coords[c + 1];
         const raised = extension && Math.min(coords[a + 2], coords[b + 2], coords[c + 2]) > mz + unit * 27.84;
-        if (Math.max(u, v, w) < (raised ? 0.866 : low) || Math.min(u, v, w) > (raised ? 2.743 : high))
-          continue;
+        const bottom = Math.min(u, v, w);
+        if (Math.max(u, v, w) < (raised ? 0.866 : low) || bottom > (raised ? 2.743 : 2.67)) continue;
         const x = coords[a],
           z = coords[a + 2],
           x1 = coords[b],
           z1 = coords[b + 2],
           x2 = coords[c],
           z2 = coords[c + 2];
+        const overhead = !raised && bottom > high ? bottom : 0;
+        if (overhead && Math.max(Math.abs(x - mx), Math.abs(x1 - mx), Math.abs(x2 - mx)) < 17.45 * unit) continue;
         const xs = Math.max(0, Math.round(Math.min(x, x1, x2))),
           xe = Math.min(W - 1, Math.round(Math.max(x, x1, x2)));
         const zs = Math.max(0, Math.round(Math.min(z, z1, z2))),
@@ -100,7 +140,7 @@ const FrostFootways = (() => {
         // Most scenery is made from tiny triangles, vertical posts or walls.
         if (xe - xs < 3 || ze - zs < 3) {
           for (let j = zs; j <= ze; j++) {
-            cells.fill(1, j * W + xs, j * W + xe + 1);
+            fill(j * W + xs, j * W + xe + 1, overhead);
             if (tall) eye.fill(1, j * W + xs, j * W + xe + 1);
           }
           continue;
@@ -126,7 +166,7 @@ const FrostFootways = (() => {
           if (lo <= hi) {
             const start = j * W + Math.max(xs, Math.round(lo)),
               end = j * W + Math.min(xe, Math.round(hi)) + 1;
-            cells.fill(1, start, end);
+            fill(start, end, overhead);
             if (tall) eye.fill(1, start, end);
           }
         }
@@ -148,6 +188,7 @@ const FrostFootways = (() => {
           }
         }
       if (extension) regions.set(grid, extension);
+      cover(grid, eaves);
       if (eye) {
         if (extension) regions.set(eye, extension);
         eyes.set(grid, eye);
@@ -155,6 +196,37 @@ const FrostFootways = (() => {
       return grid;
     }
     return { block, mesh, finish };
+  }
+  // A clear cell inside a walled backyard can still be a dead end with
+  // no exit. Pick South Quay arrivals only on the bridge's component.
+  // Reuse the result for every frontage until the street gets rebuilt.
+  function fromPier(cells) {
+    const land = regions.get(cells);
+    if (!land) return cells;
+    const cached = approaches.get(cells);
+    if (cached) return cached;
+    const start = key(0, 28), first = key(-33, 27.7);
+    const walk = new Uint8Array(cells.length).fill(1);
+    const queue = new Uint32Array(cells.length - first), offsets = [-1, 1, -W, W];
+    let head = 0, tail = 1;
+    queue[0] = start;
+    walk[start] = 0;
+    while (head < tail) {
+      const i = queue[head++];
+      for (const offset of offsets) {
+        const k = i + offset;
+        if (k < first || walk[k] !== 1 || cells[k]) continue;
+        if (!land(((k % W) - mx) / unit, (Math.floor(k / W) - mz) / unit)) {
+          walk[k] = 2;
+          continue;
+        }
+        walk[k] = 0;
+        queue[tail++] = k;
+      }
+    }
+    regions.set(walk, land);
+    approaches.set(cells, walk);
+    return walk;
   }
   function nearest(cells, x, z) {
     if (clear(cells, x, z)) return { x, z };
@@ -197,6 +269,6 @@ const FrostFootways = (() => {
     return true;
   }
   const sight = (cells, p, t, margin) => visible(eyes.get(cells) ?? cells, p, t, margin);
-  return { lookouts, berths, make, clear, deck, floor, nearest, move, visible, sight };
+  return { lookouts, berths, make, clear, deck, floor, eyeFloor, fromPier, nearest, move, visible, sight };
 })();
 if (typeof module !== "undefined") module.exports = FrostFootways;

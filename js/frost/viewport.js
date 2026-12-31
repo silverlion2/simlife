@@ -110,7 +110,7 @@ const FrostViewport = (() => {
     const fixed = hud.querySelectorAll(
       "#status, #objective, #ribbon, #place, #chartLinks, #navigation, #expedition, #actions, #nav",
     );
-    const signs = ["enter", "smith", "postSign", "hail", "windSign"].map((id) => ({
+    const signs = ["northSign", "enter", "smith", "postSign", "hail", "windSign"].map((id) => ({
       el: hud.querySelector("#" + id),
       anchor: id === "hail" ? 1 : 0.5,
       size: { width: 0, height: 0 },

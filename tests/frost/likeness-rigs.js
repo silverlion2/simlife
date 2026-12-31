@@ -439,8 +439,22 @@ async function likeness() {
     const { hitSurface: surface, worn, buckler, hilt, catchers } = actor.userData;
     ensure(!!actor.userData.expression === !!look?.helm, "unexpected expression rig");
     const sections = worn.filter((p) => p.garment === 4),
-      head = sections[0].joint;
-    ensure(sections.length && sections.every((q) => q.joint === head), "detached hair or helmet");
+      { head } = actor.userData.saddleRig();
+    const plume = actor.getObjectByName("sallet-feathers");
+    const badge = FrostBastion.prizes.some(([, slot], i) => slot === 4 && (regalia?.badges & (1 << i)));
+    ensure(!!plume === (look?.helm !== 2 && !A.profile(equip[4]).skin && !badge), "wrong sallet plume");
+    // Only the fan can pivot. The socket and all other fittings must be
+    // on the head itself, with a fixed piece first for visor hit tests.
+    const movingParts = sections.filter((q) => q.joint !== head);
+    ensure(sections[0]?.joint === head && movingParts.length === Number(!!plume), "detached hair or helmet");
+    const crimp = new T.Vector3(0, 0.249, -0.024);
+    if (plume) {
+      const part = movingParts[0];
+      ensure(part.joint === plume && plume.parent === head, "plume detached from sallet");
+      const finish = surface.geom.attributes.finish;
+      for (let j = 0; j < part.p.length; j += 3)
+        ensure(finish.getX((part.offset + j) / 3) === -3, "non-feather attached to plume");
+    }
     ensure(catchers.length && catchers.every((q) => !sections.includes(q)), "guard captured the face");
     const guards = [],
       swords = [];
@@ -463,6 +477,11 @@ async function likeness() {
       };
       actor.userData.pose(u, 0.25 + i * 0.034);
       actor.updateMatrixWorld(true);
+      if (plume) {
+        const socket = crimp.clone().applyMatrix4(head.matrixWorld);
+        const root = crimp.clone().applyMatrix4(plume.matrixWorld);
+        ensure(root.distanceTo(socket) < 1e-8, "plume slipped out of the moving sallet");
+      }
       guards.push(...buckler.matrixWorld.elements);
       swords.push(...hilt.matrixWorld.elements);
       if (i === 0) first.setFromMatrixPosition(head.matrixWorld);

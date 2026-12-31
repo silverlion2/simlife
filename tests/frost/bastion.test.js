@@ -1183,6 +1183,22 @@ test("the outer bronze slips off a flank, a late entry behind it is safe and a r
     assert(!open.events.some((r) => r.k === "hitGate"));
   }
 });
+test("a roll ends only the current ram displacement sample and cannot count as knockback", () => {
+  const g = new F.World(F.initial(30), () => {}, () => 0.887);
+  assert(D.batter(g, 0));
+  const wall = g.practice.sluice;
+  for (let i = 0; i < 60 * 6 && !wall.passes[0]?.before; i++) g.step(1 / 60);
+  const first = wall.passes[0];
+  assert(first.before);
+  const travel = first.travel, x = g.h.x;
+  g.direction(1, 0);
+  g.use(4);
+  g.direction(0, 0);
+  for (let i = 0; i < 60 * 7 && g.practice.finished == null; i++) g.step(1 / 60);
+  assert(g.h.x > x + 1);
+  assert.equal(first.travel, travel);
+  assert(wall.passes.slice(1).some((p) => p.travel > 0));
+});
 test("the three ram lessons use the charge clock, count genuine arrests and cannot affect the live city", () => {
   for (const z of [0, 1, 2])
     for (const hz of [12, 60, 240]) {
@@ -1204,6 +1220,63 @@ test("the three ram lessons use the charge clock, count genuine arrests and cann
   assert(caught.w.passes.every((p) => p.loss > 0));
   assert(caught.w.lastRam.wall.crush);
   assert(caught.w.blocked > caught.w.stops);
+});
+test("gate claws, ram and cannon judge the instant of contact during a roll or tap", () => {
+  // Centre lane. Measured first contact with the chest and raised plate
+  // in seconds since wind-up (claws, ram) or departure (cannon).
+  for (const [kind, d, y, turn, body, plate] of [
+    [0, 2.06, 0.68, 0, 0.540011, 0.49118],
+    [2, 3.58, 0.89, 0, 0.772633, 0.747422],
+    [2, 8, 2.9, 1, 1.352546, 1.307011],
+    [1, 16, 1.7, 0, 1.195623, 1.158877],
+  ]) {
+    for (const hz of [40, 120]) {
+      for (const lead of [0.175, 0.185, 0.415, 0.425, 0.455, 0.465]) {
+        const s = F.initial(30);
+        s.wins[0] = 1;
+        s.buildings[0].level = 2;
+        const g = new F.World(s, () => {}, () => 0.887);
+        assert(g.enter(5));
+        g.intro = 0;
+        const h = g.h,
+          e = g.enemies[0],
+          gate = g.siege.gates[1];
+        g.enemies = [e];
+        silence(g);
+        Object.assign(e, { kind, turn, angle: 0, x: 0, z: gate.z - d, lane: 1 });
+        Object.assign(h, { x: 0, z: gate.z - y, angle: Math.PI, inv: 0 });
+        W.wind(g, e, kind === 2 && !turn ? 0 : kind, gate);
+        if (kind === 1) {
+          while (!g.siege.flights.length && g.time < 2) g.step(1 / hz);
+          assert(g.siege.flights.length);
+        }
+        e.cool = 50;
+        const start = g.time - (g.siege.flights[0]?.elapsed || 0);
+        const tap = lead < 0.2 || lead > 0.45;
+        const input = start + (tap ? plate : body) - lead;
+        if (!tap) h.x = 3.96;
+        while (g.time < input - 1e-8 && !g.result) g.step(Math.min(1 / hz, input - g.time));
+        const hp = h.hp;
+        if (tap) assert(D.guard(g, e));
+        else {
+          g.direction(-1, 0);
+          g.use(4);
+          assert(h.dash > 0);
+          g.direction(0, 0);
+        }
+        while (g.time < input + lead + 0.072 && !g.result) g.step(1 / hz);
+        const dodge = kind !== 1 && lead === 0.415;
+        assert.equal(g.parries, Number(dodge));
+        assert.equal(g.art.parried, Number(lead === 0.175));
+        assert.equal(g.tally.blocked, Number(tap && lead < 0.46));
+        assert.equal(hp === h.hp, lead === 0.175 || dodge);
+        // A shell can outlast a roll and find us still in its path.
+        if (kind === 1 && lead === 0.415) {
+          assert(Math.abs(g.siege.lastRound.age + start - input - 0.42) < 1e-6);
+        }
+      }
+    }
+  }
 });
 test("an occupied off hand cannot parry a real artillery shell by facing it", () => {
   for (const skin of [3, 5, 6]) {

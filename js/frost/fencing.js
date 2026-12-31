@@ -214,6 +214,7 @@ const FrostFencing = (() => {
       ),
     drawWait: 0,
     guard: 0,
+    guardUntil: 0,
     brace: cover.state(),
     press: /** @type {ReturnType<typeof rush.mount>} */ (null),
     recoil: 0,
@@ -280,9 +281,9 @@ const FrostFencing = (() => {
     h.angle = direction(g, point ?? incoming(g));
     channel.interrupt(g);
     melee.interrupt(g);
-    a.volley.draw = null;
-    a.volley.snap = null;
+    B.interrupt(g);
     a.guard = brace;
+    a.guardUntil = 0;
     cover.start(g, trigger, weapon(g.s));
     a.press = rush.mount(g, weapon(g.s));
     a.defense = recovery;
@@ -342,8 +343,9 @@ const FrostFencing = (() => {
     origin,
     source,
     board = source === "missile" ? origin?.board : origin?.striking?.board,
+    guard = g.art.guard,
   ) =>
-    g.art.guard > 0 &&
+    guard > 1e-9 &&
     !(g.art.press?.stroke >= 0) &&
     origin &&
     (source === "claw" || source === "missile") &&
@@ -353,12 +355,15 @@ const FrostFencing = (() => {
       ? bracing(g, e, "claw", e, g.art.guard >= brace - perfect, board)
       : null;
   }
-  function defend(g, origin, source, owner) {
+  function defend(g, origin, source, owner, at = Infinity) {
     const { art: a, h } = g;
-    if (!canBlock(g, origin, source)) return 1;
-    const strong = a.guard >= brace - perfect;
+    // A tap can turn a strike on its last fraction of a frame. Resolve
+    // its original window once, never extending a sustained or spent guard.
+    const guard = a.guardUntil && at >= 0 && at < Infinity ? a.guardUntil - at : a.guard;
+    if (!canBlock(g, origin, source, undefined, guard)) return 1;
+    const strong = guard >= brace - perfect - 1e-9;
     const mount = a.press;
-    a.guard = 0;
+    a.guard = a.guardUntil = 0;
     a.press = null;
     a.recoil = 0.238;
     g.tally.blocked++;
@@ -401,8 +406,7 @@ const FrostFencing = (() => {
     }
     channel.interrupt(g);
     melee.interrupt(g);
-    a.volley.draw = null;
-    a.volley.snap = null;
+    B.interrupt(g);
     a.aim = point;
     a.held = true;
     a.elapsed = 0;
@@ -640,6 +644,10 @@ const FrostFencing = (() => {
   function step(g, dt, sweep = /** @type {any} */ (null)) {
     const a = g.art,
       h = g.h;
+    a.guardUntil =
+      a.guard > 0 && !a.brace.raised && !a.brace.follow && !(a.press?.stroke >= 0)
+        ? g.time - dt + a.guard
+        : 0;
     for (const k of ["guard", "recoil", "defense", "wait", "ice", "released"]) a[k] = Math.max(0, a[k] - dt);
     cover.advance(g, dt);
     if (!a.recoil) a.block = null;

@@ -14,6 +14,10 @@ Art.fjord = (() => {
   const skyFragment = `
     uniform sampler2D grain;
     uniform vec3 zenith,midair,horizon,light,under,fringe,sun;
+    #ifdef REACH_COAST
+    uniform vec3 fogColor;
+    uniform vec4 front;
+    #endif
     uniform float night,clock,dusk;
     varying vec3 dir;
     float cloud(vec2 p){
@@ -32,6 +36,62 @@ Art.fjord = (() => {
        float r=length(fract(q)-(.17+.66*dice));
        return smoothstep(.978,1.,dice.y)*exp(-2.*r*r/(size*size))*min(.97,.078/size)*(.7+.3*sin(9.*dice.x+clock*1.1));
     }
+    #ifdef REACH_COAST
+    // A fixed set of impact basins in local lunar coordinates. The
+    // shading is evaluated on a curved disc; panning cannot spin or
+    // advect the craters with the lower deck of clouds.
+    float basin(vec2 p,vec2 centre,float r){
+      float d=length(p-centre)/r;
+      return -.179*(1.-smoothstep(.52,.89,d))
+        +.103*(1.-smoothstep(.031,.277,abs(d-.904)));
+    }
+    vec3 lunar(vec3 v,float a,float radius){
+      vec3 right=normalize(cross(sun,vec3(0.,1.,0.)));
+      vec3 up=cross(right,sun);
+      vec2 p=vec2(dot(v,right),dot(v,up))/radius;
+      float z=sqrt(max(0.,1.-dot(p,p)));
+      vec2 n=p/(.62+.38*z);
+      vec2 dust=texture2D(grain,.0425*n+.29).rg;
+      vec2 rock=texture2D(grain,.133*n+.425).rg;
+      n+=.078*(dust-.5)+.027*(rock-.5);
+      float maria=smoothstep(.426,.61,dust.r*.339+dust.y*.238+rock.g*.162+
+        .227*texture2D(grain,.0069*n+.72).r+.034*rock.r);
+      float d=dot(vec3(p,z),normalize(vec3(.385,.361,.924)));
+      float phase=.274+.72*smoothstep(-.156,.244,d)+.12*d;
+      float albedo=.791-.215*maria+.142*rock.x+.07*dust.x;
+      albedo+=basin(n,vec2(.33,.54),.282)+basin(n,vec2(-.215,.39),.421)
+             +basin(n,vec2(-.474,-.27),.243)+basin(n,vec2(.42,-.091),.194)
+             +basin(n,vec2(.521,-.275),.123);
+      float ray=length(n-vec2(-.081,-.737));
+      float spokes=1.-smoothstep(.052,.295,ray);
+      albedo+=.139*spokes+basin(n,vec2(-.081,-.737),.099);
+      return vec3(.597,.79,1.)*phase*albedo+.146*light*pow(a/radius,5.);
+    }
+    // Two rows of auroral rays, aligned to the magnetic east. The narrow
+    // vertical streaks move with the folds, but stars stay fixed behind.
+    vec3 curtain(vec3 v,float y){
+      if(y<.069||y>.90)return vec3(0.);
+      vec2 q=v.xz/(.298+y);
+      float time=clock*.039;
+      float base=q.x*3.67+q.y*1.19;
+      float width=.69*sin(base+time)+.32*sin(base*2.66-.783*time)
+                  +.135*sin(4.1*base+.91*time);
+      float s=y-.289-.112*width+.038*cos(q.y*3.4+.246*time);
+      float phi=dot(v.xz,vec2(.83,-.442))+.035*width;
+      vec2 fibers=texture2D(grain,vec2(phi*1.44-.0011*clock,.237+.004*s)).rg;
+      float beam=texture2D(grain,vec2(phi*.169-.0007*clock,.45)).g;
+      float fine=texture2D(grain,vec2(phi*.44+.0021*clock,.692+.013*s)).r;
+      float streak=.15+.21*fibers.g+.42*fine+.27*fibers.r;
+      float veil=smoothstep(-.035,.019,s)*exp(-max(0.,s)*(6.1+6.7*beam));
+      float hem=smoothstep(-.028,.017,s)*exp(-max(0.,s)*31.);
+      float second=s+.147+.044*sin(base*1.4+.18*time);
+      float distant=smoothstep(-.034,.037,second)*exp(-max(0.,second)*10.);
+      vec3 body=mix(vec3(.012,.249,.157),vec3(.121,.038,.282),smoothstep(.03,.19,s));
+      vec3 light1=body*veil+vec3(.029,.068,.09)*distant+.37*body*hem;
+      return light1*(.36+.64*beam)*streak*streak*smoothstep(.069,.214,y)*
+        (1.-smoothstep(.674,.9,y));
+    }
+    #endif
     #ifdef CLOCK_COURT
     uniform float coverage;
     // Solar and lunar discs share the sky ray. The sun must not move
@@ -92,21 +152,31 @@ Art.fjord = (() => {
        glow=vec3(0.);
        color=corona(color,v,a);
        #else
-       if(night>.5){
+       if(night>0.){
          vec2 sky=v.xz/(.64+y);
          float stars=field(sky*160.)+.94*field(sky*67.);
-         color+=vec3(.76,.88,1.)*stars*smoothstep(.075,.36,y);
+         color+=vec3(.76,.88,1.)*stars*smoothstep(.075,.36,y)*night;
+         #ifdef REACH_COAST
+         color+=curtain(v,y)*night*(1.-disk);
+         if(disk>0.){
+           vec3 face=lunar(v,a,radius);
+           color*=1.-.873*disk*night;
+           glow=mix(glow,face,disk*night);
+         }
+         #else
          // A translucent curtain that follows the high latitude horizon.
          vec2 q=v.xz/(y+.25);
          float folds=sin(q.x*3.6+q.y*.47+clock*.054)+sin(q.x*6.-q.y+.02*clock)*.32;
          float s=y-.34-folds*.065+.027*cos(q.y*4.);
          float edge=smoothstep(-.05,.018,s)*exp(-max(0.,s)*11.5);
          float threads=.22+.43*cloud(vec2(v.x*.68+v.z*.19+folds*.005-clock*.0004, .46+y*.002));
-         color+=mix(vec3(.012,.18,.139),vec3(.058,.043,.12),smoothstep(.04,.15,s))*edge*threads;
+         color+=mix(vec3(.012,.18,.139),vec3(.058,.043,.12),smoothstep(.04,.15,s))*edge*threads*night;
          float crater=cloud((v.xz+v.y*.57)*.3);
-         glow+=vec3(.56,.74,.96)*disk*(1.22-.67*crater);
-       }else{
-         glow+=disk*vec3(2.,1.34,.85)*(1.08-dusk*.22);
+         glow+=vec3(.56,.74,.96)*disk*(1.22-.67*crater)*night;
+         #endif
+       }
+       if(night<1.){
+         glow+=disk*vec3(2.,1.34,.85)*(1.08-dusk*.22)*(1.-night);
        }
        #endif
        // Project the lower cloud deck onto a shallow dome. A second sample
@@ -118,12 +188,73 @@ Art.fjord = (() => {
        float band=smoothstep(-.037,.13,f-shade);
        vec3 layer=mix(under,fringe,clamp(.19+band*.51+.66*(1.-opacity),.0,1.));
        layer+=light*warm*(.28+.64*band);
+       #ifdef REACH_COAST
+       // Separate the streaks above the weather from the slower, lower
+       // cloud deck. Probe the sun-facing side and shaded underside at
+       // two different depths to pick up a thin silver lining in shadow.
+       vec2 flow=vec2(clock*.000094,clock*.000021);
+       vec2 high=mat2(1.6,.38,-.27,.63)*v.xz/(.19+y)*.042+flow;
+       vec2 comb=texture2D(grain,high*vec2(.56,1.88)).rg;
+       vec2 thread=texture2D(grain,high*vec2(1.3,6.4)+comb*.01).rg;
+       float tuft=smoothstep(.479,.707,dot(vec4(comb,thread),vec4(.47,.228,.127,.175)));
+       float veil=tuft*smoothstep(.018,.35,y)*(.178-.117*night);
+       vec3 cirrus=mix(under,fringe,.667+comb.g*.296)+.249*warm*light;
+       color=mix(color,cirrus,veil);
+       vec2 pole=normalize(sun.xz)*.0036;
+       vec2 trace=p+vec2(clock*.000043,0.);
+       vec2 inner=texture2D(grain,trace-.6*pole).rg;
+       vec2 upper=texture2D(grain,trace+pole).rg;
+       float dust=texture2D(grain,trace*vec2(7.19,5.1)+inner*.0067).g;
+       float mantle=.117*(inner.g-.5)+.166*(inner.r-.5)+.061*(dust-.5);
+       float cover=f+mantle+.045*(upper.g-.5);
+       float weather=smoothstep(.019,.171,y);
+       float bed=smoothstep(.343,.728,cover);
+       float stack=.62*smoothstep(.418,.652,f)+.38*bed;
+       float brim=clamp(.43+2.49*(f-shade)+.54*(inner.r-upper.r)
+                      +.272*(dust-.52)+.173*(inner.g-upper.g),0.,1.);
+       float plume=clamp(.357+brim*.67+.37*(1.-stack)-.29*bed,0.,1.);
+       layer=mix(under*.841,fringe,plume);
+       // The cloud rims warm up first. Leave an island of saturated colour
+       // around the sunset instead of brightening the whole frame.
+       float ice=pow(brim,3.)*(.137+.321*(1.-night));
+       vec3 back=light*(.17+.54*brim+ice+.49*(1.-bed));
+       layer+=back*warm+fringe*ice*.41;
+       layer*=1.-.12*dusk*bed;
+       color*=1.-dusk*.135*warm;
+       // A low deck passes under cirrus. The darkest area
+       // moves with the front, leaving a narrow sunlit edge upwind.
+       float bank=mix(front.x,front.y,.42);
+       float ridge=.51*upper.g+.34*inner.r+.15*dust;
+       float shroud=smoothstep(.236,.716,ridge+bank*.33);
+       vec3 bronze=mix(under*.714,fringe,.16+.176*brim);
+       bronze*=mix(vec3(.89,.984,1.08),vec3(1.31,.938,.744),front.z);
+       layer=mix(layer,bronze,bank*(.36+.391*shroud));
+       layer+=ice*fringe*bank*.23;
+       glow*=1.-bank*.81;
+       opacity=weather*mix(stack,.714+.286*shroud,bank);
+       color*=1.-.267*bank;
+       #endif
        #ifdef CLOCK_COURT
        // Dense cloud only grazes the edge of the solar disc.
        opacity*=.107+.834*smoothstep(.047,.236,a);
        layer*=1.-.51*coverage;
        #endif
        color=mix(color+glow,layer+glow*.18,opacity*(.94-.35*night));
+       #ifdef REACH_COAST
+       // The geometry ends below the true horizon, especially in the air.
+       // Continue the fog into the sky. Keep both slopes zero where
+       // the ocean clip plane crosses the ray, even at a wide FoV.
+       float shelf=max(.001,(cameraPosition.y+.4)*.00262);
+       float rim=smoothstep(-shelf,.088,v.y);
+       float az=atan(v.x,v.z)*.15915494;
+       vec2 strand=vec2(az*8.,v.y*19.);
+       vec2 threads=texture2D(grain,strand+vec2(.0009*clock,0.)).rg;
+       float coastBelt=1.-smoothstep(.014,.109,abs(v.y-.007));
+       float mist=rim*(1.-rim)*coastBelt;
+       vec3 belt=mix(fogColor,color,.54+.079*(threads.r-.5));
+       color=mix(fogColor,color,rim)+mist*(belt-fogColor)*.81;
+       color+=light*mist*(.13+.066*threads.y)*(.21+warm);
+       #endif
        gl_FragColor=vec4(max(color,vec3(.0)),1.);
        #include <colorspace_fragment>
     }
@@ -200,6 +331,13 @@ Art.fjord = (() => {
       vec3 outColor=mix(base,tint,min(.864,haze));
       outColor+=light*sunward*(.076+.157*back+.17*lit*high);
       if(rock.y<-.5)outColor=mix(outColor,vec3(.99,.47,.115),.38+dusk*.37+night*.56);
+      #ifdef REACH_COAST
+      // The sea plane supplies the waterline. Let the low dark toes of
+      // the far ridges soften into the same bank instead of a pasted edge.
+      float seaFoot=wall.y*1.21-7.35;
+      float veil=(1.-smoothstep(.0,7.72+air.r*3.1,seaFoot))*(.33+.26*back);
+      outColor=mix(outColor,mix(fogColor,horizon,.144),veil);
+      #endif
       gl_FragColor=vec4(outColor,1.);
       #include <colorspace_fragment>
     }

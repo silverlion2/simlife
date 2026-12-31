@@ -452,12 +452,12 @@ const FrostMarionette = (() => {
       return recover(g, s, "reel", hub(a), true);
     if (hit.broken && s.phase !== "recover") recover(g, s, "break");
   }
-  function wound(g, s, origin, source) {
+  function wound(g, s, origin, source, time) {
     const a = s.action;
     const power = a.move.damage[s.rank - 1];
-    g.hurt(round(power * (a.frayed ? 0.79 : 1)), origin, source, s.owner);
+    g.hurt(round(power * (a.frayed ? 0.79 : 1)), origin, source, s.owner, time);
   }
-  function strike(g, s, t, h) {
+  function strike(g, s, t, h, time) {
     const a = s.action;
     t.spent = true;
     const p = h.p;
@@ -477,7 +477,7 @@ const FrostMarionette = (() => {
         },
       };
       try {
-        wound(g, s, origin, "claw");
+        wound(g, s, origin, "claw", time);
       } finally {
         s.defence = null;
       }
@@ -486,7 +486,7 @@ const FrostMarionette = (() => {
     } else {
       // Crossing both cords during a roll cannot cause a second hit.
       for (const line of a.tracks) line.spent = true;
-      wound(g, s, p, "spell");
+      wound(g, s, p, "spell", time);
     }
     if (running(s) && !g.result) signal(g, s, "strike", p, t.side);
   }
@@ -512,7 +512,7 @@ const FrostMarionette = (() => {
       (!map || alleys().clear(map, f, at, 0.041))
     );
   }
-  function drops(g, s, before, now, from, to) {
+  function drops(g, s, before, now, from, to, clock) {
     const a = s.action;
     for (const f of a.falls) {
       if (f.spent || now < f.track - 1e-9) continue;
@@ -528,7 +528,7 @@ const FrostMarionette = (() => {
       f.spent = true;
       signal(g, s, "land", { ...f, y: 0.15 }, f.slot);
       const at = sample(from, to, cap((f.land - before) / (now - before)));
-      if (fallHit(a, f, at)) wound(g, s, f, "spell");
+      if (fallHit(a, f, at)) wound(g, s, f, "spell", clock - (now - f.land));
       if (!running(s) || g.result) return;
       if (f.link) return recover(g, s, "brake", a.anvil, true);
     }
@@ -598,7 +598,7 @@ const FrostMarionette = (() => {
     }
     return null;
   }
-  function cut(g, s, before, now, from, to) {
+  function cut(g, s, before, now, from, to, clock) {
     const a = s.action;
     const u = (before - a.tell) / a.span,
       v = (now - a.tell) / a.span;
@@ -629,7 +629,7 @@ const FrostMarionette = (() => {
         a.at = cap(hit.u);
         s.clock = finish - tail;
         a.elapsed = s.age = now - tail;
-        strike(g, s, t, hit);
+        strike(g, s, t, hit, clock - tail);
         s.clock = finish;
         if (!running(s) || g.result) {
           if (s.phase === "recover") s.age = tail;
@@ -641,7 +641,7 @@ const FrostMarionette = (() => {
     }
     a.at = cap(v);
   }
-  function advance(g, s, dt, from, to) {
+  function advance(g, s, dt, from, to, clock) {
     const a = s.action;
     const start = s.age;
     const end = min(a.tell + a.span, start + dt);
@@ -653,8 +653,8 @@ const FrostMarionette = (() => {
       s.phase = "move";
       if (a.id !== 1) signal(g, s, "release");
     }
-    if (a.id === 1) drops(g, s, start, end, from, to);
-    else if (s.phase === "move") cut(g, s, start, end, from, to);
+    if (a.id === 1) drops(g, s, start, end, from, to, clock);
+    else if (s.phase === "move") cut(g, s, start, end, from, to, clock);
     if (!running(s) || g.result) return;
     if (end >= a.tell + a.span - 1e-9) recover(g, s, "rest");
   }
@@ -750,7 +750,9 @@ const FrostMarionette = (() => {
       } else {
         const a = elapsed === 0 ? start : sample(start, h, elapsed / dt);
         const b = elapsed + left >= dt - 1e-9 ? h : sample(start, h, (elapsed + left) / dt);
-        advance(g, s, left, a, b);
+        // The roll and tap windows use world time, even when a lamp
+        // or the second blade splits the simulation step into pieces.
+        advance(g, s, left, a, b, g.time - dt + elapsed + left);
       }
       elapsed += left;
     }

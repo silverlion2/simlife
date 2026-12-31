@@ -27,6 +27,31 @@ const FrostMap = (() => {
       ctx.stroke();
     }
   }
+  // Open arch on the north road, distinct from the round dungeon portal.
+  function northGate() {
+    c.save();
+    c.translate(...at(FrostOutlands.northGate, true));
+    c.beginPath();
+    c.moveTo(-14, 12);
+    c.lineTo(-14, -7);
+    c.lineTo(0, -17);
+    c.lineTo(14, -7);
+    c.lineTo(14, 12);
+    c.lineTo(6, 12);
+    c.lineTo(6, 2);
+    c.arc(0, 2, 6, 0, Math.PI, true);
+    c.lineTo(-6, 12);
+    c.closePath();
+    c.fillStyle = "#39b599";
+    c.fill();
+    c.strokeStyle = "#0c2524";
+    c.lineWidth = 7;
+    c.stroke();
+    c.strokeStyle = "#ffdda0";
+    c.lineWidth = 3;
+    c.stroke();
+    c.restore();
+  }
   function house(x, y, b) {
     c.save();
     c.translate(x, y);
@@ -104,6 +129,7 @@ const FrostMap = (() => {
       circle(c, 0, 0, 26, "#4d3a29", "#d3af76", 2);
       circle(c, 0, 0, 21, "#2e2a26", "#b69a6e");
       if (FrostPostroad.office.stage(game.s)) Art.posthouse.mark(c, ...at(FrostPostroad.office, true));
+      northGate();
       circle(c, ...at(Frost.portal, true), 11, "#256294", "#5af6ff", 3);
       circle(c, ...at(Frost.portal, true), 6, "#14284d", "#93efff", 1.2);
     } else if (game.wreck) {

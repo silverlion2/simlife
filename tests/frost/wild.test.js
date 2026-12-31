@@ -780,3 +780,62 @@ test("the owl circles before locking, and the shield hint predicts the player's 
     assert.equal(g.practice.fan.last.lanes[1].result, waitForCommit ? "盾缘截羽" : "漏防");
   }
 });
+
+test("a last-frame tap catches teeth or ice at the plate and drops before a later strike", () => {
+  // Measured along the centre line at the shield, before torso contact.
+  for (const [id, distance, plate] of [
+    [1, 5.6, 0.78927],
+    [3, 7.65, 1.806],
+  ])
+    for (const hz of [40, 120])
+      for (const lead of [0.455, 0.465]) {
+        const { g, h, e, events } = yard(id);
+        e.z = -distance;
+        h.angle = Math.PI;
+        assert(W.begin(g, e));
+        wait(g, plate - lead, 1 / hz);
+        assert(D.guard(g, e));
+        wait(g, lead + 0.115, 1 / hz);
+        const result = g.practice.pounces?.last.result ?? g.practice.fan?.last.lanes[1].result;
+        const info = JSON.stringify({ id, hz, lead, result });
+        assert.equal(events.filter((k) => k === "deflect").length, Number(lead < 0.46), info);
+        assert.notEqual(result, "漏防", info);
+        assert.equal(g.art.guard, 0);
+      }
+});
+
+test("dash expiry agrees with the beast drill's actual collision, readout and single riposte", () => {
+  const quake = require("../../js/frost/quake");
+  for (const id of [1, 2, 3])
+    for (const hz of [40, 120])
+      for (const lead of [0.415, 0.42, 0.425]) {
+        const { g, e, h } = yard(id);
+        const d = [5.6, 1.6, 7.65][id - 1];
+        e.z = -d;
+        assert(W.begin(g, e));
+        const p = e.hunt;
+        const angle = id === 2 ? 0.68 * Math.PI : Math.PI;
+        // At this distance the dash ends within the initial bite.
+        // The furnace and ice shot must travel to the landing point.
+        const x = 3.96 * Math.sin(angle);
+        const z = d + 3.96 * Math.cos(angle);
+        const travel = [
+          0,
+          ((Math.hypot(x, z) - p.inner - quake.half) * p.span) / (p.r - p.inner),
+          (z - W.plume.socket(1).d - p.r) / W.plume.speed,
+        ][id - 1];
+        wait(g, p.time + travel - lead, 1 / hz);
+        const hp = h.hp;
+        g.direction(Math.sin(angle), Math.cos(angle));
+        g.use(4);
+        g.direction(0, 0);
+        wait(g, 0.52, 1 / hz);
+        const record = g.practice;
+        const text =
+          record.pounces?.last.result ?? record.waves?.last.result ?? record.fan?.last.lanes[1].result;
+        const info = JSON.stringify({ id, hz, lead, text });
+        assert.equal(text.startsWith("疾步"), lead < 0.42, info);
+        assert.equal(g.parries, Number(lead < 0.42), info);
+        assert.equal(h.hp < hp, lead >= 0.42, info);
+      }
+});

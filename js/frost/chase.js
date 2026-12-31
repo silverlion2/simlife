@@ -79,6 +79,20 @@ const FrostChase = (() => {
     if (g.sight && !alive(g.sight)) g.sight = null;
     if (alive(g.lock)) return g.lock;
     if (g.sight) return g.sight;
+    // A patrol beyond the road is scenery unless the player selects it
+    // or it actually starts chasing. Never swing round to an idle pack.
+    if (g.range) {
+      // Keep the target in frame when another pack wakes at the rim.
+      const guardian = g.range.spoor?.foe;
+      if (guardian && g.opponent === guardian) return guardian;
+      let pick = null, nearest = Infinity;
+      for (const e of g.enemies) {
+        if (!valid(e) || !e.awake || e.returning) continue;
+        const gap=reach(g.h,e)*(m.follow===e?.81:1);
+        if(gap < nearest) { pick=e;nearest=gap; }
+      }
+      return pick;
+    }
     const closest = g.nearest(g.h);
     if (!closest) return null;
     if (alive(m.follow)) {
@@ -227,6 +241,8 @@ const FrostChase = (() => {
     const dist = target ? reach(h, target) : 5;
     const close = clamp((7.6 - dist) / 6, 0, 1);
     const first = !m.kicked;
+    const vessel=g.range?.skiff;
+    if (vessel && first && !m.free) m.yaw = wrap(vessel.angle + Math.PI);
     const speed = first ? 1 : 1 - Math.exp(-dt * 6.2);
     const k = first ? 1 : 1 - Math.exp(-dt * 4.1);
     // At melee distance open the angle until both silhouettes read in
@@ -255,14 +271,31 @@ const FrostChase = (() => {
         m.spin = clamp(mix(goal, m.spin || 0, inertia), -rate, rate);
         m.yaw = wrap(m.yaw + m.spin * dt);
       }
+    } else if (!target && !m.free && !m.drag && g.range?.skiff && (g.range.skiff.goal || g.range.angling) && dt>0) {
+      // Look over the bow on a route. Manual input keeps a stable heading.
+      const delta = wrap(g.range.skiff.angle + Math.PI + (g.range.angling?.phase ? .47 : 0) - m.yaw);
+      m.spin=mix(m.spin||0,clamp(delta*3.1,-1.94,1.94),1-Math.exp(-dt*9));
+      m.yaw=wrap(m.yaw+m.spin*dt);
+    } else if (!target && !m.free && !m.drag && g.range?.active && g.target && dt>0) {
+      // Look a few metres through a switchback. Short graph edges and
+      // temporary pivots should not jolt the camera through a right angle.
+      let goal=g.target;
+      for(const point of g.range.path) {
+        if (reach(h,goal)>4.9)break;
+        goal=point;
+      }
+      const delta=wrap(heading(h,goal)-m.yaw);
+      const turn=clamp(delta*3.87,-2.07,2.07);
+      m.spin=mix(m.spin||0,turn,1-Math.exp(-dt*10.5));
+      m.yaw=wrap(m.yaw+m.spin*dt);
     } else m.spin = 0;
     const zoom = clamp(magnification, 0.62, 1.55);
-    const boom = 6.118 / zoom + size * 1.562 + (residual?.retreat || 0) * 1.09;
-    const rise = (3.334 + 1.209 * congestion) / zoom + size * 0.612;
+    const boom = (vessel ? 7.82 : 6.118) / zoom + size * 1.562 + (residual?.retreat || 0) * 1.09;
+    const rise = ((vessel ? 4.28 : 3.334) + 1.209 * congestion) / zoom + size * 0.612;
     const turn = m.pitch;
     m.arm = mix(m.arm, Math.max(1.418, boom * Math.cos(turn) - rise * Math.sin(turn)), k);
     m.up = mix(m.up, Math.max(1.68, 1.176 + boom * Math.sin(turn) + rise * Math.cos(turn)), k);
-    m.lead = mix(m.lead, (target ? clamp(0.266 * dist, 1.003, 2.97) : 1.6) / Math.sqrt(zoom), k);
+    m.lead = mix(m.lead, (target ? clamp(0.266 * dist, 1.003, 2.97) : vessel ? 1.23 : 1.6) / Math.sqrt(zoom), k);
     let offset = (m.free ? 0.571 : target ? 0.701 + 0.225 * close : 0.476) / Math.sqrt(zoom);
     if (target) {
       const dx = target.x - h.x,
@@ -307,7 +340,7 @@ const FrostChase = (() => {
     m.up += (k * rest * 1.371) / Math.sqrt(zoom);
     if (rest) offset = mix(offset, (m.hand * 0.683) / Math.sqrt(zoom), rest);
     m.offset = mix(m.offset, offset, k);
-    m.aim = mix(m.aim, 1.073 + Math.min(1.527, size * 0.473) + 0.041 * close, k);
+    m.aim = mix(m.aim, (vessel ? .49 : 1.073) + Math.min(1.527, size * 0.473) + 0.041 * close, k);
     m.kicked = true;
     m.azimuth = wrap(m.yaw - Math.atan2(m.offset - 2.431 * m.shoulder, m.arm + m.lead));
     return m.follow;

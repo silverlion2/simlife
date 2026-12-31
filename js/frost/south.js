@@ -6,10 +6,11 @@ const FrostSouth = (() => {
     C = FrostCivic,
     ui = FrostQuayside,
     S = Art.survey;
-  const library = "frost.district.layout.v1";
   const keys = ["KeyW", "KeyS", "KeyA", "KeyD", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
   function designing(d) {
-    return !!d && !d.sally && (["studio","advance"].includes(d.dialog) || d.mode !== "inspect" || !!d.history.length);
+    // A move out and back (or laying then removing the same street) leaves
+    // an undo history but no construction bill. Do not hold back the town.
+    return !!d && !d.sally && (["studio","advance"].includes(d.dialog) || d.mode !== "inspect" || !!d.q?.changed);
   }
   function stockKey(s) {
     return s.stock.join("/") + "/" + s.civic.tick + "/" + Number(s.paused);
@@ -50,7 +51,7 @@ const FrostSouth = (() => {
     south.tax = Math.min(south.tax, night.coin);
     return { old, army, south, half: r?.half || 0 };
   }
-  function inspect(d) {
+  function inspect(d, staged = null) {
     const s = d.view.game.s,
       c = s.civic;
     d.b = c.south || B.initial();
@@ -58,7 +59,7 @@ const FrostSouth = (() => {
     d.day = c.day;
     d.revision = d.b.revision;
     d.stockKey = stockKey(s);
-    d.q = B.quote(s, d.history.flat());
+    d.q = staged ?? B.quote(s, d.history.flat());
     d.baseStock = c.open ? c.goods : C.openingGoods();
     const model = {
       ...s,
@@ -82,8 +83,8 @@ const FrostSouth = (() => {
     if (d.dialog === "goods") d.week = C.outlook(model, route, C.pace * 7 - c.tick).next.civic;
     d.population = d.work.homes.reduce((n, l) => n + B.population(l.t), 0);
   }
-  function update(d, force = false) {
-    if (force) inspect(d);
+  function update(d, force = false, staged = null) {
+    if (force) inspect(d, staged);
     if (d.selected >= 0 && d.net.cells[d.selected]) d.selected = d.net.cells[d.selected].at;
     if (d.mode !== "inspect" || d.dispatch?.from !== d.selected) d.dispatch = null;
     if (d.path && !d.work.by.get(d.selected)?.from[d.path]) d.path = 0;
@@ -94,6 +95,7 @@ const FrostSouth = (() => {
     if (d.hover >= 0) preview(d, d.hover);
   }
   function clear(d) {
+    if (d.drag) release(d);
     d.selected = -1;
     d.dispatch = null;
     d.mode = "inspect";
@@ -121,13 +123,19 @@ const FrostSouth = (() => {
       d.moveFrom = -1;
     }
     d.api.note(168, 77, 0.109, "triangle", 0.099);
-    update(d, true);
+    // Use the quote already computed for this exact synchronous edit.
+    // Confirmation and later revisions still reprice the whole drawing.
+    update(d, true, q);
     return true;
   }
   function dialog(d, name) {
     release(d);
     d.menu = false;
     d.dialog = name;
+    if (name==="folio") {
+      d.keys.clear();
+      FrostFolioDesk.begin(d);
+    } else d.folio=null;
     if (!["studio","advance"].includes(name)) d.studio = null;
     d.hover = -1;
     d.preview = null;
@@ -151,6 +159,29 @@ const FrostSouth = (() => {
     }
     update(d);
   }
+  function street(d, at, pave) {
+    const cells = d.net.cells;
+    const t = cells[at];
+    const from = d.drag?.pave && d.drag.moved ? d.drag.start : at;
+    const route = pave ? B.paving(d.net, from, at) : B.reconnect(d.net, at);
+    let error = "", label = "";
+    if (!route.length) {
+      if (pave) error = B.curtain.road(t) ? "两端未连通 · 请先铺路" : "请拖到另一格街道";
+      else if (t.k === 21 && t.l === 1) label = "私人庭院不用临街";
+      else if (d.net.by.get(t.at)?.linked) label = "已接通桥头";
+      else if (t.k === B.curtain.wall) error = "城墙需要连接城门";
+      else if (t.k === B.curtain.tower) error = "烽塔需要紧邻已通的墙段";
+      else error = "无法接到桥头 · 请留出通道";
+    }
+    const marks = route.filter((i) => (pave ? cells[i].l === 1 : !cells[i]));
+    const ops = marks.map((i) => (pave ? { op: "rise", at: i, k: cells[i].k } : B.place(i)));
+    if (marks.length) {
+      const n = marks.length, rate = pave ? B.pavingCost : B.types[0].cost;
+      const materials = pave ? "铁 " + n * rate[1] : "木 " + n * rate[0];
+      label = (pave ? "铺石 " : "接路 ") + n + " 格 · " + materials + " 金 " + n * rate[4];
+    } else if (route.length) label = "已是石板路";
+    return { route, marks: error ? [at] : marks, ops, label, error };
+  }
   function preview(d, at) {
     d.hover = at;
     d.preview = null;
@@ -167,6 +198,10 @@ const FrostSouth = (() => {
       label = "";
     if (mode === "place" && !k) {
       const from = d.drag?.road ? d.drag.start : at;
+      if (from === at && net.cells[at]?.k) {
+        d.preview = street(d, at, false);
+        return;
+      }
       const route = B.stroke(d.q.tiles, from, at);
       if (!route.length) error = "不能穿过建筑";
       else {
@@ -174,6 +209,9 @@ const FrostSouth = (() => {
         ops = route.filter((i) => !net.cells[i]).map((i) => B.place(i));
         label = ops.length ? "铺路 " + ops.length + " 格" : "已有街道";
       }
+    } else if (mode === "rise" && (B.curtain.road(net.cells[at]) || (d.drag?.pave && d.drag.moved))) {
+      d.preview = street(d, at, true);
+      return;
     } else if (mode === "place" && k === B.curtain.wall) {
       const from = d.drag?.road ? d.drag.start : at;
       const plan = B.curtain.trace(net, from, at, color, B);
@@ -214,7 +252,13 @@ const FrostSouth = (() => {
   }
   function point(d, x, y, face = false) {
     const idx = S.lot(d, x, y, face);
-    if (idx !== d.hover || d.drag?.road || (!d.preview && d.mode !== "inspect")) preview(d, idx);
+    // Many pointer events land on the same square. Always start a fresh
+    // route for a new drag, then keep it until the endpoint changes.
+    const drag = d.drag?.road ? d.drag : null;
+    if (idx !== d.hover || (drag && drag.end !== idx) || (!d.preview && d.mode !== "inspect")) {
+      preview(d, idx);
+      if (drag) drag.end = idx;
+    }
     return idx;
   }
   function release(d) {
@@ -222,6 +266,10 @@ const FrostSouth = (() => {
     const id = d.drag?.id,
       canvas = d.view.gl.domElement;
     if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+    if (d.drag?.road) {
+      d.hover = -1;
+      d.preview = null;
+    }
     d.drag = null;
     d.keys.clear();
     canvas.style.cursor = d.mode === "inspect" ? "grab" : "crosshair";
@@ -242,11 +290,22 @@ const FrostSouth = (() => {
     const x = e.clientX,
       y = e.clientY,
       at = point(d, x, y);
-    const road = e.button === 0 && ((d.mode === "place" && (!d.k || d.k === B.curtain.wall)) ||
-      (d.mode==="stamp" && d.brush!=="house" && B.land(at)));
-    d.drag = { id: e.pointerId, x, y, startX: x, startY: y, button: e.button, road, start: at, moved: false };
+    const pave = e.button === 0 && d.mode === "rise" && B.curtain.road(d.net.cells[at]);
+    const road =
+      pave ||
+      (e.button === 0 &&
+        ((d.mode === "place" && (!d.k || d.k === B.curtain.wall)) ||
+          (d.mode === "stamp" && d.brush !== "house" && B.land(at))));
+    d.drag = { id: e.pointerId, x, y, startX: x, startY: y, button: e.button, road, pave, start: at, moved: false };
     v.gl.domElement.setPointerCapture(e.pointerId);
     if (d.mode === "inspect" || e.button === 1) v.gl.domElement.style.cursor = "grabbing";
+  }
+  function travel(j, x, y) {
+    if (j.moved || Math.hypot(x - j.startX, y - j.startY) <= 4) return;
+    j.moved = true;
+    // Crossing both a tile edge and the drag threshold can take two
+    // pointer events. Never reuse a single-lot upgrade as a street stroke.
+    if (j.pave) j.end = null;
   }
   function move(v, e) {
     const d = v.south,
@@ -256,7 +315,7 @@ const FrostSouth = (() => {
     const x = e.clientX,
       y = e.clientY;
     if (j && j.id === e.pointerId) {
-      if (Math.hypot(x - j.startX, y - j.startY) > 4) j.moved = true;
+      travel(j, x, y);
       const dx = x - j.x,
         dy = y - j.y;
       j.x = x;
@@ -279,15 +338,21 @@ const FrostSouth = (() => {
       j = d.drag;
     if (d.sally) return FrostSallyDesk.up(d, e);
     if (!j || j.id !== e.pointerId) return;
+    travel(j, e.clientX, e.clientY);
     if (v.gl.domElement.hasPointerCapture(j.id)) v.gl.domElement.releasePointerCapture(j.id);
     v.gl.domElement.style.cursor = d.mode === "inspect" ? "grab" : "crosshair";
     if (d.dialog || d.clean || j.button !== 0 || e.type !== "pointerup" || (j.moved && !j.road)) {
       d.drag = null;
+      d.hover = -1;
+      d.preview = null;
       return;
     }
     const x = e.clientX,
       y = e.clientY;
-    const at = point(d, x, y, ["inspect", "remove", "rise"].includes(d.mode));
+    // A paving drag follows the highlighted ground, never a roof in front
+    // of it. Building clicks keep their ordinary facade hit test.
+    const paving = j.pave && j.moved;
+    const at = point(d, x, y, !paving && ["inspect", "remove", "rise"].includes(d.mode));
     d.drag = null;
     if (d.mode === "inspect") {
       const now = performance.now(),
@@ -298,11 +363,15 @@ const FrostSouth = (() => {
       return;
     }
     if (at < 0) return;
-    if (d.mode==="rise" && d.net.cells[at]?.k===1 && !d.net.cells[at].permit) {
+    if (!paving && d.mode==="rise" && d.net.cells[at]?.k===1 && !d.net.cells[at].permit) {
       select(d,at);
       return act(d,"advance");
     }
     const h = d.preview;
+    if (j.road) {
+      d.hover = -1;
+      d.preview = null;
+    }
     if (!h || h.error) {
       if (h?.error) d.api.say(h.error);
       return;
@@ -354,13 +423,14 @@ const FrostSouth = (() => {
     S.update(d);
     if (d.clean) d.api.say("按 H 或 Esc 恢复界面", 1700);
   }
-  function blueprints(d, which) {
+  function blueprints(d, which, list=d.library) {
     d.dialog = "";
+    d.folio=null;
     let changes = [];
     if (which === "village") changes = B.settlement();
     else if (which === "metropolis") changes = B.quarter();
     else if (which === "blueprintUse") {
-      const reuse = B.applyDesign(d.q.tiles, d.library, d.view.game.hall);
+      const reuse = B.applyDesign(d.q.tiles, list, d.view.game.hall);
       if (reuse?.ops.length) {
         changes = reuse.ops;
         if (reuse.skipped) d.api.say("已跳过 " + reuse.skipped + " 处占用地块或未解锁设施");
@@ -376,7 +446,7 @@ const FrostSouth = (() => {
   function saveBlueprint(d) {
     const list = B.design(d.b.tiles);
     try {
-      localStorage.setItem(library, JSON.stringify(list));
+      localStorage.setItem(FrostFolio.library, JSON.stringify(list));
       d.library = list;
       d.api.say("本机图纸已保存 · " + list.length + " 处");
     } catch {
@@ -416,13 +486,19 @@ const FrostSouth = (() => {
     d.yardDraft = null;
     const enlist = d.sallyDraft && d.history.includes(d.sallyDraft);
     d.sallyDraft = null;
+    // After renovating a house, J should take the visitor to that door. Clear
+    // the drawing brush, but keep the address the player just commissioned.
+    const home = d.net.cells[d.selected];
+    const renovated = home?.k === 1 && d.history.some(batch =>
+      batch.some(op => op.op === "finish" && op.at === home.at && op.k === 1));
     d.history.length = d.futureOps.length = 0;
     clear(d);
+    if (renovated) d.selected = home.at;
     const saved = d.api.save();
     d.api.chime();
     update(d, true);
     if (saved && opening) d.yardNote={day:g.s.civic.day,text:"军械坊已落成"};
-    else if(saved && store<0) d.api.say("南堤施工完成 · 已开市");
+    else if(saved && store<0) d.api.say(renovated ? B.address(home.at) + " 翻新完成 · 按 J 去门口" : "南堤施工完成 · 已开市");
     if (d.destination) done(d);
     else if (d.net.cells[store]?.k===20) {
       select(d,store,true);
@@ -442,6 +518,9 @@ const FrostSouth = (() => {
       g = v.game;
     if (cmd !== "layers") d.menu = false;
     switch (cmd) {
+      case "folio":
+        if (!id || id === "desk") return dialog(d, "folio");
+        return FrostFolioDesk.act(d,id,(list)=>blueprints(d,"blueprintUse",list),()=>dialog(d,""));
       case "studio":
         FrostStudio.begin(d);
         return dialog(d,"studio");
@@ -463,6 +542,10 @@ const FrostSouth = (() => {
         return back(d);
       case "exit":
         return requestExit(d);
+      case "revisit":
+        if (d.api.visiting != null && !d.drag && FrostHearthTales.door(d.q.tiles, d.api.visiting) >= 0)
+          return requestExit(d, "revisit");
+        return;
       case "walk":
         if (!d.view.game.s.civic.south) {
           d.api.say("确认施工后可以步行入城");
@@ -759,7 +842,7 @@ const FrostSouth = (() => {
         if (cmd === "issue") {
           const item = d.work.stages.find((l) =>
             id === "road"
-              ? !l.linked
+              ? !l.linked && !B.curtain.fort(l.t)
               : id === "fire"
                 ? l.at === (d.fires.now[0] ?? d.fires.next[0])
                 : id === "labor"
@@ -805,7 +888,13 @@ const FrostSouth = (() => {
       ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","PageUp","PageDown","Home","End"].includes(k)) return;
     if (k === "Space" && e.target.closest?.("button")) return;
     e.preventDefault();
-    if (e.repeat) return;
+    if (e.repeat && !(d.dialog==="studio" && FrostKiln.open(d.studio) && k.startsWith("Arrow"))) return;
+    if (d.dialog==="folio") {
+      const code=FrostFolioDesk.key(d,e);
+      if(code)act(d,code);
+      return;
+    }
+    if (d.dialog==="plans" && k==="KeyK")return dialog(d,"folio");
     if(d.dialog==="studio"||d.dialog==="advance"){
       const code=FrostStudio.key(d,e);
       if(code) act(d,code);
@@ -851,6 +940,7 @@ const FrostSouth = (() => {
       KeyY: "larder",
       KeyB: "raid",
       KeyJ: "walk",
+      Backspace: "revisit",
       Escape: "back",
       F1: "help",
       Enter: "confirm",
@@ -874,6 +964,7 @@ const FrostSouth = (() => {
       Digit0: "north",
       Equal: "zoom:-1",
       Minus: "zoom:1",
+      KeyK: "folio",
       KeyO: "goods",
       KeyC: "awards",
       Tab: "layers",
@@ -934,8 +1025,9 @@ const FrostSouth = (() => {
       futureOps: [],
     };
     try {
-      const raw = localStorage.getItem(library);
-      if (raw && raw.length < 64000) d.library = B.readDesign(JSON.parse(raw));
+      const raw = localStorage.getItem(FrostFolio.library);
+      // Each of the 195 lots may carry its own 25 × 25 pattern.
+      if (raw && raw.length < 128000) d.library = B.readDesign(JSON.parse(raw));
     } catch {}
     clear(d);
     ui.setup(d);
@@ -963,6 +1055,7 @@ const FrostSouth = (() => {
   function stop(v) {
     const d = v.south;
     if (!d) return;
+    if(v.lodge)FrostLodgeUI.stop(v);
     if (d.sally) FrostSallyDesk.leave(d, -1, false, true);
     if (d.stand) Art.modelstand.clear(d);
     release(d);

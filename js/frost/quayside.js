@@ -109,6 +109,7 @@ const FrostQuayside = (() => {
   }
   function filters(d) {
     const selected = layers.find((t) => t[0] === d.layer);
+    const door = d.api.visiting == null ? -1 : FrostHearthTales.door(d.q.tiles, d.api.visiting);
     const hints = {
       road: "绿色通桥头 · 红色断路",
       home: "绿为满足 · 黄为待改善 · 红为缺餐水",
@@ -119,6 +120,7 @@ const FrostQuayside = (() => {
     };
     return `<div class="sq-filters">${btn("layers", sigil("layer") + (d.layer ? selected[1] : "服务图层") + "　▾", d.layer ? "on" : "", "切换服务图层 (Tab)")}
       ${d.layer ? btn("map:", "关闭 ×") : btn("comfort", d.view.game.s.civic.comfort?"安居模式":"标准模式","sq-policy","切换经营难度，查看夜间救济")}
+      ${door < 0 ? "" : btn("revisit", "回访 " + B.address(door) + " " + key("退格"), "sq-trek", "回到受访住户门口 (Backspace)")}
       ${d.layer ? `<span>${hints[d.layer] || "绿为送达 · 红为未送达"}</span>` : ""}</div>
       ${d.menu ? `<div class="sq-menu">${layers.map(([id, label]) => btn("map:" + id, label, d.layer === id ? "on" : "")).join("")}</div>` : ""}`;
   }
@@ -242,7 +244,7 @@ const FrostQuayside = (() => {
       `<div class="sq-quote">${cost}</div>${caption(info)}${caption(below, "gold")}
       ${d.k ? btn("rotate", sigil("rotate") + "转向　" + ["南", "东", "北", "西"][d.r] + " " + key("R"), "wide") : ""}
       ${spec.radius ? stat("服务脚程", spec.radius + " 格泥土路") : ""}
-      ${!d.k ? caption("从桥头按住左键，拖到目标地格。自动绕过已有建筑。", "good") : moving ? "" : title("屋顶与装饰", B.paint[d.color]) + dots(d, d.color)}
+      ${!d.k ? caption("拖动铺路，或点断路建筑接到桥头。自动借用旧街，优先少铺新路。", "good") : moving ? "" : title("屋顶与装饰", B.paint[d.color]) + dots(d, d.color)}
       ${caption(moving ? "左键落位，右键取消。" : "左键放置，右键退出建造。", "muted")}`
     );
   }
@@ -292,7 +294,7 @@ const FrostQuayside = (() => {
       " · "+t.l+"/"+spec.top+(deed?"　"+deed:" "+key("U")),"wide sq-improve"):"";
     const canRise = !branch && t.l < spec.top;
     const needHall = !F.road(t) && B.deeds.hallFor(t,t.l+1) > d.view.game.hall;
-    const extra = canRise ? (F.road(t) ? [0, 1, 0, 0, 1] : k===21 ? B.types[10].cost.map((n,i)=>n-spec.cost[i]) : spec.cost.map((n) => n * (t.l + 1))) : [];
+    const extra = canRise ? (F.road(t) ? B.pavingCost : k===21 ? B.types[10].cost.map((n,i)=>n-spec.cost[i]) : spec.cost.map((n) => n * (t.l + 1))) : [];
     const rise = canRise
       ? btn(
           "improve",
@@ -339,7 +341,7 @@ const FrostQuayside = (() => {
     // One hold can be full while the other still takes cargo. Show both
     // sides of the same forecast beside the selected workshop.
     const made = l.made.length ? "今夜 " + l.made.join(" · ") : "",
-      need = l.need.join(" · ");
+      need = l.linked ? l.need.join(" · ") : "断路 · 按 1 打开街巷，选「街道」再点建筑接路。";
     const message =
       made && need
         ? caption(`<span class="good">${made}</span><span class="short">${need}</span>`, "sq-tally")
@@ -438,7 +440,7 @@ const FrostQuayside = (() => {
             caption(
               d.mode === "remove"
                 ? "点击建筑或街道加入拆除计划。拆除旧屋会迁出住户，并返还部分物资。"
-                : "点击建筑升一级，或把泥土路改为石板路。",
+                : "点击建筑升一级。沿街拖动，整段铺石，每格 1 铁 1 金。跳过已有石板，保留城门和花砖。",
             ) +
             btn("clear", "取消 " + key("Esc"), "wide")
           : B.land(d.selected)
@@ -490,7 +492,7 @@ const FrostQuayside = (() => {
       action("undo", "undo", "撤销 (Ctrl+Z)", false, !d.history.length) +
       action("redo", "redo", "重做 (Ctrl+Y)", false, !d.futureOps.length);
     return `<div class="sq-total">
-      <div class="sq-pair">${q.changed ? "<b>待建 " + (q.built + q.moved + q.removed + q.improved) + " 项</b>" : "<span>图纸</span>"}<div>${choices}</div></div>
+      <div class="sq-pair">${q.changed ? "<b>待建 " + (q.built + q.moved + q.removed + q.improved) + " 项</b>" : btn("folio:desk", "图册 " + key("K"), "short", "查看赠图、框选街区、带走图纸和收藏")}<div>${choices}</div></div>
       ${rate}
       ${
         q.changed
@@ -505,10 +507,13 @@ const FrostQuayside = (() => {
   }
   const lesson = `<div class="sq-lessons">
     <section><h3>一条街养活两户人家</h3>
-    <p>从 I1 桥头向南拖出街道。住宅与服务建筑只要一边临街即可。泥土路每格消耗 1 脚程，石板路只消耗 0.5。道路绕得越远，送餐越难到达。</p>
+    <p>选「街道」拖动铺路，或点断路建筑，沿旧路接回 I1 桥头，优先少铺新路。按 U 沿已有街道拖动，沿最短街段铺石。蓝线指路，绿格施工。泥土路每格 1 脚程，石板路只要 0.5。</p>
     <p>井亭供水、街市分餐。谷田供小麦，面包窑用两袋小麦做三份面包。临水渔栈能补鲜鱼。南堤每户默认一份。治城令可改两岸同粮。</p>
     <h3>营造与扩建</h3>
+    <p>K 翻开营造图册看赠图。拖框选一片街区，按 R 转向，点击新址，按回车试铺。按 O 可读入别的图册。</p>
     <p>N 设计房屋、庭院、路面或门前。选中建筑按 N 只改这座，也能拿同款连刷。拖框铺庭院，拖线铺街。图纸可撤销，回车核对再施工。</p>
+    <p>营造所按 G 绘门牌或花砖。左绘右擦，Z 近看。点「拓样」后切换到另一页，点「印上」沿用图案。G 返回构件。换战旗不会改变已建的街道。</p>
+    <p>设计民居时按 V 布置屋子，按 R 转家具。保留内装、核价施工后，选这户按 J 上街，走近门口按 U 进屋。</p>
     <p>点选住宅、工坊或服务建筑按 U 查看扩建。住宅安居达 4、9、14 点后可以依次扩建，第一次扩建选工匠户或商户。阁楼层数只是外观。</p>
     <h3>晋升与消防</h3>
     <p>安居达到 5、10、15 时住户晋阶。安排浴场、授课、巡防和花园，留意布、陶器和香料。窑炉紧邻住宅会影响安居。</p>
@@ -535,6 +540,7 @@ const FrostQuayside = (() => {
       ["B · 黑帆劫粮", "施工前勘查，建成后守仓"],
       ["F5 · P", "守城 · 军械坊排产"],
       ["F4 · 三闸", "查看城防与布置器械"],
+      ["K", "营造图册 · 框选与换机"],
       ["Enter · F6", "确认施工 · 离开南堤"],
     ]
       .map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`)
@@ -604,7 +610,11 @@ const FrostQuayside = (() => {
   }
   function awards(d) {
     const b = d.b;
-    return `<div class="sq-awards">${B.challenges
+    const relief = d.work.homes.filter((l) => l.plate?.relief).length;
+    const forecast = d.q.changed ? "图纸试算" : "入夜预报";
+    const rule = "领救济的住户当夜不计入契约户数，安居和税收照常。";
+    const notice = caption(`<b class="gold">${forecast} · 救济 ${relief} 户</b>　${rule}`);
+    return `${notice}<div class="sq-awards">${B.challenges
       .map((a) => {
         const taken = b.claim & (1 << a.id),
           ready = b.achieved & (1 << a.id);
@@ -621,6 +631,7 @@ const FrostQuayside = (() => {
       buttons = "",
       heading = "";
     switch (d.dialog) {
+      case "folio": return FrostFolioDesk.panel(d,{btn,key,sigil,money,action});
       case "studio": return FrostStudio.studio(d);
       case "advance": return FrostStudio.advance(d);
       case "comfort": {
@@ -744,6 +755,7 @@ const FrostQuayside = (() => {
             "wide sq-plan",
           );
         else text += caption("已建街区可保留一份本机图纸，在其他角色或重建时使用。", "muted");
+        text+=btn("folio",sigil("store")+"营造图册　·　赠图与换机　"+key("K"),"wide");
         break;
       }
       case "leave":
@@ -862,6 +874,7 @@ const FrostQuayside = (() => {
     modal.hidden = !d.dialog;
     for (const o of root.children) if (o !== modal) o.inert = !!d.dialog;
     draw("modal", dialog(d));
+    if(d.dialog==="folio") FrostFolioDesk.mount(d);
     if(d.dialog==="studio" || d.dialog==="advance" || d.stand) FrostStudio.mount(d);
     d.previousMode = d.mode;
     d.current = d.selected;

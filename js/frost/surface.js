@@ -116,6 +116,11 @@ FrostFX.surface = (() => {
     const part = parts.findLast((p) => p.offset <= match);
     if (!part) return null;
     const joint = part.joint;
+    // Released plates stay in the rigid palette at tiny scale. If a
+    // follow-up happened to pick that remnant, try only visible parts
+    // along the same ray without expanding its original reach.
+    if (!joint.visible && !only && data.skipDetached)
+      return find(actor, { ...point, pad }, parts.filter((p) => p.joint.visible), remember, outside);
     const world = direction.clone().applyMatrix4(actor.matrixWorld);
     const surface = normal.clone().transformDirection(actor.matrixWorld);
     joint.updateWorldMatrix(true, false);
@@ -317,6 +322,7 @@ FrostFX.surface = (() => {
     const { joint, local } = spot;
     const pinned = new T.Group();
     pinned.userData.fixedTo = actor;
+    if (spot.bark) pinned.userData.terrainPin = { x: spot.world.x, z: spot.world.z };
     if (p.shieldFace) pinned.userData.shieldJoint = joint;
     else if (actor.userData.plates)
       for (const plate of actor.userData.plates.values()) {
@@ -336,13 +342,21 @@ FrostFX.surface = (() => {
       .set(-sin(angle), p.entry?.slope ?? p.shaftSlope ?? -0.021 + count * 0.038, -cos(angle))
       .applyQuaternion(rotation.invert())
       .normalize();
-    const depth = p.tip?.depth ?? 0.149;
+    let depth = p.tip?.depth ?? 0.149;
+    if (spot.bark) {
+      // A grazing shaft catches more shallowly. Keep its tail on the
+      // outside of a folded or tilted trunk even at peak flex.
+      const n = spot.surface.clone().applyQuaternion(rotation);
+      const incidence = side.dot(n);
+      if (incidence < 0.38) side.addScaledVector(n, 0.45 - incidence).normalize();
+      depth = 0.056 + 0.083 * Math.max(0, incidence);
+    }
     // Anchor at the surface. A vibrating tail cannot pull its
     // insertion point out of the joint, even as it fades.
     shaft.position.y = 0.198 - depth;
     resting.setFromUnitVectors(at.set(0, 1, 0), side);
     function update(t) {
-      pinned.visible = !!actor.parent && actor.visible;
+      pinned.visible = !!actor.parent && actor.visible && !(spot.bark && veiled(view, spot.world));
       if (!pinned.visible) return;
       pinned.matrix.copy(joint.matrixWorld);
       pinned.matrixWorldNeedsUpdate = true;
@@ -350,7 +364,10 @@ FrostFX.surface = (() => {
       const size = min(1, (1 - t) * 5.16);
       body.scale.setScalar(size);
       body.quaternion.copy(resting);
-      body.rotateX(sin((50 + 79 * depth) * time) * exp(-(8 + 27 * depth) * time) * (0.308 - 0.88 * depth));
+      if (!spot.bark || view.feedback !== 0)
+        body.rotateX(
+          sin((50 + 79 * depth) * time) * exp(-(8 + 27 * depth) * time) * (0.308 - 0.88 * depth),
+        );
     }
     view.timed(pinned, life, update);
     update(0);
@@ -361,9 +378,109 @@ FrostFX.surface = (() => {
   function facet(point, n) {
     return { ...point, facet: true, nx: n.x, ny: n.y, nz: n.z };
   }
+  // A shaft fixed to an opened trunk must disappear with it. Sample
+  // the centre of the attachment in the same aperture as the terrain.
+  function veiled(view, p) {
+    const u = view.rangeGround?.userData.highlands;
+    if (!u?.line || p.y < 0.43) return false;
+    const h = u.eye.value,
+      ray = u.line.value;
+    const x = p.x - h.x,
+      y = p.y - h.y,
+      z = p.z - h.z;
+    const depth = x * ray.x + y * ray.y + z * ray.z;
+    if (depth < -0.42 || max(depth, x * ray.x + z * ray.z) < -0.14) return false;
+    const s = min(1, max(0, depth / ray.w));
+    const lens = u.perspective.value;
+    const radius = lens > 1.5 ? 3.75 - 1.88 * s : lens > 0.5 ? 1.57 - 0.68 * s : 2.41;
+    return (
+      (lens > 0.5 && s > 0.66) ||
+      Math.hypot(x - depth * ray.x, 0.84 * (y - depth * ray.y), z - depth * ray.z) < radius
+    );
+  }
+  // Reach simulation uses circles, but the visible trunk leans and a
+  // crag can be a stack of several slabs. Intersect only the triangles
+  // indexed for the struck body. The rest of the chunk stays batched.
+  function reachFixture(view, p, fixtures) {
+    const body = FrostReach.contact(p.x, p.z, p.source === "collision" ? 0.52 : 0.04);
+    const section = body && fixtures.get(body);
+    if (!section?.mesh) return null;
+    const { mesh, begin, end } = section;
+    const { index, attributes } = mesh.geometry;
+    const position = attributes.position;
+    const q = p.point;
+    mesh.updateWorldMatrix(true, false);
+    inv.copy(mesh.matrixWorld).invert();
+    target.set(p.x, p.y, p.z).applyMatrix4(inv);
+    const h = !p.defender && q && q.arm < 3 && view.game.h;
+    incoming.set(-sin(p.angle), 0, -cos(p.angle));
+    if (h && Math.hypot(p.x - h.x, p.z - h.z) > 0.01) incoming.set(p.x - h.x, 0, p.z - h.z);
+    incoming.transformDirection(inv);
+    pierce.direction.copy(incoming);
+    const depth = body.r * 1.43 + 0.47;
+    pierce.origin.copy(target).addScaledVector(incoming, -depth);
+    const read = (i) => {
+      tri.a.fromBufferAttribute(position, index.getX(i));
+      tri.b.fromBufferAttribute(position, index.getX(i + 1));
+      tri.c.fromBufferAttribute(position, index.getX(i + 2));
+    };
+    let near = Infinity,
+      match = -1;
+    for (let i = begin; i < end; i += 3) {
+      read(i);
+      if (!pierce.intersectTriangle(tri.a, tri.b, tri.c, false, at)) continue;
+      const along = at.distanceTo(pierce.origin) - depth;
+      if (along < near) {
+        near = along;
+        attempt.copy(at);
+        match = i;
+      }
+    }
+    // An oblique ray through a gap may find the far back of a shelf,
+    // beyond the blade's reach. Prefer its near lip (slightly lower)
+    // to floating the edge or stretching the wielder's arms.
+    if (near > Math.min(0.49, body.r * 0.8 + 0.071)) {
+      let missed = near * near;
+      for (let i = begin; i < end; i += 3) {
+        read(i);
+        tri.closestPointToPoint(target, at);
+        if (at.y < 0.036) continue;
+        const gap = at.distanceToSquared(target);
+        if (gap < missed && tri.getNormal(normal).lengthSq() > 0.9) {
+          missed = gap;
+          attempt.copy(at);
+          match = i;
+        }
+      }
+    }
+    if (match < 0) return null;
+    read(match);
+    tri.getNormal(faceNormal);
+    if (faceNormal.dot(incoming) > 0) faceNormal.negate();
+    const world = attempt.clone().applyMatrix4(mesh.matrixWorld);
+    const surface = faceNormal.clone().applyNormalMatrix(normalMatrix.getNormalMatrix(mesh.matrixWorld));
+    if (q) {
+      if (q.arm < 3 && !p.defender && view.game.art?.cut?.bite?.point === q)
+        Art.longarms.constrain(view.game, q, world);
+      // A blunt head, or a point on stone, has an arrowFall event.
+      // Seat only an embedded head, and only once.
+      if (q.arm === 3 && p.material === "wood" && p.head !== 3) {
+        const holder = mesh.parent.parent;
+        attach(view, p, q, holder, { joint: mesh, local: attempt.clone(), surface, bark: true, world });
+      }
+    }
+    return facet({ x: world.x, y: world.y, z: world.z, terrain: section }, surface);
+  }
   // Simulation sweeps the solid footprints. Locate the visible plank,
   // bevel or swinging gong inside that footprint before making a spark.
   function fixture(view, p) {
+    if (view.game.range && p.block && (p.material === "wood" || p.material === "stone")) {
+      const fixtures = view.rangeGround?.userData.highlands?.fixtures;
+      if (fixtures) {
+        const point = reachFixture(view, p, fixtures);
+        if (point) return point;
+      }
+    }
     const cargo = p.block && view.freight?.userData.contact(p);
     if (cargo) return cargo;
     const court = view.game.delve ? view.monuments?.userData.fixture?.(p) : view.monuments;
@@ -849,15 +966,40 @@ FrostFX.surface = (() => {
     geo.computeVertexNormals();
     return geo;
   }
-  function splinters(view, p, x, y, z, yaw, strength, rng) {
-    const fast = view.quality === "fast";
+  const fieldChips = [
+    [0x474149, 0xb6a78c, 0.115, 0.096, 0.072],
+    [0x42333a, 0xbf8364, 0.113, 0.101, 0.076],
+    [0x394052, 0xadbdcd, 0.121, 0.092, 0.083],
+    [0x4e525d, 0xb4c4cd, 0.112, 0.096, 0.078],
+    [0x544944, 0xbdb4a1, 0.124, 0.093, 0.077],
+    [0x574533, 0xc1a882, 0.107, 0.095, 0.083],
+  ];
+  function splinters(view, p, x, y, z, yaw, strength, rng, joint) {
+    const terrain = joint?.terrain;
+    const fast = view.quality === "fast" || (terrain && view.software);
     if (view.fx.reduce((n, f) => n + (f.o.userData.chip ? 1 : 0), 0) >= (fast ? 3 : 9)) return;
-    const [hue, pale, sx, sy, sz] = chips[p.material];
+    const bark = p.material === "wood";
+    const fibre = joint?.fibre != null;
+    const quiet = joint?.garment && !view.feedback;
+    const [hue, pale, sx, sy, sz] = fibre
+      ? p.creature === 3
+        ? [joint.fibre, 0xc2dced, 0.029, 0.117, 0.006]
+        : [joint.fibre, 0xc7ae8c, 0.014, 0.069, 0.005]
+      : terrain && !bark ? fieldChips[terrain.zone] : chips[p.material];
     const [bounce, , friction] = FrostPhysics.surfaces[p.material];
-    const count = Math.ceil((fast ? 0.714 : 1) * (p.bump ? 11 : p.broken ? 12 : p.heavy ? 9 : 5));
+    const count = terrain
+      ? Math.ceil(
+          (fast ? 0.614 : 1) * (p.point?.arm === 3 ? 3 : p.source === "collision" ? 5 : p.heavy ? 8 : 6),
+        )
+      : quiet ? 2 : Math.ceil((fast ? 0.714 : 1) * (p.bump ? 11 : p.broken ? 12 : p.heavy ? 9 : 5));
     const D = FrostDebris;
-    const shape = D.flake(p.material, rng),
-      geo = fragmentMesh(shape);
+    const shape = D.flake(p.material, rng);
+    if (fibre) {
+      // Taper both the visible outline and the collision hull.
+      const v = shape.vertices;
+      for (let i = 0; i < v.length; i += 3) v[i] *= max(0.16, 1 - 0.78 * abs(v[i + 1]));
+    }
+    const geo = fragmentMesh(shape);
     const metal = p.material === "bronze" || p.material === "bell" || p.material === "plate";
     const mat = new T.MeshPhongMaterial({
       specular: metal ? 0xedbb96 : p.material === "crystal" ? 0xaceaff : 0x302735,
@@ -870,7 +1012,7 @@ FrostFX.surface = (() => {
     mesh.userData.chip = true;
     mesh.frustumCulled = false;
     let shadow;
-    if (!fast) {
+    if (!fast && !fibre && !quiet) {
       const pad = new T.PlaneGeometry(1, 1).rotateX(-pi / 2);
       shadow = new T.InstancedMesh(
         pad,
@@ -883,19 +1025,59 @@ FrostFX.surface = (() => {
     }
     const batch = [];
     const life = fast ? 1.17 : p.ground ? 2.593 : 1.983;
-    const floor = 0.029 - y;
+    const heights = (terrain || joint?.garment) && view.rangeGround?.userData.highlands;
+    // Snapshot the breeze at contact. A live weather change or photo
+    // pause must not move a suspended feather a second time.
+    const breeze = fibre && !quiet && heights?.air;
+    const windX = breeze?.cross || 0, windZ = breeze?.down || 0;
+    const heightAt = heights?.heightAt,
+      altitude = heights?.altitude;
+    const base = altitude ? altitude(x, z) : 0;
+    // The draw is lifted at the impact origin. Falling chips still
+    // travel vertically in metres until they meet the hillside.
+    const floorAt = (dx, dz) => {
+      if (!heightAt) return 0.029 - y;
+      const rise = altitude ? altitude(x + dx, z + dz) - base : 0;
+      return heightAt(x + dx, z + dz) + rise + 0.002 - y;
+    };
+    const floor = floorAt(0, 0);
     const g = view.game;
     const mask = g.delve || g.wreck ? (dx, dz) => g.combatFloor(x + dx, z + dz) : null;
     for (let i = 0; i < count; i++) {
-      const a = yaw + (i % 3 ? (rng() - 0.5) * 1.837 : rng() * pi * 2);
-      const speed = (1.14 + 4.271 * rng()) * strength;
+      const a = yaw + (terrain ? (rng() - 0.5) * 1.563 : i % 3 ? (rng() - 0.5) * 1.837 : rng() * pi * 2);
+      const speed = (terrain ? 1.27 + (bark ? 3.17 : 1.97) * rng() : 1.14 + 4.271 * rng()) * strength;
       const size = (0.33 + 0.831 * rng()) * min(1.3, 0.41 + strength * 0.54);
       const air = p.ground ? 1.77 : p.point?.drop ? -3.37 : 1.438;
       const q = D.part(shape, sx * size, sy * size, sz * size, rng);
-      q.vx = sin(a) * speed;
-      q.vz = cos(a) * speed;
-      q.vy = (rng() * 5.4 + air - 1.54) * strength;
-      q.y = max(floor - q.oy, 0);
+      if (terrain) {
+        // On a tilted crag a horizontal ejection can drive debris
+        // straight back through the face. Launch in its own frame,
+        // giving the shale less lift and a slower tumble.
+        const { nx, ny, nz } = joint;
+        const lateral = sin(a - yaw) * speed;
+        const normal = cos(a - yaw) * speed;
+        q.x = nx * q.radius;
+        q.y = max(ny * q.radius, floor - q.oy);
+        q.z = nz * q.radius;
+        q.vx = nx * normal + cos(yaw) * lateral;
+        q.vz = nz * normal - sin(yaw) * lateral;
+        q.vy = ny * normal + (0.44 + rng() * (bark ? 2.75 : 1.53)) * strength;
+        if (!bark) {
+          q.wx *= 0.643;
+          q.wy *= 0.643;
+          q.wz *= 0.643;
+        }
+      } else {
+        q.vx = sin(a) * speed;
+        q.vz = cos(a) * speed;
+        q.vy = (rng() * 5.4 + air - 1.54) * strength;
+        if (fibre) {
+          q.vx *= 0.66;
+          q.vz *= 0.66;
+          q.vy *= 0.48;
+        }
+        q.y = max(floor - q.oy, 0);
+      }
       mesh.setColorAt(i, tints.set(hue).lerp(bright.set(pale), rng() ** 1.43));
       batch.push(q);
     }
@@ -907,11 +1089,21 @@ FrostFX.surface = (() => {
       const target = Math.floor((u * life) / D.dt + 0.000001);
       while (steps < target) {
         steps++;
-        for (const q of batch) D.step(q, floor, bounce, 0.189 + friction * 0.937, mask);
+        for (const q of batch) {
+          if (q.rest) continue;
+          const ground = heightAt ? floorAt(q.x + q.vx * D.dt, q.z + q.vz * D.dt) : floor;
+          if (fibre && q.y > ground + q.radius) {
+            q.vx += (windX - q.vx) * 0.026;
+            q.vz += (windZ - q.vz) * 0.026;
+            q.vy = max(-1.83, q.vy);
+          }
+          D.step(q, ground, bounce, 0.189 + friction * 0.937, mask);
+        }
       }
       const weight = min(1, (1 - u) * 5.7);
       for (let i = 0; i < count; i++) {
         const q = batch[i];
+        const floor = floorAt(q.x, q.z);
         const lift = q.y - floor;
         o.position.set(q.x, q.rest ? floor + lift * weight : q.y, q.z);
         o.scale.set(q.sx * weight, q.sy * weight, q.sz * weight);
@@ -921,7 +1113,11 @@ FrostFX.surface = (() => {
         if (shadow) {
           const k = lift < 0 ? 0 : weight * max(0, 1 - 2.313 * max(0, lift - q.radius));
           o.position.set(q.x, floor + 0.005, q.z);
-          o.rotation.set(0, Math.atan2(2 * (q.qx * q.qy - q.qw * q.qz), 2 * (q.qy * q.qz + q.qw * q.qx)), 0);
+          o.rotation.set(
+            0,
+            Math.atan2(2 * (q.qx * q.qy - q.qw * q.qz), 2 * (q.qy * q.qz + q.qw * q.qx)),
+            0,
+          );
           o.scale.set(3.24 * k * max(q.sx, q.sz), 1, 3.33 * k * q.sy);
           o.updateMatrix();
           shadow.setMatrixAt(i, o.matrix);
@@ -1086,6 +1282,7 @@ FrostFX.surface = (() => {
     arrow,
     transfer,
     fixture,
+    veiled,
     windup,
     resolve,
     splinters,

@@ -21,6 +21,7 @@ Art.streetcraft = (() => {
     flax = 0x9f7648;
   const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
   const clamp = (x, l = 0, r = 1) => max(l, min(r, x));
+  const signed = (a) => a - tau * Math.round(a / tau);
   const ease = (x) => x * x * (3 - 2 * x);
   const local = (parent, x = 0, y = 0, z = 0) => {
     const g = new T.Group();
@@ -938,23 +939,29 @@ Art.streetcraft = (() => {
       hip,
       knee,
       shoe,
-      target(frame, phase, pace, turn, lean, foot = null, rest = 0, pad = null) {
+      target(frame, phase, pace, turn, lean, foot = null, rest = 0, pad = null, step = null) {
         hip.set(d * 0.088, 0, 0).applyMatrix4(frame);
-        const stride = stance(phase, d);
-        const roll = stride.pitch * pace;
+        const stride = step || stance(phase, d);
+        const roll = step ? step.pitch : stride.pitch * pace;
         // Rotate round whichever edge still touches the pavement. The
         // ankle lifts through the recovery, with a small heel-first landing.
         const lift = max(
           0.098,
           0.098 * cos(roll) + (0.19 * (roll > 0 ? 1 : 0) - 0.067 * (roll < 0 ? 1 : 0)) * sin(roll),
         );
-        shoe.position.set(
-          d * (0.094 + pace * 0.008 + (foot ? (foot[0] - 0.094) * rest : 0)) + stride.z * turn * 0.116,
-          lift + stride.height * pace,
-          0.018 + stride.z * pace + d * (0.069 * (1 - pace) + (foot ? (foot[1] - 0.069) * rest : 0)),
-        );
-        const splay = foot ? rest * (foot[d < 0 ? 2 : 3] - 0.077) : 0;
-        shoe.rotation.set(roll, (0.077 + splay) * d + turn * 0.096, -0.017 * lean);
+        if (step) {
+          const rock = 0.098 * sin(roll) + (roll > 0 ? 0.19 : -0.067) * (1 - cos(roll));
+          shoe.position.set(step.x + rock * sin(step.yaw), lift + step.height, step.z + rock * cos(step.yaw));
+          shoe.rotation.set(roll, step.yaw, -0.017 * lean, "YXZ");
+        } else {
+          shoe.position.set(
+            d * (0.094 + pace * 0.008 + (foot ? (foot[0] - 0.094) * rest : 0)) + stride.z * turn * 0.116,
+            lift + stride.height * pace,
+            0.018 + stride.z * pace + d * (0.069 * (1 - pace) + (foot ? (foot[1] - 0.069) * rest : 0)),
+          );
+          const splay = foot ? rest * (foot[d < 0 ? 2 : 3] - 0.077) : 0;
+          shoe.rotation.set(roll, (0.077 + splay) * d + turn * 0.096, -0.017 * lean);
+        }
         pad?.land(shoe, roll, d, sections);
         const reachSq =
           (knee.a + knee.b - 0.002) ** 2 - (hip.x - shoe.position.x) ** 2 - (hip.z - shoe.position.z) ** 2;
@@ -1165,6 +1172,47 @@ Art.streetcraft = (() => {
       }
     };
   }
+  // A visitor can stop an elliptical walk in the middle of either
+  // stride. Pivot on the supporting boot, sweep the free foot round it
+  // and ease back to this resident's familiar stance when both settle.
+  function passStep(person, gait, phase, k, pace, foot, rest) {
+    const d = sides[k], step = gait.feet[k];
+    const stride = stance(phase, d);
+    const yaw = person.rotation.y, c = cos(yaw), s = sin(yaw);
+    const { scale, position } = person;
+    const side = gait.speed ? sin(gait.bearing) : 0;
+    const ahead = gait.speed ? cos(gait.bearing) : 0;
+    const pivot = clamp(gait.spin * stride.z / 1.094, -0.71, 0.71) * min(1, gait.turn * 5);
+    const width = d * (0.094 + (foot[0] - 0.094) * rest +
+      (0.008 + 0.258 * abs(side)) * gait.advance + 0.062 * gait.turn);
+    const bias = 0.018 + d * (0.069 * (1 - pace) + (foot[1] - 0.069) * rest) * (1 - gait.turn);
+    let x = width * cos(pivot) + bias * sin(pivot) + side * stride.z * gait.advance;
+    let z = bias * cos(pivot) - width * sin(pivot) + ahead * stride.z * gait.advance;
+    let angle = pivot + d * (0.077 + (foot[2 + k] - 0.077) * rest);
+    // Transfer the contact in world space before solving the legs. The
+    // boot can advance quickly in the air, but can only shuffle a little
+    // as the walker settles. A cut or a clock jump invalidates both pins.
+    if (gait.active && step.pinX != null) {
+      const dx = step.pinX - position.x, dz = step.pinZ - position.z;
+      const px = (dx * c - dz * s) / scale.x, pz = (dz * c + dx * s) / scale.z;
+      const lift = clamp(stride.height * max(pace, 0.55 * gait.turn) / 0.016);
+      const still = 1 - ease(clamp((gait.speed + gait.turn) * 4));
+      const span = sqrt((x - px) ** 2 + (z - pz) ** 2);
+      const keep = span ? max(0, 1 - (5.82 * lift + 0.33 * still) * gait.dt / span) : 0;
+      x += (px - x) * keep;
+      z += (pz - z) * keep;
+      angle += signed(step.pinYaw - yaw - angle) * max(0, 1 - lift - still);
+    }
+    step.x = d * clamp(x * d, 0.088, 0.29);
+    step.z = clamp(z, -0.312, 0.328);
+    step.yaw = d * clamp(d * angle, -0.12, 0.532);
+    step.height = stride.height * max(pace, 0.53 * gait.turn);
+    step.pitch = stride.pitch * pace * (0.31 + 0.69 * ahead);
+    step.pinX = position.x + c * step.x * scale.x + s * step.z * scale.z;
+    step.pinZ = position.z - s * step.x * scale.x + c * step.z * scale.z;
+    step.pinYaw = yaw + step.yaw;
+    return step;
+  }
   function walker(root, i, far = false) {
     const feet = sides.map((d) => leg(root, d, far, i === 0 || i === 3));
     const frame = new T.Matrix4();
@@ -1178,8 +1226,10 @@ Art.streetcraft = (() => {
       frame.makeTranslation(side, lift, 0);
       const pad = root.userData.footing ?? root.parent?.userData.footing;
       let drop = 0;
-      for (const f of feet)
-        drop = max(drop, f.target(frame, p, pace, sin(pi * pivot), lean, station[i], rest, pad));
+      for (let k = 0; k < feet.length; k++) {
+        const step = pad?.gait && passStep(root.userData.footing ? root : root.parent, pad.gait, p, k, pace, station[i], rest);
+        drop = max(drop, feet[k].target(frame, p, pace, sin(pi * pivot), lean, station[i], rest, pad, step));
+      }
       for (const f of feet) f.plant(drop);
       hips.position.x = side;
       hips.position.y = lift - drop - Art.neighbor.hip;
@@ -1457,6 +1507,141 @@ Art.streetcraft = (() => {
   // Use the same hip, knees and stance from above the city and on foot.
   // The shafts follow the axle, but the driver's weight stays over the
   // boots. Rock forward to push up a step, brace to check a descent.
+  // The driver walks a different arc from the axle. At the end of the
+  // lane the axle turns almost in place while the driver takes several
+  // steps sideways and back. Measure that actual arc once, in the same
+  // clock as the delivery. Both levels of detail share the result.
+  const tracks = new WeakMap();
+  function itinerary(m, size) {
+    const west = m.kerb?.(-1), east = m.kerb?.(1);
+    let cache = tracks.get(m);
+    if (!cache) tracks.set(m, (cache = []));
+    // Keep at most one previous approach (e.g. undoing a quay edit).
+    // No reference to the former street or its masonry survives here.
+    for (let i = 0; i < cache.length; i++) {
+      const item = cache[i];
+      if (item.size === size && item.west === west && item.east === east) {
+        if (i) cache.reverse();
+        return item.runs;
+      }
+    }
+    const runs = [];
+    m.sections((start, end, sample) => {
+      if (end - start >= 0.001) runs.push({ start, end, sample });
+    });
+    if (cache.length === 2) cache.pop();
+    cache.unshift({ size, west, east, runs });
+    return runs;
+  }
+  // A distant crew can spend its whole trip out of view. Build only
+  // the leg it is actually walking, never every return trip at spawn.
+  function footprints(m, size, run) {
+    const { start, end, sample } = run, duration = end - start;
+    const n = max(8, Math.ceil(duration * max(10, m.speed * 5 / size)));
+    const lengths = new Float64Array(n + 1), probe = {};
+    let x, z;
+    for (let j = 0; j <= n; j++) {
+      sample(start + duration * j / n, probe);
+      if (j) {
+        const dx = probe.x - x, dz = probe.z - z;
+        const along = dx * probe.sin + dz * probe.cos;
+        const across = dx * probe.cos - dz * probe.sin;
+        lengths[j] = lengths[j - 1] + Math.hypot(along, across * 1.68) / size;
+      }
+      x = probe.x;
+      z = probe.z;
+    }
+    const count = max(2, Math.round(lengths[n] / 0.53));
+    const marks = [];
+    let j = 1;
+    for (let i = 0; i <= count; i++) {
+      const span = lengths[n] * i / count;
+      while (j < n && lengths[j] < span) j++;
+      const fraction = (span - lengths[j - 1]) / max(1e-9, lengths[j] - lengths[j - 1]);
+      const at = i === count ? end : start + (duration * (j - 1 + fraction)) / n;
+      sample(at, probe);
+      marks.push({ at, x: probe.x, z: probe.z, sin: probe.sin, cos: probe.cos, yaw: Math.atan2(probe.sin, probe.cos) });
+    }
+    let lead = 1;
+    for (let i = 1; i < count; i++) {
+      const p = marks[i], a = marks[i - 1], b = marks[i + 1];
+      const dx = (b.x - a.x) / (2 * size), dz = (b.z - a.z) / (2 * size);
+      const lateral = dx * p.cos - dz * p.sin;
+      if (i === 1) lead = lateral < 0 ? -1 : 1;
+      const d = i % 2 ? lead : -lead;
+      const side = (0.109 + 0.339 * abs(lateral)) * d;
+      p.forward = clamp(2 * (dx * p.sin + dz * p.cos), -1, 1);
+      p.side = clamp(2.7 * lateral, -1, 1);
+      p.soleX = p.x + size * (p.cos * side + p.sin * 0.018);
+      p.soleZ = p.z + size * (p.cos * 0.018 - p.sin * side);
+      p.splay = d * 0.077;
+    }
+    run.lead = lead;
+    run.count = count;
+    run.marks = marks;
+  }
+  // A supporting boot stays on its stone. Only the free boot interpolates
+  // between prints. At a station both feet settle into the driver's own
+  // idle stance, so a clock seek or a change of camera has no history.
+  function carrySteps(m, stance, steps) {
+    const carrier = m.cart?.parent;
+    if (!carrier || !m.sections) return false;
+    const size = carrier.scale.z;
+    const tick = m.tick;
+    let run;
+    for (const interval of itinerary(m, size)) {
+      if (tick >= interval.start && tick < interval.end) {
+        run = interval;
+        break;
+      }
+    }
+    if (!run) return false;
+    if (!run.marks) footprints(m, size, run);
+    const { marks, count, lead } = run;
+    let lo = 0, hi = count;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (marks[mid].at > tick) hi = mid;
+      else lo = mid;
+    }
+    const phase = lo + (tick - marks[lo].at) / (marks[hi].at - marks[lo].at);
+    steps.phase = (phase + 0.5 + (lead > 0 ? 1 : 0)) * pi;
+    steps.bank = (marks[lo].side || 0) * (hi - phase) + (marks[hi].side || 0) * (phase - lo);
+    steps.forward = (marks[lo].forward || 0) * (hi - phase) + (marks[hi].forward || 0) * (phase - lo);
+    const yaw = carrier.rotation.y, c = cos(yaw), s = sin(yaw);
+    for (let k = 0; k < 2; k++) {
+      const d = sides[k], offset = d === lead ? 1 : 0;
+      const i = 2 * Math.floor((phase - offset) / 2) + offset;
+      const a = marks[max(0, i)], b = marks[min(count, i + 2)];
+      const rise = max(0, i + 0.536), fall = min(count, i + 1.464);
+      const t = clamp((phase - rise) / (fall - rise));
+      const u = ease(t), v = 1 - u, lift = sin(pi * t) ** 2;
+      const side = d * stance[0], front = 0.018 + d * stance[1];
+      const ax = a.soleX ?? a.x + size * (a.cos * side + a.sin * front);
+      const az = a.soleZ ?? a.z + size * (a.cos * front - a.sin * side);
+      const bx = b.soleX ?? b.x + size * (b.cos * side + b.sin * front);
+      const bz = b.soleZ ?? b.z + size * (b.cos * front - b.sin * side);
+      const dx = (ax * v + bx * u - carrier.position.x) / size;
+      const dz = (az * v + bz * u - carrier.position.z) / size;
+      const step = steps.feet[k];
+      // An inside foot rolls out rather than crossing the planted ankle.
+      // Limit a long outside lunge as a driver backs around the shafts.
+      const lateral = clamp(d * (c * dx - s * dz), 0.087, 0.346);
+      const long = s * dx + c * dz;
+      const reach = min(1, 0.338 / sqrt((lateral - 0.088) ** 2 + long * long));
+      step.x = d * (0.088 + reach * (lateral - 0.088));
+      step.z = reach * long;
+      const toe = a.splay ?? d * stance[k + 2], heel = b.splay ?? d * stance[k + 2];
+      const swivel = 0.08 + 0.465 * clamp((lateral - 0.092) / 0.171);
+      step.yaw = clamp(signed(a.yaw - yaw + signed(b.yaw - a.yaw) * u) + toe * v + heel * u, -swivel, swivel);
+      step.height = (0.084 - 0.024 * abs(steps.bank)) * lift * (1.36 - 0.36 * lift) * min(1, (fall - rise) * 1.28);
+      const push = ease(clamp((phase - rise + 0.279) / 0.279));
+      const land = ease(clamp((fall + 0.26 - phase) / 0.26));
+      step.pitch = (a.forward || 0) * 0.206 * push * v - (b.forward || 0) * 0.133 * land * u +
+        0.203 * lift * sin(t * tau);
+    }
+    return true;
+  }
   function teamster(root, skull, index, far = false, id = null) {
     if (far && id != null) cradle(root, id, true);
     const legs = sides.map((d) => leg(root, d, far, false, true));
@@ -1464,30 +1649,46 @@ Art.streetcraft = (() => {
     const stance = [0.119, 0.102 * side, side > 0 ? 0.161 : 0.089, side > 0 ? 0.083 : 0.178];
     const width = Art.neighbor.cuts[skull][0],
       shoulder = Art.neighbor.shoulder(skull, true) - Art.neighbor.hip;
-    const joint = V();
-    function drive(pivot, time, m, pace, pad, face) {
-      const phase = m.phase,
+    const joint = V(), steps = { feet: [{}, {}], phase: 0, bank: 0, forward: 0 };
+    function drive(pivot, time, m, pace, pad, face, held = false) {
+      const marked = !held && m.freePace > 0 && carrySteps(m, stance, steps);
+      const phase = marked ? steps.phase : m.phase,
         now = time + index * 0.749;
-      const lean = sin(phase - 0.127) * pace;
+      const brace = marked ? pace * steps.bank : 0;
+      const push = marked ? pace * steps.forward : 0;
+      // Lower the shoulders against the weight when changing direction.
+      // The feet take short, quick steps while the load limits torso sway.
+      const sway = 1 - 0.47 * abs(brace) - 0.17 * m.load;
+      const lean = sin(phase - 0.127) * pace * sway;
       const rest = (1 - pace) ** 2;
       const weight = side * rest * (0.026 + 0.006 * cos(now * 0.926));
       const rise = -pad.pitch,
         bank = pad.roll;
       pivot.position.set(
-        0.019 * lean + 0.281 * bank - weight,
-        0.943 - (0.013 + 0.018 * cos(phase * 2)) * pace + 0.0031 * cos(2.65 * now),
-        -0.025 + 0.005 * lean + 0.152 * rise,
+        0.031 * lean + 0.281 * bank - weight + 0.018 * brace,
+        0.943 - (0.013 + 0.018 * sway * cos(phase * 2) + 0.018 * abs(brace)) * pace + 0.0031 * cos(2.65 * now),
+        -0.025 + 0.005 * lean + 0.152 * rise + 0.012 * push,
       );
       pivot.rotation.set(
-        0.053 + 0.003 * cos(2.21 * now) + pace * (0.039 + 0.014 * sin(phase * 2)) + 1.19 * rise,
-        0.171 * face - 0.042 * lean + 0.018 * sin(now * 0.681) - 1.935 * weight,
-        0.029 * lean + 0.791 * weight - 0.709 * bank,
+        0.053 + 0.003 * cos(2.21 * now) + pace * (0.022 + 0.014 * sin(phase * 2)) +
+          1.19 * rise + (0.029 + 0.026 * m.load) * push,
+        0.171 * face - 0.042 * lean + 0.018 * sin(now * 0.681) - 1.935 * weight + 0.072 * brace,
+        0.029 * lean + 0.791 * weight - 0.709 * bank - 0.036 * brace,
       );
       pivot.updateMatrix();
       const turn = sin(pi * m.pivot);
       let drop = 0;
-      for (const f of legs)
-        drop = max(drop, f.target(pivot.matrix, phase, pace, turn, lean, stance, rest, pad));
+      for (let i = 0; i < legs.length; i++) {
+        const step = marked ? steps.feet[i] : null;
+        if (step && pace < m.freePace) {
+          // Waiting at a crossing lowers the raised boot in place. A
+          // queued driver must not jump to the depot stance and back.
+          const ratio = pace / m.freePace;
+          step.height *= ratio;
+          step.pitch *= ratio;
+        }
+        drop = max(drop, legs[i].target(pivot.matrix, phase, pace, turn, lean, stance, rest, pad, step));
+      }
       // A tall driver reaching over a tilted outside wheel has to bend
       // their knees too. Keep a little flex in both elbows at full reach.
       for (const d of sides) {
@@ -1506,6 +1707,7 @@ Art.streetcraft = (() => {
       }
       pivot.updateMatrix();
       for (const f of legs) f.plant(drop);
+      return phase;
     }
     return { legs, drive, trail };
   }
@@ -1530,9 +1732,8 @@ Art.streetcraft = (() => {
     let shaded = false;
     function paint(time, m, pace, held, bearing, steady) {
       if (held && steady) time = 1.814;
-      const phase = m.phase;
       const face = clamp(bearing, -1.155, 1.155);
-      drive(pivot, time, m, pace, info.pad, face);
+      const phase = drive(pivot, time, m, pace, info.pad, face, held);
       torso.updateMatrix();
       chest.multiplyMatrices(pivot.matrix, torso.matrix);
       visit?.act(time, m, held, face, steady);

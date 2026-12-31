@@ -183,6 +183,7 @@
   pointer-events: auto;
 }
 .st-track > div {
+  margin-right: auto;
   display: grid;
   gap: 2px;
   text-shadow: 1px 1px 4px #000;
@@ -292,7 +293,7 @@
 }
 #southHud .st-step button,
 #southHud .st-pot button {
-  font: 400 21px/0.93 var(--sans);
+  font: 400 min(21px, calc(var(--st-key) - 9px)) / 1 var(--sans);
   color: #e7c586;
   background: #49606745;
 }

@@ -314,7 +314,9 @@ FrostFX.loose = (() => {
     }
     const { p, centre, long, tips } = record;
     const game = view.game;
-    const inside = walls(game);
+    // A glancing arrow starts on the visible facet. Player clearance
+    // around the collision cylinder would push both halves off the shaft.
+    const inside = opt.inside ?? walls(game);
     if (inside && !inside(p.x, p.z, p.y)) {
       p.x = unit.x;
       p.z = unit.z;
@@ -349,7 +351,7 @@ FrostFX.loose = (() => {
     let tick = 0,
       nextRing = 0,
       count = 0,
-      currentFloor = floor;
+      currentFloor = opt.heightAt ? opt.heightAt(p.x, p.z) + 0.002 : floor;
     const v = FrostPhysics.surfaces[material] || FrostPhysics.surfaces.plate;
     const life =
       (shaft ? 1.962 : thrown ? 4.881 : view.quality === "fast" ? 2.673 : 3.821) + min(0.653, p.y * 0.081);
@@ -362,13 +364,13 @@ FrostFX.loose = (() => {
         const stone = FrostFootwork.paving(game, p.x, p.z);
         const [bounce, grip] = paving[stone] || paving.stone;
         const friction = grip + v[2] * 0.159;
-        const ground = D.step(p, floor, v[0] * bounce, friction);
+        currentFloor = opt.heightAt ? opt.heightAt(p.x + p.vx * D.dt, p.z + p.vz * D.dt) + 0.002 : floor;
+        const ground = D.step(p, currentFloor, v[0] * bounce, friction);
         if (splinter && ground > 0 && ground < 0.781 && p.bounces && !p.rest) secondRim(p, friction);
         const wall = block(p, tips, inside, last.x, last.z);
         let impulse = max(ground, wall);
         let area = wall > ground ? "stone" : stone;
         let pt = wall > ground ? touch : null;
-        currentFloor = floor;
         let rolling = ground,
           resistance = grip;
         if (onBench) {

@@ -19,61 +19,116 @@ Art.creature = (() => {
   };
   const furMat = Art.pelt(0).material,
     wingMat = Art.quill(0).material;
-  // Small splits break up the silhouette. All barbs carry lengthwise UVs and
-  // share a joint with the feather or lock they spring from.
-  function fringe(f, paint, a, b, l, r, ridge, width, k) {
-    const fur = paint.material === furMat;
-    if (!fur && paint.material !== wingMat) return;
-    const point = (p, q, u) => p.map((v, i) => v + (q[i] - v) * u);
-    const length = Math.hypot(...b.map((v, i) => v - a[i]));
-    const rand = Art.random(Math.round((l[0] - a[1] + r[2] + b[1]) * 17373));
-    const count = fur ? (length > 0.38 ? 5 : 3) : length > 0.64 ? 4 : 1;
-    for (const edge of [l, r]) {
-      for (let i = 0; i < count; i++) {
-        const j = (i + rand() * 0.57) / count;
-        const top = point(edge, b, j);
-        const end = point(edge, b, j + 0.72 / count);
-        const start = point(top, point(ridge, b, j), 0.28);
-        const tip = point(edge, b, j + (fur ? 0.45 : 0.25) * (1 - 0.48 * j) + 0.08 * rand());
-        const thickness = width * (fur ? 0.11 : 0.074);
-        const angle = (0.074 + 0.248 * rand()) * (fur ? 1 : 0.41);
-        for (let c = 0; c < 3; c++) {
-          tip[c] += (edge[c] - ridge[c]) * angle;
-          start[c] += (ridge[c] - edge[c]) * thickness;
+  const color = (paint) => new T.Color(paint.tint ?? paint);
+  const mix = (a, b, t) => a + (b - a) * t;
+  // Combine a continuous dye field and the common rig's comb coordinates.
+  // The lower detail passes collapse indices over the very same surface.
+  function surface(f, material, columns, rows, sample, options) {
+    const white = { material, tint: 0xffffff },
+      bucket = f.start(white),
+      first = bucket.c.length;
+    const pigment = [];
+    Art.craft.relief(
+      (point) => new T.Vector3().fromArray(point),
+      f,
+      white,
+      columns,
+      rows,
+      (i, j) => {
+        const point = sample(i, j);
+        const tint = point[4];
+        pigment.push(tint.r, tint.g, tint.b);
+        return point;
+      },
+      options,
+    );
+    for (let i = 0; i < pigment.length; i++) bucket.c[first + i] *= pigment[i];
+  }
+  // Locks and feathers grow along an arc. Fur has a closed, springy
+  // section. The two vanes of a feather share a stem and cup the air.
+  function vane(f, dark, light, a, b, side, normal, width, rise, k) {
+    const fur = dark.material === furMat;
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const long = !fur && length > 0.565;
+    const cols = fur ? 6 : 4,
+      rows = long ? 6 : 4;
+    const shades = [color(dark), color(light)],
+      tone = new T.Color();
+    const seed = 139.27 * a[0] + 66.77 * b[2] + 211.61 * b[1];
+    const s = Math.sin(seed),
+      w = Math.cos(seed * 3.579);
+    const profile = fur
+      ? [0.218, 0.829, 1, 0.602, 0.016]
+      : long
+        ? [0.19, 0.64, 0.873, 0.972, 1, 0.838, 0.12]
+        : [0.207, 0.782, 1, 0.84, 0.097];
+    const along = long ? [0, 0.21, 0.412, 0.591, 0.755, 0.907, 1] : [0, k * 0.521, k, 0.611 + 0.389 * k, 1];
+    const point = (u, q, r) => [
+      mix(a[0], b[0], u) + width * (side.x * q + normal.x * r),
+      mix(a[1], b[1], u) + width * (side.y * q + normal.y * r),
+      mix(a[2], b[2], u) + width * (side.z * q + normal.z * r),
+    ];
+    const envelope = (u) => 4 * u * (1 - u);
+    surface(
+      f,
+      dark.material,
+      cols,
+      rows,
+      (i, j) => {
+        const u = along[j],
+          v = profile[j],
+          arc = envelope(u);
+        const around = (i * tau) / cols,
+          t = (i / cols) * 2 - 1;
+        let q, r, grain, blend;
+        if (fur) {
+          q = v * Math.cos(around) + arc * 0.246 * s;
+          r = rise * (v * Math.sin(around) * 0.784 + arc * 0.36 * w);
+          grain = 0.654 + 0.385 * u + 0.114 * Math.cos(around * 2.0 + s) + 0.051 * Math.sin(around + seed);
+          blend = clamp(u * (0.759 + 0.101 * w) + Math.sin(around + s) * 0.103);
+        } else {
+          q = t * v * (1 + 0.108 * s * t) + arc * (long ? 0.083 : 0.167) * s;
+          r = rise * (arc * 0.486 + v * (0.373 - 0.779 * t * t) + 0.231 * t * u * w);
+          const shaft = i === cols / 2;
+          grain = 0.723 + 0.214 * u + (shaft ? 0.189 : 0) + 0.067 * t + 0.071 * w;
+          if (long) grain *= j === 2 ? 0.818 : j === 4 ? 1.23 : 1;
+          blend = clamp(0.082 + u * 0.782 + 0.127 * s * t + (shaft ? 0.08 : 0));
         }
-        if (fur)
-          f.face(
-            paint,
-            [start, end, tip],
-            [
-              [0.47, k],
-              [0.59, k + 0.17],
-              [0.42, 1],
-            ],
-            [0.57, 0.87, 1.18],
-          );
-        else
-          f.face(
-            paint,
-            [start, end, tip],
-            [
-              [0.08, k],
-              [0.19, k + 0.12],
-              [0.01, 1],
-            ],
-            [0.86, 1.09, 1.31],
-          );
-      }
-    }
-    if (!fur && length > 0.42) {
-      const bone = Art.horn(0x78b4c3),
-        mid = ridge.map((v, j) => v + (v - (l[j] + r[j]) * 0.5) * 0.09);
-      const tip = point(mid, b, 0.88);
-      for (const edge of [l, r]) {
-        const p = point(mid, edge, 0.049);
-        f.face(bone, [a, p, mid], undefined, [0.4, 0.79, 1]);
-        f.face(bone, [mid, p, tip], undefined, [1, 0.78, 1.08]);
-      }
+        tone.copy(shades[0]).lerp(shades[1], blend);
+        const p = point(u, q, r);
+        p.push(grain, tone);
+        return p;
+      },
+      {
+        wrap: fur,
+        normal: fur ? [4, 3] : [4, long ? 4 : 3],
+        fast: fur ? [4, width > 0.091 ? 3 : 2] : [2, long ? 4 : 3],
+      },
+    );
+    // Lift split guard hairs clear of the main locks. A few long notches
+    // along the primaries break up their outline during the bank.
+    if (width < 0.058 || length < 0.228) return;
+    for (const d of sides) {
+      const mark = 0.54 + 0.078 * d * w,
+        bow = envelope(mark);
+      const outer = d + bow * 0.21 * s;
+      const ridge = rise * (fur ? 0.282 * w : -0.026);
+      const tip = fur ? 0.936 + 0.086 * s * d : 0.863 + 0.053 * s * d;
+      const paint = d * w > 0.36 ? light : dark;
+      f.face(
+        paint,
+        [
+          point(mark - 0.172, outer * 0.732, ridge),
+          point(mark + 0.056, outer * 0.94, ridge),
+          point(tip, outer * (fur ? 0.81 : 1.03), ridge * (fur ? 1.17 : 0.37)),
+        ],
+        [
+          [0.53, 0.363],
+          [0.39, 0.578],
+          [0.5, 1],
+        ],
+        [0.634, 0.875, 1.091],
+      );
     }
   }
   // A tapered, keeled tuft/feather in an arbitrary plane. The root shares a
@@ -83,6 +138,8 @@ Art.creature = (() => {
     const side = new T.Vector3().fromArray(spread);
     side.addScaledVector(line, -side.dot(line)).normalize();
     const normal = line.clone().cross(side).normalize();
+    if (dark?.material === furMat || dark?.material === wingMat)
+      return vane(f, dark, light, a, b, side, normal, width, rise, k);
     const mid = new T.Vector3().fromArray(a).lerp(new T.Vector3().fromArray(b), k);
     const left = mid.clone().addScaledVector(side, width).toArray();
     const right = mid.clone().addScaledVector(side, -width).toArray();
@@ -94,17 +151,6 @@ Art.creature = (() => {
       .clone()
       .addScaledVector(normal, -width * rise * 0.681)
       .toArray();
-    fringe(
-      f,
-      dark?.material === wingMat || dark?.material === furMat ? dark : light,
-      a,
-      b,
-      left,
-      right,
-      ridge,
-      width,
-      k,
-    );
     const root = [0.5, 0],
       apex = [0.5, 1],
       spine = [0.5, k],
@@ -282,6 +328,118 @@ Art.creature = (() => {
     };
   }
   const seats = new WeakMap();
+  // Mammalian forms have a rising line at the waist and full volume
+  // through the shoulders. Sections are measured along the bone, with
+  // their second transverse axis following the rib or the thigh.
+  function muscle(f, sections, standing, coat, under) {
+    const n = standing ? 12 : 20;
+    const top = color(coat),
+      low = color(under),
+      silver = color(0x786a5d),
+      buff = color(0xd4b187),
+      tone = new T.Color();
+    surface(
+      f,
+      furMat,
+      n,
+      sections.length - 1,
+      (i, j) => {
+        const a = (i * tau) / n,
+          dx = Math.cos(a),
+          dy = Math.sin(a);
+        const [along, center, w, h] = sections[j];
+        const edge = Math.abs(dx);
+        const fade = standing
+          ? smooth(0.16 + (0.51 * j) / (sections.length - 1) + 0.327 * dy)
+          : smooth(0.276 - 0.716 * dy + 0.079 * Math.sin(along * 8));
+        tone.copy(top).lerp(low, fade);
+        if (!standing) {
+          tone.lerp(silver, 0.236 * smooth(dy * 1.5) * smooth((-along - 0.28) * 4));
+          tone.lerp(buff, smooth(-dy * 2 - 1) * smooth(1.06 + along));
+        }
+        const shade = 0.881 + 0.087 * edge - 0.172 * Math.pow(edge, 4) * Math.sin(16 * along + dy * 1.7);
+        const p = w * dx,
+          q = center + h * dy;
+        return standing ? [p, along, q, shade, tone] : [p, q, along, shade, tone];
+      },
+      {
+        wrap: true,
+        normal: [standing ? 10 : 14, sections.length - 1],
+        fast: [standing ? 7 : 10, standing ? 5 : 8],
+      },
+    );
+  }
+  function rack(f, path, base, tips) {
+    const points = path.map((p) => new T.Vector3().fromArray(p)),
+      u = new T.Vector3(1, 0, 0),
+      v = new T.Vector3();
+    const pigment = color(base),
+      apex = color(tips),
+      tone = new T.Color();
+    const length = path.length - 1;
+    // Transport the flute around curved tines. The root stays stained
+    // while the worn tips pick up the pale colour of polished horn.
+    surface(
+      f,
+      Art.horn(0).material,
+      12,
+      length,
+      (i, j) => {
+        if (!i) {
+          const t = points[Math.min(j + 1, length)]
+            .clone()
+            .sub(points[Math.max(j - 1, 0)])
+            .normalize();
+          v.crossVectors(t, u).normalize();
+          u.crossVectors(v, t).normalize();
+        }
+        const a = (i * tau) / 12,
+          f = j / length;
+        const r = path[j][3] * (1 + 0.076 * (1 - f) * Math.cos(a * 5));
+        const p = points[j]
+          .clone()
+          .addScaledVector(u, r * Math.cos(a))
+          .addScaledVector(v, r * Math.sin(a));
+        tone.copy(pigment).lerp(apex, smooth(0.116 + f));
+        return [p.x, p.y, p.z, 0.955 + 0.135 * (1 - f) * Math.cos(a * 5), tone];
+      },
+      { wrap: true, normal: [9, length], fast: [6, length] },
+    );
+  }
+  function scales(f, d, j, z) {
+    const y = 0.503 - 0.026 * j,
+      w = 0.411 - 0.009 * j;
+    const edge = color(0x83b2a1),
+      base = color(0x22433f),
+      tone = new T.Color();
+    const point = (q, t, r = 0) => {
+      const a = t * 1.43 + 0.087,
+        h = 0.023 * (1 - Math.abs(q)) + r;
+      return [
+        d * (w + h) * Math.sin(a),
+        y - 0.388 + (0.388 + h) * Math.cos(a),
+        z + 0.132 - 0.329 * t + 0.144 * q * (1 - 0.943 * t ** 3),
+      ];
+    };
+    surface(
+      f,
+      chased(0).material,
+      4,
+      6,
+      (i, j) => {
+        const q = i / 2 - 1,
+          t = j / 6;
+        const shade = smooth((t - 0.139) * 1.3);
+        tone.copy(base).lerp(edge, 0.37 * shade + 0.147 * (i === 2));
+        return [...point(q, t), 0.736 + 0.48 * t + 0.24 * (i === 2), tone];
+      },
+      { normal: [4, 4], fast: [2, 4] },
+    );
+    const path = [];
+    for (let k = 0; k <= 6; k++) path.push([...point(0, k / 6, 0.008), 0.016 - (0.009 * k) / 6]);
+    f.sweep(gold, path, 6);
+    f.rock(pale, ...point(0, 0.811, 0.02), 0.044, 0.061, 0.051);
+  }
   function canine(actor, studio) {
     const body = attach(actor),
       spine = new Form(),
@@ -298,85 +456,64 @@ Art.creature = (() => {
       wild = 0x9dff70;
     const collar = chased(0x937035),
       bark = Art.pelt(0x60402e);
-    spine.turn(
-      coal,
-      0,
-      0,
-      0,
+    muscle(
+      spine,
       [
-        [-0.852, 0.04],
-        [-0.73, 0.27],
-        [-0.537, 0.354],
-        [-0.346, 0.328],
-        [-0.171, 0.286],
-        [0.128, 0.344],
-        [0.391, 0.386],
-        [0.542, 0.355],
-        [0.741, 0.27],
-        [0.84, 0.081],
+        [-0.843, 0.014, 0.014, 0.027],
+        [-0.762, 0.018, 0.243, 0.289],
+        [-0.646, 0.026, 0.332, 0.384],
+        [-0.516, 0.054, 0.367, 0.412],
+        [-0.371, 0.076, 0.344, 0.386],
+        [-0.228, 0.084, 0.309, 0.344],
+        [-0.141, 0.073, 0.294, 0.332],
+        [-0.021, 0.047, 0.317, 0.374],
+        [0.122, 0.019, 0.361, 0.451],
+        [0.287, 0.004, 0.379, 0.484],
+        [0.432, 0.008, 0.389, 0.497],
+        [0.55, 0.014, 0.36, 0.483],
+        [0.66, 0.061, 0.325, 0.398],
+        [0.754, 0.092, 0.243, 0.299],
+        [0.84, 0.137, 0.05, 0.061],
       ],
-      1.26,
-      14,
-      pi / 2,
+      false,
+      coal,
+      bark,
     );
-    spine.orb(coat, 0, 0.096, -0.051, 0.618, 0.655, 1.537, 0.043);
-    spine.orb(cream, 0, -0.139, 0.531, 0.566, 0.623, 0.643);
-    spine.orb(rust, 0, 0.156, 0.398, 0.778, 0.676, 0.823);
     for (const d of sides) {
-      // Lapped saddle scales. Gold clasps follow the slope of the back.
-      for (let j = 0; j < 4; j++) {
-        const z = 0.278 - 0.196 * j,
-          y = 0.321 - 0.034 * j;
+      for (let j = 0; j < 4; j++) scales(spine, d, j, 0.278 - 0.196 * j);
+      for (let i = 0; i < 12; i++) {
+        const q = i / 11,
+          z = 0.42 - 0.971 * q;
+        const m = 0.332 + 0.034 * Math.cos(7 * q);
         tuft(
           spine,
-          chased(0x223e3f),
-          alloy(0x4d7770),
-          [0, y + 0.11, z + 0.123],
-          [d * 0.381, y - 0.184, z - 0.237],
-          [0, 0, 1],
-          0.167,
-          0.42,
-          0.52,
-        );
-        spine.sweep(
-          gold,
-          [
-            [d * 0.046, y + 0.116, z + 0.128, 0.019],
-            [d * 0.241, y + 0.062, z + 0.023, 0.02],
-            [d * 0.353, y - 0.134, z - 0.157, 0.008],
-          ],
-          6,
-        );
-        spine.rock(pale, d * 0.317, y - 0.048, z - 0.053, 0.047, 0.051, 0.056);
-      }
-      for (let j = 0; j < 8; j++) {
-        const z = 0.36 - j * 0.135;
-        tuft(
-          spine,
-          j % 3 ? coat : bark,
-          j % 3 ? rust : mink,
-          [d * 0.233, 0.09, z + 0.213],
-          [d * (0.332 + Math.sin(j * 1.143) * 0.041), -0.156, z - 0.101],
-          [0, 0, 1],
-          0.124,
-          0.56,
+          i % 3 ? coat : bark,
+          i % 4 ? rust : mink,
+          [d * m * 0.922, 0.087 + 0.063 * q, z + 0.112],
+          [d * (m + 0.042 * Math.sin(i * 3.774)), -0.253 + 0.16 * q + 0.038 * Math.cos(i * 2.3), z - 0.19],
+          [0, 0.363, 1],
+          0.101,
+          0.437,
         );
       }
-    }
-    for (let j = 0; j < 10; j++) {
-      const z = 0.467 - 0.123 * j,
-        y = 0.458 - 0.019 * j;
-      spine.sweep(
-        j % 2 ? coat : coal,
-        [
-          [0, y - 0.145, z, 0.092],
-          [0, y + 0.051, z - 0.057, 0.069],
-          [0, y + 0.151, z - 0.192, 0.003],
-        ],
-        5,
-      );
     }
     mount(body, spine);
+    const ridge = new Form();
+    for (let j = 0; j < 13; j++) {
+      const z = 0.511 - 0.096 * j,
+        y = 0.126 - 0.011 * j;
+      tuft(
+        ridge,
+        coal,
+        j % 3 ? coat : bark,
+        [0, y - 0.071, z + 0.033],
+        [0.044 * Math.cos(j * 4.2), y + 0.173 - 0.016 * j + 0.032 * Math.sin(j * 2.71), z - 0.239],
+        [1, 0, 0],
+        0.119,
+        0.643,
+      );
+    }
+    const hackles = mount(body, ridge, 0, 0.377, 0);
     neck.orb(coat, 0, 0.018, 0.046, 0.836, 0.981, 0.841, -0.351);
     const rand = Art.random(79);
     for (let layer = 0; layer < 3; layer++) {
@@ -417,25 +554,72 @@ Art.creature = (() => {
       chain(armor, gold, [d * 0.509, 0.124, 0.081], [0, -0.427, 0.462], 0.15, 0.018, 9);
     }
     brooch(armor, bronze, wild, 0, -0.427, 0.462, 0.118);
-    mount(throat, armor);
+    mount(throat, armor).name = "颈环";
     Art.plates.wolf(actor, throat);
     actor.userData.tack = body;
     face.orb(coat, 0, 0.051, 0.019, 0.714, 0.679, 0.667, -0.079);
     face.orb(rust, 0, 0.038, 0.076, 0.58, 0.496, 0.692, -0.231);
-    face.orb(coal, 0, -0.086, 0.372, 0.342, 0.209, 0.574, -0.097);
-    face.orb(cream, 0, -0.102, 0.436, 0.353, 0.19, 0.451);
+    const muzzle = [
+      [0.193, -0.05, 0.228, 0.166],
+      [0.268, -0.052, 0.192, 0.149],
+      [0.359, -0.055, 0.174, 0.132],
+      [0.447, -0.079, 0.178, 0.119],
+      [0.535, -0.091, 0.163, 0.105],
+      [0.602, -0.09, 0.13, 0.091],
+      [0.648, -0.08, 0.106, 0.072],
+      [0.665, -0.068, 0.074, 0.054],
+      [0.672, -0.046, 0.046, 0.036],
+    ];
+    const soot = color(coal),
+      mealy = color(cream),
+      chestnut = color(rust),
+      fur = new T.Color();
+    surface(
+      face,
+      furMat,
+      20,
+      muzzle.length - 1,
+      (i, j) => {
+        const [z, y, w, h] = muzzle[j],
+          a = (i * tau) / 20;
+        const q = Math.sin(a),
+          l = Math.cos(a);
+        const fleck = smooth(0.426 - q * 1.54 + (j - 3) * 0.091);
+        fur
+          .copy(soot)
+          .lerp(chestnut, q > 0.355 ? 0.596 : 0.116)
+          .lerp(mealy, fleck);
+        // Fold the muzzle into the nose pad. The dark lip and the
+        // shadow on the chin leave only the actual teeth ivory.
+        fur.lerp(soot, smooth((j - 4) * 0.239) * 0.482 + 0.411 * smooth((-q - 0.57) * 2.62));
+        return [w * l, y + h * q, z, 0.872 + 0.104 * q, fur];
+      },
+      { wrap: true, normal: [16, 6], fast: [12, 5] },
+    );
+    face.sweep(
+      Art.hide(0x301b1f),
+      [
+        [-0.129, -0.151, 0.537, 0.02],
+        [-0.073, -0.168, 0.581, 0.014],
+        [0, -0.161, 0.626, 0.023],
+        [0.073, -0.168, 0.581, 0.014],
+        [0.129, -0.151, 0.537, 0.02],
+      ],
+      7,
+    );
     const ears = [],
       lids = [];
     const leather = Art.hide(0x231c20);
-    face.orb(leather, 0, -0.031, 0.651, 0.271, 0.142, 0.139);
-    face.orb(Art.hide(0x382c2f), 0, -0.016, 0.634, 0.235, 0.104, 0.156);
+    const round = new T.IcosahedronGeometry(0.5, 1);
+    face.mesh(round, leather, 0, -0.031, 0.651, 0.271, 0.142, 0.139);
+    face.mesh(round, Art.hide(0x382c2f), 0, -0.016, 0.634, 0.235, 0.104, 0.156);
     face.sweep(
       black,
       [
         [0, -0.009, 0.708, 0.007],
         [0, -0.063, 0.707, 0.006],
-        [0, -0.111, 0.666, 0.004],
-        [0, -0.157, 0.626, 0.005],
+        [0, -0.111, 0.659, 0.004],
+        [0, -0.157, 0.628, 0.005],
       ],
       5,
     );
@@ -458,7 +642,7 @@ Art.creature = (() => {
         );
       }
     for (const d of sides) {
-      face.orb(0x100c13, d * 0.064, -0.041, 0.702, 0.073, 0.047, 0.034, 0.037, d * 0.46, d * 0.28);
+      face.mesh(round, 0x100c13, d * 0.064, -0.041, 0.702, 0.073, 0.047, 0.034, 0.037, d * 0.46, d * 0.28);
       face.sweep(
         Art.hide(0x51403d),
         [
@@ -523,10 +707,32 @@ Art.creature = (() => {
         );
       }
       const eye = new Form();
-      eye.orb(lit(0x54c235), 0, 0, 0, 0.177, 0.078, 0.087);
-      eye.orb(lit(wild), 0, 0, 0.009, 0.141, 0.063, 0.079);
-      eye.orb(black, -d * 0.012, 0, 0.046, 0.031, 0.055, 0.021);
-      eye.rock(lit(0xfbffe0), -d * 0.029, 0.016, 0.054, 0.017, 0.016, 0.01);
+      const shadow = color(0x17202b),
+        leafGreen = color(0x55c04a),
+        firefly = color(0xe2ff8e);
+      // A convex almond set back into the orbital fur, with a darker
+      // limbal ring. Only the narrow inner iris catches light at night.
+      surface(
+        eye,
+        lit(0).material,
+        12,
+        6,
+        (i, j) => {
+          const u = i / 6 - 1,
+            v = j / 3 - 1,
+            arc = Math.sqrt(Math.max(0.004, 1 - u * u));
+          const w = clamp(1 - u * u - (v * arc) ** 2);
+          const f = smooth((w - 0.153) * 2.661);
+          const dye = new T.Color()
+            .copy(shadow)
+            .lerp(leafGreen, f)
+            .lerp(firefly, f * (0.44 + 0.27 * Math.cos(31 * u) - 0.23 * v));
+          return [0.092 * u, 0.039 * v * arc, 0.019 + 0.028 * w, 0.942, dye];
+        },
+        { normal: [10, 5], fast: [8, 4] },
+      );
+      eye.mesh(round, black, -d * 0.012, 0, 0.047, 0.03, 0.062, 0.017);
+      eye.rock(lit(0xfbffe0), -d * 0.026, 0.015, 0.056, 0.016, 0.014, 0.009);
       const socket = mount(face.group, eye, d * 0.167, 0.065, 0.355);
       socket.rotation.set(-0.19, d * 0.484, d * 0.303);
       lids.push(socket);
@@ -542,7 +748,7 @@ Art.creature = (() => {
       );
     }
     jaw.orb(0x361d22, 0, 0, 0.219, 0.299, 0.104, 0.497);
-    jaw.orb(cream, 0, -0.049, 0.194, 0.293, 0.123, 0.534);
+    jaw.orb(Art.pelt(0x886446), 0, -0.049, 0.194, 0.287, 0.113, 0.521);
     jaw.orb(0xa54c42, 0, 0.044, 0.248, 0.211, 0.044, 0.27);
     for (const d of sides) {
       // Broad cheeks, a swept eye, fluted ears and a bifurcated antler rack.
@@ -590,7 +796,7 @@ Art.creature = (() => {
           0.051,
           pi - 0.131,
         );
-        jaw.tip(bone, d * 0.105, 0.05, 0.193 + 0.065 * j, 0.033, j === 3 ? 0.103 : 0.069, 0.036, 0.17);
+        jaw.tip(bone, d * 0.105, 0.045, 0.193 + 0.065 * j, 0.03, j === 3 ? 0.091 : 0.063, 0.036, 0.17);
       }
       const ear = new Form();
       tuft(
@@ -635,33 +841,42 @@ Art.creature = (() => {
         [d * 0.531, 0.703, -0.151, 0.037],
         [d * 0.681, 0.862, -0.19, 0.001],
       ];
-      face.sweep(bone, horn, 9);
-      face.sweep(
-        Art.horn(0xffefc7),
+      rack(face, horn, 0x76401f, 0xf9e2ae);
+      rack(
+        face,
         [
           [d * 0.289, 0.44, 0.027, 0.049],
+          [d * 0.268, 0.536, 0.102, 0.042],
           [d * 0.27, 0.616, 0.129, 0.029],
+          [d * 0.29, 0.72, 0.123, 0.017],
           [d * 0.304, 0.815, 0.099, 0.002],
         ],
-        7,
+        0x9f6a34,
+        0xffefc7,
       );
-      face.sweep(
-        Art.horn(0xd69c65),
+      rack(
+        face,
         [
           [d * 0.44, 0.589, -0.059, 0.044],
+          [d * 0.547, 0.564, 0.006, 0.039],
           [d * 0.638, 0.58, 0.047, 0.028],
+          [d * 0.716, 0.611, 0.084, 0.015],
           [d * 0.766, 0.659, 0.097, 0.003],
         ],
-        6,
+        0x80522c,
+        0xf4c58a,
       );
-      face.sweep(
-        bone,
+      rack(
+        face,
         [
           [d * 0.551, 0.729, -0.155, 0.033],
+          [d * 0.517, 0.797, -0.154, 0.027],
           [d * 0.515, 0.829, -0.162, 0.024],
+          [d * 0.54, 0.903, -0.194, 0.014],
           [d * 0.568, 0.963, -0.223, 0.001],
         ],
-        7,
+        0xac7943,
+        0xfde1a9,
       );
       for (let j = 1; j < 4; j++) {
         const [x, y, z, r] = horn[j];
@@ -749,6 +964,10 @@ Art.creature = (() => {
     }
     const head = mount(throat, face, 0, ...FrostPounce.skull);
     const mouth = mount(head, jaw, 0, ...FrostPounce.hinge);
+    body.name = "躯干";
+    throat.name = "颈侧";
+    head.name = "狼首";
+    mouth.name = "下颌";
     const nodeOf = (i) => (i < 2 ? head : mouth);
     const anchor = new T.Vector3(),
       offset = new T.Vector3(),
@@ -779,23 +998,26 @@ Art.creature = (() => {
         ],
         9,
       );
-      for (let i = 0; i < 7; i++) {
-        const a = ((i + j * 0.46) * tau) / 7,
+      for (let i = 0; i < 9; i++) {
+        const a = ((i + j * 0.439) * tau) / 9,
           x = Math.sin(a),
           y = Math.cos(a);
+        const q = j <= 1 ? 1.35 : j === 2 ? 1.16 : j === 3 ? 0.86 : 0.58;
+        const length = 0.319 + 0.074 * Math.sin(1.934 * i + 2.21 * j);
         tuft(
           f,
-          tip ? cream : j % 2 ? coat : coal,
-          tip ? ivory : y < -0.34 ? mink : rust,
-          [x * w * 0.65, y * w * 0.65, 0.05],
-          [x * w * 1.23, y * w * 1.26, -0.327],
+          tip ? mink : j % 2 ? coat : coal,
+          tip ? cream : y < -0.34 ? mink : i % 3 ? bark : rust,
+          [x * w * 0.794, y * w * 0.79, 0.048],
+          [x * w * q, y * w * q - 0.035, -length],
           [y, -x, 0],
-          w * 0.55,
-          0.63,
-          0.44,
+          w * 0.501,
+          0.619,
+          0.375,
         );
       }
       node = mount(node, f, 0, j ? 0 : 0.067, j ? -0.219 : -0.649);
+      node.name = "狼尾";
       tail.push(node);
     }
     const legs = [];
@@ -808,18 +1030,37 @@ Art.creature = (() => {
         const high = front ? 0.456 : 0.481,
           low = front ? 0.406 : 0.382,
           ankle = front ? 0.142 : 0.191;
-        const color = front ? rust : coat;
-        upper.orb(color, 0, -0.055, 0.009, 0.318, 0.557, front ? 0.329 : 0.461, front ? 0.091 : -0.291);
-        upper.sweep(
-          color,
+        muscle(
+          upper,
           [
-            [0, -0.074, 0, 0.139],
-            [0, -high * 0.689, 0, 0.115],
-            [0, -high, 0, 0.087],
+            [0.185, -0.033, 0.027, 0.044],
+            [0.121, -0.024, 0.122, front ? 0.112 : 0.159],
+            [0.005, 0, 0.164, front ? 0.169 : 0.223],
+            [-0.105, 0.014, 0.158, front ? 0.151 : 0.219],
+            [-0.211, 0.036, 0.144, front ? 0.14 : 0.185],
+            [-high * 0.688, 0.021, 0.12, 0.128],
+            [-high + 0.044, 0.003, 0.097, 0.113],
+            [-high, 0, 0.083, 0.089],
+            [-high - 0.042, 0, 0.036, 0.048],
           ],
-          8,
+          true,
+          front ? bark : coal,
+          front ? mink : rust,
         );
-        upper.rock(mink, 0, -high + 0.049, 0.008, 0.193, 0.191, 0.212);
+        if (!front)
+          for (let i = 0; i < 6; i++) {
+            const z = -0.163 + 0.058 * i;
+            tuft(
+              upper,
+              i % 2 ? coal : coat,
+              i < 3 ? coat : bark,
+              [d * 0.105, 0.108, z * 0.67],
+              [d * (0.143 + 0.012 * Math.cos(i * 3)), -0.216 - 0.08 * Math.sin(i * 0.583), z - 0.09],
+              [0, 0, 1],
+              0.071,
+              0.542,
+            );
+          }
         lower.sweep(
           front ? mink : rust,
           [
@@ -923,6 +1164,8 @@ Art.creature = (() => {
           b = mount(a, lower, 0, -high, 0),
           c = mount(b, cuff, 0, -low, 0),
           foot = mount(c, paw, 0, -ankle, 0);
+        a.name = front ? "前腿" : "后腿";
+        foot.name = front ? "前爪" : "后爪";
         legs.push({ d, front, high, low, ankle, a, b, c, foot });
       }
     return ({
@@ -1048,6 +1291,13 @@ Art.creature = (() => {
         head.rotation.z += wave.bank;
         head.rotation.x += wave.nod;
       }
+      // The guard hairs rise with the warning snarl and flatten into
+      // the leap. No socket or attack point inherits this extra motion.
+      hackles.rotation.set(
+        0.314 * pre - 0.213 * burst + 0.069 * run * Math.sin(2 * gait) - 0.138 * m.k,
+        0.051 * flow.turn,
+        0.074 * flow.shake,
+      );
       const blink = Math.max(0, 1 - Math.abs((t % 4.59) - 3.28) * 13);
       const flinch = clamp(buckle * 0.7 + 0.86 * Math.abs(m.k) + fall);
       for (const eye of lids) {
@@ -1250,6 +1500,48 @@ Art.creature = (() => {
       }
     };
   }
+  // Read the finish of the triangle selected by the blade or projectile.
+  // The part and its moving joint survive batching, folding and recoil.
+  // Armour strain, penetration and damage keep the simulation's material.
+  function covering(actor, id, spot, q) {
+    const data = actor.userData;
+    const tag = Math.round(data.hitSurface.geom.attributes.finish.getX(spot.match / 3) * 1000);
+    let joint = spot.joint;
+    while (joint && !joint.name && joint !== actor) joint = joint.parent;
+    let garment = joint?.name || "躯干";
+    function face(material, coating = null) {
+      return { ...q, garment, material, coating, elastic: FrostPhysics.surfaces[material][0] };
+    }
+    if (tag === 911) return face("bronze", id === 2 ? "赤铜" : "黄铜");
+    if (tag === 816) return face("bronze", "铜锈");
+    if (tag === 1120) return id === 3 ? face("plate", "錾纹钢") : face("bronze", "錾铜");
+    if (tag === 1380) return face("plate", "珐琅");
+    if (tag === 1000) return face("plate");
+    if (tag === 2000) return id === 2 ? face("bronze", "熔铜") : face("crystal");
+    if (tag === -3000 || tag === -2000) {
+      const soft = tag === -3000 ? face("cloth", "翎羽") : face("hide", "绒毛");
+      // Carry just the original pigment, never the draw or its hit flash.
+      soft.fibre = new T.Color().fromArray(data.hitSurface.base, spot.match).getHex();
+      return soft;
+    }
+    if (id === 1 && tag === -4000) {
+      // Teeth and branching horns share the skull pivot. Joint-local
+      // height distinguishes them even at the bottom of a lunge.
+      if (joint === data.fangs.head) garment = spot.local.y > 0.1 ? "枝角" : "狼牙";
+      else if (joint === data.fangs.mouth) garment = "狼牙";
+      else garment = "爪尖";
+      return face("bone", "角质");
+    }
+    if (id === 2) return tag === -4000 ? face("bone", "骨刻盘") : face("bronze");
+    if (id === 3 && (tag === -4000 || tag === 0)) {
+      if (joint === data.pinion[1]) {
+        if (spot.joint !== joint || spot.local.z < 0.39 || Math.abs(spot.local.x) > 0.116) return face("hide");
+        garment = "钩喙";
+      }
+      return face("bone", "角质");
+    }
+    return face("hide");
+  }
   function create(id, studio = false, tack = null) {
     const actor = new T.Group();
     const routine = [canine, automaton, raptor][id - 1](actor, studio);
@@ -1268,7 +1560,17 @@ Art.creature = (() => {
       ][id - 1],
     );
     actor.add(footprint);
-    const skin = Art.articulate(actor, studio);
+    const skin = Art.articulate(actor, studio, { local: true, rigid: true });
+    if (!studio) {
+      for (const [side, { node }] of actor.userData.plates) {
+        node.parent.name = "甲扣";
+        node.name = side
+          ? (side > 0 ? "左" : "右") + ["肩甲", "腹甲", "翼甲"][id - 1]
+          : id === 2 ? "额甲" : "胸甲";
+      }
+      actor.userData.hitSurface.skipDetached = true;
+      actor.userData.covering = (spot, q) => covering(actor, id, spot, q);
+    }
     const track = actor.userData.paws ? Art.paws.bind(actor, actor.userData.paws) : null;
     const follow = travel(actor, id);
     let step = 0,
@@ -1385,6 +1687,8 @@ Art.creature = (() => {
       if (id === 1) footprint.scale.set(1 + air * 0.172, 1 + air * 0.117, 1);
       footprint.material.opacity =
         (id === 3 ? 0.52 : 0.817) * (1 - air * (id === 1 ? 0.473 : 0.327)) * (1 - m.sink);
+      if (actor.userData.altitude || footprint.userData.onHill)
+        Art.footing.shade(actor, footprint, unit.footOrigin);
       Art.plates.pose(actor, unit);
       tackPose?.(t, run, burst, unit);
       skin();
@@ -1472,6 +1776,92 @@ Art.creature = (() => {
     foot.lift = 0.251 * toe * (0.46 + 0.54 * toe);
     return foot;
   }
+  // The forelegs carry the longest guards. Their keel runs along local
+  // +Y on both sides, away from the boiler even as the knee folds.
+  function legCast(shin, d, n, iron, copper, heat) {
+    const length = 1 + 0.081 * n;
+    const mold = [
+      [0.029, 0.02, 0.121, 0.111, 0x39232a],
+      [0.112, 0.039, 0.171, 0.166, 0x592d24],
+      [0.138, 0.046, 0.186, 0.192, 0xecaf68],
+      [0.155, 0.046, 0.192, 0.194, 0x944323],
+      [0.198, 0.046, 0.191, 0.187, 0x392e30],
+      [0.216, 0.049, 0.202, 0.186, 0x651c1b],
+      [0.302, 0.056, 0.181, 0.168, 0xb0492a],
+      [0.452, 0.036, 0.144, 0.143, 0x812821],
+      [0.568, 0.018, 0.115, 0.099, 0x42202a],
+      [0.587, 0.014, 0.123, 0.1, 0xb37b48],
+      [0.611, 0.018, 0.108, 0.093, 0x603d2a],
+      [0.749, 0.013, 0.048, 0.033, 0x262731],
+    ];
+    const steps = 14;
+    surface(
+      shin,
+      Art.verdigris(0).material,
+      steps,
+      mold.length - 1,
+      (i, j) => {
+        const a = (tau * i) / steps,
+          [x, y, ry, rz, pigment] = mold[j];
+        const f = Math.cos(a),
+          r = Math.sin(a),
+          flute = Math.max(0, f);
+        const end = x * length + flute * (j > 7 ? 0.038 : 0);
+        const basis = 0.827 + 0.429 * f + 0.126 * Math.cos(4 * a) - 0.183 * Math.cos(6 * a);
+        return [d * end, y + f * ry * (1 + 0.141 * flute), r * rz, basis, color(pigment)];
+      },
+      { wrap: true, reverse: d < 0, normal: [10, 10], fast: [8, 7] },
+    );
+    const upper = [
+      [0.112, 0.195, 0.051],
+      [0.152, 0.289, 0.069],
+      [0.216, 0.318, 0.086],
+      [0.301, 0.306, 0.083],
+      [0.446, 0.249, 0.067],
+      [0.592, 0.176, 0.043],
+      [0.78, 0.081, 0.009],
+    ];
+    surface(
+      shin,
+      iron.material,
+      6,
+      6,
+      (i, j) => {
+        const [x, y, w] = upper[j],
+          a = (tau * i) / 6,
+          k = Math.cos(a);
+        const c = i === 0 || i === 6 ? 0xffd589 : i === 2 || i === 4 ? 0x63331f : 0xb56d2a;
+        return [d * x * length, y + w * (k * 0.634 - 0.511), w * Math.sin(a), 0.86 + 0.343 * k, color(c)];
+      },
+      { wrap: true, reverse: d < 0, normal: [6, 5], fast: [4, 4] },
+    );
+    // Steel crest, cooling ports, and a copper supply tube running down
+    // the back of the greave. The chrome ram keeps its full travel.
+    for (const k of sides) {
+      const p = (x, y, z) => [x * d * length, y, k * z];
+      shin.beam(copper, [d * 0.344, -0.025, k * 0.13], [d * 0.983, 0.002, k * 0.063], 0.034, 0.031);
+      for (let i = 0; i < 3; i++) {
+        const x = 0.225 + 0.087 * i,
+          y = 0.04 - 0.011 * i,
+          r = 0.191 - 0.013 * i;
+        const a = p(x, y - 0.068, r - 0.007),
+          b = p(x + 0.063, y + 0.081, r + 0.003),
+          c = p(x + 0.114, y + 0.084, r - 0.004),
+          e = p(x + 0.023, y - 0.072, r - 0.001);
+        shin.face(iron, [
+          p(x - 0.023, y - 0.091, r - 0.021),
+          p(x + 0.045, y + 0.104, r - 0.015),
+          p(x + 0.139, y + 0.104, r - 0.018),
+          p(x + 0.037, y - 0.092, r - 0.012),
+        ]);
+        shin.face(heat, [a, b, c, e], undefined, [0.24, 1.198, 0.831, 0.391]);
+        shin.face(bronze, [b, p(x + 0.084, y + 0.117, r - 0.011), p(x + 0.121, y + 0.111, r - 0.02), c]);
+      }
+    }
+    shin.rod(iron, 1.074 * d, 0, 0, 0.19, 0.106, 0.19, 0, 0, pi / 2);
+    shin.rod(copper, 1.053 * d, 0, 0, 0.228, 0.048, 0.228, 0, 0, pi / 2);
+    shin.rod(gold, 1.096 * d, 0, 0, 0.201, 0.018, 0.201, 0, 0, pi / 2);
+  }
   function automaton(actor, studio) {
     const iron = alloy(0x303444),
       carbon = alloy(0x171b29),
@@ -1480,6 +1870,7 @@ Art.creature = (() => {
       silk = alloy(0x678191),
       heat = lit(0xff571f),
       core = lit(0xffcf5e);
+    const caps = [];
     const frame = attach(actor),
       boiler = new Form(),
       engine = new Form(),
@@ -1521,23 +1912,36 @@ Art.creature = (() => {
       );
     }
     mount(frame, base);
-    // Heavy cast housing with six crossed ribs, molten seams and a geared
-    // pressure valve on top. Most of the crown is visible from the play camera.
-    boiler.turn(
-      carmine,
-      0,
-      0,
-      0,
-      [
-        [-0.411, 0.213],
-        [-0.35, 0.407],
-        [-0.176, 0.553],
-        [0.156, 0.592],
-        [0.376, 0.449],
-        [0.498, 0.197],
-      ],
-      1.143,
-      16,
+    // The vessel is hottest in the middle. Soot at the foot of each
+    // casting, cold shoulders and exposed edges break up the broad shell.
+    const bowl = [
+      [-0.411, 0.213, 0x242331],
+      [-0.356, 0.406, 0x362931],
+      [-0.278, 0.504, 0x773423],
+      [-0.204, 0.537, 0xad381b],
+      [-0.116, 0.567, 0x591916],
+      [-0.073, 0.585, 0x842517],
+      [0.051, 0.621, 0xc85b29],
+      [0.132, 0.609, 0x832f1f],
+      [0.191, 0.59, 0x2e2126],
+      [0.293, 0.526, 0x411924],
+      [0.37, 0.463, 0x933620],
+      [0.43, 0.39, 0xb56339],
+      [0.48, 0.275, 0x5b312a],
+      [0.51, 0.209, 0x172435],
+    ];
+    surface(
+      boiler,
+      carmine.material,
+      42,
+      bowl.length - 1,
+      (i, j) => {
+        const [y, r, tint] = bowl[j],
+          a = (i * tau) / 42;
+        const basis = i % 3 === 0 ? 0.54 : i % 3 === 1 ? 1.065 : 0.862;
+        return [r * Math.sin(a), y, r * 1.143 * Math.cos(a), basis, color(tint)];
+      },
+      { wrap: true, normal: [28, 10], fast: [14, 8] },
     );
     for (let j = 0; j < 14; j++) {
       const a = (tau * j) / 14;
@@ -1621,6 +2025,33 @@ Art.creature = (() => {
       boiler.hoop(gold, x + d * 0.084, 0.816, -0.262, 0.147, 0.024, pi / 2, 0, -d * 0.173, 14);
       boiler.rod(core, x + d * 0.077, 0.788, -0.262, 0.224, 0.027, 0.224, 0, 0, -d * 0.173);
       boiler.glow(x + d * 0.102, 0.874, -0.262, 0xff4c10, 0.549, 0.76);
+      // A sprung plate lifts off each stack on the vent beat. The
+      // moving gap catches the glow from the mouth below the plate.
+      const cap = new Form();
+      cap.beam(iron, [0, 0, 0], [0, 0.02, 0.247], 0.071, 0.033);
+      cap.turn(
+        iron,
+        0,
+        0.036,
+        0.159,
+        [
+          [-0.032, 0.127],
+          [-0.016, 0.171],
+          [0.017, 0.169],
+          [0.054, 0.086],
+          [0.059, 0.018],
+        ],
+        1,
+        14,
+      );
+      cap.hoop(bronze, 0, 0.049, 0.159, 0.153, 0.016, pi / 2, 0, 0, 14);
+      cap.rod(gold, 0, 0.092, 0.159, 0.098, 0.021, 0.098);
+      cap.rod(heat, 0, 0.005, 0.159, 0.281, 0.022, 0.281);
+      cap.rod(copper, 0, 0, 0, 0.069, 0.147, 0.069, 0, 0, pi / 2);
+      boiler.beam(iron, [x + d * 0.084, 0.746, -0.392], [x + d * 0.089, 0.831, -0.423], 0.126, 0.061);
+      const hinge = attach(boiler.group, x + d * 0.089, 0.831, -0.423);
+      hinge.rotation.z = -d * 0.173;
+      caps.push([d, mount(hinge, cap)]);
       for (const q of [-1, 1]) {
         boiler.sweep(
           q === 1 ? gold : copper,
@@ -1654,6 +2085,7 @@ Art.creature = (() => {
     needle.rock(copper, 0, -0.036, 0, 0.031, 0.045, 0.019);
     const arm = mount(dial.group, needle, 0, 0, 0.094);
     const gauge = mount(boiler.group, dial, 0, 0.383, 0.581);
+    gauge.name = "压力表";
     gauge.rotation.x = -0.4;
     boiler.rod(iron, 0, 0.353, 0.512, 0.233, 0.124, 0.233, pi / 2 - 0.4);
     for (const d of sides) {
@@ -1780,22 +2212,93 @@ Art.creature = (() => {
     visor.hoop(iron, 0, 0.018, 0.451, 0.221, 0.013, 0, 0, 0, 23);
     visor.hoop(gold, 0, 0.018, 0.453, 0.234, 0.006, 0, 0, 0, 23);
     const pupil = new Form();
-    pupil.orb(core, 0, 0.014, 0.039, 0.154, 0.237, 0.063);
-    pupil.rock(0xfffcdb, 0, 0.011, 0.068, 0.056, 0.186, 0.044);
-    pupil.glow(0, 0, 0.084, 0xff4010, 0.768, 0.71);
+    // Layer a convex, radially striated glass lens over the moving
+    // diaphragm. The charge contracts the slit and exposes its hot rim.
+    const lensTints = [0xfffbcd, 0xfff286, 0xffd44e, 0xff7915, 0xfa4814, 0x851311, 0x351319].map(color);
+    surface(
+      pupil,
+      heat.material,
+      30,
+      6,
+      (i, j) => {
+        const a = (tau * i) / 30,
+          r = 0.006 + j / 6;
+        const glint = 0.942 + 0.149 * Math.cos(a * 9) + 0.175 * Math.sin(a * 14);
+        return [
+          0.136 * r * Math.cos(a),
+          0.018 + 0.158 * r * Math.sin(a),
+          0.073 - 0.066 * r * r,
+          glint,
+          lensTints[j],
+        ];
+      },
+      { wrap: true, reverse: true, normal: [24, 6], fast: [15, 4] },
+    );
+    pupil.rock(lit(0x4e1117), 0, 0.016, 0.069, 0.091, 0.208, 0.032);
+    pupil.rock(lit(0xffffc4), 0, 0.021, 0.084, 0.032, 0.178, 0.021);
+    pupil.rock(lit(0xffffff), -0.037, 0.076, 0.062, 0.043, 0.031, 0.013);
+    pupil.glow(0, 0, 0.089, 0xff370f, 0.666, 0.617);
     const lens = mount(visor.group, pupil, 0, 0, 0.464);
     const mandibles = [];
     for (const d of sides) {
-      visor.rock(carmine, d * 0.303, 0.081, 0.128, 0.318, 0.404, 0.423);
+      // The upper plates close over a recess in the optics. Their flares
+      // project above the face of the gauge without covering the needle.
+      const ridge = [
+        [0.019, 0.189, 0.342, 0.044, 0.071],
+        [0.116, 0.235, 0.319, 0.079, 0.143],
+        [0.242, 0.253, 0.226, 0.102, 0.218],
+        [0.349, 0.257, 0.145, 0.132, 0.216],
+        [0.414, 0.313, 0.069, 0.089, 0.143],
+        [0.494, 0.416, -0.014, 0.057, 0.102],
+        [0.563, 0.499, -0.137, 0.021, 0.043],
+        [0.587, 0.536, -0.192, 0.002, 0.003],
+      ];
+      const finish = [0xbf854c, 0x6a3222, 0x152033, 0x405662, 0x315064, 0x657e88, 0xbf8047, 0xe9c076].map(
+        color,
+      );
+      surface(
+        visor,
+        iron.material,
+        10,
+        ridge.length - 1,
+        (i, j) => {
+          const [x, y, z, ry, rz] = ridge[j],
+            a = (tau * i) / 10;
+          const t = Math.cos(a),
+            bright = i === 2 || i === 8 ? 1.502 : 0.68 + 0.32 * t;
+          return [x * d, y + ry * t, z + rz * Math.sin(a), bright, finish[j]];
+        },
+        { wrap: true, reverse: d < 0, normal: [8, 6], fast: [6, 5] },
+      );
+      const lip = [
+        [0.031, 0.192, 0.411, 0.019],
+        [0.111, 0.234, 0.46, 0.026],
+        [0.221, 0.26, 0.455, 0.028],
+        [0.367, 0.228, 0.348, 0.021],
+        [0.492, 0.411, 0.099, 0.013],
+        [0.531, 0.471, -0.029, 0.004],
+      ];
       visor.sweep(
-        gold,
+        bronze,
+        lip.map(([x, y, z, r]) => [x * d, y, z, r]),
+        6,
+      );
+      visor.sweep(
+        heat,
+        lip.map(([x, y, z, r]) => [x * d, y - r, z + 0.003, r * 0.48]),
+        5,
+      );
+      visor.sweep(
+        copper,
         [
-          [d * 0.435, 0.061, 0, 0.029],
-          [d * 0.367, 0.182, 0.227, 0.037],
-          [d * 0.189, 0.291, 0.333, 0.021],
+          [d * 0.15, 0.291, 0.374, 0.017],
+          [d * 0.278, 0.334, 0.313, 0.029],
+          [d * 0.397, 0.386, 0.148, 0.019],
+          [d * 0.538, 0.478, -0.037, 0.006],
         ],
         6,
       );
+      visor.rock(iron, d * 0.383, 0.16, 0.082, 0.253, 0.287, 0.347);
       for (let i = 0; i < 2; i++) {
         const x = d * (0.339 + 0.05 * i),
           y = 0.064 - 0.139 * i;
@@ -1804,30 +2307,76 @@ Art.creature = (() => {
       }
       const tooth = new Form();
       tooth.rock(copper, 0, 0, 0, 0.211, 0.193, 0.232);
-      tooth.sweep(
-        silk,
-        [
-          [0, 0, 0, 0.086],
-          [d * 0.061, -0.132, 0.196, 0.079],
-          [-d * 0.037, -0.141, 0.391, 0.046],
-          [-d * 0.164, -0.083, 0.489, 0.002],
-        ],
-        7,
+      const tine = [
+        [0, 0, 0, 0.073, 0.066, 0xa56535],
+        [0.04, -0.061, 0.11, 0.102, 0.081, 0x452727],
+        [0.064, -0.099, 0.171, 0.114, 0.092, 0xbc8448],
+        [0.066, -0.12, 0.217, 0.11, 0.092, 0x452d27],
+        [0.058, -0.148, 0.263, 0.095, 0.083, 0x1d2433],
+        [0.018, -0.171, 0.357, 0.082, 0.057, 0x597586],
+        [-0.024, -0.158, 0.435, 0.068, 0.042, 0x526979],
+        [-0.078, -0.132, 0.493, 0.05, 0.037, 0x7892a0],
+        [-0.148, -0.068, 0.522, 0.029, 0.027, 0xc6d6d1],
+        [-0.188, -0.021, 0.526, 0.003, 0.003, 0xe5f0ea],
+      ];
+      surface(
+        tooth,
+        iron.material,
+        9,
+        tine.length - 1,
+        (i, j) => {
+          const [x, y, z, r, h, tint] = tine[j],
+            a = (tau * i) / 9;
+          const shine = i === 3 ? 1.539 : i === 4 ? 0.513 : 0.862 + 0.376 * Math.sin(a);
+          return [d * (x + r * Math.cos(a)), y + h * Math.sin(a), z, shine, color(tint)];
+        },
+        { wrap: true, reverse: d < 0, normal: [8, 8], fast: [6, 5] },
       );
       tooth.sweep(
         heat,
         [
-          [0, 0.036, 0.047, 0.016],
-          [d * 0.067, -0.051, 0.203, 0.019],
-          [-d * 0.019, -0.094, 0.373, 0.011],
+          [d * 0.033, -0.01, 0.095, 0.011],
+          [d * 0.087, -0.032, 0.189, 0.021],
+          [d * 0.057, -0.061, 0.262, 0.021],
+          [d * 0.017, -0.117, 0.341, 0.016],
+          [-d * 0.024, -0.109, 0.434, 0.014],
+          [-d * 0.147, -0.041, 0.522, 0.003],
         ],
         5,
+      );
+      for (let j = 0; j < 3; j++) {
+        const [x, y, z, r, h] = tine[j + 5];
+        const high = [d * (x - 0.524 * r), y + h * 0.752, z];
+        const low = [d * (x - 0.45 * r), y - h * 0.797, z];
+        const root = [d * (x - 0.466 * r), y, z + 0.056];
+        const cutter = [d * (x - r - 0.04), y + 0.025, z - 0.049];
+        tooth.face(silk, [high, root, cutter], undefined, [0.369, 0.51, 1.641]);
+        tooth.face(iron, [low, cutter, root], undefined, [0.319, 0.83, 0.919]);
+        tooth.face(gold, [cutter, low, high], undefined, [1.119, 0.386, 0.647]);
+      }
+      tooth.sweep(
+        copper,
+        [
+          [d * 0.118, -0.119, 0.103, 0.015],
+          [d * 0.182, -0.098, 0.181, 0.023],
+          [d * 0.146, -0.15, 0.286, 0.02],
+          [d * 0.08, -0.189, 0.391, 0.013],
+          [-d * 0.065, -0.119, 0.497, 0.008],
+        ],
+        6,
       );
       mandibles.push([d, mount(visor.group, tooth, d * 0.263, -0.218, 0.176)]);
     }
     const head = mount(frame, visor, 0, 0.089, 0.514);
+    frame.name = "底盘";
+    chamber.name = "炉腹";
+    rotor.name = "炉盖";
+    head.name = "面甲";
+    for (const [, tooth] of mandibles) tooth.name = "颚钳";
     Art.plates.spider(actor, chamber, head);
     const press = (actor.userData.press = Art.hydraulics.install(actor, frame));
+    press.punch.name = "震锤";
+    press.rod.name = "活塞";
     actor.userData.tack = chamber;
     const legs = [];
     for (const d of sides)
@@ -1904,35 +2453,7 @@ Art.creature = (() => {
           ],
           8,
         );
-        shin.sweep(
-          carmine,
-          [
-            [d * 0.103, d * 0.021, 0, 0.115],
-            [d * 0.182, d * 0.044, 0, 0.175],
-            [d * 0.453, d * 0.041, 0, 0.15],
-            [d * 0.728, d * 0.011, 0, 0.043],
-          ],
-          7,
-        );
-        for (let i = 0; i < 3; i++) {
-          const x = 0.204 + i * 0.159;
-          shin.hoop(i === 2 ? gold : bronze, d * x, d * 0.035, 0, 0.173 - 0.019 * i, 0.024, 0, pi / 2, 0, 10);
-        }
-        shin.sweep(
-          gold,
-          [
-            [d * 0.123, d * 0.176, 0, 0.025],
-            [d * 0.21, d * 0.221, 0, 0.034],
-            [d * 0.48, d * 0.191, 0, 0.026],
-            [d * 0.779, d * 0.038, 0, 0.008],
-          ],
-          6,
-        );
-        for (const k of [-1, 1]) {
-          shin.beam(copper, [d * 0.362, 0, k * 0.116], [d * 0.976, 0, k * 0.067], 0.057, 0.035);
-          shin.beam(heat, [d * 0.219, 0.034, k * 0.159], [d * 0.633, 0.061, k * 0.097], 0.032, 0.041);
-        }
-        shin.rock(gold, d * (tibia - 0.098), 0, 0, 0.24, 0.197, 0.183);
+        legCast(shin, d, n, iron, copper, heat);
         pincer.rock(carbon, 0, 0, 0, 0.185, 0.172, 0.197);
         pincer.sweep(
           bronze,
@@ -1956,6 +2477,7 @@ Art.creature = (() => {
         const a = mount(hip, humerus),
           b = mount(a, shin, d * femur),
           foot = mount(b, pincer, d * tibia);
+        hip.name = (d > 0 ? "左" : "右") + ["后足", "中足", "前足"][n + 1];
         const contact = {
           ready: false,
           settling: false,
@@ -1971,6 +2493,9 @@ Art.creature = (() => {
         legs.push({ d, n, femur, tibia, hip, a, b, foot, ram, rod, contact });
       }
     press.legs = legs;
+    const toe = new T.Vector3(),
+      parent = new T.Quaternion(),
+      plane = new T.Euler();
     return ({
       unit,
       t,
@@ -2056,6 +2581,14 @@ Art.creature = (() => {
       const pressure = clamp(
         (0.196 + 0.063 * Math.sin(t * 4.61) + pre * 0.871) * (1 - fall) - burst * 0.131 - 0.19 * buckle,
       );
+      for (const [d, cap] of caps) {
+        const breath = 0.171 + 0.104 * Math.sin(4.91 * t + 0.44 * d);
+        cap.rotation.x = -clamp(
+          (breath + 0.524 * pressure + 0.767 * data.vent - 0.291 * data.compression) * (1 - fall),
+          0.024,
+          1.395,
+        );
+      }
       const wince = clamp(0.831 * Math.abs(m.k) + 0.76 * buckle + fall);
       arm.rotation.z = 2.28 - 4.56 * pressure + data.ring * 0.549;
       valves.position.y = -0.147 + 0.215 * pressure - 0.073 * burst + 0.192 * data.vent + 0.058 * data.ring;
@@ -2137,7 +2670,19 @@ Art.creature = (() => {
         }
         const { tilt, lift, radius } = brace;
         hip.rotation.y = tilt;
-        const vertical = 0.16 + lift - h;
+        // Adjust the actual toe after guard reach and tripod transfer.
+        // Leave the stored lift independent of the local hillside.
+        let vertical = 0.16 + lift - h,
+          slope = null;
+        if (!fall && actor.userData.altitude) {
+          toe.set(
+            hip.position.x + d * radius * Math.cos(tilt),
+            0.16 + lift,
+            hip.position.z - d * radius * Math.sin(tilt),
+          );
+          slope = Art.footing.grade(actor, toe, flow.s, flow.c, lift, flow);
+          vertical = toe.y - h;
+        }
         const distance = clamp(Math.hypot(radius, vertical), tibia - femur + 0.001, tibia + femur - 0.001);
         const rise = Math.acos(
           clamp((femur * femur + distance * distance - tibia * tibia) / (2 * femur * distance), -1, 1),
@@ -2152,13 +2697,19 @@ Art.creature = (() => {
         l.ram.rotation.z = Math.atan2(-dx, dy);
         l.rod.scale.y = Math.hypot(dx, dy);
         foot.rotation.set(0, l.contact.twist, -a.rotation.z - b.rotation.z - 0.236 * lift, "ZYX");
+        if (slope) {
+          parent.setFromEuler(plane.set(0, tilt, a.rotation.z + b.rotation.z, "YXZ"));
+          // Apply terrain bank around the foot rather than around the
+          // shin axis. The piston keeps its authored length.
+          foot.quaternion.premultiply(parent).premultiply(slope).premultiply(parent.invert());
+        }
       }
     };
   }
   function raptor(actor, studio) {
-    const navy = Art.quill(0x172549),
-      sky = Art.quill(0x327399),
-      dusk = Art.quill(0x47527a),
+    const navy = Art.quill(0x172b42),
+      sky = Art.quill(0x387790),
+      dusk = Art.quill(0x475d74),
       white = Art.quill(0xf9f4d9),
       snow = Art.quill(0xbbdbec),
       teal = 0x83fff6,
@@ -2256,12 +2807,23 @@ Art.creature = (() => {
       }
     }
     for (const d of sides) {
-      mask.orb(Art.pelt(0xbbdbec), d * 0.172, -0.024, 0.183, 0.551, 0.681, 0.464, 0.03, d * 0.2, -d * 0.061);
+      mask.orb(
+        Art.pelt(0xbbdbec),
+        d * 0.172,
+        -0.024,
+        0.183,
+        0.551,
+        0.681,
+        0.464,
+        0.03,
+        d * 0.2,
+        -d * 0.061,
+      );
       for (let j = 0; j < 15; j++) {
         const a = (j * tau) / 15,
           x = Math.sin(a),
           y = Math.cos(a);
-        const radial = 0.31 + 0.038 * Math.sin(2 * a);
+        const radial = 0.296 + 0.021 * Math.sin(3 * a);
         tuft(
           mask,
           j % 3 ? white : snow,
@@ -2274,36 +2836,50 @@ Art.creature = (() => {
           0.65,
         );
       }
-      mask.orb(black, d * 0.197, 0, 0.372, 0.369, 0.361, 0.179, 0, d * 0.13, 0);
-      mask.hoop(bronze, d * 0.192, 0.003, 0.428, 0.138, 0.022, 0, d * 0.14, 0, 17);
-      const iris = new Form();
-      iris.rod(lit(0x286e9b), 0, 0, -0.018, 0.246, 0.023, 0.247, pi / 2);
-      iris.orb(lit(0x57c3d3), 0, 0, 0, 0.228, 0.22, 0.067);
-      iris.orb(jewel, 0, 0, 0.004, 0.187, 0.184, 0.069);
-      for (let i = 0; i < 29; i++) {
-        const a = (tau * i) / 29;
-        const ray = (r, z, angle = a) => [Math.sin(angle) * r, Math.cos(angle) * r, z];
-        const length = 0.069 + 0.023 * Math.cos(i * 9);
-        iris.face(i % 3 ? lit(0x236684) : lit(0xdffefe), [
-          ray(length, 0.034),
-          ray(0.106, 0.018, a + 0.046),
-          ray(0.098, 0.022, a + 0.092),
+      // Recess the globe into a dark facial disc. The narrow, graded
+      // iris and its shadowed upper edge stay curved at playing distance.
+      const round = new T.IcosahedronGeometry(0.5, 1);
+      mask.mesh(round, Art.horn(0x14202b), d * 0.187, -0.014, 0.368, 0.352, 0.318, 0.171, 0, d * 0.135, 0);
+      const lid = [];
+      for (let i = 0; i <= 14; i++) {
+        const a = -0.115 + i * 0.242;
+        lid.push([
+          d * (0.191 + 0.141 * Math.cos(a)),
+          -0.116 * Math.sin(a) - 0.019 + 0.036 * Math.cos(a),
+          0.428 - 0.016 * Math.cos(a),
+          0.009 + 0.013 * Math.sin(a),
         ]);
-        if (i % 4 === 0) {
-          const [x, y] = ray(0.127, 0);
-          mask.rock(pale, d * 0.192 + x, y, 0.457, 0.018, 0.018, 0.021);
-        }
       }
-      const socket = mount(mask.group, iris, d * 0.193, -0.009, 0.466);
-      socket.rotation.set(0, d * 0.114, d * 0.22);
+      mask.sweep(Art.quill(0x263344), lid, 6);
+      const iris = new Form(),
+        shade = color(0x0f384b),
+        light = color(0x81ffeb),
+        tint = new T.Color();
+      surface(
+        iris,
+        lit(0).material,
+        26,
+        5,
+        (i, j) => {
+          const a = (i * tau) / 26,
+            r = j / 5,
+            x = Math.cos(a),
+            y = Math.sin(a);
+          const ray = 0.819 + 0.116 * Math.cos(i * 8.7) + 0.074 * Math.sin(i * 2.31);
+          tint.copy(shade).lerp(light, clamp(ray * (0.895 - 0.474 * y) * Math.sin(pi * r) ** 0.67));
+          return [x * (0.003 + 0.118 * r), y * (0.003 + 0.109 * r), 0.041 - 0.037 * r * r, 1, tint];
+        },
+        { wrap: true, reverse: true, normal: [20, 4], fast: [16, 3] },
+      );
+      const socket = mount(mask.group, iris, d * 0.19, -0.018, 0.442);
+      socket.rotation.set(0, d * 0.14, d * 0.228);
       const focus = new Form();
-      focus.orb(0x0b1428, 0, 0, 0, 0.133, 0.147, 0.027);
-      focus.orb(Art.hide(0x102641), 0, 0.003, 0.009, 0.116, 0.104, 0.018);
-      focus.rock(lit(0xeaffff), -0.023, 0.035, 0.021, 0.038, 0.031, 0.014);
-      focus.rock(lit(0xb7f0ff), 0.031, -0.035, 0.018, 0.019, 0.017, 0.009);
-      const pupil = mount(socket, focus, 0, 0.001, 0.041);
-      const ring = Art.halo(teal, 0.269, 0.334);
-      ring.position.z = 0.062;
+      focus.mesh(round, Art.horn(0x091225), 0, 0, 0, 0.083, 0.158, 0.031);
+      focus.rock(lit(0xdff8ff), -0.018, 0.028, 0.017, 0.022, 0.017, 0.012);
+      focus.rock(lit(0x6fbfce), 0.015, -0.033, 0.016, 0.012, 0.011, 0.008);
+      const pupil = mount(socket, focus, 0, 0.001, 0.043);
+      const ring = Art.halo(teal, 0.225, 0.236);
+      ring.position.z = 0.061;
       socket.add(ring);
       eyes.push({ socket, pupil, ring });
       // The dark, swept brow cuts across the luminous disk. Overlapping
@@ -2311,10 +2887,10 @@ Art.creature = (() => {
       mask.sweep(
         Art.quill(0x14213c),
         [
-          [d * 0.036, 0.044, 0.496, 0.019],
-          [d * 0.138, 0.097, 0.499, 0.036],
-          [d * 0.301, 0.147, 0.445, 0.048],
-          [d * 0.461, 0.208, 0.317, 0.027],
+          [d * 0.036, 0.013, 0.503, 0.023],
+          [d * 0.138, 0.032, 0.505, 0.045],
+          [d * 0.301, 0.095, 0.445, 0.048],
+          [d * 0.461, 0.205, 0.317, 0.029],
           [d * 0.562, 0.324, 0.169, 0.0002],
         ],
         8,
@@ -2322,21 +2898,21 @@ Art.creature = (() => {
       mask.sweep(
         rim,
         [
-          [d * 0.079, 0.049, 0.501, 0.006],
-          [d * 0.163, 0.092, 0.516, 0.009],
-          [d * 0.301, 0.141, 0.49, 0.012],
+          [d * 0.079, 0.037, 0.524, 0.006],
+          [d * 0.163, 0.062, 0.529, 0.009],
+          [d * 0.301, 0.108, 0.49, 0.012],
           [d * 0.437, 0.214, 0.354, 0.005],
         ],
         6,
       );
       for (let i = 0; i < 6; i++) {
-        const top = 0.082 + 0.017 * i;
+        const top = 0.042 + 0.017 * i;
         const x = 0.114 + 0.032 * i;
         tuft(
           mask,
           dusk,
           i % 2 ? sky : navy,
-          [d * x, top, 0.462 - 0.013 * i],
+          [d * x, top, 0.504 - 0.017 * i],
           [d * (x + 0.193), top + 0.119 + 0.018 * i, 0.422 - 0.043 * i],
           [1, -d * 0.53, 0.12],
           0.049,
@@ -2346,7 +2922,7 @@ Art.creature = (() => {
       }
       for (let j = 0; j < 4; j++) {
         const root = [d * (0.211 - 0.052 * j), 0.064 + 0.051 * j, 0.201 + 0.023 * j];
-        const tip = [d * (0.732 - 0.086 * j), 0.196 + 0.184 * j, -0.186 + j * 0.04];
+        const tip = [d * (0.727 - 0.065 * j), 0.213 + 0.149 * j, -0.184 - j * 0.019];
         tuft(mask, navy, sky, root, tip, [1, -d * 0.934, 0], 0.163 - 0.015 * j, 0.46, 0.57);
         const b = tip.map((x, i) => root[i] + (x - root[i]) * 0.702);
         tuft(
@@ -2373,16 +2949,53 @@ Art.creature = (() => {
         6,
       );
     }
-    mask.sweep(
-      gold,
-      [
-        [0, 0.043, 0.409, 0.081],
-        [0, -0.068, 0.483, 0.088],
-        [0, -0.162, 0.517, 0.054],
-        [0, -0.225, 0.477, 0.006],
-      ],
-      8,
+    // A broad cere narrows into a hooked keratin point.
+    const bill = [
+      [0.068, 0.388, 0.057, 0.066, 0x946035],
+      [0.029, 0.447, 0.093, 0.086, 0xffcd74],
+      [-0.039, 0.491, 0.094, 0.093, 0xf6a548],
+      [-0.106, 0.513, 0.074, 0.083, 0xd17b35],
+      [-0.164, 0.52, 0.049, 0.059, 0x805136],
+      [-0.208, 0.508, 0.031, 0.034, 0x412f29],
+      [-0.264, 0.46, 0.003, 0.003, 0x181727],
+    ];
+    surface(
+      mask,
+      Art.horn(0).material,
+      14,
+      bill.length - 1,
+      (i, j) => {
+        const a = (tau * i) / 14,
+          [y, z, w, h, tint] = bill[j],
+          crest = Math.sin(a);
+        return [w * Math.cos(a), y, z + h * crest, 0.832 + 0.241 * crest, color(tint)];
+      },
+      { wrap: true, normal: [12, 6], fast: [9, 6] },
     );
+    for (const d of sides) {
+      mask.orb(
+        Art.hide(0x412b25),
+        d * 0.071,
+        -0.038,
+        0.546,
+        0.023,
+        0.044,
+        0.023,
+        0.327,
+        d * 0.4,
+        -0.25 * d,
+      );
+      mask.sweep(
+        Art.quill(0xe4dac0),
+        [
+          [d * 0.081, 0.017, 0.465, 0.028],
+          [d * 0.115, -0.085, 0.435, 0.037],
+          [d * 0.195, -0.156, 0.411, 0.023],
+          [d * 0.268, -0.186, 0.353, 0.002],
+        ],
+        7,
+      );
+    }
     mask.sweep(
       0xb67733,
       [
@@ -2404,6 +3017,8 @@ Art.creature = (() => {
       6,
     );
     const face = mount(body, mask, 0, 0.422, 0.138);
+    body.name = "躯干";
+    face.name = "枭首";
     for (let i = -5; i <= 5; i++) {
       const root = [i * 0.026, 0, 0],
         end = [i * 0.132, -0.297, -0.933 + Math.abs(i) * 0.069];
@@ -2422,6 +3037,7 @@ Art.creature = (() => {
       );
     }
     const tail = mount(body, fan, 0, -0.303, -0.304);
+    tail.name = "尾羽";
     const feet = [],
       wings = [];
     for (const d of sides) {
@@ -2454,19 +3070,47 @@ Art.creature = (() => {
         ],
         6,
       );
-      for (const j of [-1, 0, 1]) {
-        foot.sweep(
-          gold,
-          [
-            [0, -0.257, 0.164, 0.041],
-            [0.076 * j, -0.269, 0.301, 0.03],
-            [0.102 * j, -0.346, 0.343, 0.016],
-            [0.114 * j, -0.38, 0.303, 0.002],
-          ],
-          6,
+      for (let j = 0; j < 5; j++) {
+        const t = j / 4;
+        tuft(
+          foot,
+          snow,
+          j % 2 ? dusk : white,
+          [d * 0.061, 0.072, 0.122 - 0.155 * t],
+          [d * (0.151 - 0.037 * t), -0.203 + 0.036 * t, 0.091 - 0.18 * t],
+          [0, 0, 1],
+          0.057,
+          0.431,
         );
       }
-      feet.push([d, mount(body, foot, 0.203 * d, -0.354, 0.128)]);
+      const claws = new Form();
+      for (const j of [-1, 0, 1]) {
+        const tip = 0.156 - 0.039 * Math.abs(j),
+          x = 0.081 * j;
+        claws.sweep(
+          Art.horn(0xc38944),
+          [
+            [0, 0.013, -0.011, 0.042],
+            [x * 0.76, 0.012, tip * 0.661, 0.032],
+            [x, 0, tip, 0.031],
+          ],
+          7,
+        );
+        claws.sweep(
+          Art.horn(0x412e28),
+          [
+            [x, 0, tip, 0.032],
+            [1.22 * x, -0.035, tip + 0.035, 0.024],
+            [1.35 * x, -0.086, tip + 0.045, 0.015],
+            [1.411 * x, -0.128, tip + 0.016, 0.009],
+            [1.31 * x, -0.139, tip - 0.011, 0.001],
+          ],
+          7,
+        );
+      }
+      const ankle = mount(body, foot, 0.203 * d, -0.354, 0.128);
+      ankle.name = d > 0 ? "左爪" : "右爪";
+      feet.push([d, ankle, mount(ankle, claws, 0, -0.271, 0.163)]);
       const arm = new Form(),
         wing = new Form(),
         primaries = [];
@@ -2491,7 +3135,11 @@ Art.creature = (() => {
       for (let j = 0; j < 10; j++) {
         const t = j / 9;
         const base = [d * (0.067 + 0.614 * t), 0.044, 0.068],
-          end = [d * (0.131 + t * 0.991), -0.168, -0.871 + 0.048 * t];
+          end = [
+            d * (0.131 + t * 0.991),
+            -0.093 - 0.132 * Math.sin(t * pi),
+            -0.746 - 0.192 * Math.sin(t * pi * 0.911) + 0.018 * Math.cos(j * 2.36),
+          ];
         tuft(arm, navy, j % 2 ? sky : dusk, base, end, [1, 0, 0], 0.131, 0.435, 0.721);
         tuft(
           arm,
@@ -2509,7 +3157,7 @@ Art.creature = (() => {
           sky,
           j % 2 ? steel : snow,
           [d * (0.107 + 0.543 * t), 0.146, 0.054],
-          [d * (0.307 + 0.539 * t), 0.049, -0.576],
+          [d * (0.307 + 0.539 * t), 0.079 - 0.051 * Math.sin(t * pi), -0.431 - 0.169 * Math.sin(t * pi)],
           [1, 0, 0],
           0.118,
           0.521,
@@ -2575,6 +3223,7 @@ Art.creature = (() => {
       wing.rock(jewel, 0, 0.057, 0.034, 0.198, 0.116, 0.207);
       const shoulder = mount(body, arm, d * 0.309, 0.172, -0.042);
       const wrist = mount(shoulder, wing, d * 0.717, 0.064, 0.072);
+      shoulder.name = d > 0 ? "左翼" : "右翼";
       const feathers = primaries.map(({ a, feather, q, tip }) => {
         const pivot = attach(wrist, a[0], a[1], a[2]);
         mount(pivot, feather, -a[0], -a[1], -a[2]);
@@ -2680,7 +3329,8 @@ Art.creature = (() => {
           fall,
       );
       for (const { socket, pupil, ring } of eyes) {
-        socket.scale.y = Math.max(0.045, 0.946 - squint);
+        socket.scale.y = Math.max(0.043, 0.773 - 0.883 * squint);
+        pupil.position.x = 0.019 * bank + 0.009 * Math.sin(t * 1.391) * air;
         const aperture = 1.04 - 0.424 * pre - 0.259 * burst + 0.053 * lag;
         pupil.scale.set(aperture, aperture, 1);
         ring.visible = squint < 0.731;
@@ -2715,12 +3365,18 @@ Art.creature = (() => {
         -0.139 * beat + air * (0.172 * flow.turn + 0.214 * flow.trail - 0.173 * flow.shake),
         0.267 * m.twist - 0.619 * bank + 0.127 * air * flow.trail,
       );
-      for (const [d, j] of feet)
+      for (const [d, j, talons] of feet) {
         j.rotation.set(
           0.148 - 0.534 * pre - 0.591 * dive + 0.1 * lag + 0.291 * run * air + 0.246 * flinch,
           d * 0.14 + 0.338 * bank,
           d * (0.128 + 0.194 * pre) - 0.226 * bank,
         );
+        talons.rotation.set(
+          0.228 + 0.114 * lag * hover - 0.323 * pre + 0.242 * dive + 0.159 * flinch,
+          d * (0.242 * pre - 0.196 * stroke),
+          -0.139 * bank,
+        );
+      }
       if (wave) {
         face.rotation.z += wave.bank;
         face.rotation.x += wave.nod;

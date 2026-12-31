@@ -49,7 +49,7 @@ const FrostWild = (() => {
       force: 85,
     },
   ];
-  const { ray } = typeof module !== "undefined" ? require("./trajectory") : FrostTrajectory;
+  const { ray, route } = typeof module !== "undefined" ? require("./trajectory") : FrostTrajectory;
   const plume = typeof module !== "undefined" ? require("./plume") : FrostPlume;
   const volley = plume.angles;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -58,14 +58,16 @@ const FrostWild = (() => {
     if (!e.creature || e.stun > 0 || e.hunt || e.landingBite || e.hp <= 0) return false;
     const id = e.creature,
       entry = beasts[id - 1];
-    const angle = Math.atan2(g.h.x - e.x, g.h.z - e.z),
+    const angle = g.range && e.pivoting ? e.angle : Math.atan2(g.h.x - e.x, g.h.z - e.z),
       reach = dist(g.h, e);
     const length =
       id === 1 ? ray(g, e, angle, clamp(reach + 0.53, 0.84, entry.reach + 0.49)) : id === 2 ? entry.r : 10.93;
     const coil = id === 1 ? ray(g, e, angle + Math.PI, clamp(2.64 - reach, 0, 1.927)) : 0;
     const low = id === 1 && reach < 2.85;
     const lane = id === 1 ? pounce.lane(g, length + coil, low) : null;
-    const flights = id === 3 ? volley.map((a) => ({ a, length: ray(g, e, angle + a, length) })) : [];
+    const jaw = lane ? route(g, e, angle, Math.max(0, lane.far - coil), pounce.radius) : null;
+    const flights =
+      id === 3 ? volley.map((a) => ({ a, ...route(g, e, angle + a, length, plume.radius) })) : [];
     e.hunt = {
       id,
       angle,
@@ -74,7 +76,7 @@ const FrostWild = (() => {
       length: length + coil,
       coil,
       low,
-      teeth: lane ? ray(g, e, angle, Math.max(0, lane.far - coil)) + coil : length,
+      teeth: jaw ? jaw.length + coil : length,
       jawStart: lane?.near ?? 0,
       cap: lane?.cap ?? entry.r,
       flights,
@@ -87,8 +89,15 @@ const FrostWild = (() => {
       spent: false,
       fired: false,
     };
+    if (jaw?.hit) {
+      // The trunk stops the muzzle first. Keep the original approach
+      // speed until contact, then leave room for the animated jaw.
+      const room = e.hunt.teeth + pounce.radius - pounce.reach;
+      e.hunt.stop = Math.max(0, room) / (e.hunt.length || 1);
+    }
     e.knockX = e.knockZ = 0;
     e.angle = angle;
+    if (e.pivoting) e.pivoting.rate = 0;
     e.turn++;
     g.emit("prowl", e);
     return true;
@@ -182,16 +191,24 @@ const FrostWild = (() => {
     if (g.intro > 0) return;
     e.cool -= dt;
     const d = dist(h, e),
-      a = (e.angle = Math.atan2(h.x - e.x, h.z - e.z));
-    if (d <= entry.reach && e.cool <= 0) {
+      a = Math.atan2(h.x - e.x, h.z - e.z);
+    let delta = 0;
+    if (g.range) {
+      const O = typeof module !== "undefined" ? require("./outlands") : FrostOutlands;
+      delta = O.face(e, a, dt);
+    } else e.angle = a;
+    if (d <= entry.reach && e.cool <= 0 && Math.abs(delta) <= 0.076) {
       begin(g, e);
       return;
     }
     const { turn, speed } = gait(e, d);
     const bearing = a + turn;
     if (speed > 0) {
-      g.moveBy(e, Math.sin(bearing) * dt * speed, Math.cos(bearing) * dt * speed);
-      e.walk += dt * speed * (e.creature === 2 ? 4.11 : 3.71);
+      const x = e.x, z = e.z;
+      const step = dt * speed * clamp(1.173 * Math.cos(delta), 0, 1);
+      g.moveBy(e, Math.sin(bearing) * step, Math.cos(bearing) * step);
+      const moved = g.range ? Math.hypot(e.x - x, e.z - z) : step;
+      e.walk += moved * (e.creature === 2 ? 4.11 : 3.71);
     }
     for (const other of g.enemies) {
       if (other === e || other.hp <= 0 || dist(other, e) > 1.39) continue;

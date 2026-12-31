@@ -34,7 +34,7 @@ const FrostPartners = (() => {
       ? C.line(g.delve.map, a, b)
       : g.trail
         ? T.line(g.trail, a, b)
-        : !(g.vigil||g.boarding||physics.training(g)) || g.clearSight(a, b);
+        : !(g.range || g.vigil || g.boarding || physics.training(g)) || g.clearSight(a, b);
   const living = (e) => e && e.hp > 0 && !e.shield;
   const contact = (source) => tags.includes(source);
   const featherAngles = [-0.538, -0.269, 0, 0.269, 0.538];
@@ -141,14 +141,45 @@ const FrostPartners = (() => {
     });
     if ((g.trail && !T.inside(g.trail, p.x, p.z)) || dist(g.h, p) > 6) place(g, p);
   }
+  // A projectile can pass closer to a trunk or parapet than an animal
+  // can walk. Keep the last reachable point on the knight's route until
+  // the animal rounds that bend. Only ask for a new path if the knight
+  // is still out of reach there (for example after a long attack).
+  const bends = new WeakMap();
+  function overland(p, h, d) {
+    const ground = typeof module !== "undefined" ? require("./reach") : FrostReach;
+    let next = bends.get(p);
+    // Leave clearance for the turn onto a bridge. At the final shoulder
+    // use just the body radius so the knight may stand against a wall.
+    const walking = p.stuck < .11;
+    if (walking && ground.clear(p, h, d < 1.89 ? 0.39 : 0.52, .068)) {
+      if (!next) {
+        next = point(h);
+        bends.set(p, next);
+      }
+      next.x = h.x;
+      next.z = h.z;
+      return h;
+    }
+    if (walking && next && dist(p, next) > 0.17 && ground.clear(p, next, 0.39, .04)) return next;
+    const route = typeof module !== "undefined" ? require("./bridle") : FrostBridle;
+    const way = route.path(p, h);
+    next = way.find((q) => dist(p, q) > 0.01 && ground.clear(p, q, 0.39, .035));
+    if (!next) {
+      bends.delete(p);
+      return h;
+    }
+    bends.set(p, next);
+    return next;
+  }
   function follow(g, p, dt) {
     const h = g.h,
       d = dist(p, h);
-    if (d > 8.6 || p.stuck > 1.23 || (g.trail && !T.inside(g.trail, p.x, p.z))) {
+    if (!g.range && (d > 8.6 || p.stuck > 1.23 || (g.trail && !T.inside(g.trail, p.x, p.z)))) {
       place(g, p);
       return;
     }
-    let to = h;
+    let to = g.range ? overland(p, h, d) : h;
     if (g.trail && !T.line(g.trail, p, h)) to = T.path(g.trail, p, h)[0] || h;
     if (g.delve) to = C.steer(g.delve.map, p, h) || h;
     if (g.boarding && !g.clearSight(p,h)) to = (typeof module !== "undefined" ? require("./boarding-course") : FrostBoardPath).route(p,h)[0] || h;
@@ -164,8 +195,11 @@ const FrostPartners = (() => {
       gap = dist(p, to);
     }
     const desired = to === h ? 1.53 : 0;
-    if (gap > desired + 0.032) {
-      const speed = Math.min(11.3, (g.town ? 6.6 : g.attributes.speed + 0.62) * (0.516 + 0.247 * d));
+    // Never reject a short bridge waypoint that the pathfinder kept.
+    if (gap > desired + (g.range && to !== h ? .006 : .032)) {
+      const gallop = g.range?.ride?.on ? g.range.ride.speed : 0;
+      const pace = Math.max(g.town ? 6.6 : g.attributes.speed + 0.62, gallop);
+      const speed = Math.min(g.range ? Math.max(11.3, gallop + 2.5) : 11.3, pace * (0.516 + 0.247 * d));
       const step = Math.min(speed * dt, gap - desired),
         from = point(p);
       const yaw = bearing(p, to);

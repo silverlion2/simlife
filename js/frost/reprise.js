@@ -522,6 +522,7 @@ const FrostReprise = (() => {
       '<input type="range" min="0" max="10000" step="1" value="0" aria-label="战斗时间。左右键逐击查看，空格暂停" title="拖动或按左右键逐击查看"></div>' +
       '<button type="button" data-seek="1" aria-label="下一个交锋" title="下一个交锋">›</button><button type="button" class="re-speed" title="切换回放速度">0.5×</button>' +
       '<button type="button" class="re-lens" aria-pressed="false" aria-keyshortcuts="F2" title="F2　跟拍小队交锋">跟拍 <kbd>F2</kbd></button>' +
+      '<button type="button" class="re-imprint" data-act="paint" aria-keyshortcuts="Shift+F" title="Shift + F　画下这一刻">作画 <kbd>⇧ F</kbd></button>' +
       '<button type="button" class="re-photo" data-act="partyPhoto" aria-keyshortcuts="F" title="F　保存当前回放画面">留影 <kbd>F</kbd></button></div>' +
       '<div class="re-now"></div></div><aside></aside></div><footer><span class="re-earn"></span><span class="re-note"></span></footer></section>';
     const find = (selector) => root.querySelector(selector);
@@ -533,7 +534,7 @@ const FrostReprise = (() => {
       notice.textContent = "返回结算";
     }
     const latest = D.read(world).latest;
-    const player = { world, notice, latest };
+    const player = { world, notice, latest, hold() { if (playing) stop(); } };
     mounted.set(root, player);
     const canvas = find(".re-paint"),
       slider = find(".re-track input"),
@@ -716,6 +717,9 @@ const FrostReprise = (() => {
     };
     select(collection?.start ?? 0);
   }
-  return { score, reason, alternative, counsel, mount };
+  function hold(canvas) {
+    mounted.get(canvas.closest(".reprise")?.parentElement)?.hold();
+  }
+  return { score, reason, alternative, counsel, mount, hold };
 })();
 if (typeof module !== "undefined") module.exports = FrostReprise;

@@ -7,6 +7,7 @@ const N = require("./nightwatch");
 const C = require("../../js/frost/caravan");
 const Civic = require("../../js/frost/civic");
 const V = require("../../js/frost/convoy");
+const PC = require("../../js/frost/desktop");
 const craft={portrait:i=>`<canvas data-boss="${i}"></canvas>`,resource:i=>`<i data-stock="${i}"></i>`};
 function assertSafe(g,rank=1){
   const before=structuredClone(g.s);
@@ -17,7 +18,9 @@ function assertSafe(g,rank=1){
   assert.equal([...html.matchAll(/data-boss=/g)].length,3);
   assert.equal([...html.matchAll(/class="cross-go /g)].length,8);
   const acts=[...html.matchAll(/data-act="([^"]+)"/g)].map(m=>m[1]);
-  assert.equal(acts.length,22);
+  assert.equal(acts.length,23);
+  assert(acts.includes("rwRoam"));
+  assert(html.includes(g.s.range.where ? "续探旷野" : "北门旷野"));
   assert(acts.includes("moot"));
   assert(html.includes("风旗会猎"));
   assert(acts.includes("abbey"));
@@ -52,6 +55,44 @@ test("new knights keep normal attributes and can see every route on their first 
   assert.match(html,/旅程 00 \/ 16/);
   assert(!html.includes("leafOpen"));
   assert.deepEqual(X.prep(g).map(r=>r.act),["gateGuide","civic","party"]);
+});
+test("the departure board distinguishes a new trip from resuming after a reload", () => {
+  const g = new F.World(F.initial(0));
+  assert.match(assertSafe(g), /北门旷野 <kbd>Shift\+G/);
+  assert(g.roam());
+  g.direction(0, -1);
+  for (let t = 0; t < 20; t++) g.step(0.025);
+  g.home();
+  const after = new F.World(F.load(JSON.stringify(g.s), g.s.time));
+  assert.match(assertSafe(after), /续探旷野 <kbd>Shift\+G/);
+  const [x, z] = after.s.range.where;
+  assert(after.roam());
+  assert.deepEqual([after.h.x, after.h.z], [x, z]);
+});
+test("each departure shortcut still matches its label after custom key swaps", () => {
+  const g = new F.World(F.initial(0));
+  for (const key of ["KeyX", "KeyJ", "KeyF", "KeyW", "ShiftRight", "Numpad1"]) {
+    const pc = PC.fresh();
+    assert(PC.assign(pc, 8, key));
+    const hot = (i) => PC.hot(pc, i);
+    const page = X.page(g, 1, { ...craft, hot });
+    assert(page.includes("断链修院 <kbd>" + hot(0) + "</kbd>"));
+    assert(page.includes("风旗会猎 [" + hot(5) + "]"));
+    assert(page.includes("掌舵出海 <kbd>" + hot(8) + "</kbd>"));
+    const press = (code, shiftKey = false, isComposing = false) => {
+      const e = { code, shiftKey, isComposing, preventDefault() {} };
+      const commands = [];
+      X.key(e, {}, (id) => commands.push(id), PC.action(pc, code));
+      return commands;
+    };
+    assert.deepEqual(press(pc.keys[0]), ["abbey"]);
+    assert.deepEqual(press(pc.keys[5]), ["moot"]);
+    assert.deepEqual(press(key), ["pilot"]);
+    assert.deepEqual(press(pc.keys[10]), []);
+    assert.deepEqual(press("KeyG"), []);
+    assert.deepEqual(press("KeyG", true), ["rwRoam"]);
+    assert.deepEqual(press("KeyG", true, true), []);
+  }
 });
 test("the watch, the courier and the party reflect real campaign progress",()=>{
   const g=N.opening();

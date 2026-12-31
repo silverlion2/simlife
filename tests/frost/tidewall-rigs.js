@@ -169,6 +169,12 @@ async function checkTide({ open, context, key, origin, ready, act, check, shot }
   assert.deepEqual(await frame(), still);
   await press("F3");
   await p.locator("#stillHud").waitFor({ state: "hidden" });
+  // A second crest crosses at a different angle. Recall the first
+  // standard and use the free throw on the warning, before opening M.
+  // Blocking on a fixed timestamp can miss a crossing near the far bank.
+  await p.waitForFunction(() => window.surfQA.v.game.gale.tide?.repeat);
+  if ((await frame()).pole) await press("z");
+  await press("z");
   await p.waitForFunction(() => {
     const w = window.surfQA.v.game.gale.tide;
     return w?.repeat && w.time > 0.65;
@@ -189,7 +195,7 @@ async function checkTide({ open, context, key, origin, ready, act, check, shot }
     end.t > still.t && end.wave === 2 && end.safe >= 1 && end.split >= end.safe && end.err === 0,
     JSON.stringify(end)
   );
-  assert(!end.result);
+  assert(!end.result, JSON.stringify({ still, end }));
   check();
   console.log("PASS both tides, live F3, split, shelter and return", { pre, post, end });
 }

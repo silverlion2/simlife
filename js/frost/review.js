@@ -106,9 +106,12 @@ const FrostReview = (() => {
     const hit = live ? null : last?.hit;
     for (const m of r.marks) m.tag.classList.toggle("selected", !!hit && m === last);
     const motion = $("reviewTravel");
-    const { drift, plate } = frames[i];
-    motion.hidden = live || (!drift && !plate);
-    if (!motion.hidden) {
+    const { drift, plate, witness } = frames[i];
+    const note = witness && !live ? FrostWitness.describe(witness) : "";
+    if (witness) FrostWitness.info(r, frames[i], live);
+    motion.hidden = live || (!drift && !plate && !note);
+    if (note) motion.textContent = note;
+    else if (!motion.hidden) {
       if (plate) {
         const turn = Math.round((plate.turn * 1800) / Math.PI) * 0.1;
         const travel = Math.round(plate.travel * 1000) * 0.1;
@@ -165,7 +168,7 @@ const FrostReview = (() => {
       z = root?.z;
     const clip = Replay.seek(view, r, index, live);
     r.choice = choice;
-    if (root) {
+    if (root && !r.course) {
       p.x += root.x - x;
       p.z += root.z - z;
     }
@@ -194,8 +197,9 @@ const FrostReview = (() => {
     const bar = $("reviewBar"),
       panel = $("reviewHead");
     bar.hidden = panel.hidden = !r;
+    FrostWitness.open(r, view);
     if (!r) return;
-    panel.querySelector("span").textContent = view.game.gale ? "海岬回看" : view.game.moot ? "会猎回看" : r.tape.field ? "秘境回看" : "演武回看";
+    panel.querySelector("span").textContent = r.tape.keeper ? "守护兽回看" : view.game.gale ? "海岬回看" : view.game.moot ? "会猎回看" : r.tape.field ? "秘境回看" : "演武回看";
     r.speed = 1;
     const clips = r.tape.clips;
     const start = clips[0].time;
@@ -395,6 +399,13 @@ const FrostReview = (() => {
     const r = view.frozen.review;
     if (!r) return false;
     const end = r.tape.clips.length - 1;
+    if (r.tape.keeper && (cmd === "course" || /^beat\d+$/.test(cmd))) {
+      const which = cmd === "course" ? null : r.phases[Number(cmd.slice(4))]?.i;
+      if (which === undefined) return true;
+      FrostWitness.plot(view, pick, which);
+      info(r);
+      return true;
+    }
     switch (cmd) {
       case "subject":
       case "reset":
@@ -456,8 +467,11 @@ const FrostReview = (() => {
   }
   function close(view) {
     const r = view.frozen.review;
+    const record = $("recordOath");
+    if (record) record.hidden = true;
     if (!r) return;
     r.observer.disconnect();
+    if (r.tape.keeper) FrostWitness.close(r);
     Replay.close(view, r);
     $("reviewMarks").replaceChildren();
     const rail = $("reviewSeek");
@@ -465,5 +479,5 @@ const FrostReview = (() => {
     $("reviewHead").hidden = $("reviewBar").hidden = true;
     view.frozen.review = null;
   }
-  return { open, act, close, advance, pause, target, sightline, occluders };
+  return { open, act, close, advance, pause, target, sightline, occluders, caption };
 })();

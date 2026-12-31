@@ -278,7 +278,7 @@ Object.assign(
       }
     }
     // Each tree has layered sprays on a tapered trunk. Wings slope down at their tips.
-    function pine(f, x, z, h, snow, rand, base = 0, close = false, port = false) {
+    function pine(f, x, z, h, snow, rand, base = 0, close = false, port = false, trim) {
       f.sweep(
         oak,
         [
@@ -298,7 +298,11 @@ Object.assign(
         const color = new T.Color(0xe8f5ff).multiplyScalar((0.45 + 0.66 * u) * (snow ? 0.83 : 0.93));
         for (let k = 0; k < count; k++) {
           const a = start + (tau * k) / count + 1.478 * j + rand() * 0.28;
-          const r = h * (0.277 - 0.224 * u) * (0.76 + rand() * 0.44);
+          const reach = h * (0.277 - 0.224 * u) * (0.76 + rand() * 0.44);
+          // One circle encloses both wings and the drooping fork below.
+          // Shorten the whole branch before drawing it, preserving its UVs.
+          const r = trim ? reach * trim(x + 0.11 * u, z,
+            0.59 * reach * Math.sin(a), 0.59 * reach * Math.cos(a), 0.89 * reach) : reach;
           const gust = port ? Math.sin(5.63 * a + 1.496 * j) : 0;
           const y = base + h * (0.212 + 0.78 * u + 0.032 * rand() + 0.019 * gust);
           const out = (distance, rise, side) => [
@@ -367,7 +371,7 @@ Object.assign(
           f,
           x + 0.11,
           z,
-          h * (close ? 0.11 : port ? 0.15 : 0.18),
+          h * (close ? 0.11 : port ? 0.15 : 0.18) * (trim?.(x + 0.11, z, 0, 0, h * 0.077) ?? 1),
           h * (port ? 0.251 : 0.24),
           snow ? 1 : 0,
           (j * pi) / 4,
@@ -425,6 +429,7 @@ Object.assign(
     // visible edge-on and share a buried root with the main fan.
     function reeds(f, x, z, w, h, id, a, canopy = false) {
       const wind = Math.sin(5.67 * x + 3.14 * z);
+      const first = f.plants && (f.parts.get(leaf(id).material)?.idx.length ?? 0);
       function fan(angle, r, height, spread, lean, kind, tint) {
         const dx = Math.cos(angle) * r,
           dz = Math.sin(angle) * r;
@@ -456,10 +461,85 @@ Object.assign(
       // A spreading ground leaf shows behind even a very fine stalk.
       if (!canopy && (h > 0.712 || id === 3))
         fan(a + pi * 0.218, w * 0.363, h * 0.497, 0.831, w * 0.227, 2, 0xc0af7d);
+      if (f.plants) f.plants.push({ x, z, r: w * 0.734, first, end: f.parts.get(leaf(id).material).idx.length });
+    }
+    // Plant around the actual frontage, including porches below the
+    // pedestrian eye slice. The bounds rotate with the player's design.
+    function planting(sites = []) {
+      // Furthest street furniture in local +Z for each trade. Bare site
+      // markers reserve their original circle until they have a design.
+      const fronts = [2.784, 2.58, 3.154, 3.352, 3.06, 2.76, 2.781, 2.76,
+        2.685, 3.192, 2.491, 3.094, 2.961, 3.441, 3.036];
+      const beds = sites.filter((b) => fronts[b.type] && Number.isFinite(b.turn)).map((b) => {
+        const { w, d, angle } = Frost.townPaths.house(b);
+        const side = Math.max(w + 0.412, b.type === 8 ? 2.88 : b.type === 10 ? 3.09 : 0);
+        const boxes = [[-side, side, -d - 0.428, Math.max(fronts[b.type], d + (b.level >= 3 ? 0.89 : 0.802))]];
+        if (b.type === 1) boxes.push([0.63, 2.57, d, 3.526], [-2.44, -0.848, d, 3.29]);
+        if (b.type === 4) boxes.push([-1.919, -0.572, d, 3.781]);
+        if (b.ornament === 2) boxes.push([-w - 0.98, w + 0.98, -1.56, 1.56]);
+        return { ...Frost.plots[b.site], boxes, c: Math.cos(angle), s: Math.sin(angle) };
+      });
+      function clear(x, z, reach, edges) {
+        for (const p of beds) {
+          const dx = p.x - x, dz = p.z - z;
+          if (Math.abs(dx) > reach + 4.88 || Math.abs(dz) > reach + 4.88) continue;
+          const u = dx * p.c - dz * p.s, v = dx * p.s + dz * p.c;
+          for (const [l, r, back, front] of p.boxes) {
+            const a = u + Math.max(l, Math.min(r, -u)), b = v + Math.max(back, Math.min(front, -v));
+            const gap = Math.hypot(a, b);
+            if (gap >= reach) continue;
+            if (!edges || gap <= 0.17) return false;
+            edges.push({ x: (a * p.c + b * p.s) / gap, z: (b * p.c - a * p.s) / gap, gap: gap - 0.046 });
+          }
+        }
+        return true;
+      }
+      // The closest point of each wall defines a tangent plane on the
+      // trunk side. Only forks that would cross that plane need pruning.
+      function trim(x, z, h) {
+        const edges = [];
+        if (!clear(x, z, h * 0.58, edges)) return null;
+        if (!edges.length) return;
+        return (ox, oz, dx, dz, radius) => {
+          let scale = 1;
+          for (const e of edges) {
+            const span = dx * e.x + dz * e.z + radius;
+            if (span <= 0) continue;
+            const available = e.gap - (ox - x) * e.x - (oz - z) * e.z;
+            scale = Math.min(scale, available / span);
+          }
+          return Math.max(0.01, scale);
+        };
+      }
+      return { clear, trim };
+    }
+    // The stone quay persists across city edits. Keep the original patch
+    // indices so moving a house restores exactly the grass that was there.
+    function groundCover(geometry, plants) {
+      const { index } = geometry, original = index.array.slice();
+      return (sites) => {
+        const garden = planting(sites);
+        let changed = false;
+        for (const p of plants) {
+          const hidden = !garden.clear(p.x, p.z, p.r);
+          if (hidden !== !!p.hidden) changed = true;
+          p.hidden = hidden;
+        }
+        if (!changed) return;
+        let start = 0, count = 0;
+        for (const p of plants) if (p.hidden) {
+          index.array.set(original.subarray(start, p.first), count);
+          count += p.first - start;
+          start = p.end;
+        }
+        index.array.set(original.subarray(start), count);
+        geometry.setDrawRange(0, count + original.length - start);
+        index.needsUpdate = true;
+      };
     }
     function grove(sites, season = -1) {
       const f = new Form(),
-        rand = random(562);
+        rand = random(562), garden = planting(sites);
       const trees = [
         [-5.43, 8.58, 4.46],
         [5.95, 8.73, 5.02],
@@ -483,24 +563,19 @@ Object.assign(
         // Placing a building should not shuffle every tree on the other
         // side of town. Outside an open market keep the old seed stream.
         const rng = season < 0 ? rand : random(37715 + index * 37);
-        if (season >= 0 && (index + 1) % 4 < 2) Art.seasonal.tree(f, x, z, h, season, rng);
-        else pine(f, x, z, h, season === 3 || season < 0, rng, 0, false, true);
+        const trim = garden.trim(x, z, h);
+        if (trim === null) continue;
+        if (season >= 0 && (index + 1) % 4 < 2) Art.seasonal.tree(f, x, z, h, season, rng, trim);
+        else pine(f, x, z, h, season === 3 || season < 0, rng, 0, false, true, trim);
         const m = Art.shadow(h * 0.92, h, 0.81);
         m.position.set(x, 0.018, z);
         group.add(m);
         for (let i = 0; i < 6; i++) {
           const a = tau * rng(),
             r = rng() * 1.77;
-          reeds(
-            f,
-            x + Math.sin(a) * r,
-            z + Math.cos(a) * r,
-            1.42,
-            0.507 + rng() * 0.414,
-            rng() > 0.73 ? 3 : 2,
-            a,
-            true,
-          );
+          const cx = x + Math.sin(a) * r, cz = z + Math.cos(a) * r;
+          const height = 0.507 + rng() * 0.414, id = rng() > 0.73 ? 3 : 2;
+          if (garden.clear(cx, cz, 1.04)) reeds(f, cx, cz, 1.42, height, id, a, true);
         }
       }
       const canopy = f.bake();
@@ -554,12 +629,12 @@ Object.assign(
           );
           reeds(f, s * (3.38 + rand()), z, 1.29, 0.74 + rand() * 0.49, (i % 2) + 2, rand() * pi);
         }
-        Art.tower(f, s * 3.84, -11.2, 4.75, roofs[1]);
+        Art.tower(f, s * 3.84, -11.2, 4.75, roofs[1], 1, false, true);
         Art.barrel(f, s * 4.38, 4.03);
         Art.barrel(f, s * 4.91, 4.43);
       }
-      // The shade on each voussoir widens towards its inner edge.
-      for (let i = -9; i < 10; i++) {
+      if (Art.quarterwork) Art.quarterwork.arch(f);
+      else for (let i = -9; i < 10; i++) {
         const a = (i * pi) / 19;
         f.box(
           i % 2 ? stone : limestone,
@@ -590,6 +665,7 @@ Object.assign(
         for (let i = -2; i <= 2; i++)
           f.box(tile(4, 0xafac9f), i * 1.166, 0.017 + k * 0.064, -8.1 - k * 0.39, 1.151, 0.142, 0.452);
         f.box(iron, 0, 0.043 + k * 0.064, -7.872 - k * 0.39, 5.75, 0.054, 0.017);
+        Art.quarterwork?.steps(f, k);
       }
     }
     function terrain(zone, omitPoles = false) {
@@ -597,6 +673,7 @@ Object.assign(
         rand = random(4877 + zone);
       if (zone === -1) {
         f.quayPennants = true;
+        f.plants = [];
         compass(f);
         quay(f, rand, omitPoles);
         if (!omitPoles) for (const s of [-1, 1]) Art.flag(f, s * 3.38, -6.49, 4.16);
@@ -642,6 +719,7 @@ Object.assign(
         // These are vertex colours on this patch of grass alone. The same
         // sprig atlas is also used in the wild and must stay untouched.
         const sprigs = waterfront(group);
+        if (sprigs) group.userData.plant = groundCover(sprigs.geometry, f.plants);
         const shades = sprigs?.geometry.attributes.color;
         let neutral,
           season = -1;

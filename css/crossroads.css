@@ -78,8 +78,20 @@
   border:1px solid #eec174;background:linear-gradient(135deg,#ffdf97,#914e21);
   outline:1px solid #dda85c69;outline-offset:2px;margin-left:5px;
 }
-.cross-head>span,.cross-shift{font-size:var(--cross-type);letter-spacing:.08em;color:#dcd1b8}
-.cross-shift{font-size:clamp(15px,1.9vh,19px)}
+#content .cross-region h2{line-height:1}
+#content .cross-region small{font:500 clamp(11px,1.38vh,13px)/1.18 var(--sans);text-align:center;color:#dcd1b8}
+#content .cross-board .cross-wild{
+  min-height:clamp(26px,4.14vh,36px);
+  background:linear-gradient(130deg,#224f45,#0e2828);color:#fff0c3;border-color:#9ebd99;
+}
+#content .cross-board .cross-wild kbd{color:#a7f0d9}
+#content .cross-more .cross-head button{padding-inline:.66em;gap:.42em}
+#content .cross-more .cross-head kbd{flex:none}
+@media(max-width:1280px){
+  #content .cross-more .cross-head button{padding-inline:.35em;gap:.32em;letter-spacing:0}
+  #content .cross-more .cross-head kbd{font-size:.86em;padding-inline:.2em}
+}
+.cross-shift{font-size:clamp(15px,1.9vh,19px);letter-spacing:.08em;color:#dcd1b8}
 .cross-shift strong{color:#ffe5ae;font-family:var(--serif);min-width:4.19em;text-align:center}
 #content .cross-board .cross-step {
   display:grid;place-items:center;width:clamp(28px,4.2vh,38px);aspect-ratio:1;

@@ -430,7 +430,7 @@ Art.carapace = (() => {
   // Legs are rooted in the pitching body, toes in the ground frame.
   // The elbow is the outer intersection of a circle around the hip
   // and another about the planted foot, in a variable vertical plane.
-  function legs(root, body, fine, n = 3) {
+  function legs(actor, root, body, fine, n = 3) {
     const list = [],
       A = 1.123,
       B = 1.763,
@@ -590,8 +590,16 @@ Art.carapace = (() => {
       node.position.copy(a);
       node.quaternion.setFromUnitVectors(up, v.subVectors(b, a).normalize());
     }
-    return (phase, run, brace, hit, fall) => {
+    return (phase, run, brace, hit, fall, unit) => {
       body.updateMatrix();
+      // A bonded shore crab has two nested uniform scales. Both
+      // contribute to the surface height at each sharp foot tip.
+      const sample = unit.bonded && actor.userData.altitude;
+      const base = unit.footOrigin ?? actor.position;
+      const height = sample ? sample(base.x, base.z) : 0;
+      const scale = actor.scale.y * root.scale.y;
+      const s = sample ? sin(actor.rotation.y) * scale : 0;
+      const c = sample ? cos(actor.rotation.y) * scale : 0;
       for (const leg of list) {
         const { d, i, origin, x, z, upper, lower } = leg;
         const a = phase + i * 3.19 + (d > 0 ? pi : 0);
@@ -602,6 +610,10 @@ Art.carapace = (() => {
           0.022 + 0.267 * lift + 0.55 * fall,
           z + 0.41 * cos(a) * run + hit * 0.13,
         );
+        if (sample) {
+          const surface = sample(base.x + c * foot.x + s * foot.z, base.z + c * foot.z - s * foot.x);
+          foot.y += (surface - height) / scale;
+        }
         const dist = Math.max(0.054, hip.distanceTo(foot));
         const along = clamp((dist * dist + A * A - B * B) / (2 * dist), -0.955, A);
         const rise = Math.sqrt(Math.max(0, A * A - along * along));
@@ -1216,7 +1228,7 @@ Art.carapace = (() => {
       );
     }
     mount(body, shellForm);
-    const walk = legs(root, body, fine),
+    const walk = legs(actor, root, body, fine),
       sight = mask(body, false, fine),
       swing = claws(actor, body, fine);
     Art.plates.shellback(actor, body, false);
@@ -1256,7 +1268,7 @@ Art.carapace = (() => {
         flex(body, f.rot, k);
       }
       if (boss && !fall) levelDeck(body, battery.batteries[1].body, battery.pose(u));
-      walk(phase, run, pulse, m.along, fall);
+      walk(phase, run, pulse, m.along, fall, u);
       sight(t, m, crack, pulse + bite, fall);
       swing(u, t, m, pulse, bite, fall);
       vessel?.(u, t, m, pulse, bite, fall);
@@ -1944,6 +1956,8 @@ Art.carapace = (() => {
       actor.rotation.y = u.angle || 0;
       model(u, t, m, pulse, bite, speed, crack);
       shadow.material.opacity = 0.83 * (1 - m.sink);
+      if (u.bonded && (actor.userData.altitude || shadow.userData.onHill))
+        Art.footing.shade(actor, shadow, u.footOrigin);
       Art.plates.pose(actor, u);
       tackPose?.(t, speed, bite);
       bake();

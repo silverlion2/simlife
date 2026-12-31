@@ -1343,7 +1343,7 @@ Art.grounds = (() => {
     if (kind === 0) slab(kit.patch(0, tint[season]));
     else if (wet) slab(wave);
     else slab(face(kind, kind === 1 ? sandstone[q.c] : kind === 3 ? 0x958e83 : shingle[q.c]));
-    if (kind === 3) compass(f, colours[q.c]);
+    if (kind === 3 && !q.painted) compass(f, colours[q.c]);
     if (wet || kind === 3) {
       for (let i = 0; i < 4; i++)
         if (!(kit.links & (1 << i))) {
@@ -1357,9 +1357,12 @@ Art.grounds = (() => {
     if (kind === 0 && !winter) {
       for (let i = 0; i < 13; i++) {
         const a = seed + i * 2.4,
-          r = 1.431 + 0.185 * sin(i * 17);
+          r = q.plate?.w > 2
+            ? (1.616 + 0.064 * sin(i * 17)) / Math.max(Math.abs(sin(a)), Math.abs(cos(a)))
+            : 1.431 + 0.185 * sin(i * 17);
         const x = r * sin(a),
           z = r * cos(a);
+        if (q.plate?.tilt && Math.abs(x - q.plate.x) < 0.38 && Math.abs(z - q.plate.z) < 0.38) continue;
         spray(f, 0, season === 2 ? 0xf9cb83 : 0xb5d571, x, 0.019, z, 0.314, 0.121, a, 0.074);
         if (i % 2) flower(f, petals[q.c], x, 0.097, z, 0.042, a);
       }
@@ -1405,9 +1408,13 @@ Art.grounds = (() => {
       winter: season === 3,
       fast: Art.detail === "fast",
     };
+    q.plate = chars.length > 9 ? Art.faience.aim(t) : null;
+    q.painted = q.plate && !q.plate.tilt;
     turf(q, kind);
+    if (q.painted) Art.faience.court(f, t, q.plate);
     for (const part of f.parts.values()) part.paving = part.idx.length;
     if (kit.bare) return;
+    if (q.plate && !q.painted) Art.faience.court(f, t, q.plate);
     if (t.l === 2) publicMark(f);
     if (rear) boundary(q, rear);
     if (center) {

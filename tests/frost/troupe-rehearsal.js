@@ -62,9 +62,9 @@ async function prepare() {
     const [a, x, y, w, h] = calls[2];
     const actor = FrostTroupe.actors[id];
     const seen = Object.entries(actor.clips).find(([k, box]) =>
-      box.some((f) => f[0] === x && f[1] === y && f[2] === w && f[3] === h),
+      box.some((f) => FrostTroupe.sheet(f) === a && f[0] === x && f[1] === y && f[2] === w && f[3] === h),
     );
-    if (!seen || a !== actor.atlas) throw new Error("wrong foe " + id);
+    if (!seen) throw new Error("wrong foe " + id);
     return [canvas.toDataURL("image/png").split(",")[1], seen[0]];
   };
   const list = size(306 * 6, 324 * 2);
@@ -102,6 +102,7 @@ desktop(
         const group = (route + boss) % 2;
         for (const [mode, age] of [
           ["run", -0.26],
+          ["arrive", -0.049],
           ["idle", 0.078],
           ["contact", 0.342],
           ["counter", boss ? 0.95 : 1.04],
@@ -128,7 +129,7 @@ desktop(
       }
     console.log("Verified stage contacts", await p.evaluate(require("./troupe-contact")));
     check();
-    assert.deepEqual([...phases].sort(), ["attack", "fall", "idle", "recoil", "run"]);
+    assert.deepEqual([...phases].sort(), ["arrive", "attack", "fall", "idle", "recoil", "run"]);
     console.log("PASS six land encounters, portraits, picture in picture and reverse seeks");
   },
   { rig: true, timeout: 180000 },

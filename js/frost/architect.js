@@ -1,7 +1,8 @@
 "use strict";
 // Visual blueprints never contain stock, workers, family standing, defence
-// or the speed of a road. A nine-character value is immutable across views,
-// previews, the civic ledger, the saved city and the independent design book.
+// or the speed of a road. The nine construction digits can carry one
+// immutable picture. For houses a second, independent suffix carries furniture. Reusing a plan never grants a regional design or a
+// border, and changing the owner's flag later cannot alter a house.
 const FrostArchitect = (() => {
   const empty = "000000000";
   const props = ["留空", "花丛", "灌木", "长椅", "庭灯", "景石", "丝柏", "花盆"];
@@ -104,10 +105,54 @@ const FrostArchitect = (() => {
       Array.from(empty, (_, i) => (v.fields[i]?.[1].length || 1) - 1),
     ])
   );
+  // A design is inspected many times during a drag or town rebuild.
+  // Keep only the validated strings, independent of the active save.
+  const stitch = () => (typeof module !== "undefined" ? require("./stitch") : FrostStitch);
+  const fired = new Map();
+  const lodge = () => (typeof module !== "undefined" ? require("./lodge") : FrostLodge);
+  const beforeRoom = (craft) => (craft?.includes("~") ? craft.slice(0, craft.indexOf("~")) : craft);
+  const inside = (craft) => (craft?.includes("~") ? craft.slice(craft.indexOf("~")) : "");
+  const room = (craft) =>
+    typeof craft === "string" && craft.includes("~") ? lodge().read(inside(craft)) : null;
+  function furnish(craft, p) {
+    if (p === null) return beforeRoom(craft);
+    const note = lodge().pack(p);
+    return note ? beforeRoom(craft) + note : craft;
+  }
+  function pattern(craft) {
+    if (typeof craft === "string") craft = beforeRoom(craft);
+    if (
+      typeof craft !== "string" ||
+      craft.length <= 9 ||
+      craft[9] !== "." ||
+      craft.length !== 10 + stitch().length
+    )
+      return null;
+    const code = craft.slice(10);
+    if (fired.has(code)) return fired.get(code);
+    const W = stitch(),
+      piece = W.decode(code);
+    if (!piece || piece.edge !== 0 || piece.dots === W.blank || W.encode(piece) !== code) return null;
+    if (fired.size >= 256) fired.delete(fired.keys().next().value);
+    fired.set(code, piece.dots);
+    return piece.dots;
+  }
+  function decorate(craft, dots) {
+    const base = craft.slice(0, 9);
+    const W = stitch();
+    if (dots === W.blank) return base + inside(craft);
+    const ticket = W.encode({ dots, edge: 0 });
+    return ticket ? base + "." + ticket + inside(craft) : craft;
+  }
   function valid(k, craft) {
     if (craft === undefined) return true;
     const limits = max[family(k)];
-    if (!limits || typeof craft !== "string" || !/^[0-9]{9}$/.test(craft)) return false;
+    if (!limits || typeof craft !== "string" || !/^[0-9]{9}/.test(craft)) return false;
+    if (craft.length !== 9) {
+      if (craft.length > 10 + stitch().length + lodge().max) return false;
+      if (craft.includes("~") && (k !== 1 || !room(craft))) return false;
+      if (beforeRoom(craft).length !== 9 && !pattern(craft)) return false;
+    }
     for (let i = 0; i < 9; i++) if (+craft[i] > limits[i]) return false;
     return true;
   }
@@ -117,7 +162,9 @@ const FrostArchitect = (() => {
   function label(t) {
     const group = families[family(t.k)];
     if (!group || !t.craft || !valid(t.k, t.craft)) return "";
-    const preset = group.designs.find(([, craft]) => t.craft === craft);
+    if (pattern(t.craft))
+      return { house: "彩釉门牌", street: "釉画花砖", yard: "彩釉门庭", court: "釉画庭院" }[family(t.k)];
+    const preset = group.designs.find(([, craft]) => beforeRoom(t.craft) === craft);
     if (preset) return preset[0];
     if (t.k === 21 && t.craft[1] !== "0") return group.fields[1][1][+t.craft[1]];
     return group.fields[0][1][+t.craft[0]];
@@ -131,8 +178,22 @@ const FrostArchitect = (() => {
     const a = t.craft || empty;
     let y = Math.max(0.12, centerTop[+a[1]], fenceTop[+a[2]]);
     for (let i = 3; i < 9; i++) y = Math.max(y, plantTop[+a[i]]);
-    return t.l === 2 ? Math.max(y, 0.228) : y;
+    return t.l === 2 || (a.length > 9 && a[0] === "4") ? Math.max(y, 0.228) : y;
   }
-  return { empty, families, family, valid, label, set, slots, height };
+  return {
+    empty,
+    families,
+    family,
+    valid,
+    label,
+    set,
+    slots,
+    height,
+    pattern,
+    decorate,
+    room,
+    furnish,
+    inside,
+  };
 })();
 if (typeof module !== "undefined") module.exports = FrostArchitect;

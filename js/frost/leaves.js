@@ -11,6 +11,9 @@ const FrostLeaves = (() => {
     '<path d="m4 2 4 1 10 11-3 3L4 6zM2 20l5-5m6-6 6-6 3-1-1 4-5 5m3 7 3 3M9 18l-5-6m9 6 6-6M5 21l-3-3m17 3 3-3"/>',
     '<path d="M2 14c4-5 8-7 14-3l3-3 3 1-2 3 1 4-4-2c-4 6-13 3-15 0Zm5-1h.2M9 8q-1-5-4-3m4 3q2-7 5-4M9 17q3 5 6 2"/>',
     '<path d="M2 7v11h4m4 0h4m4 0h4v-7l-3-3h-4V6H3L2 7m13 1v8M4 6V3h8v3M2 14h13m6-2h-6"/><circle cx="8" cy="18" r="2.6"/><circle cx="17" cy="18" r="2.6"/>',
+    '<path d="m12 2 2.8 6.6L22 12l-7.2 2.8L12 22l-2.8-7.2L2 12l7.2-2.8L12 2Z"/><circle cx="12" cy="12" r="2.3"/><path d="m5 5 1.6 1.6M19 5l-1.6 1.6M5 19l1.6-1.6M19 19l-1.6-1.6"/>',
+    '<path d="M2 11 12 2l10 9m-18 1v9h16v-9M9 21V10h6v11M6 7V4h2v1"/><circle cx="13" cy="16" r=".6"/>',
+    '<path d="M5 22V3m0 2c5-6 9 4 16-1l-3 5 3 6c-6 4-10-6-16 0M12 6v6m-2-3h4"/><circle cx="5" cy="2" r="1"/>',
   ];
   const emblem = (i) =>
     `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${motifs[i]}</svg>`;
@@ -31,7 +34,7 @@ const FrostLeaves = (() => {
   function panel(g, u, { title, btn, hot }) {
     if (!g.town && g.finale) return tips(g, { title, btn, hot });
     const s = g.s,
-      m = B.sheet(g, u);
+      m = B.sheet(g, u, hot?.(9));
     const links = (key, kind = "") => (m[key] ? btn("leafGo:" + key, m[key].label, kind) : "");
     const current = u.page;
     const pinned = s.bookmark === current;
@@ -39,7 +42,7 @@ const FrostLeaves = (() => {
       ? `<nav aria-label="手记书页" class="leaf-tabs">${B.tabs
           .map(
             (tab, i) =>
-              `<button data-act="leafPage:${i}" aria-pressed="${i === current}" class="${i === current ? "active" : ""}">${emblem(i)}${tab}${s.bookmark === i && i ? "<i>◆</i>" : ""}</button>`,
+              `<button data-act="leafPage:${i}" title="${i+1}　${tab}" aria-keyshortcuts="${i+1}" aria-pressed="${i === current}" class="${i === current ? "active" : ""}">${emblem(i)}<span>${tab}</span><kbd>${i+1}</kbd>${s.bookmark === i && i ? "<i>◆</i>" : ""}</button>`,
           )
           .join("")}</nav>`
       : "";
@@ -50,7 +53,9 @@ const FrostLeaves = (() => {
     const rescued = current === 4 && s.saga.ending;
     const campaign = current===2 && g.town
       ? btn("winter", FrostWinter.title+"　·　"+(FrostWinter.chapters[FrostWinter.stage(s)] || "再守三闸")+"　›", "winter-entry")
-      : "";
+      : current===7 && g.town
+        ? btn("paint", "行旅画匣　·　P　›", "winter-entry")
+        : "";
     const marks =
       current === 0
         ? `<div class="leaf-line" aria-label="完成 ${B.progress(s)} 项，共 16 项">${Array.from({ length: 16 }, (_, i) => `<i class="${i < B.progress(s) ? "filled" : ""}"></i>`).join("")}</div>`

@@ -1,0 +1,345 @@
+/* A printed sheet open beside the quay ledger. */
+#content .rw-chart .ws-pier {
+  --rw-pin: #ffdfa1;
+  background: #7c361c;
+  border-color: #f7d78a;
+  box-shadow:
+    0 0 0 2px #152633,
+    0 0 16px #e89a547a;
+}
+#content .ws-pier-key,
+#boatMarket {
+  background: linear-gradient(#814c29, #4d2519);
+  border-color: #cc9c5a;
+  color: #ffe2a1;
+}
+#content .port-stock .fm-visit {
+  font: inherit;
+  font-size: 13px;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  margin: -2px;
+  padding: 2px 4px;
+  border: 1px solid #c19452a6;
+  background: linear-gradient(#1e403d, #102823);
+  color: #f1d69e;
+  white-space: nowrap;
+}
+#content .port-stock .fm-visit strong {
+  color: #ffdd90;
+}
+#content .port-stock .fm-visit::after {
+  content: "›";
+  color: #ffe5bd;
+  align-self: center;
+}
+#window.wide[data-page="fishmarket"] {
+  width: min(1380px, 95cqw, 155cqh);
+  padding: clamp(10px, 1.7cqh, 20px) clamp(14px, 2cqh, 26px);
+  max-height: 96cqh;
+  background: radial-gradient(ellipse at 30% -15%, #4a776550, transparent 63%), #0e191b;
+  border-color: #d0ae78;
+}
+#window[data-page="fishmarket"] header {
+  min-height: 0;
+}
+#window[data-page="fishmarket"] #wallet {
+  display: none;
+}
+#window[data-page="fishmarket"] #title {
+  letter-spacing: 0.22em;
+  font: 600 clamp(18px, 2.7cqh, 30px) / 1.47 var(--serif);
+  color: #f4d796;
+}
+#window[data-page="fishmarket"] #content {
+  padding: 4px;
+  margin: clamp(5px, 1cqh, 14px) -4px -4px;
+  font-size: clamp(13px, 1.78cqh, 17px);
+  color: #ede3c5;
+  line-height: 1.47;
+}
+.fm-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 2.03fr) minmax(272px, 1fr);
+  gap: 0.94em;
+}
+.fm-proof {
+  padding: 4px;
+  background: linear-gradient(133deg, #53331e, #d8b877, #805329 54%, #b69157);
+  outline: 1px solid #261605;
+  box-shadow:
+    inset 0 0 0 1px #f4d09b85,
+    inset 0 0 0 3px #2a2119ab,
+    0 3px 19px #060403a6;
+}
+.fm-proof canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.fm-unknown canvas {
+  filter: grayscale(0.54) brightness(0.84);
+}
+.fm-collection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.79em;
+  align-self: start;
+}
+.fm-drawers {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.35em;
+}
+#content .fm-species {
+  font: inherit;
+  display: flex;
+  min-width: 0;
+  position: relative;
+  flex-direction: column;
+  gap: 0.18em;
+  align-items: center;
+  background: linear-gradient(#192e2f, #101c20);
+  border: 1px solid #90744991;
+  padding: 0.56em 0.24em;
+  box-shadow: inset 0 2px 7px #12181891;
+  color: #ddcdad;
+}
+.fm-fin {
+  width: 100%;
+  display: block;
+}
+.fm-fin canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 2px 2px #030816) saturate(1.16);
+}
+.fm-species i {
+  font:
+    italic 0.78em Georgia,
+    serif;
+  position: absolute;
+  left: 0.39em;
+  top: 0.17em;
+  color: #bdab86;
+}
+.fm-species b {
+  font: 600 1em var(--serif);
+}
+#content .fm-species small {
+  display: block;
+  margin: 0;
+  font-weight: 400;
+  font-size: 0.87em;
+  line-height: 1.56;
+  color: #a3d6c6;
+}
+#content .fm-unseen small {
+  color: #a9a797;
+}
+.fm-unseen canvas {
+  filter: brightness(0.69) contrast(0.76) saturate(0.25);
+}
+#content .fm-species[aria-pressed="true"] {
+  border-color: #f4cd82;
+  color: #ffdb93;
+  background: linear-gradient(#53442d, #251d19);
+  box-shadow:
+    inset 0 0 0 2px #291e15,
+    inset 0 0 0 3px #c7914b50,
+    0 0 12px #ffbc5214;
+}
+.fm-counter {
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse at top right, #614e2444, transparent 47%), #101f22;
+  border: 1px solid #927246b0;
+  box-shadow: inset 0 0 27px #0409107f;
+}
+#content .fm-counter h3 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  font: inherit;
+  border-bottom: 1px solid #a3804a93;
+  padding: 0.9em 1.02em;
+  color: #e1c689;
+  margin: 0;
+  background: linear-gradient(90deg, #74552e5c, #43332185);
+}
+.fm-counter h3 b {
+  font-weight: 500;
+  color: #e8d8b2;
+}
+.fm-counter h3 span {
+  font: 600 1.15em/1.35 var(--serif);
+  letter-spacing: 0.095em;
+}
+.fm-bill {
+  display: flex;
+  flex-direction: column;
+  gap: 0.86em;
+  padding: 1.09em;
+  flex: auto;
+}
+.fm-harvest {
+  display: flex;
+  gap: 0.62em;
+  align-items: center;
+}
+.fm-harvest span {
+  padding: 0.12em 0.41em;
+  font-size: 0.85em;
+  color: #f8dcc2;
+  background: #733720;
+  border: 1px solid #ac793c;
+}
+.fm-harvest strong {
+  font: 600 1.57em/1.37 var(--serif);
+  color: #f6dd9f;
+}
+.fm-harvest b {
+  margin-left: auto;
+  color: #f2d99e;
+}
+#content .fm-bill p {
+  margin: 0;
+  line-height: 1.65;
+  color: #cacfbf;
+}
+#content .fm-bill p.fm-notice {
+  color: #a0eacb;
+}
+.fm-deals {
+  display: grid;
+  gap: 0.51em;
+}
+#content .fm-deal {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  text-align: left;
+  background: linear-gradient(#23423e, #142926);
+  font: inherit;
+  padding: 0.73em;
+  border: 1px solid #8f885e;
+  color: #eee6c8;
+}
+#content .fm-deal.primary {
+  background: linear-gradient(#994e28, #562716);
+  border-color: #cb914b;
+  color: #fff1c5;
+}
+.fm-deal i:last-child {
+  font: 1.6em Georgia;
+  margin-left: auto;
+}
+.fm-deal .ware-art {
+  width: 2.92em;
+  flex: none;
+}
+#content .fm-deal small {
+  display: block;
+  margin: 0;
+  color: #d2d7ca;
+  font-size: 0.88em;
+}
+#content .fm-deal.primary small {
+  color: #e8d3b7;
+}
+#content .fm-deal:disabled {
+  opacity: 0.75;
+  color: #b7c0be;
+  filter: grayscale(0.5);
+}
+.fm-deals > small,
+.fm-water small {
+  color: #9fbbb1;
+  line-height: 1.64;
+  font-size: 0.88em;
+}
+.fm-water {
+  padding: 0.94em 0;
+  border-block: 1px solid #9a875755;
+  display: grid;
+  gap: 0.73em;
+}
+.fm-water b {
+  color: #dab779;
+  font: 600 1.12em var(--serif);
+}
+#content .fm-chart,
+#content .fm-foot button,
+#content .fm-order {
+  font: inherit;
+  padding: 0.64em 0.95em;
+  white-space: nowrap;
+}
+#content .fm-chart {
+  margin-top: auto;
+  width: 100%;
+  color: #e0dfc1;
+}
+.fm-foot {
+  margin-top: 0.94em;
+  display: flex;
+  align-items: center;
+  gap: 0.46em;
+}
+.fm-foot span {
+  margin-right: auto;
+  color: #d6bf8f;
+}
+#content .fm-foot button[data-act="paint"]:enabled {
+  background: linear-gradient(#34594b, #1b302b);
+  border-color: #789585;
+}
+@media (max-height: 745px), (max-width: 1040px) {
+  #window.wide[data-page="fishmarket"] {
+    width: min(95cqw, 160cqh);
+  }
+  .fm-collection {
+    gap: 0.5em;
+  }
+  .fm-spread {
+    gap: 0.66em;
+  }
+  .fm-bill {
+    gap: 0.5em;
+    padding: 0.74em;
+  }
+  #content .fm-counter h3 {
+    padding: 0.49em 0.74em;
+  }
+  #content .fm-deal {
+    padding: 0.41em 0.65em;
+    gap: 0.6em;
+  }
+  .fm-deals {
+    gap: 0.43em;
+  }
+  #content .fm-species {
+    padding: 0.32em 0.2em;
+    gap: 0.075em;
+  }
+  .fm-drawers {
+    gap: 0.31em;
+  }
+  #content .fm-chart,
+  #content .fm-foot button,
+  #content .fm-order {
+    padding: 0.45em 0.79em;
+  }
+  #content .fm-bill p,
+  .fm-deals > small,
+  .fm-water small {
+    line-height: 1.47;
+  }
+  .fm-foot {
+    margin-top: 0.55em;
+  }
+}

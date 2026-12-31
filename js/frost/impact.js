@@ -102,7 +102,7 @@ const FrostImpact = (() => {
             ? "plate"
             : e.anchor
               ? "crystal"
-              : armor.standard(g.zone, e.kind);
+              : armor.standard(e.province ?? g.zone, e.kind);
   }
   function blow(
     g,
@@ -323,7 +323,7 @@ const FrostImpact = (() => {
     if (w.orb) missiles.loose(g, e, w);
     else {
       e.swing = 0.32;
-      g.fire(e, w.angle, 5.5);
+      g.fire(e, w.angle, 5.5, undefined, -w.t);
       e.cool = 1.933;
     }
     return true;
@@ -337,7 +337,7 @@ const FrostImpact = (() => {
         ? threat.challenge(g, e, enraged)
         : e.kind !== 1
           ? threat.start(g, e)
-          : e.squad
+          : e.squad || e.province != null
             ? missiles.channel(g, e)
             : { angle: e.angle, t: 0.401, max: 0.401, ranged: true, range: 7.5 };
     g.emit("readyStrike", e);

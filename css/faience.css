@@ -1,0 +1,165 @@
+/* A square drafting surface, even in the compact desktop window.
+   The left turntable always keeps the same viewport and orbit. */
+#southHud .st-window button.st-clay {
+  background: linear-gradient(#275753, #172f35);
+  border-color: #97bb9e;
+  color: #beefdb;
+}
+#southHud .st-window button.st-clay:hover {
+  border-color: var(--sq-gilt);
+  color: #fff0c4;
+}
+.st-faience {
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: var(--st-lift);
+}
+.st-faience .st-heading b {
+  margin-right: 0;
+}
+.st-faience .st-heading small {
+  margin-right: auto;
+}
+.fx-tools,
+.fx-colors,
+.fx-pane,
+.fx-moulds {
+  display: grid;
+  gap: clamp(4px, 0.37vw, 7px);
+  min-height: 0;
+  min-width: 0;
+}
+.fx-pane {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--st-lift);
+}
+.fx-backing {
+  background:
+    linear-gradient(115deg, #49646445, #04243200 42%),
+    repeating-linear-gradient(45deg, #0d213000, #0d213000 5px, #0d2b3455 5px, #0d2b3455 6px),
+    radial-gradient(#162e37, #071a23);
+  box-shadow: inset 0 0 18px #0008;
+  border: 1px solid var(--st-line);
+  display: grid;
+  place-items: center;
+  container-type: size;
+  padding: clamp(5px, 0.8vh, 10px);
+  min-width: 0;
+  min-height: 0;
+}
+.fx-desk {
+  width: 100cqmin;
+  height: 100cqmin;
+  box-shadow:
+    0 0 0 1px #9f7c49,
+    0 0 0 3px #643e28,
+    0 0 0 4px #dfc087,
+    0 5px 12px #0007;
+  cursor: crosshair;
+  outline: none;
+  touch-action: none;
+}
+.fx-desk:focus-visible {
+  outline: 2px solid var(--sq-green);
+  outline-offset: 2px;
+}
+.fx-moulds {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  width: clamp(92px, min(14.3vh, 9.25vw), 138px);
+}
+#southHud .st-window .fx-moulds button {
+  position: relative;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) auto/auto;
+  background: linear-gradient(147deg, #1b3a47, #102432);
+  border-color: #8ab3b549;
+  padding: 2px;
+  color: #e8d3a2;
+  line-height: 1;
+  font-weight: 600;
+}
+#southHud .st-window .fx-moulds button:nth-child(-n + 2) {
+  background: linear-gradient(147deg, #235751, #163a40);
+}
+#southHud .st-window .fx-moulds button:nth-last-child(-n + 2) {
+  background: linear-gradient(147deg, #5f4a2f, #352727);
+}
+#southHud .fx-moulds button.on,
+#southHud .fx-moulds button:not(:disabled):hover {
+  border-color: #f4da92;
+}
+.fx-moulds canvas {
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  pointer-events: none;
+}
+.fx-moulds span:only-child {
+  grid-row: 1/-1;
+}
+.fx-pin {
+  font: 700 20px var(--serif, serif);
+  color: #6eafb3;
+}
+.fx-tools {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.fx-colors {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+#southHud .st-window .fx-colors button {
+  padding: 3px;
+  height: clamp(28px, 4.5vh, 47px);
+  position: relative;
+  display: block;
+  background-color: #092336;
+  border: 1px solid #7293908f;
+}
+.fx-colors i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(170deg, #ffffff61, #ffffff02 46%, #0002 66%, #0004), var(--fx-ink);
+  box-shadow: inset 0 2px 2px #fffeee97;
+}
+.fx-colors button:first-child i {
+  background: linear-gradient(145deg, transparent 44%, #e4dccd 45% 55%, transparent 56%), #1e3642;
+}
+.fx-colors sup {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  color: #fff6dd;
+  background: #181414bc;
+  border-radius: 0 0 6px;
+  min-width: 14px;
+  font: 700 11px/14px var(--sans);
+}
+#southHud .st-window .fx-tools [aria-pressed="true"] {
+  color: #ffedc5;
+  background: linear-gradient(#785837, #4c3325);
+  border-color: #d4a269;
+}
+#southHud .st-window .fx-colors [aria-pressed="true"],
+#southHud .st-window .fx-moulds button.on,
+#southHud .st-window .fx-moulds button:enabled:hover {
+  border-color: #ffde95;
+  box-shadow:
+    0 0 0 1px #af844a,
+    0 0 10px #f6da7a32;
+}
+@media (max-width: 1180px), (max-height: 680px) {
+  #southHud .st-window .st-heading button {
+    padding-inline: 6px;
+  }
+  .st-heading {
+    gap: 6px;
+  }
+}

@@ -72,7 +72,7 @@ pc(
     await at('#partyStage[data-route="3"]').waitFor();
     await keypress("F2");
     await at('#partyStage[data-lens="follow"]').waitFor();
-    await reachable([".party-photo", ".party-lens", ".theater .expand"]);
+    await reachable([".party-photo", ".party-lens", ".party-paint", ".theater .expand"]);
     await shot(p, "full-stage");
     await record("#partyStage", "live", () => click("partyPhoto"), /远征.*第11战-跟拍/);
     await keypress("Escape");
@@ -88,6 +88,11 @@ pc(
     await at('.re-lens[aria-pressed="true"]').waitFor();
     const selected = await record(canvas, "replay", () => keypress("f"), /回放.*第10战-跟拍/);
     assert(original !== selected, "lens must reframe the combat");
+    await at(".re-imprint").click();
+    await at("#galleryHud .gc-frame").waitFor();
+    assert.match(await at("#galleryHud .gc-local").textContent(), /远征回放/);
+    await keypress("Escape");
+    assert.equal(await pixels(canvas), selected, "closing a painting must restore the replay position");
     assert.equal(await slider.inputValue(), cursor);
     for (const [w, h] of [
       [960, 540],
@@ -99,6 +104,7 @@ pc(
       await reachable([
         ".re-lens",
         ".re-photo",
+        ".re-imprint",
         ".re-play",
         ".re-speed",
         '.re-controls [data-seek="1"]',
@@ -109,6 +115,10 @@ pc(
     }
     await at(".re-plan").click();
     await at('.reprise[data-trial="true"]').waitFor();
+    await keypress("Shift+f");
+    await at("#galleryHud .gc-frame").waitFor();
+    assert.match(await at("#galleryHud .gc-local").textContent(), /远征试演/);
+    await keypress("Escape");
     assert.equal(await slider.inputValue(), cursor);
     assert(
       selected !== (await record(canvas, "alternative", () => at(".re-photo").click(), /试演.*第10战-跟拍/)),

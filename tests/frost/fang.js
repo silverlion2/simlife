@@ -9,6 +9,13 @@ async function lesson({ page, ready, enter, save, capture, errors }) {
   await page.waitForFunction(() => document.getElementById("pact").dataset.hits === "1", null, {
     timeout: 300000,
   });
+  // The follow-through at +106 ms has to be on the tape before pausing.
+  // Wait for the in-game cooldown to advance, even on a slow renderer.
+  const contact = await page.locator("#pact i").evaluate((el) => parseFloat(el.style.width));
+  await page.waitForFunction(
+    (first) => parseFloat(document.querySelector("#pact i").style.width) >= Math.min(100, first + 7),
+    contact,
+  );
   await enter("$F3");
   const marks = page.locator("#reviewMarks button.ally");
   await marks.first().waitFor();
@@ -30,7 +37,7 @@ async function lesson({ page, ready, enter, save, capture, errors }) {
   const box = await rail.boundingBox();
   async function seek(dt) {
     const n = first + dt;
-    assert(n > 0);
+    assert(n > 0 && n <= end, "requested pose must have been recorded");
     await page.mouse.click(box.x + 6 + ((box.width - 12) * n) / end, box.y + box.height * 0.5);
     const actual = Number(await rail.inputValue());
     assert(Math.abs(n - actual) < 54, "seek " + n + " got " + actual);

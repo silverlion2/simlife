@@ -165,15 +165,24 @@ const FrostCast = (() => {
       ? [-6.7, -4.4, 0, -7.27, 6.6, -4.2, 5.75, 2.44, 0, 8.6, -5.79, 2.28]
       : [-6.37, -2.61, -1.48, -6.73, 3.39, -5.49, 6.45, -1.02, 4.9, 4.1, -1.53, 6.46, -6.21, 2.92];
     if (rank < 4) c.scale(0.81, 0.81);
-    c.translate(0, 0.79);
-    poly(c, "#251820", rim, "#1c1820", 1.15);
-    c.translate(0, -0.79);
-    poly(c, metal.body, rim, metal.rim, 0.65);
-    poly(c, metal.face, rim.slice(0, 8).concat(1, 0, -5, 1));
+    c.translate(0.31, 0.78);
+    poly(c, "#251820bb", rim, "#1c1820a6", 1.03);
+    c.translate(-0.31, -0.78);
+    const edge = c.createLinearGradient(-4, -5.2, 2.8, 6.4);
+    edge.addColorStop(0, metal.shine);
+    edge.addColorStop(0.34, metal.face);
+    edge.addColorStop(0.73, metal.body);
+    edge.addColorStop(1, metal.rim);
+    poly(c, edge, rim, metal.rim, 0.67);
+    line(c, metal.face, 0.89, rim[8], rim[9], rim[10], rim[11]);
     line(c, metal.shine, 1.13, rim[0], rim[1], rim[2], rim[3]);
     line(c, metal.shine, 0.75, rim[2], rim[3], rim[4], rim[5]);
     c.scale(0.75, 0.75);
-    poly(c, "#252329", rim, metal.shine, 0.42);
+    const recess = c.createRadialGradient(-1.9, -2.1, 0, 0, 0, 7);
+    recess.addColorStop(0, tone + "86");
+    recess.addColorStop(0.68, "#302429");
+    recess.addColorStop(1, metal.rim);
+    poly(c, recess, rim, metal.shine, 0.42);
     if (rank >= 4 && !small) {
       for (let j = 0; j < (rank % 2 ? 3 : 2); j++) {
         const a = -2.53 + 1.11 * j;
@@ -355,7 +364,7 @@ const FrostCast = (() => {
     }
     c.restore();
   }
-  function equipment(c, actor, frame, pose, small = false) {
+  function equipment(c, actor, frame, pose, small = false, clasp) {
     if (!actor) return;
     if (small) smallTool(c, actor.id, frame, pose);
     if (actor.rank < 2) return;
@@ -372,11 +381,19 @@ const FrostCast = (() => {
     c.lineJoin = "round";
     c.lineCap = "round";
     c.save();
-    const vx = pose[4] - frame[6],
-      vy = pose[5] - frame[7];
-    sleeve(c, pose, frame[6], -frame[7], 17);
-    c.translate(frame[6] + 0.173 * vx, -frame[7] - 0.172 * vy + 0.84);
-    c.rotate(-vx / 75);
+    const [x, h, u, v, facing] = clasp;
+    sleeve(c, pose, x, -h, 17);
+    c.translate(x, -h);
+    if (!small) {
+      // Foreshorten the fitting along the projected face normal.
+      // Keep the branch legible as the raised arm turns away.
+      const tilt = 0.73 / (1 + Math.max(0, facing));
+      c.transform(1 - tilt * u * u, tilt * u * v, tilt * u * v, 1 - tilt * v * v, 0, 0);
+      c.globalAlpha *= saturate((facing + 0.08) / 0.39);
+      const scale = [0.846, 0.711, 0.742, 0.87, 0.808, 0.726][id];
+      c.scale(scale, scale);
+    }
+    c.rotate((frame[6] - pose[4]) / 75);
     brooch(c, actor, m, tone, small);
     c.restore();
     if (rank >= 3) {
@@ -737,7 +754,7 @@ const FrostCast = (() => {
       else if (index === 1) disc(c, dx, dy, 5 - j * 0.41, color);
       else crystal(c, dx, dy, 6 - j * 0.58, color);
     }
-    if (!mini) {
+    if (!mini && text) {
       const baseline = y - rise - 11 - 7 * light;
       const label = c.createLinearGradient(mid - 55, 0, mid + 55, 0);
       label.addColorStop(0, "#080c1600");

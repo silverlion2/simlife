@@ -130,7 +130,7 @@
 /* Keep hints away from charging enemies. The specified HUDs need
    this same strip for their live meters, so retain the short strip
    below the title on those maps. */
-#game:has(#hud:not([hidden],[inert]) #place.encounter):not(:has(:is(#dpTracker,#eveHud,#postHud,#wallWatch,#drillScore):not([hidden]))) #notice{
+#game:has(#hud:not([hidden],[inert]) #place.encounter):not(:has(:is(#dpTracker,#eveHud,#postHud,#wallWatch,#drillScore,#roamGuide):not([hidden]))) #notice{
   --notice-row:121px;
   top:calc(var(--notice-row) + var(--order-space,0px));
   bottom:auto;left:clamp(16px,1.8cqw,36px);
@@ -142,7 +142,7 @@
   text-align:left;overflow-wrap:anywhere;
   line-height:1.6;
 }
-#game:has(#hud:not([hidden],[inert]) #place.encounter):has(#soulTrack:not([hidden])):not(:has(:is(#dpTracker,#eveHud,#postHud,#wallWatch,#drillScore):not([hidden]))) #notice{
+#game:has(#hud:not([hidden],[inert]) #place.encounter):has(#soulTrack:not([hidden])):not(:has(:is(#dpTracker,#eveHud,#postHud,#wallWatch,#drillScore,#roamGuide):not([hidden]))) #notice{
   --notice-row:161px;
 }
 #hud:has(#place.encounter) #riposte{

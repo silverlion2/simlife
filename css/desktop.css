@@ -272,7 +272,7 @@
   background: linear-gradient(90deg, #08101ae6 12%, #060f19a6 62%, transparent);
   text-shadow: 1px 2px 3px #000;
 }
-#stillHud header span {
+#stillHud header > span {
   letter-spacing: 5px;
   font-size: 13px;
 }
@@ -304,7 +304,11 @@
   border-radius: 3px;
   box-shadow: 0 5px 18px #0009;
 }
-#stillSolo {
+.still-options {
+  display: flex;
+  gap: 6px;
+}
+:is(#stillSolo, #stillPaint, #stillPlace) {
   justify-self: start;
   pointer-events: auto;
   margin-top: 5px;
@@ -315,7 +319,7 @@
   font-size: 14px;
   cursor: pointer;
 }
-#stillSolo kbd {
+:is(#stillSolo, #stillPaint, #stillPlace) kbd {
   display: inline-block;
   margin-right: 8px;
   border: 1px solid #b7975c75;
@@ -325,11 +329,11 @@
   color: var(--gold);
   font: 14px Georgia;
 }
-#stillSolo:is(:focus-visible, :hover) {
+:is(#stillSolo, #stillPaint, #stillPlace):is(:focus-visible, :hover) {
   color: #fff0c5;
   border-color: var(--gold);
 }
-#stillSolo[aria-pressed="true"] {
+:is(#stillPlace, #stillSolo)[aria-pressed="true"] {
   background: linear-gradient(135deg, #744424, #321e0f);
   border-color: #efc272;
   color: #ffe7aa;
@@ -745,6 +749,131 @@
   box-shadow: 0 0 0 1px #082723,0 0 7px #62ffd6;
 }
 
+#recordOath {
+  pointer-events: auto;
+  position: absolute;
+  right: 32px;
+  top: 26px;
+  display: grid;
+  justify-items: end;
+  gap: 7px;
+  padding: 11px 16px 13px;
+  border: 1px solid #8b724c;
+  border-right: 2px solid #ffc882;
+  background: linear-gradient(110deg, #091421bd, #0d1c27ef);
+  color: #ffe3a6;
+  font: 16px var(--sans);
+  cursor: pointer;
+}
+#recordOath:not(:disabled):is(:hover, :focus-visible) {
+  border-color: #ffdea5;
+  background: linear-gradient(130deg, #172026f0, #4d2d1be8);
+}
+#recordOath:disabled {
+  opacity: 1;
+  cursor: default;
+}
+#recordOath kbd {
+  margin-right: 5px;
+  padding: 1px 6px;
+  border: 1px solid #aa8d5d;
+  font: 700 14px Georgia, serif;
+}
+#stillHud:has(#stillPlace[aria-pressed="true"]) #recordOath {
+  display: none;
+}
+#stillHud.reading-track #stillSite i {
+  color: #82edf7;
+  font-style: normal;
+}
+#stillHud.reading-track #stillSite i + i {
+  color: #ffce77;
+}
+#stillHud.reading-track header > span {
+  display: none;
+}
+@media (max-height: 750px) {
+  #stillHud.reading-track :is(header, #reviewHead) {
+    top: 14px;
+    gap: 3px 10px;
+    padding-block: 6px 8px;
+  }
+  #stillHud.reading-track header {
+    left: 19px;
+    padding-left: 14px;
+    padding-right: 40px;
+  }
+  #stillHud.reading-track header strong {
+    font-size: 20px;
+  }
+  #stillHud.reading-track #reviewHead {
+    right: 19px;
+  }
+  #stillHud.reading-track #reviewHead > div {
+    min-height: 20px;
+  }
+  #stillHud.reading-track #reviewValue {
+    font-size: 21px;
+  }
+  #stillHud.reading-track .still-ribbon {
+    bottom: 8px;
+    padding-block: 5px;
+    gap: 4px;
+  }
+  #stillHud.reading-track #reviewBar {
+    padding-bottom: 4px;
+    margin: 0;
+  }
+  #stillHud.reading-track .still-ribbon button {
+    padding-block: 3px;
+    min-height: 28px;
+  }
+}
+/* Phase buttons stay above the F3 timeline. The traced route can be
+   read on the ground even when the photograph controls are hidden. */
+#reviewHead:has(#reviewWitness:not([hidden])) {
+  max-width: min(480px, 49cqw);
+  padding-left: 38px;
+}
+#reviewWitness, #reviewPhases {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 5px;
+}
+#reviewWitness {
+  grid-column: 1 / -1;
+  pointer-events: auto;
+  margin-top: 3px;
+}
+#reviewPhases {
+  flex-wrap: wrap;
+}
+#reviewWitness button {
+  padding: 4px 8px 5px;
+  white-space: nowrap;
+  background: linear-gradient(160deg, #26323f, #0e1720);
+  border: 1px solid #7c7258;
+  border-radius: 2px;
+  color: #ebdfbf;
+  font-size: 13px;
+  cursor: pointer;
+}
+#reviewWitness kbd {
+  font: 700 13px Georgia, serif;
+  color: #9ce9e9;
+  padding: 0 5px 0 1px;
+}
+#reviewWitness :is(button:hover, button:focus-visible, button.at) {
+  background: linear-gradient(#673e1c, #381a0b);
+  border-color: #ffd592;
+  color: #fff4d4;
+}
+#reviewWitness [aria-pressed="true"] {
+  color: #eaffeb;
+  border-color: #83ddd8;
+  background: linear-gradient(#1b4e56, #0b2128);
+}
 #reviewTravel {
   grid-column: 1 / -1;
   font: 500 13px/1.5 var(--sans);

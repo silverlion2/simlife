@@ -48,6 +48,12 @@ Art.modelstand = (() => {
     }
     group.rotation.y = t.r * Math.PI * 0.5;
     group.updateMatrixWorld(true);
+    // Keep two independent orbits. When inspecting a tile, follow its
+    // centre through a rotated lot or a new centrepiece on the same page.
+    const target = pose.detail && B.architect.pattern(t.craft) ? Art.faience.aim(t) : null;
+    const orbit = target ? pose.detail : pose;
+    const close = () => ({ a: 0.14, tilt: limit(Math.PI / 2 - target.tilt, 0.17, 1.407), zoom: 1 });
+    if (target && target.tilt !== orbit.incline) Object.assign(orbit, close(), { incline: target.tilt });
     const key = new T.DirectionalLight(bright ? 0xffe1b7 : 0xbbd6fa, bright ? 3.1 : 1.3);
     const rim = new T.DirectionalLight(bright ? 0x9ed6ff : 0xf6ba82, bright ? 2.53 : 1.61);
     const span = Math.max(5.4, w * 0.84, z * 0.84, Art.survey.crown(t) * 0.93);
@@ -97,23 +103,40 @@ Art.modelstand = (() => {
       }
       if (gl.domElement.width !== width || gl.domElement.height !== height)
         gl.setSize(width, height, false);
-      cam.position.set(Math.sin(pose.a) * 26, Math.tan(pose.tilt) * 26, Math.cos(pose.a) * 26);
+      const azimuth = orbit.a + (target ? group.rotation.y : 0);
+      // A fixed orbit radius keeps the overhead view inside the far
+      // plane. Orthographic scale comes from the projected bounds below.
+      const radius = 26,
+        horizontal = Math.cos(orbit.tilt) * radius;
+      cam.position.set(
+        Math.sin(azimuth) * horizontal,
+        Math.sin(orbit.tilt) * radius,
+        Math.cos(azimuth) * horizontal
+      );
       cam.lookAt(0, 0, 0);
       cam.updateMatrixWorld(true);
       // Fit the actual silhouette instead of a cube around a tall spire.
-      bounds.makeEmpty();
-      group.traverse((node) => {
-        const positions = node.geometry?.attributes.position;
-        if (!positions) return;
-        matrix.multiplyMatrices(cam.matrixWorldInverse, node.matrixWorld);
-        for (let i = 0; i < positions.count; i++) {
-          point.fromBufferAttribute(positions, i).applyMatrix4(matrix);
-          bounds.expandByPoint(point);
-        }
-      });
-      bounds.getSize(lengths);
-      bounds.getCenter(point);
-      const h = (Math.max(lengths.y, (lengths.x * height) / width) * 0.56) / pose.zoom,
+      if (target) {
+        point
+          .set(target.x, target.y, target.z)
+          .applyMatrix4(group.matrixWorld)
+          .applyMatrix4(cam.matrixWorldInverse);
+        lengths.setScalar(target.w * 1.38);
+      } else {
+        bounds.makeEmpty();
+        group.traverse((node) => {
+          const positions = node.geometry?.attributes.position;
+          if (!positions) return;
+          matrix.multiplyMatrices(cam.matrixWorldInverse, node.matrixWorld);
+          for (let i = 0; i < positions.count; i++) {
+            point.fromBufferAttribute(positions, i).applyMatrix4(matrix);
+            bounds.expandByPoint(point);
+          }
+        });
+        bounds.getSize(lengths);
+        bounds.getCenter(point);
+      }
+      const h = (Math.max(lengths.y, (lengths.x * height) / width) * 0.56) / orbit.zoom,
         x = (h * width) / height;
       cam.left = point.x - x;
       cam.right = point.x + x;
@@ -147,13 +170,13 @@ Art.modelstand = (() => {
     canvas.onpointerdown = (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
-      start = { x: e.clientX, y: e.clientY, a: pose.a, t: pose.tilt };
+      start = { x: e.clientX, y: e.clientY, a: orbit.a, t: orbit.tilt };
       canvas.setPointerCapture(e.pointerId);
     };
     canvas.onpointermove = (e) => {
       if (!start || !canvas.hasPointerCapture(e.pointerId)) return;
-      pose.a = start.a - (e.clientX - start.x) * 0.011;
-      pose.tilt = limit(start.t + (e.clientY - start.y) * 0.0062, 0.071, 1.475);
+      orbit.a = start.a - (e.clientX - start.x) * 0.011;
+      orbit.tilt = limit(start.t + (e.clientY - start.y) * 0.0062, 0.071, 1.475);
       request();
     };
     canvas.onlostpointercapture = () => {
@@ -162,11 +185,11 @@ Art.modelstand = (() => {
     canvas.onwheel = (e) => {
       e.preventDefault();
       e.stopPropagation();
-      pose.zoom = limit(pose.zoom * Math.pow(1.106, -Math.sign(e.deltaY)), 0.68, 2.42);
+      orbit.zoom = limit(orbit.zoom * Math.pow(1.106, -Math.sign(e.deltaY)), 0.68, 2.42);
       request();
     };
     canvas.ondblclick = () => {
-      Object.assign(pose, initial(t.k, pose.light));
+      Object.assign(orbit, target ? close() : initial(t.k, pose.light));
       request();
     };
     s.observe.observe(canvas);

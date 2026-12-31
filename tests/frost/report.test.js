@@ -1,8 +1,32 @@
 "use strict";
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { World, initial, load, route, runCount, district } = require("../../js/frost/model");
+const { readFileSync } = require("node:fs");
+const { runInNewContext } = require("node:vm");
+const F = require("../../js/frost/model");
+const { World, initial, load, route, runCount, district } = F;
+const C = require("../../js/frost/civic");
+const P = require("../../js/frost/pennants");
+const I = require("../../js/frost/itinerary");
 const campaign = require("./campaign");
+
+function reports(g) {
+  const el = { innerHTML: "", querySelectorAll: () => [] };
+  const ui = runInNewContext(readFileSync(require.resolve("../../js/frost/reports"), "utf8") + "\nFrostReports", {
+    Frost: F,
+    FrostCompany: require("../../js/frost/company"),
+    FrostPennants: P,
+    FrostCivic: C,
+    FrostQuarry: require("../../js/frost/quarry"),
+    FrostRelics: require("../../js/frost/relics"),
+    document: { getElementById: () => el },
+  });
+  function tab(i) {
+    ui.refresh(g, i, () => "");
+    return el.innerHTML;
+  }
+  return { ui, tab };
+}
 
 test("hourly preview agrees with the next real hour on all four routes, without switching or spending", () => {
   const s = campaign();
@@ -120,4 +144,118 @@ test("report never inflates a deposit when the stockpile or glass is nearly full
   const fresh = new World(initial(0));
   assert.equal(fresh.advance(9000), 0);
   assert.equal(fresh.online.capped, false);
+});
+
+test("the battle and its report show only its own pennants, including signed legs while away", () => {
+  const s = initial(0), g = new World(s);
+  const { ui, tab } = reports(g);
+  assert(P.choose(s, 0));
+  assert.equal(g.advance(50000), 5);
+  assert(I.sign(g, 0, [[1, 5], [2, 5]]));
+  assert(g.enter(0));
+  const before = s.pennants.cloth;
+  assert.equal(g.advance(150000, true), 10);
+  assert.equal(s.offline.legs.length, 2);
+  assert.equal(g.advance(200000), 5);
+  const earned = s.pennants.cloth - before;
+  assert(earned >= 3);
+  assert.equal(g.supportOrders.cloth, earned);
+  assert.equal(g.supportOrders.issued, 3);
+  assert.equal(P.online(s).issued, 2);
+  assert.equal(s.pennants.away.issued, 2);
+  assert(!("orders" in s.offline));
+  assert.deepEqual(load(JSON.stringify(s), s.time), s);
+  assert.match(tab(2), /随队令 3\/3/);
+  assert.doesNotMatch(tab(2) + ui.support(g), /仓位受限/);
+  assert(tab(2).includes("帆布 +" + earned));
+  g.finish(false);
+  assert.equal(g.advance(250000), 5);
+  assert(s.pennants.cloth > before + earned);
+  assert.match(ui.support(g), /随队令 3\/3/);
+  assert(ui.support(g).includes("帆布 +" + earned));
+  g.home();
+  assert.equal(g.supportOrders.issued, 0);
+  assert.equal(g.supportOrders.cloth, 0);
+  assert(g.enter(0));
+  assert(P.choose(s, -1));
+  assert.equal(g.advance(300000), 5);
+  assert.doesNotMatch(tab(2) + ui.support(g), /随队令|帆布/);
+});
+
+test("a full market bin affects only its own good and reopens after sale or storehouse construction", () => {
+  const g = require("./homecoming").run(741), s = g.s;
+  const design = (type) => ({ type, skin: 1, turn: 1, style: 1 });
+  const { ui, tab } = reports(g);
+  const label = { classList: { toggle(name, on) { label[name] = on; } } };
+  const clay = C.routeGoods[1];
+  assert(g.setRoute(1));
+  assert(!g.forecast(1).capped);
+  assert.doesNotMatch(tab(3), /仓位受限/);
+  assert(g.build(7, design(10)));
+  const room = C.room(s);
+  const free = room - s.civic.goods[clay];
+  assert.equal(g.advance(s.time + 600000, true), 60);
+  assert.equal(s.offline.delivered[clay], free);
+  assert(s.offline.capped);
+  ui.liveGoods(s, label);
+  assert.equal(label.textContent, "黏土 仓满");
+  assert(label.warning);
+  assert.match(label.title, /港口商栈/);
+  assert.match(tab(3), /黏土 \+0（仓位受限）/);
+  const before = s.stock.slice();
+  assert.equal(g.advance(s.time + 10000, true), 1);
+  assert.equal(s.offline.delivered[clay], 0);
+  assert(s.offline.capped);
+  assert.equal(s.stock[1] - before[1], g.yield[1]);
+  assert.deepEqual(load(JSON.stringify(s), s.time), s);
+  assert(C.trade(g, clay, -1, C.quote(s.civic, clay).sell));
+  ui.liveGoods(s, label);
+  assert.equal(label.textContent, "黏土 +1");
+  assert(!label.warning);
+  assert.equal(g.advance(s.time + 10000, true), 1);
+  assert.equal(s.offline.delivered[clay], 1);
+  assert(!s.offline.capped);
+  assert(g.enter(0, 1, -1, true));
+  assert.equal(g.advance(s.time + 10000), 1);
+  assert.match(tab(2), /黏土 \+0（仓位受限）/);
+  assert.match(ui.support(g), /黏土 \+0（仓位受限）/);
+  assert.doesNotMatch(ui.support(g), /铁矿 \+0|物资仓库已满/);
+  assert(require("./lightkeeper").fight(g).won);
+  g.home();
+  assert.equal(s.civic.goods[clay], room);
+  assert(g.build(8, design(14)));
+  assert(C.room(s) > room);
+  ui.liveGoods(s, label);
+  assert.equal(label.textContent, "黏土 +1");
+  assert.equal(g.advance(s.time + 10000, true), 1);
+  assert.equal(s.offline.delivered[clay], 1);
+  assert(!s.offline.capped);
+});
+
+test("the next cart uses free space from tonight's meal without rewriting earlier receipts", () => {
+  const s = initial(0);
+  const g = new World(s);
+  const { ui, tab } = reports(g);
+  const fish = C.routeGoods[3];
+  const capacity = C.room(s);
+  const label = { classList: { toggle() {} } };
+  const cart = () => assert.equal(g.advance(s.time + g.period * 1000), 1);
+  assert(g.setRoute(3));
+  cart(); // Before the market opened, this victory did not offer fish.
+  assert(g.build(7, { type: 10, skin: 1, turn: 1, style: 1 }));
+  for (let i = 0; i < 2 * capacity && s.civic.goods[fish] < capacity; i++) cart();
+  assert.equal(s.civic.goods[fish], capacity);
+  assert.doesNotMatch(tab(0), /仓位受限/);
+  assert(g.enter(0));
+  // A civic meal is served after that evening's deliveries, not before.
+  for (let i = 0; i < 2 * capacity && s.civic.goods[fish] === capacity; i++) cart();
+  assert(s.civic.goods[fish] < capacity);
+  assert.equal(g.support.delivered[fish], 0);
+  assert.match(tab(2), /鲜鱼 \+0（仓位受限）/);
+  ui.liveGoods(s, label);
+  assert.equal(label.textContent, "鲜鱼 +1");
+  cart();
+  assert.equal(g.support.delivered[fish], 1);
+  assert.match(tab(2), /鲜鱼 \+1（仓位受限）/);
+  assert.match(ui.support(g), /鲜鱼 \+1（仓位受限）/);
 });

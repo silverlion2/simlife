@@ -685,7 +685,7 @@ const FrostFX = (() => {
     for (const item of g.drops) {
       const obj = view.items.get(item);
       if (!obj?.visible || !allowPickup(view, item.gear)) continue;
-      const hit = obj.userData.solid?.(view.cast);
+      const hit = g.range && obj.userData.solid ? Art.hills.probe(view, obj, obj.userData.solid) : obj.userData.solid?.(view.cast);
       if (hit && hit.distance < nearest) {
         nearest = hit.distance;
         physical = item;

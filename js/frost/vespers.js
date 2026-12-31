@@ -28,6 +28,7 @@ Art.vespers = (() => {
   const profile = () => [quay.rise, quay.run, townHeight].map((n) => n.toFixed(4)).join("/");
   const arena = (g) =>
     !g.town &&
+    !g.range &&
     g.zone >= 0 &&
     g.zone <= 2 &&
     !g.raid &&

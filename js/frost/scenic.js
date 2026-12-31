@@ -43,7 +43,9 @@ const FrostScenic = (() => {
     const crew = plan.actors.length;
     let centre = [0, 626, 591, 563][crew];
     let gain = [0, 0.716, 0.612, 0.497][crew];
-    if (plan.hunt) gain = [0.28, 0.25, 0.16, 0.28][route];
+    // Leave room for the antler tips under the round caption at the
+    // wolf's apex. The feet still share the other encounters' horizon.
+    if (plan.hunt) gain = [0.12, 0.25, 0.16, 0.28][route];
     else if (plan.search) gain = plan.boss ? 0.126 : 0.323;
     else if (plan.elite) gain = 0.278;
     else if (route === 3) gain = plan.boss ? 0.241 : 0.322;
@@ -507,7 +509,7 @@ const FrostScenic = (() => {
   }
   // Convex, segmented sails catch the wind at different heights. Reflection
   // streaks follow the same waterline as the hull, which is never stretched.
-  function pilot(c, t, bridge) {
+  function pilot(c, t, bridge, mini) {
     const u = wrap(t / 24.6 + 0.085);
     const x = 382 + u * 593;
     const y = 310 - 7 * u + sin(t * 3.09) * 1.8;
@@ -539,6 +541,19 @@ const FrostScenic = (() => {
       c.fillStyle = j % 3 ? "#ffc26c" : "#a78662";
       c.fillRect(-28 + j * 6, -9, 2, 1.45);
     }
+    if (!mini) {
+      // Raking light on the stern cabin and a line of foam at the bow.
+      polygon(c, "#223344", [-31, -12, -31, -19, -16, -18, -13, -11]);
+      line(c, -34, -19, -15, -18, "#6b838b", 1.38);
+      for (let j = 0; j < 3; j++) line(c, j * 4 - 28, -17, j * 4 - 28, -15, "#e3a66b", 1.83);
+      for (let j = 0; j < 12; j++) {
+        const q = wrap(j * 0.183 + t * 0.76);
+        const x = 31 - 51 * q,
+          y = 1.63 + sin(43 * q + j) + sin(t * 6 + j);
+        const distance = 6.1 * (1 - q);
+        line(c, x, y, x + distance, y - 0.46, "#b1d4e78e", 0.93);
+      }
+    }
     line(c, 25, -10, 54, -24, "#253745", 1.5);
     for (let j = 0; j < 2; j++) {
       const d = j ? 18 : -14;
@@ -551,7 +566,16 @@ const FrostScenic = (() => {
         const w = (8 + k * 2) * (j ? 0.74 : 1);
         const b = 1.6 * sin(t * 3.71 + 3 * j + k * 1.36);
         line(c, d - w - 2, z, d + w + 2, z + 1, "#122939", 1.15);
-        c.fillStyle = j ? "#264057" : "#20384d";
+        if (mini) c.fillStyle = j ? "#264057" : "#20384d";
+        else {
+          const sail = c.createLinearGradient(d - w, z, d + w, z + 2);
+          sail.addColorStop(0, "#8aa0a7");
+          sail.addColorStop(0.18, "#516f7e");
+          sail.addColorStop(0.56, "#263d56");
+          sail.addColorStop(0.81, "#1c3043");
+          sail.addColorStop(1, "#415c69");
+          c.fillStyle = sail;
+        }
         c.beginPath();
         c.moveTo(d - w, z);
         c.quadraticCurveTo(d - w + 5 + b, z + 6, d - w - 1, z + 12);
@@ -617,7 +641,7 @@ const FrostScenic = (() => {
     glow(c, x, y, 73 + 24 * a, "#ffbf61", 0.47 + 0.18 * cos(t * 2.13), 48);
     for (const px of [35, 351]) glow(c, px, px === 35 ? 215 : 249, 17 + sin(t * 6) * 3, "#ff9937", 0.68);
     if (fleet) fleet(c, t, mini);
-    else pilot(c, t, bridge);
+    else pilot(c, t, bridge, mini);
     c.save();
     c.globalCompositeOperation = "lighter";
     for (let i = 0; i < (mini ? 18 : 80); i++) {
@@ -632,13 +656,556 @@ const FrostScenic = (() => {
   const backgrounds = [forest, foundry, observatory, channel];
   function horizon(c, i, t, pan, ground, mini, bridge, fleet) {
     c.save();
+    // Most horizon cards are already prefiltered and magnified at
+    // stage scale. Avoid re-filtering their haze at portrait quality.
+    c.imageSmoothingQuality = "low";
     c.translate(-pan, 0);
     backgrounds[i](c, t, pan, mini, bridge, fleet);
     mist(c, i, t, pan, ground, mini);
     c.restore();
   }
-  // Near silhouettes move faster than the hill line and carry tiny
-  // branch-level highlights. Fixed geometry is stamped once per biome.
+  // Each crossing has one painted strip below the skyline. Its own moving
+  // traffic keeps to a distant deck, behind the actors and their objectives.
+  const lampHue = ["#ffa851", "#ff7213", "#cca5ff", "#ffbf61"];
+  function disc(c, x, y, r, color) {
+    c.fillStyle = color;
+    c.beginPath();
+    c.arc(x, y, r, 0, TAU);
+    c.fill();
+  }
+  function arcade(route) {
+    return tile("crossing" + route, 1352, 133, (g) => {
+      const mill = route === 1,
+        stars = route === 2;
+      const shadow = ["#0d2733", "#0c1220", "#171632"][route];
+      const edge = ["#889da3", "#b0734d", "#b6afd1"][route];
+      const hue = ["#dbad73", "#eb8543", "#b9b7ff"][route];
+      const top = 75;
+      const span = mill ? 116 : 84;
+      for (let j = 0; j < 18; j++) {
+        const x = span * j;
+        if (stars && (j === 6 || j === 10)) continue;
+        // Build-up of tapered masonry piers or riveted trestles.
+        g.fillStyle = shadow;
+        g.fillRect(x, top, span, 5);
+        line(g, x, top, x + span, top, edge, 1.06);
+        if (mill) {
+          line(g, x, top, x, 134, shadow, 8);
+          for (const side of [-1, 1]) {
+            const q = x + span / 2;
+            const end = q + span * 0.5 * side;
+            line(g, q, top, end, 116, shadow, 3.29);
+            line(g, q, top, end, 115, edge, 0.67);
+            line(g, q, 115, end, top, shadow, 2.71);
+            line(g, q, 115, end, top - 1, edge, 0.52);
+            line(g, end, 96, end - 12 * side, top, shadow, 4);
+            disc(g, q + span * 0.25 * side, 96, 2.7, shadow);
+            disc(g, q + span * 0.25 * side, 95.41, 0.98, edge);
+          }
+          line(g, x, 115, x + span, 115, shadow, 3.37);
+          line(g, x + span / 2, top, x + span / 2, 134, shadow, 3.69);
+          line(g, x, top - 4.5, x + span, top - 4.5, shadow, 2.1);
+          for (let k = 0; k < 9; k++) line(g, x + k * 13, top - 5, x + k * 13, top, shadow, 1.57);
+        } else {
+          g.beginPath();
+          g.moveTo(x, top + 3);
+          g.lineTo(x + span, top + 3);
+          g.lineTo(x + span, 134);
+          g.lineTo(x + span - 9, 134);
+          g.quadraticCurveTo(x + span - 9, top + 16, x + span / 2, top + 9);
+          g.quadraticCurveTo(x + 8, top + 16, x + 8, 134);
+          g.lineTo(x, 134);
+          g.fill();
+          for (let i = 0; i < 6; i++) g.fillRect(x + i * 14, top - 3, 5, 4);
+          for (let i = 0; i < 10; i++) {
+            const k = x + noise(j * 18 + i) * 18 - 8;
+            line(g, k, top + 5, k + 2, 90 + 29 * noise(i + 34), shadow, 1.24);
+          }
+        }
+        if (j % 3 !== (stars ? 2 : 0)) continue;
+        const h = (mill ? 24 : 17) + noise(437 + j) * (stars ? 23 : 16);
+        g.save();
+        g.translate(x, top);
+        g.fillStyle = shadow;
+        g.fillRect(-9, -h, 18, h);
+        if (mill) {
+          for (const dx of [-7, 5]) {
+            g.fillRect(dx - 3, -h - 18, 6, 18);
+            g.fillRect(dx - 4, -h - 18, 8, 3);
+            line(g, dx + 2, -h - 14, dx + 2, -h, edge, 0.76);
+          }
+          for (let i = 1; i <= 4; i++) g.fillRect(-14, -i * 6, 30, 2.6);
+        } else {
+          polygon(g, shadow, [-14, 2 - h, -5, -h - 7, 0, -h - (stars ? 32 : 16), 6, -h - 6, 14, 2 - h]);
+          g.fillRect(-11, -h, 22, 5);
+          line(g, 0, -h - 21, 5, -h - 8, edge, 1);
+          if (stars) {
+            for (const side of [-1, 1]) {
+              const dx = 13 * side;
+              polygon(g, shadow, [dx - 3, 0, dx - 2, -h, dx, -h - 11, dx + 3, -h, dx + 4, 0]);
+              disc(g, dx, -h - 10, 0.95, hue);
+            }
+          }
+        }
+        for (let dx = -5; dx < 7; dx += 5) {
+          g.fillStyle = hue;
+          g.fillRect(dx, -h + 5, 1.57, 5);
+          g.fillRect(dx, -h + 13, 1.57, 2);
+        }
+        g.restore();
+      }
+      // Melt the footings into the valley mist. No hard cut line where
+      // ground plane and backdrop meet at the horizon.
+      g.globalCompositeOperation = "destination-in";
+      const veil = g.createLinearGradient(0, 0, 0, 133);
+      veil.addColorStop(0, "#fff");
+      veil.addColorStop(0.52, "#fffe");
+      veil.addColorStop(0.78, "#fff8");
+      veil.addColorStop(1, "#fff0");
+      g.fillStyle = veil;
+      g.fillRect(0, 0, 1352, 133);
+      const banks = g.createLinearGradient(0, 0, 1352, 0);
+      banks.addColorStop(0.155, "#fff0");
+      banks.addColorStop(0.31, "#ffff");
+      banks.addColorStop(0.684, "#ffff");
+      banks.addColorStop(0.845, "#fff0");
+      g.fillStyle = banks;
+      g.fillRect(0, 0, 1352, 133);
+    });
+  }
+  function farSide(c, route, ground, t, roll) {
+    c.save();
+    c.translate(-76 - 0.174 * roll, ground - 136);
+    c.globalAlpha = route === 2 ? 0.39 : route === 1 ? 0.34 : 0.29;
+    c.drawImage(arcade(route), 196, 0, 960, 133, 196, 0, 960, 133);
+    if (route === 0) {
+      // Across the ravine another lantern patrol makes for the abbey.
+      for (let i = 0; i < 6; i++) {
+        const u = wrap(t * 0.019 + 0.38 - i * 0.021);
+        const x = 214 + 903 * u,
+          gait = t * 8.51 + i * 4.33;
+        const y = 68.2 + noise(i + 17) * 1.1 - abs(sin(gait)) * 0.81;
+        c.globalAlpha = 0.51 * smooth(5 * u) * smooth(5 * (1 - u));
+        for (const sign of [-1, 1]) line(c, x, y + 1, x + sign * 3 * sin(gait), 74, "#0a2027", 1.6);
+        polygon(c, "#0a2027", [x - 4, 71, x - 1.8, y - 2, x + 1, y - 3, x + 2, 71]);
+        disc(c, x - 0.21, y - 3.42, 1.59, "#081c22");
+        const dx = x + 4 + sin(gait) * 0.94;
+        line(c, x, 69, dx, 63, "#17242c", 1.27);
+        const py = y - 5 + sin(gait * 0.5);
+        glow(c, dx, py, 8, lampHue[route], 0.88);
+        disc(c, dx, py, 1.13, "#ffe4a0");
+      }
+    } else if (route === 1) {
+      // The train of crucibles travels under the moving overhead cable.
+      for (let i = 0; i < 4; i++) {
+        const u = wrap(0.92 - t * 0.038 + i * 0.047),
+          x = 214 + 903 * u;
+        const h = 65 + sin(t * 15.2 + i * 1.59) * 0.32;
+        const shade = 0.64 * smooth(5 * u) * smooth(5 * (1 - u));
+        c.globalAlpha = shade;
+        for (const d of [-10, 10]) disc(c, x + d, 72, 3.57, "#111622");
+        polygon(c, "#161722", [x - 18, h - 8, x + 17, h - 8, x + 12, h + 5, x - 13, h + 5]);
+        for (let j = -11; j < 14; j += 7) line(c, x + j, h - 5, x + j, h, "#9a5333", 1.37);
+        glow(c, x, h - 7, 27, lampHue[route], 0.69 + 0.16 * sin(t * 8 + i), 12);
+        line(c, x - 15, h - 8, x + 14, h - 8, "#ffc37a", 1.95);
+        for (let j = 0; j < 4; j++) {
+          const f = wrap(0.92 * t + 0.27 * j + 0.13 * i);
+          c.globalAlpha = shade * (1 - f);
+          disc(c, x - 8 + j * 4 + 12 * f, h - 8 - f * (9 + j * 4), 0.86, "#ffd888");
+        }
+      }
+    } else {
+      // Broken arches are carried by a line of slowly lifting stones.
+      for (const center of [546, 882]) {
+        for (let j = -3; j <= 3; j++) {
+          const x = center + 10.4 * j,
+            v = t * 1.94 + 0.83 * j;
+          const y = 71.5 + sin(v) * (0.67 + 6 - abs(j) * 1.7);
+          c.globalAlpha = 0.52;
+          const h = 6 + noise(j + 8) * 9;
+          polygon(c, "#20203d", [x - 4, y, x + 5, y - 0.5, x + 4, y + h, x - 2, y + h * 0.78, x - 4, y + 7]);
+          polygon(c, "#544b74", [x - 4, y, x - 1, y, x - 2, y + h * 0.78, x - 4, y + 7]);
+          line(c, x - 4, y, x + 5, y, "#b7b4ea", 1.13);
+          glow(c, x, y + 4, 8, lampHue[2], 0.28 + 0.23 * sin(v + 2));
+          disc(c, x, y + 3, 0.77, "#f4ebff");
+        }
+      }
+    }
+    c.restore();
+  }
+  // Four cast-bronze wayside lights on one small, shared sheet. The glass
+  // shade, etched rim and wrought foot stay sharp at the follow-camera zoom.
+  function stations() {
+    return tile("wayside", 896, 364, (g) => {
+      g.scale(2, 2);
+      g.translate(56, 171);
+      const brass = (x, w) => {
+        const grad = g.createLinearGradient(x, 0, x + w, 0);
+        ["#1d171a", "#69462e", "#3c2b26", "#ce9556", "#ffe9a3", "#705039", "#19121a"].forEach((c, j) =>
+          grad.addColorStop(j / 6, c),
+        );
+        return grad;
+      };
+      function trim(y, w, h) {
+        g.fillStyle = "#130f16";
+        g.fillRect(-w - 1, y - 1, w * 2 + 2, h + 2);
+        g.fillStyle = brass(-w, w * 2);
+        g.fillRect(-w, y, w * 2, h);
+        line(g, -w, y + 0.58, w, y + 0.58, "#eac27f9a", 0.87);
+        for (let j = -1; j < 2; j++) {
+          const x = w * 0.72 * j;
+          disc(g, x, y + h * 0.55, 1.09, "#261c1b");
+          disc(g, x + 0.21, y + h * 0.43, 0.48, "#ffce72");
+        }
+      }
+      for (let i = 0; i < 4; i++) {
+        const tint = lampHue[i];
+        const stone = ["#343737", "#403638", "#3b3a52", "#3c3233"][i];
+        const metal = brass(-15, 30);
+        const base = g.createLinearGradient(-19, 0, 21, 0);
+        base.addColorStop(0, "#0e121d");
+        base.addColorStop(0.59, stone);
+        base.addColorStop(0.64, "#15131a");
+        base.addColorStop(1, "#423734");
+        polygon(g, "#11101d", [-30, 5, -26, -12, -18, -18, -9, -79, 9, -79, 18, -18, 26, -12, 30, 5]);
+        polygon(g, base, [-28, 3, -22, -12, -15, -16, -12, -79, 10, -79, 14, -16, 24, -12, 28, 3]);
+        for (let j = 0; j < 290; j++) {
+          const x = 22 * noise(j * 3 + 2) - 11,
+            y = 77 * noise(j * 7 + 37) - 76;
+          line(g, x, y, x + 0.52, y + 2.51, j % 2 ? "#0d0d187a" : "#dabe9e33", 0.53);
+        }
+        for (const side of [-1, 1]) {
+          line(g, side * 8, -66, side * 12, -18, "#110d14", 2.32);
+          line(g, side * 9, -66, side * 13, -18, "#d2bf9f76", 0.88);
+        }
+        trim(-15, 22, 4);
+        trim(-6, 27, 4);
+        trim(-71, 15, 4);
+        polygon(g, metal, [-13, -84, 13, -84, 8, -71, -8, -71]);
+        trim(-85, 18, 5);
+        if (i === 0) {
+          // Antlers cradle the amber lantern. Moss softens the cut edges.
+          for (const side of [-1, 1]) {
+            g.save();
+            g.scale(side, 1);
+            for (const width of [4.32, 2]) {
+              g.strokeStyle = width === 2 ? "#b5834f" : "#221918";
+              g.lineWidth = width;
+              g.beginPath();
+              g.moveTo(0, -73);
+              g.bezierCurveTo(17, -83, 45, -103, 33, -132);
+              g.stroke();
+            }
+            for (let j = 0; j < 3; j++) {
+              const x = 18 + j * 8,
+                y = -87 - j * 11;
+              polygon(g, brass(x - 8, 11), [
+                x - 2,
+                y + 3,
+                x - 7,
+                y - 9,
+                x - 5,
+                y - 20,
+                x - 2,
+                y - 9,
+                x + 1,
+                y,
+              ]);
+              polygon(g, "#cb9e5f", [x, y, x - 6, y - 9, x - 4, y - 4]);
+            }
+            for (let j = 0; j < 41; j++) {
+              const x = 10 + noise(45 + j) * 16,
+                y = noise(21 * j + 0.31) * 14 - 20;
+              polygon(g, j % 3 ? "#344733" : "#7a8350", [x, y, x + 3, y - 4, x + 6, y - 5, x + 5, y - 2]);
+            }
+            g.restore();
+          }
+        }
+        if (i === 1) {
+          // Narrow slits along the barrel glow from the furnace below.
+          for (let j = 0; j < 5; j++) {
+            trim(-25 - 8 * j, 12, 3.8);
+            line(g, -6, -26.73 - 8 * j, 5, -26.73 - 8 * j, "#fe6a23", 1.04);
+          }
+          for (const side of [-1, 1]) {
+            line(g, side * 19, -84, side * 19, -125, "#131216", 5);
+            line(g, side * 20, -82, side * 20, -126, "#9e6644", 1.22);
+            polygon(g, metal, [side * 15, -125, side * 17, -141, side * 21, -136, side * 21, -122]);
+          }
+        }
+        if (i === 2) {
+          for (const r of [24, 31]) {
+            g.strokeStyle = r === 31 ? "#92654a" : "#f1ca8b";
+            g.lineWidth = 1.63;
+            g.beginPath();
+            g.arc(0, -102, r, 0, TAU);
+            g.stroke();
+          }
+          for (let j = 0; j < 24; j++) {
+            const a = (j * TAU) / 24;
+            line(
+              g,
+              cos(a) * 27,
+              -102 + sin(a) * 27,
+              cos(a) * (j % 3 ? 31 : 36),
+              -102 + sin(a) * (j % 3 ? 31 : 36),
+              "#dbb16e",
+              1.55,
+            );
+          }
+          polygon(g, metal, [-9, -41, 0, -56, 9, -41, 0, -29]);
+          polygon(g, "#7586b2", [-4, -41, 0, -50, 4, -41, 0, -34]);
+        }
+        if (i === 3) {
+          for (let j = 0; j < 13; j++) {
+            const y = -34 + j * 1.48;
+            line(g, -19, y + 5, 18, y - 7, j % 3 ? "#805638" : "#382820", 2.36);
+            line(g, -19, y + 4, 18, y - 8, "#d5b07292", 0.56);
+          }
+          for (const side of [-1, 1]) {
+            line(g, side * 19, -71, side * 11, -41, "#211a20", 4);
+            line(g, side * 19, -71, side * 11, -41, "#bda372", 1.32);
+            polygon(g, metal, [side * 11, -31, side * 21, -52, side * 28, -54, side * 24, -40]);
+          }
+        }
+        // Seeded scratches and a crisp internal wick give the little panes
+        // enough structure to hold up when the camera crosses the post.
+        const glass = g.createRadialGradient(2, -101, 1, 0, -101, 21);
+        glass.addColorStop(0, "#fff9de");
+        glass.addColorStop(0.59, tint);
+        glass.addColorStop(1, "#331d26");
+        polygon(g, glass, [-14, -117, 14, -117, 10, -85, -10, -85]);
+        for (let j = -2; j < 3; j++) {
+          line(g, j * 6.8, -118, j * 5, -84, "#22181e", j ? 1.71 : 1.28);
+          line(g, j * 6.8 + 0.63, -118, j * 5 + 0.63, -84, "#ffdd9573", 0.49);
+        }
+        line(g, -12, -94, 12, -94, "#361d1f", 1.03);
+        trim(-120, 16, 4);
+        polygon(g, metal, [-18, -120, -6, -131, 0, -141, 6, -131, 18, -120]);
+        disc(g, 0, -140, 3.51, "#c9a15f");
+        disc(g, 1, -141, 1.33, "#fff5b9");
+        g.translate(112, 0);
+      }
+    });
+  }
+  function roadside(c, route, y, weather, travel, feedback) {
+    const t = feedback ? weather : 0;
+    const roll = feedback ? travel : 0;
+    c.save();
+    c.imageSmoothingQuality = "low";
+    if (route < 3) farSide(c, route, y, t, roll);
+    const x = (route === 0 || route === 1 ? 61 : 39) - roll * 0.204;
+    c.translate(x, y - 8);
+    c.scale(0.78, 0.78);
+    const hue = lampHue[route];
+    c.globalAlpha = 0.43;
+    c.fillStyle = "#100e1a";
+    c.beginPath();
+    c.ellipse(-7, 3, 42, 5.1, 0, 0, TAU);
+    c.fill();
+    c.globalAlpha = 0.85;
+    c.drawImage(stations(), route * 224, 0, 224, 364, -56, -171, 112, 182);
+    c.globalAlpha = 1;
+    const pulse = 0.76 + 0.117 * sin(t * 9) + 0.09 * sin(t * 21.3);
+    glow(c, 0, -102, 48, hue, pulse * 0.59, 62);
+    glow(c, 0, -102, 14, hue, pulse * 0.29, 19);
+    glow(c, 0, 3, 81, hue, 0.32 * pulse, 8);
+    if (route === 2) {
+      // A tiny, inclined orrery. The two satellites cross in front of
+      // the candle at different phases, never moving the stationary rim.
+      c.translate(0, -102);
+      c.rotate(-0.47);
+      c.strokeStyle = "#e6c383";
+      c.lineWidth = 1.21;
+      c.beginPath();
+      c.ellipse(0, 0, 39, 12, 0, 0, TAU);
+      c.stroke();
+      for (let i = 0; i < 2; i++) {
+        const angle = t * 1.72 + i * PI,
+          dx = 39 * cos(angle),
+          dy = 12 * sin(angle);
+        disc(c, dx, dy, 3.67, "#d79a65");
+        disc(c, dx + 0.69, dy - 1, 2.26, "#ffeeb2");
+        glow(c, dx, dy, 14, hue, 0.76);
+      }
+    } else if (route === 1) {
+      const steam = wrap(t * 0.39);
+      for (let j = 0; j < 7; j++) {
+        const u = wrap(steam + j * 0.16);
+        const x = sin(4.71 * u + j) * 9 - 9 * u;
+        const px = x + 13 + 8 * u,
+          z = -124 - 38 * u;
+        glow(c, px, z, 3 + 9 * u, "#ff7213", 0.18 * sin(PI * u));
+        disc(c, px, z, 0.69, "#cf9851");
+      }
+    }
+    c.restore();
+  }
+  // A wind-driven shower ends at the actual paving line. Each near drop
+  // has one analytic flight, then an expanding ripple at that same x.
+  function squall(c, t, pan, deck) {
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    const wind = 0.31 + 0.048 * sin(t * 0.87);
+    for (let i = 0; i < 39; i++) {
+      const u = wrap(noise(i + 81) + t * (1.12 + 0.32 * noise(i + 22)));
+      const x = noise(i + 194) * 1290 - 1.55 * pan;
+      const y = deck - 3 + noise(i + 31) * 5;
+      if (u < 0.76) {
+        const y0 = (u / 0.76) * y;
+        const x0 = x + wind * (y - y0);
+        const len = 7 + noise(102 + i) * 11;
+        c.globalAlpha = 0.12 + 0.175 * noise(i + 42);
+        line(c, x0, y0, x0 + len * wind, y0 - len, "#a6d8fb", 0.83);
+      } else {
+        const a = (u - 0.76) / 0.24;
+        c.globalAlpha = 0.44 * (1 - a);
+        c.beginPath();
+        c.strokeStyle = "#7ccbe3";
+        c.lineWidth = 0.71;
+        c.ellipse(x, y, 2.1 + 9.6 * a, 0.7 + a * 0.93, 0, 0.22, PI - 0.31);
+        c.stroke();
+        disc(c, x - 2 * a, y - 7 * a * (1 - a), 0.86, "#bddeff");
+      }
+    }
+    // A single, distant fork between the clouds, with a long soft fade.
+    // Never flash the full plate or repeat the discharge on a hit.
+    const interval = (t + 2.19) / 19;
+    const progress = wrap(interval) * 16;
+    if (progress < 1) {
+      const seed = Math.floor(interval);
+      const x = 476 + noise(17.41 + seed) * 143 - pan;
+      const v = smooth(progress * 4) * (1 - smooth(progress));
+      c.globalAlpha = v * 0.49;
+      glow(c, x, 111, 117, "#cfb4ff", 0.38, 77);
+      const frost = c.createLinearGradient(0, 49, 0, 186);
+      frost.addColorStop(0, "#91a2ff00");
+      frost.addColorStop(0.26, "#ebf0ff");
+      frost.addColorStop(0.63, "#bbdcff9b");
+      frost.addColorStop(1, "#8eaffe00");
+      c.lineJoin = "round";
+      c.strokeStyle = frost;
+      c.beginPath();
+      c.moveTo(x, 38);
+      let px = x,
+        py = 38;
+      for (let j = 0; j < 44; j++) {
+        const dx = 12.7 * noise(59 + seed * 44 + j) - 5.31;
+        const dy = 1.2 + noise(j + 91) * 5.24;
+        c.lineTo(px + dx * 0.57 + 4 * noise(31.4 + j) - 2, py + dy * 0.48);
+        px += dx;
+        py += dy;
+        c.lineTo(px, py);
+        if (j % 10 === 7) {
+          let dx = px,
+            dy = py;
+          for (let k = 0; k < 11; k++) {
+            dx += (j % 20 === 7 ? 1 : -1) * (noise(176 + seed + j + k) - 0.16) * 9;
+            dy += 0.2 + noise(362 + j + k) * 4;
+            c.lineTo(dx, dy);
+          }
+          c.moveTo(px, py);
+        }
+      }
+      for (const [width, light] of [
+        [14, 0.061],
+        [5, 0.16],
+        [0.94, 0.93],
+      ]) {
+        c.globalAlpha = v * light;
+        c.lineWidth = width;
+        c.stroke();
+      }
+    }
+    c.restore();
+  }
+  const dustTint = ["#5fedff", "#ff7213", "#cfb4ff", "#27cfff"];
+  function shafts(c, route) {
+    // Break one soft shaft into several bands of light passing through
+    // cloud, anchored to the moon or skylight in the landscape plate.
+    const wash = tile("fanLight", 274, 221, (g) => {
+      const veil = g.createLinearGradient(0, 0, 0, 221);
+      veil.addColorStop(0, "#e9f9ff06");
+      veil.addColorStop(0.28, "#bedfff32");
+      veil.addColorStop(0.71, "#abd9fe1c");
+      veil.addColorStop(1, "#f1feff00");
+      for (let j = 0; j < 54; j++) {
+        const x = 17 + noise(j + 341) * 190;
+        polygon(g, veil, [177 + x * 0.38, 0, 183 + x * 0.39, 0, x + 32, 221, x - 9, 221]);
+      }
+    });
+    const x = [354, 575, 1042, 389][route];
+    const y = [67, 10, 86, 64][route];
+    c.save();
+    c.translate(x, y);
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha = route === 1 ? 0.088 : 0.142;
+    c.drawImage(wash, -382, -7, 484, 325);
+    c.restore();
+  }
+
+  // No mutable particles: the same tick and lens must also agree when
+  // seeking backwards in a battle report. The miniature uses one fine
+  // batch of point lights and skips the moving motes at the lens.
+  function air(c, route, t, pan, mini, feedback, ground) {
+    if (!feedback) return;
+    const hue = dustTint[route];
+    c.save();
+    c.imageSmoothingQuality = "low";
+    if (!mini && route === 3) squall(c, t, pan, ground);
+    c.globalCompositeOperation = "lighter";
+    c.fillStyle = hue;
+    const n = mini ? 17 : route === 1 ? 31 : 24;
+    for (let i = 0; i < n; i++) {
+      const speed = 0.51 + ((i * 67) % 120) * 0.008;
+      const u = t * speed;
+      const q = wrap(noise(47 * i + 13) + u * (route === 1 ? 0.166 : 0.074));
+      const shimmer = 0.53 + 0.47 * sin(u * 2.46 + i);
+      const radius = 0.39 + (mini ? 1.17 : 1.04) * shimmer;
+      const lift = route === 1 ? 357 - q * 299 : route === 3 ? 293 + 58 * q : 63 + 313 * q;
+      const x = wrap(i * 0.347 + u * 0.008) * 1260 - 4 - pan + 15 * cos(u + i);
+      const y = lift + sin(i * 4 + u * 1.63) * 13;
+      const alpha = (0.17 + 0.48 * shimmer) * sin(q * PI);
+      c.globalAlpha = alpha;
+      if (mini) c.fillRect(x, y, radius * 1.71, radius * 1.51);
+      else if (route === 1) {
+        line(c, x, y, x - 0.84 * sin(u * 4), y + 3.1 + 2.4 * shimmer, "#d25a20", radius);
+        disc(c, x, y, radius * 0.73, "#ffcf7a");
+        if (i % 4 === 1) glow(c, x, y, 6.4, hue, 0.67, 10);
+      } else if (route === 2) {
+        if (i % 3) disc(c, x, y, radius, "#bab6ff");
+        else {
+          glow(c, x, y, 13, hue, 0.69);
+          sparkle(c, x, y, 1.91 + 1.48 * shimmer, "#f5e8ff", 0.91);
+        }
+      } else if (route === 0) {
+        const moth = i % 3 === 0;
+        glow(c, x, y, moth ? 12 : 6, hue, moth ? 0.41 : 0.29);
+        if (moth) {
+          const flap = 0.24 + 1.71 * abs(sin(t * 12.6 + i));
+          polygon(c, "#adf5f5", [
+            x,
+            y,
+            x - 3,
+            y - flap,
+            x - 1.8,
+            y + 0.57,
+            x,
+            y,
+            x + 2,
+            y + 0.87,
+            x + 3,
+            y - 1.21 * flap,
+          ]);
+        }
+        disc(c, x, y, radius * 0.81, "#eeffe5");
+      } else {
+        line(c, x, y, x + 2.94 + shimmer * 6, y - 0.37, "#b0e5fd", 0.56);
+      }
+    }
+    c.restore();
+  }
+
   // A brass relay post appears only for a scheduled detour. Its cloth
   // tokens read left-to-right in the same order as the barracks rack.
   // Cache the carpentry and embroidery. Only wind, lamp and courier move.
@@ -1171,6 +1738,97 @@ const FrostScenic = (() => {
     const fraction = delta / (contactAt[step + 1] - contactAt[step]);
     return { index, delta, fraction };
   }
+  // Read a shock from the actual contact clock, before rendering any
+  // actor. Flecks start on the pavement and leave on ballistic arcs. The
+  // strike itself is drawn separately at the rigged weapon tip.
+  function shock(c, route, x, y, age, weight, direction) {
+    const t = age / (direction < 0 ? 0.231 : 0.385);
+    if (t < 0 || t >= 1 || weight <= 0) return;
+    const sea = route === 3,
+      mill = route === 1,
+      petal = route === 2;
+    const force = clamp(weight);
+    const glowHue = sea || petal ? dustTint[route] : lampHue[route];
+    c.save();
+    c.translate(x, y);
+    c.scale(direction, 1);
+    c.imageSmoothingQuality = "low";
+    // Broken reflection on the paving. It starts and fades with the
+    // first flash. The heavier fragments arrive later.
+    const flash = force * (1 - smooth(t * 2.48));
+    if (flash > 0) {
+      glow(c, 7, 0, 107 * weight + 19, glowHue, (sea ? 0.53 : 0.37) * flash, sea ? 15 : 8);
+      for (let i = 0; i < 9; i++) {
+        c.globalAlpha = flash * (0.47 - 0.03 * i);
+        const x = 146 * noise(11 + i) - 72;
+        const y = 8 * noise(i - 134) - 3;
+        line(c, x, y, x + noise(36 + i) * 17, y - 0.36, glowHue, 0.86);
+      }
+    }
+    const burst = smooth(t * 9.73) * (1 - t);
+    for (let sign = -1; sign <= 1; sign += 2) {
+      const power = sign > 0 ? 1 : 0.58;
+      const front = sign * (11 + weight * (86 + 26 * power) * t * (2 - t));
+      const rise = sea ? 5 : 3;
+      c.globalAlpha = burst * power * force * 0.56;
+      if (sea) {
+        c.lineWidth = 0.79;
+        c.strokeStyle = "#b3e5ee";
+        c.beginPath();
+        c.ellipse(front * 0.43, 0, abs(front) * 0.65, 2 + 7 * t, 0, 0.07, PI - 0.09);
+        c.stroke();
+      }
+      for (let j = 0; j < 4; j++) {
+        const v = front * (0.36 + j * 0.147);
+        const h = 2 + rise * t * (j + 1);
+        glow(c, v, -h * 0.63, 9 + h * 1.4, glowHue, 0.27, h * 1.14);
+      }
+    }
+    const count = weight > 0.83 ? 17 : 9;
+    for (let j = 0; j < count; j++) {
+      const seed = noise(113 * j + route + 54),
+        size = 0.72 + noise(j + 37) * 1.41;
+      const u = t * (1 + 0.63 * noise(72 - j)) - 0.11 * seed;
+      if (u <= 0 || u >= 1) continue;
+      const side = j % 3 ? 1 : -1;
+      const run = (12 + 97 * seed) * weight;
+      const lift = (8 + (sea ? 38 : 26) * noise(17 + j * 9)) * weight;
+      const dx = (5 + run * u) * side;
+      const dy = -0.91 - lift * 4 * u * (1 - u);
+      c.globalAlpha = burst * force * (0.71 + 0.25 * seed);
+      if (sea || mill) {
+        const out = side * (0.45 + 0.02 * run);
+        const tilt = 0.62 * lift * (2 * u - 1);
+        line(c, dx, dy, dx - out, dy - tilt, mill ? "#c36230" : "#56a2ae", size);
+        disc(c, dx, dy, size * 0.59, mill ? "#ffcc78" : "#d5f6ff");
+      } else {
+        const a = seed * 7.1 + u * (10 - 5 * side);
+        const sx = cos(a) * size,
+          sy = sin(a) * size;
+        polygon(c, petal ? "#c49ddb" : "#97af54", [
+          dx - sx * 2.32,
+          dy - sy * 2.32,
+          dx - sy,
+          dy + sx,
+          dx + sx * 1.91,
+          dy + sy * 1.91,
+          dx + sy * 0.6,
+          dy - sx * 0.6,
+        ]);
+        line(c, dx, dy, dx + 1.92 * sx, dy + 1.92 * sy, petal ? "#f2d6ff" : "#dae58b", 0.68);
+      }
+    }
+    c.restore();
+  }
+
+  // Inverse of pace, in world units. A mark scraped into the deck must
+  // stay where the planted toe left it despite unequal frame lengths.
+  function rolled(phase) {
+    const k = wrap(phase) * 2 * half;
+    const i = Math.floor(k),
+      j = i % half;
+    return (i >= half ? 60 : 0) + contactAt[j] + (contactAt[j + 1] - contactAt[j]) * (k - i);
+  }
   function footfall(c, route, pins, phase, toes, force, back) {
     const [low, mid, high] = roadDust[route],
       wet = route === 3;
@@ -1200,13 +1858,23 @@ const FrostScenic = (() => {
       }
       if (u < 0.25 || u >= 0.754) continue;
       const age = (u - 0.25) / 0.504;
+      const distance = back
+        ? contactAt[4] - rolled((10 - u * 2 * half) / (2 * half))
+        : rolled(u) - contactAt[6];
+      const origin = toes[j / 2] + (back ? -1 : 1) * (4 - distance - (distance < -0.001 ? 120 : 0));
+      c.globalAlpha = alpha * (1 - age) ** 2 * 0.54;
+      c.fillStyle = low;
+      c.beginPath();
+      c.ellipse(origin - 4, y + 0.25, 12 + age * 4, 1.61, 0, 0, TAU);
+      c.fill();
+      line(c, origin - 9, y + 0.38, origin + 5, y, wet ? high : mid, 1.31);
       for (let i = 0; i < (force > 0.72 ? 7 : 4); i++) {
         const turn = noise(i * 4.713 + force * 31 + j * 11.17);
         const a = (age - turn * 0.185) * 1.229;
         if (a < 0 || a >= 1) continue;
         const h = noise(i * 11.43 + 1.3);
         const velocity = lift * (0.54 + 0.88 * h);
-        const px = toes[j / 2] + (back ? -1 : 1) * (4 - 60 * age - (2 + 11 * turn) * a);
+        const px = origin + (back ? 1 : -1) * (2 + 11 * turn) * a;
         const py = y - 1 - velocity * 4 * a * (1 - a);
         c.globalAlpha = alpha * (1 - a) * 0.88;
         c.fillStyle = turn > 0.534 ? high : mid;
@@ -1723,9 +2391,13 @@ const FrostScenic = (() => {
     swingAge,
     counterStep,
     horizon,
+    shafts,
+    roadside,
+    air,
     march,
     pace,
     footfall,
+    shock,
     heel,
     standard,
     foreground,

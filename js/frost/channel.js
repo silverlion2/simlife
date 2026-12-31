@@ -91,8 +91,16 @@ const FrostChannel = (() => {
     const h = g.h;
     if (Math.hypot(pos.x - h.x, pos.z - h.z) > 0.05) h.angle = Math.atan2(pos.x - h.x, pos.z - h.z);
   }
-  function clear(g) {
-    if (g.art?.casting) g.art.casting.pending.length = 0;
+  // A lost mouse capture drops its uncommitted gesture, never a spell the
+  // player already released or an independent keyboard command in the queue.
+  function clear(g, source = /** @type {string|null} */ (null)) {
+    const q = g.art?.casting?.pending;
+    if (!q) return;
+    if (source == null) q.length = 0;
+    else {
+      const i = q.findIndex((p) => p.source === source && p.held);
+      if (i >= 0) q.splice(i, 1);
+    }
   }
   function interrupt(g) {
     clear(g);

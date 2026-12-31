@@ -183,6 +183,8 @@ const FrostRegalia = (() => {
     }
     return null;
   }
+  // Move phase is continuous even when a tick spans the end of the tell.
+  const at = (g, s, phase) => g.time - (s.age - s.move.tell - s.span * phase);
   function edge(g, s, a, b, start, end, from, to) {
     const dt = (to - from) * s.span;
     if (dt <= 1e-10) return false;
@@ -190,10 +192,24 @@ const FrostRegalia = (() => {
     const q = { x: a.x, z: a.z, vx: (b.x - a.x) / dt, vz: (b.z - a.z) / dt };
     let plate,
       contact = t;
-    if (g.art.guard > 0 && end.board && g.h.inv <= 0) {
+    if (end.board && !g.protectedAt(g.time)) {
+      const clock = at(g, s, from);
+      const guard = Face.release(g, clock, dt);
       const vy = (b.y - a.y) / dt;
-      const stop = Face.flight(g, q, start, dt, rim, (t) => a.y + vy * t, abs(vy), min(t, 1), 0, end);
-      plate = stop?.stop ?? null;
+      const stop = Face.flight(
+        g,
+        q,
+        start,
+        dt,
+        rim,
+        (t) => a.y + vy * t,
+        abs(vy),
+        min(t, guard),
+        0,
+        end,
+        g.guardStart(clock, dt),
+      );
+      plate = stop?.stop ?? (t <= guard ? null : undefined);
       if (stop) contact = stop.fraction;
     }
     if (!plate && t > 1) return false;
@@ -207,6 +223,7 @@ const FrostRegalia = (() => {
       { x: g.h.x - sin(incoming) * 2, z: g.h.z - cos(incoming) * 2, board: plate },
       "missile",
       s.owner,
+      at(g, s, s.at),
     );
     if (g.result || s.owner.hp <= 0) return true;
     if (g.art.parried !== parries) finish(g, s, "break");
@@ -350,6 +367,7 @@ const FrostRegalia = (() => {
       { x: point.x - sin(point.angle), z: point.z - cos(point.angle), quake },
       "spell",
       s.owner,
+      at(g, s, point.at),
     );
     if (!g.result && s.owner.hp > 0 && g.tally.taken > damage) signal(g, s, "hit", point);
   }
@@ -458,7 +476,7 @@ const FrostRegalia = (() => {
       return true;
     }
     if (!running(s)) return false;
-    const now = Ray.snap(g);
+    const now = Ray.snap(g, g.time - dt);
     // A newly raised shield has already adopted the input's facing
     // before this tick. Do not sweep it from the previous walking yaw.
     const before = now.board && !s.before.board ? { ...s.before, angle: now.angle } : s.before;

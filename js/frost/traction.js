@@ -116,6 +116,14 @@ const FrostTraction = (() => {
     return top + (base - top) * v;
   }
   function paving(g, x, z) {
+    if (g.range) {
+      const R = typeof module !== "undefined" ? require("./reach") : FrostReach;
+      if (R.bridge(x,z)) return "wood";
+      if (R.water(x,z) < .18) return "water";
+      if (R.road(x,z) < 1.42) return "stone";
+      const zone = R.biome(x,z);
+      return zone===1?"ash":zone===2?"snow":"earth";
+    }
     if (g.delve) {
       const C = typeof module !== "undefined" ? require("./catacomb") : FrostCatacomb;
       const m = g.delve.map,

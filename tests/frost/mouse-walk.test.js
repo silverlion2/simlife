@@ -81,6 +81,20 @@ test("a tap keeps the original click and chasing orders separate", () => {
   assert.deepEqual(down(g), [0, 0]);
   assert(view.free());
 });
+test("ending a left drag preserves the right button's capture on the same mouse", () => {
+  const view = fixture();
+  Walk.begin(view, pointer(110), true);
+  view.rightPointer = 11;
+  Walk.drag(view, pointer(110, 60, { type: "pointermove", buttons: 2 }));
+  assert(!view.walkPointer);
+  assert.deepEqual(down(view.game), [0, 0]);
+  assert(!view.free());
+  view.gl.domElement.releasePointerCapture(11);
+  Walk.begin(view, pointer(110, 60, { pointerId: 12 }), true);
+  Walk.end(view);
+  assert(view.free());
+});
+
 test("a drag turns by the new projection and releases after the last friction step", () => {
   const view = fixture(),
     g = view.game;

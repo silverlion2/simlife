@@ -234,7 +234,7 @@ const FrostAbbey = (() => {
     const before = g.art.parried, dodge = g.parries, life = h.hp;
     const o = F.source(leg, t, a.start), head = F.pos(leg, t);
     leg.touched = true;
-    g.hurt(round(r.q.harm * leg.load), o, "claw", e);
+    g.hurt(round(r.q.harm * leg.load), o, "claw", e, g.time - (a.t - t));
     // Counter damage and reflected thorns can kill the enemy inline.
     if (g.parries > dodge) r.tumbles++;
     if (h.hp < life) r.hits++;

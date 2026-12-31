@@ -440,17 +440,17 @@ Art.muster=(()=>{
       gl.render(scene,camera);
     }
     function illuminate(clock, near = 0) {
-      // Narrow the fill as the lens passes the shield. A raking key
-      // separates the bridge and cheek, with moonlight on the far temple.
-      // Apply the same transition when portrait view is dismissed.
-      sun.position.set(mix(-4.2, -6.837, near), mix(6.542, 4.693, near), mix(4.88, 2.93, near));
-      sun.intensity = mix(2.16, 2.562, near);
-      rim.position.set(mix(-3.42, 4.54, near), mix(2.51, 2.893, near), mix(-5.49, -4.929, near));
-      rim.intensity = mix(3.214, 2.777, near);
-      sky.intensity = mix(1.594, .967, near);
-      lamp.intensity = mix(6.391, 4.429, near);
+      // Keep the near key high enough to shape the cheeks but within
+      // the far eye socket. A cool rim separates the hair from the cliff.
+      sun.position.set(mix(-4.2, -5.389, near), mix(6.542, 4.543, near), mix(4.88, 4.168, near));
+      sun.intensity = mix(2.16, 2.538, near);
+      rim.position.set(mix(-3.42, 5.274, near), mix(2.51, 3.421, near), mix(-5.49, -3.348, near));
+      rim.intensity = mix(3.214, 3.128, near);
+      sky.intensity = mix(1.594, 1.316, near);
+      lamp.intensity = mix(6.391, 3.417, near);
       coal.userData.time.value=clock;
-      fire.intensity=11.84+1.14*sin(8.19*clock)+1.31*cos(19.13*clock)+.62*sin(29*clock);
+      const flame=11.84+1.14*sin(8.19*clock)+1.31*cos(19.13*clock)+.62*sin(29*clock);
+      fire.intensity=flame*(1-.482*near);
       dust.tick(clock);sparks.tick(clock);
     }
     function close(){

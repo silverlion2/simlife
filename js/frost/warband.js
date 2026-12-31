@@ -448,9 +448,10 @@ const FrostWarband = (() => {
   }
   function pulse(g, b, dt) {
     const arc = b.arc;
-    const end = min(1, ((1 - arc.at) * b.span) / dt);
-    const u = min(1, arc.at + dt / b.span);
-    const hit = !arc.spent && crossing(arc, b.before, g.h, arc.at, u, end);
+    const begin = arc.at;
+    const end = min(1, ((1 - begin) * b.span) / dt);
+    const u = min(1, begin + dt / b.span);
+    const hit = !arc.spent && crossing(arc, b.before, g.h, begin, u, end);
     arc.at = u;
     b.before = { x: g.h.x, z: g.h.z };
     if (hit) {
@@ -458,7 +459,8 @@ const FrostWarband = (() => {
       const material = T.paving(g, hit.x, hit.z) || "stone";
       const load = (1.09 - 0.44 * hit.at) * (material === "ash" ? 0.657 : 1);
       const quake = { ...hit, material, load, sole: T.worn(g) };
-      g.hurt(13, { x: arc.x, z: arc.z, quake }, "spell", b.herald);
+      const at = g.time - dt + (hit.at - begin) * b.span;
+      g.hurt(13, { x: arc.x, z: arc.z, quake }, "spell", b.herald, at);
     }
     if (u >= 1) b.phase = "spent";
   }

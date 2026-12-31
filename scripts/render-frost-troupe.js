@@ -1,5 +1,5 @@
 "use strict";
-// Rig → pinned right-facing cutouts → 5 shelf-packed web atlases. The
+// Rig → pinned right-facing cutouts → 6 shelf-packed web atlases. The
 // source geometry, crop, filters and checks are deterministic. No game
 // window, server, clock, account, or sprite download is involved.
 const fs = require("node:fs"),
@@ -7,7 +7,7 @@ const fs = require("node:fs"),
   sharp = require("sharp");
 const assert = require("node:assert/strict");
 const { bake, out, modes, destination } = require("./frost-troupe/bake");
-const { timeline, project } = require("./frost-troupe/pose");
+const { timeline, project, transition } = require("./frost-troupe/pose");
 const { floor } = require("./frost-troupe/foes");
 const { kit } = require("./render-frost-ballads");
 const make = require("./frost-troupe/actor");
@@ -87,7 +87,7 @@ function pressure(foot) {
 // source skeleton before publishing any coordinates or images.
 function guides(A, member) {
   const rig = make(A, member.id);
-  const groups = {}, surfaces = {};
+  const groups = {}, surfaces = {}, clasps = {};
   const sample = member.id < 6 ? null : contacts(A, rig, member.id);
 
   for (const { mode, k, pins, contact, profile } of member.clips) {
@@ -105,6 +105,9 @@ function guides(A, member) {
       member.id + " " + mode + " " + k + " stale pose cache",
     );
     if (member.id < 6) {
+      const sockets = (clasps[mode] ??= []);
+      assert.equal(sockets.length, k);
+      sockets.push(rig.data.clasp.map((n) => Math.round(n * 100) / 100));
       const elbow = rig.root.getObjectByName("upper1").position;
       for (const point of [elbow.toArray(), tool.hands[1]])
         for (const n of project(point)) row.push(Math.round(n * 10) / 10);
@@ -126,7 +129,7 @@ function guides(A, member) {
     assert.equal(poses.length, k);
     poses.push(row);
   }
-  return { guides: groups, surfaces };
+  return { guides: groups, surfaces, clasps };
 }
 
 async function pack() {
@@ -157,8 +160,14 @@ async function pack() {
     [10, 11],
   ];
   assert.deepEqual(groups.flat().sort((a, b) => a - b), all.map((m) => m.id));
-  for (const [atlas, ids] of groups.entries()) {
-    const group = ids.map((id) => all[id]);
+  // Keep the five earlier crop layouts. All transitions share a
+  // sixth one, so a new exposure cannot relocate an old enemy hit mask.
+  const crossing = groups.length;
+  for (const [atlas, ids] of [...groups, all.map((m) => m.id)].entries()) {
+    const group = ids.map((id) => ({
+      ...all[id],
+      clips: all[id].clips.filter((entry) => transition(entry.mode) === (atlas === crossing)),
+    }));
     for (const member of group) {
       if (member.id < 6) continue;
       for (const entry of member.clips) entry.enemyScale = member.scale;
@@ -199,7 +208,10 @@ async function pack() {
       "MiB",
     );
     sheets.push([width, height]);
-    for (const member of group) {
+  }
+  for (const [atlas, ids] of groups.entries()) {
+    for (const id of ids) {
+      const member = all[id];
       const clips = {};
       for (const { mode, k, box } of member.clips) {
         const sequence = clips[mode] ?? (clips[mode] = []);
@@ -216,16 +228,18 @@ async function pack() {
     "// origin x and ground y in pixels. The next four (x,rise) pairs are the shoulder,",
     "// weapon tip, grip and projectile origin in world units, relative to ground.",
     "// Parallel guides give sole centres and clearance, then near elbow and wrist for companions,",
-    "// and shield yaw and roll in radians for the shield bearer. Enemy attack",
+    "// and shield yaw and roll in radians for the shield bearer. A clasp stores",
+    "// its projected centre and facing normal. Enemy attack",
     "// and first recoil frames store chest depth samples at heights 68,70,...,92.",
     "// Surfaces at the same heights give the contact material, then the",
     "// outward normal times 100, with Y up and Z towards camera.",
     "const FrostPilgrims = {",
     "  sheets: " + JSON.stringify(sheets) + ",",
     "  timeline: " + JSON.stringify(timeline) + ",",
+    "  crossing: " + crossing + ",",
     "  actors: [",
   ];
-  for (const { atlas, scale, clips, guides, surfaces } of actors) {
+  for (const { atlas, scale, clips, guides, surfaces, clasps } of actors) {
     lines.push(`    { atlas: ${atlas}, scale: ${scale}, clips: {`);
     for (const [name, frames] of Object.entries(clips)) {
       lines.push(
@@ -237,6 +251,11 @@ async function pack() {
     lines.push("    }, guides: {");
     for (const [name, rows] of Object.entries(guides))
       lines.push("      " + name + ": " + JSON.stringify(rows) + ",");
+    if (clasps.run) {
+      lines.push("    }, clasps: {");
+      for (const [name, rows] of Object.entries(clasps))
+        lines.push("      " + name + ": " + JSON.stringify(rows) + ",");
+    }
     if (surfaces.attack) {
       lines.push("    }, surfaces: {");
       for (const [mode, rows] of Object.entries(surfaces)) {

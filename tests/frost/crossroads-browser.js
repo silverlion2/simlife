@@ -4,6 +4,7 @@ const desktop = require("./pc-fixture");
 const N = require("./nightwatch"),
   C = require("../../js/frost/caravan");
 const F = require("../../js/frost/model");
+const PC = require("../../js/frost/desktop");
 const P = require("./homecoming");
 const A = require("../../js/frost/arena");
 const R = require("../../js/frost/regalia");
@@ -24,16 +25,17 @@ desktop(
   async ({ open, context, profile, origin, key, shot, ready, act, check, saved }) => {
     const press = (p, key) => p.keyboard.press(key);
     const seen = (p, page) => p.waitForSelector('#window[data-page="' + page + '"]', { state: "visible" });
-    async function load(ctx, s, width = 960, height = 600) {
+    async function load(ctx, s, width = 960, height = 600, pc = PC.fresh()) {
       const p = await open(ctx, "empty");
       await p.setViewportSize({ width, height });
       p.on("pageerror", (e) => console.error(e.stack));
       await p.evaluate(
-        ([key, s]) => {
+        ([key, s, pc]) => {
           s.time = Date.now();
           localStorage.setItem(key, JSON.stringify(s));
+          localStorage.setItem("frost.pc.v1", JSON.stringify(pc));
         },
-        [key, s],
+        [key, s, pc],
       );
       await p.goto(origin);
       await ready(p);
@@ -49,7 +51,7 @@ desktop(
           x: m.scrollWidth - m.clientWidth,
           y: m.scrollHeight - m.clientHeight,
           n: m.querySelectorAll("canvas[data-boss]").length,
-          missing: [...m.querySelectorAll("button, .cross-head h2")]
+          missing: [...m.querySelectorAll("button, .cross-head, .cross-head h2, .cross-head kbd")]
             .filter((a) => {
               const r = a.getBoundingClientRect();
               return (
@@ -89,6 +91,7 @@ desktop(
     }
     let p = await load(context, F.initial());
     await layout(p, "first");
+    assert.match(await p.locator(".cross-wild").textContent(), /北门旷野/);
     await press(p, "ArrowRight");
     await press(p, "ArrowRight");
     await press(p, "Enter");
@@ -119,7 +122,10 @@ desktop(
     const g = N.opening();
     assert(C.enter(g, 0));
     g.home();
-    p = await load(mid, g.s);
+    const shifted = PC.fresh();
+    PC.assign(shifted, 8, "ShiftRight");
+    PC.assign(shifted, 0, "Space");
+    p = await load(mid, g.s, 960, 600, shifted);
     await layout(p, "stop");
     await press(p, "=");
     await p.waitForSelector('.cross-step[data-act="rank:1"]:disabled');
@@ -131,11 +137,20 @@ desktop(
     await act(p, "postOpen");
     await seen(p, "depot");
     await p.waitForSelector('[data-act="postResume"]');
+    await press(p, "Escape");
+    await p.waitForSelector("#veil", { state: "hidden" });
+    await press(p, "m");
+    await seen(p, "gates");
+    await press(p, "ShiftRight+g");
+    await p.waitForSelector("#roamGuide:visible");
+    assert(!await p.locator("#pilotDesk").isVisible());
     await mid.close();
     check();
     const nearing = await profile();
     const full = require("./fittings-fixture").locker();
-    p = await load(nearing, full);
+    const swapped = PC.fresh();
+    PC.assign(swapped, 8, "KeyJ");
+    p = await load(nearing, full, 960, 600, swapped);
     const danger = p.locator(".cross-load");
     await danger.waitFor();
     assert.match(await danger.textContent(), /均满/);
@@ -145,6 +160,16 @@ desktop(
     await act(p,"kindling:1");
     await p.locator('[data-act="enter:0"]').focus();
     assert.match(await danger.textContent(), /自动分解/);
+    assert.equal(await p.locator(".cross-abbey kbd").textContent(), "X");
+    assert.equal(await p.locator(".cross-pilot kbd").textContent(), "J");
+    await press(p, "x");
+    await seen(p, "abbey");
+    await press(p, "Escape");
+    await p.waitForSelector("#veil", { state: "hidden" });
+    await press(p, "m");
+    await seen(p, "gates");
+    await press(p, "j");
+    await p.waitForSelector("#pilotDesk:visible");
     await nearing.close();
     check();
     const finish = await profile(),

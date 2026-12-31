@@ -69,7 +69,7 @@ Art.panoply = (() => {
           side * r,
           back + (front - back) * face ** (kiln ? 1.34 : 2.26),
           c * r * 1.08 + peak * (tip - r * 1.08),
-          light * (0.92 + 0.18 * peak),
+          light * (0.982 + 0.27 * peak - 0.208 * cos(a * 4.0) + 0.126 * cos(a * 6)),
         ];
       }),
     );
@@ -355,25 +355,36 @@ Art.panoply = (() => {
     }
   }
   function habit(f, p, t) {
+    // Deep box pleats break into a fan below the belt. A broken
+    // highlight on the nap follows every fold down to the weighted hem.
+    const rows = [0, 0.074, 0.169, 0.278, 0.479, 0.738, 1];
+    const radial = [-0.016, -0.007, 0.003, 0.002],
+      tone = [0.511, 0.783, 1.126, 0.944];
+    Art.craft.relief(
+      (v) => new Art.T.Vector3().fromArray(v),
+      f,
+      p.cloth,
+      72,
+      6,
+      (i, j) => {
+        const v = rows[j],
+          x = (i * tau) / 72;
+        const a = x + 0.032 * Math.sin(x * 3 + 0.547) * v;
+        const r = 0.402 - 0.116 * v + radial[i % 4] + 0.005 * Math.sin(5 * a + 2 * v);
+        const skirt = 0.179 + v * 0.927 - 0.014 * cos(a * 6);
+        return [
+          sin(a) * r,
+          skirt,
+          0.891 * r * cos(a),
+          tone[i % 4] * (0.912 + 0.122 * Math.cos(v * 4.35 - 2.44)),
+        ];
+      },
+      { wrap: true, normal: [54, 5], fast: [36, 3] },
+    );
     for (let i = 0; i < 18; i++) {
       const a0 = (tau * i) / 18,
         a1 = a0 + tau / 18;
-      // The hem belongs to the hanging skirt joint; its pleats move
-      // together through recoil, independently of the breastplate.
-      const points = (a, v, edge) => {
-        const r = 0.402 - 0.117 * v - (edge ? 0.014 : 0);
-        return [sin(a) * r, 0.179 + v * 0.927 - 0.014 * cos(a * 6), 0.891 * r * cos(a)];
-      };
-      for (const side of [0, 1]) {
-        const a = side ? (a0 + a1) / 2 : a0,
-          b = side ? a1 : (a0 + a1) / 2;
-        f.face(
-          p.cloth,
-          [points(a, 0, !side), points(b, 0, side), points(b, 1, side), points(a, 1, !side)],
-          undefined,
-          side ? [0.763, 0.448, 0.573, 0.926] : [0.479, 0.948, 1, 0.551],
-        );
-      }
+
       if (i % 2 === 0) {
         const a = (a0 + a1) * 0.5;
         const x = sin(a) * 0.377,
@@ -807,33 +818,150 @@ Art.panoply = (() => {
       }
     });
   }
+  // Build a high mail collar on the chest. The front dips under the
+  // animated chin, while the wide track carries the side closures.
+  function throat(f, p, t) {
+    const kiln = p.zone === 1;
+    const stations = [
+      [1.711, 0.234, 0.501],
+      [1.79, 0.253, 0.651],
+      [1.836, 0.23, 0.91],
+      [1.86, 0.218, 0.774],
+      [1.88, 0.224, 1.094],
+      [1.898, 0.212, 0.598],
+      [1.939, 0.186, 1.271],
+      [1.955, 0.193, 0.889],
+      [2.019, 0.151, 0.293],
+    ];
+    const point = (a, j, h = 0) => {
+      const [y, r, shade] = stations[j],
+        x = sin(a),
+        z = cos(a);
+      const front = Math.max(z, 0),
+        back = Math.max(-z, 0);
+      const joint = (back - 0.827 * front) * (0.009 + j * 0.005);
+      const line = 1 - 0.118 * cos(8 * a) + 0.109 * sin(a * 4 + 0.312);
+      return [(r + h) * x, y + joint, (r + h) * z * 0.944 - 0.007, shade * line];
+    };
+    const loops = 24;
+    Art.craft.relief(
+      (v) => new Art.T.Vector3().fromArray(v),
+      f,
+      links(0x4d5159),
+      loops,
+      stations.length - 1,
+      (i, j) => point((tau * i) / loops, j),
+      { wrap: true, normal: [16, 6], fast: [12, 4] },
+    );
+    const top = kiln ? t.band : t.skin;
+    const pos = (a, j, h) => point(a, j, h).slice(0, 3);
+    for (const j of kiln ? [3, 7] : [4, 7]) {
+      const rim = Array.from({ length: 17 }, (_, i) => [
+        ...pos((i * tau) / 16, j, 0.004),
+        j === 7 ? 0.009 : 0.014,
+      ]);
+      f.sweep(j === 7 ? t.trim : top, rim, 5);
+    }
+    if (kiln) {
+      // The steel throat protector is slotted like the furnace visor.
+      for (let i = -5; i <= 5; i++) {
+        const a = i * 0.226;
+        const slot = (c, j) => pos(a + c, j, 0.022);
+        f.face(
+          i % 2 ? t.steel : t.dark,
+          [slot(-0.092, 3), slot(0.092, 3), slot(0.092, 7), slot(-0.092, 7)],
+          undefined,
+          [0.418, 0.499, 1.048, 1.319],
+        );
+        if (i % 2 === 0) {
+          const port = (c, j) => pos(a + c, j, 0.029);
+          f.face(
+            t.seed,
+            [port(-0.031, 5), port(0.031, 5), port(0.039, 6), port(-0.039, 6)],
+            undefined,
+            [0.39, 0.61, 1, 0.979],
+          );
+        }
+      }
+    } else {
+      for (const d of both) {
+        const clasp = [
+          pos(d * 0.29, 3, 0.019),
+          pos(d * 0.491, 5, 0.027),
+          pos(d * 0.891, 6, 0.022),
+          pos(d * 1.25, 7, 0.013),
+        ];
+        f.sweep(
+          top,
+          clasp.map((q) => [...q, 0.015]),
+          5,
+        );
+        f.rock(t.border, ...clasp[1], 0.046, 0.061, 0.036);
+      }
+    }
+  }
+  // Wind combs the locks back around the jaw. Grove sables split
+  // into longer points. Snow coverts are broader with a pale shaft.
+  function ruff(f, p, grove) {
+    const flecks = grove
+      ? [0x683b27, 0x885337, 0x9e693a, 0xd4a362]
+      : [0x3d5471, 0x547a90, 0x92b1cb, 0xc5e1ef];
+    const rand = Art.random(grove ? 284 : 138);
+    for (let row = 0; row < 2; row++) {
+      const n = row ? 29 : 21;
+      for (let j = 0; j < n; j++) {
+        const a = (tau * (j + row * 0.392)) / n;
+        const dx = sin(a),
+          dz = cos(a),
+          front = Math.max(0, dz),
+          back = 1 - front;
+        const width = (row ? 0.061 : 0.083) * (grove ? 0.969 : 1.088);
+        const root = 1.767 + row * 0.069 + 0.067 * back;
+        const rise = 0.147 * back - 0.057 * front + 0.062 * (rand() - 0.5);
+        const r = (p.boss ? 0.389 : 0.346) + 0.066 * back;
+        const tip = (grove ? 0.088 : 0.118) * (1 + 0.408 * rand());
+        const shade = flecks[Math.floor(rand() * 3) + row];
+        const paint = grove ? Art.pelt(shade) : Art.quill(shade);
+        const swing = sin(j * 31.188) * 0.021;
+        const pattern = grove ? [0.289, 0.919, 1, 0.572, 0.023] : [0.22, 0.712, 1, 0.917, 0.172];
+        Art.craft.relief(
+          (v) => new Art.T.Vector3().fromArray(v),
+          f,
+          paint,
+          4,
+          4,
+          (i, k) => {
+            const along = k / 4,
+              cross = i * 0.5 - 1;
+            const ridge = (1 - cross * cross) * pattern[k];
+            const arc = 4 * along * (1 - along);
+            const span = pattern[k] * width * cross + swing * arc;
+            const radius = 0.193 + (r + tip - 0.193) * along + 0.057 * arc + 0.012 * ridge;
+            const y = root + rise * along + 0.031 * ridge + 0.029 * arc;
+            const side = span - 0.057 * along * along * dx;
+            return [
+              dx * radius + dz * side,
+              y,
+              dz * radius * 0.762 - 0.048 - dx * side,
+              0.317 + 0.674 * along + 0.207 * ridge + (i === 2 && !grove ? 0.392 : 0),
+            ];
+          },
+          { normal: [4, 3], fast: [2, 3], reverse: true },
+        );
+      }
+    }
+  }
   function mantle(f, p) {
     const t = palette(p);
-    // A raised, lined collar fills the gap under the animated jaw.
-    f.turn(
-      links(0x393241),
-      0,
-      0,
-      0,
-      [
-        [1.714, 0.238],
-        [1.803, 0.247],
-        [1.866, 0.188],
-        [1.997, 0.159],
-      ],
-      0.928,
-      14,
-    );
+    throat(f, p, t);
     const kiln = p.zone === 1,
       grove = p.zone === 0;
-    const flecks = grove
-      ? [0x4a3424, 0x875436, 0xa28056, 0xd1a768]
-      : [0x47506b, 0x62879c, 0x91b6cb, 0xcbe0e6];
+
     if (!kiln) {
       // The wool undercoat and two interleaved rows of guard hairs sit
       // higher behind the skull, leaving the eyes clear at a low angle.
       f.turn(
-        Art.pelt(flecks[1]),
+        Art.pelt(grove ? 0x533524 : 0x476784),
         0,
         0,
         -0.035,
@@ -846,31 +974,9 @@ Art.panoply = (() => {
         0.869,
         16,
       );
-      const rand = Art.random(grove ? 284 : 138);
-      for (let row = 0; row < 2; row++) {
-        const n = row ? 32 : 22;
-        for (let j = 0; j < n; j++) {
-          const a = (tau * (j + row * 0.391)) / n;
-          const dx = sin(a),
-            dz = cos(a);
-          const width = row ? 0.037 : 0.062;
-          const tall = 1 - Math.max(0, dz);
-          const h = 1.722 + row * 0.061 + tall * 0.051 + 0.021 * rand();
-          const rise = 0.137 * tall - 0.048 * dz + 0.073 * rand();
-          const r = (p.boss ? 0.382 : 0.337) + 0.063 * tall;
-          const color = Art.pelt(flecks[Math.floor(rand() * 3) + row]);
-          f.sweep(
-            color,
-            [
-              [0.227 * dx, h - 0.017, 0.217 * dz - 0.044, width * 0.781],
-              [0.322 * dx, h + 0.012, 0.269 * dz - 0.02, width],
-              [r * dx, h + 0.036 + rise * 0.283, r * 0.809 * dz - 0.029, width * 0.712],
-              [(r + 0.057) * dx - 0.032 * dz, h + rise, (r + 0.07) * 0.793 * dz - 0.02, 0.003],
-            ],
-            5,
-          );
-        }
-      }
+      // Keep the throat clear for oblique sword cuts over a moving
+      // shield. Each lock sits just above the mail over the heart.
+      ruff(f, p, grove);
     } else {
       for (let j = 0; j < 3; j++) {
         for (const d of both) {
@@ -931,10 +1037,79 @@ Art.panoply = (() => {
         );
       }
   }
+  // A guard's outer sleeve overlaps the elbow and clears the grip hand.
+  // Keeping all three sections on one arc preserves the bend in silhouette.
+  function rerebrace(f, p, d, t) {
+    const grove = p.zone === 0,
+      kiln = p.zone === 1;
+    for (let row = 0; row < 3; row++) {
+      const y = -0.265 + row * 0.088,
+        r = 0.153 + 0.016 * row;
+      const start = (grove ? -0.326 : kiln ? 0 : 0.269) * (row + 1) * 0.184;
+      const at = (i, j) => {
+        const k = i / 5 - 1;
+        const a = k * 1.271 + start;
+        const radius = r + [-0.011, 0.023, 0.025, 0.013, -0.025][j];
+        const y0 = y + [0, 0.009, 0.033, 0.097, 0.131][j];
+        const folds = grove ? 0.022 : 0.033;
+        const point = kiln ? 0.012 * Math.abs(k) : folds * (k * k - 0.66);
+        const crease = i % 5 === 0 ? 0.008 : i % 2 ? 0.002 : 0.005;
+        const shade = [0.593, 1.329, 1.193, 0.788, 0.354][j];
+        return [
+          d * (radius + crease) * cos(a),
+          y0 + point,
+          (radius + 0.006) * sin(a),
+          shade * (0.974 + 0.239 * sin(a * 3) + 4 * crease),
+        ];
+      };
+      const plate = grove
+        ? row === 1
+          ? t.paint
+          : t.skin
+        : kiln
+          ? row % 2
+            ? t.band
+            : t.steel
+          : row === 1
+            ? t.paint
+            : t.steel;
+      Art.craft.relief((v) => new Art.T.Vector3().fromArray(v), f, plate, 10, 4, at, {
+        reverse: d > 0,
+        normal: [8, 4],
+        fast: [6, 3],
+      });
+      const rim = Array.from({ length: 11 }, (_, i) => [...at(i, 1).slice(0, 3), 0.0067]);
+      f.sweep(grove ? bone : t.trim, rim, 4);
+      if (kiln) {
+        for (let j = 1; j < 10; j += 2) {
+          const [x, y, z] = at(j, 2);
+          const corner = (a, h) => [x + d * 0.012 * cos(a), y + h, z + 0.012 * sin(a)];
+          const hi = corner(0, 0.018),
+            lo = corner(0, -0.018);
+          const left = corner(-1.62, 0),
+            right = corner(1.62, 0);
+          f.face(j % 4 === 1 ? t.trim : t.band, [hi, left, lo], undefined, [1.451, 0.859, 0.51]);
+          f.face(t.band, [hi, lo, right], undefined, [0.813, 0.513, 0.417]);
+        }
+      } else {
+        for (const i of [3, 5, 7]) {
+          const root = at(i, 3).slice(0, 3);
+          const tip = at(i, 1).slice(0, 3);
+          tip[1] -= grove ? 0.041 : 0.056;
+          tip[0] += d * 0.019;
+          const point = at(i, 2).slice(0, 3);
+          point[0] += d * 0.025;
+          f.face(grove ? t.trim : t.border, [root, at(i - 1, 2).slice(0, 3), tip, point]);
+          f.face(t.paint, [root, point, tip, at(i + 1, 2).slice(0, 3)]);
+        }
+      }
+    }
+  }
   function arms(upper, fore, p, d) {
     const t = palette(p),
       kiln = p.zone === 1,
       grove = p.zone === 0;
+    if (!p.boss && !p.night) rerebrace(upper, p, d, t);
     ring(upper, t.skin, -0.322, 0.127, 0.073);
     ring(upper, links(0x635666), -0.381, 0.118, 0.048);
     ring(upper, t.band, -0.305, 0.136, 0.019);

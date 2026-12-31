@@ -240,15 +240,91 @@ function torso(f, p) {
   ruby(f, p, -3.1, 37.16, 12.7, 2.74);
 }
 
+function shoulderRadius(p) {
+  const mass = [1.12, 0.91, 0.86, 1.19, 1.16, 0.94][p.id];
+  return (p.plated ? 7.19 : 5.89) * p.width * mass;
+}
+const clasp = (p) => [0, 21.5, 1 + shoulderRadius(p) * 1.437];
+// Rolled edges, enamel and inset stones follow the actual limb.
+function harness(f, p, a, leg, upper) {
+  const { id, dark, shine, shell, plated } = p;
+  const lining = [0x85151b, 0x405831, 0x2a4678, 0x1b555c, 0x743827, 0x632846][id];
+  const piping = [0xe1ae61, 0xafbd74, 0x94d1ec, 0xf0d185, 0xd78030, 0xe99b8d][id];
+  if (leg && upper) {
+    // Round the outer hinge independently from the kneecap.
+    f.orb(plated ? shell : p.wax, a * 0.23, 0, a * 0.58, a * 2.14, a * 1.83, a * 1.18);
+    f.orb(dark, 0, 0, a, 1.42 * a, 1.65 * a, 0.49 * a);
+    f.orb(plated ? shell : lining, 0, 0, a * 1.123, 1.31 * a, 1.51 * a, 0.43 * a);
+    for (const s of sides)
+      f.sweep(shine, [
+        [-0.488 * a, s * 0.38 * a, a * 1.196, 0.372],
+        [0, s * 0.717 * a, a * 1.21, 0.554],
+        [0.55 * a, s * 0.492 * a, a * 1.14, 0.518],
+        [1.064 * a, s * 0.227 * a, a * 0.87, 0.133],
+      ]);
+    f.rod(shine, 0, 0, a * 1.35, 2.36, 0.694, 2.36, PI / 2);
+    return;
+  }
+  if (!leg && upper) {
+    const r = shoulderRadius(p);
+    f.orb(plated ? shell : p.wax, 0, 21.8, 1.24, r * 2.31, r * 2.04, r * 2.39);
+    for (const s of sides) {
+      f.sweep(shine, [
+        [s * r * 1.108, 21.5, 1.14, 0.31],
+        [s * r * 0.79, 21.5 + r * 0.721, 2, 0.713],
+        [s * r * 0.331, 21.5 + r, 1.941, 0.46],
+        [0, 21.5 + r * 1.062, 1.63, 0.26],
+      ]);
+    }
+    f.orb(lining, 0, 21.38, 1 + r * 0.94, r * 1.848, r * 1.67, r * 0.919);
+    for (const s of sides) {
+      f.sweep(shine, [
+        [0, 21.4 + r * 0.841, 1 + r, 0.423],
+        [s * r * 0.603, 21.4 + r * 0.607, 1 + r * 1.141, 0.587],
+        [s * r * 0.898, 21.4, 1 + r * 1.094, 0.53],
+        [s * r * 0.733, 21.4 - r * 0.462, 1 + r * 1.038, 0.633],
+        [s * r * 0.271, 21.4 - r * 0.768, 1 + r * 1.076, 0.397],
+        [0, 21.4 - r * 0.97, 1 + r, 0.29],
+      ]);
+      f.sweep(piping, [
+        [s * r * 0.129, 20.6, 1 + r * 1.404, 0.666],
+        [s * r * 0.631, 22.2, 1 + r * 1.282, 0.533],
+        [s * r * 0.694, 21.4 + r * 0.377, 1 + r * 1.156, 0.176],
+      ]);
+    }
+    ruby(f, p, ...clasp(p), r * 0.42);
+    return;
+  }
+  if (!upper) {
+    // The taper stops short of the cuff on either side.
+    const h = leg ? 16.8 : 12.2, span = leg ? 9.4 : 5.4;
+    const pts = [[-0.77, 0.77], [0, 1.14], [0.77, 0.71], [0.54, -0.41], [0, -1.07], [-0.54, -0.41]];
+    const edge = pts.map(([x, y]) => [a * x, h + span * y, a * (1.072 - 0.334 * Math.abs(x))]);
+    for (let i = 0; i < edge.length; i++) {
+      const b = edge[(i + 1) % edge.length];
+      f.face(lining, [edge[i], b, [0, h, a * 1.275]]);
+      f.sweep(shine, [[...edge[i], 0.37], [...b, 0.437]], 5);
+    }
+    f.sweep(piping, [
+      [0, h + span, a * 1.126, 0.19],
+      [0, h, a * 1.312, 0.56],
+      [0, h - span, a * 1.078, 0.14],
+    ]);
+  }
+}
+
 // All limb profiles start at the lower joint. Their local Y axis follows
 // the long bone. Keep a small cuff at each hinge when it folds.
 function limb(f, p, leg, upper, side) {
   const { shell, dark, plated, scarf, shine, id } = p;
   const high = leg ? (upper ? 34 : 32) : upper ? 23 : 22.9;
   const weight = leg ? (upper ? 6.24 : 5.36) : upper ? 4.53 : 3.99;
-  const broad = p.woman ? 0.917 : 1;
+  // A gunner braces in a broad buff coat. The shield bearer uses
+  // reinforced sleeves while the archer's cuffs stay narrow.
+  const broad = p.enemy ? 1 : [1.06, 0.899, 0.912, 1.023, 1.127, 0.967][id];
   const a = weight * p.thick * broad;
   const leather = (leg && !upper) || (!plated && !p.robe && upper);
+  if (!p.enemy && (side > 0 || (leg && !upper))) harness(f, p, a, leg, upper);
   const main = plated ? shell : id === 2 ? p.cloth : leather ? p.wax : upper ? p.cloth : p.steel;
   const r = high;
   f.turn(
@@ -489,4 +565,4 @@ function fist(f, p, side) {
   }
   f.orb(p.plated ? p.shell : p.wax, 0.78, 2.917, -side * 1.66, 6.065, 3.04, 3.365, 0.222, 0.61 * side, 0);
 }
-module.exports = { dye, ruby, band, studs, torso, limb, boot, fist };
+module.exports = { dye, ruby, clasp, band, studs, torso, limb, boot, fist };

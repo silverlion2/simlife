@@ -9,6 +9,11 @@ const FrostStill = (() => {
   const center = new T.Vector3(),
     offset = new T.Vector3();
   function site(g) {
+    if (g.range) {
+      const p = g.range.scout || g.h;
+      const region = FrostReach.regions[FrostReach.biome(p.x, p.z)];
+      return region + (g.range.scout ? " · 放隼" : g.range.skiff ? " · 水路" : " · 旷野");
+    }
     if (g.gale) return FrostGale.title + " · " + g.gale.t.name;
     if (g.moot) return (g.moot.hard ? "险猎 · " : "会猎 · ") + Frost.zones[g.zone].name;
     if (g.siege?.relief) return FrostWinter.title + " · " + FrostBastion.fronts[g.rank-1].name;
@@ -22,7 +27,13 @@ const FrostStill = (() => {
     return g.practice ? "霜港演武场" : g.trail ? (g.trail.night ? "夜渡 · " : "") + FrostTrail.regions[g.zone].name : Frost.zones[g.zone].name;
   }
   function name(g, e, decorated = true) {
-    if (e === g.h) return "烬誓骑士";
+    if (g.range?.scout && e === g.range.scout) return "巡野信隼 · " + FrostRoost.birds[g.s.roost.style];
+    if (e.legend != null) return FrostSpoor.lairs[e.legend].name;
+    if (e === g.h) {
+      if (g.range?.ride.on) return "烬誓骑士 · " + FrostCamping.coats[g.s.range.coat];
+      if (g.range?.skiff) return "烬誓骑士 · " + FrostEstuary.paints[g.s.shoals.paint];
+      return "烬誓骑士";
+    }
     if (e.gale) return e.name;
     if (e.handcart) return FrostBastion.names[e.lane] + " · " + FrostRelief.names[e.load] + (e.outcome === "lost" ? "残骸" : "");
     if (e.knell) return FrostKnell.regions[g.zone].name;
@@ -40,7 +51,7 @@ const FrostStill = (() => {
     if (e.carapace) return FrostBastion.units[e.kind];
     if (e.anchor) return "钟摆";
     if (e.kind === 2) return g.trail ? FrostTrail.regions[g.zone].keeper : Frost.zones[g.zone].boss;
-    return FrostImpact.zones[Math.min(2, e.tutor ?? g.zone)][e.kind];
+    return FrostImpact.zones[Math.min(2, e.tutor ?? e.province ?? g.zone)][e.kind];
   }
   function reset(view, entering = false) {
     const p = view.frozen,
@@ -53,9 +64,15 @@ const FrostStill = (() => {
     const raised =
       guard?.zone === 2 && (FrostRegalia.running(guard) || guard.phase === "recover" || p.review?.active);
     const ray = e.gale && p.solo;
-    const profile = ray ? { radius: 1.76, centre: 1.63 } : e.handcart
+    const field = g.range;
+    const bird = !!field?.scout && e === field.scout;
+    const portrait = bird ? { radius: 1.04, centre: e.y } :
+      field?.ride.on && e === g.h ? { radius: 1.42, centre: 1.63 } :
+      field?.skiff && e === g.h ? { radius: 1.46, centre: 0.7 } :
+      e.legend != null ? { radius: [1.13, 1.25, 1.34][e.legend], centre: 1.36 } : null;
+    const profile = portrait ?? (ray ? { radius: 1.76, centre: 1.63 } : e.handcart
       ? { radius: p.solo ? 0.872 : 1.017, centre: 0.92 }
-      : raised ? { radius: 1.781, centre: 2.618 } : FrostChase.framing(g, e);
+      : raised ? { radius: 1.781, centre: 2.618 } : FrostChase.framing(g, e));
     const r =
       profile?.radius ??
       (e.hollow != null
@@ -74,7 +91,7 @@ const FrostStill = (() => {
     // the staff side the lifted glass sphere can hide the whole face.
     const shoulder = ray ? -0.46 : e.hollow === 5 ? 0.62 : -0.62;
     p.yaw = e.handcart ? 0 : e === g.h ? FrostChase.wrap(e.angle + 0.684) : e.angle + shoulder;
-    p.pitch = ray ? 0.357 : 0.205;
+    p.pitch = bird ? 0.28 : ray ? 0.357 : 0.205;
     p.x = e.x;
     p.y =
       profile?.centre ??
@@ -119,7 +136,7 @@ const FrostStill = (() => {
       const yaw = q.angle + (e === g.h ? 0.684 : shoulder);
       if (ray) p.yaw = yaw;
       else Object.assign(p, FrostChase.portrait(g, e, yaw, p.radius, p.y, pose, foreground));
-    } else if (!ray) Object.assign(p, FrostChase.portrait(g, e, p.yaw, p.radius, p.y, undefined, foreground));
+    } else if (!ray && !bird) Object.assign(p, FrostChase.portrait(g, e, p.yaw, p.radius, p.y, undefined, foreground));
     if (g.boarding && e.boarder != null) Art.boarding.portrait(view, e, p);
     if (!entering && (e.knell || Art.vespers.arena(g))) Art.portraitArc(view, e, p);
     p.panX = p.panY = 0;
@@ -128,6 +145,93 @@ const FrostStill = (() => {
     $("stillTitle").textContent = name(g, e);
     $("stillSite").textContent = site(g);
     p.dirty = true;
+  }
+  function caption(g,p){
+    if(p.outlook){
+      const q=p.outlook.mark;
+      if (q && q===FrostFishmarket.harbor) return {place:"霜港 · 南湾",subject:p.outlook.company?"轻舟归港":q.name};
+      return {place:FrostReach.regions[FrostReach.biome(q?.x??p.x,q?.z??p.z)] + " · 旷野",subject:q?.name || "沿途风景"};
+    }
+    return {place:site(g),subject:name(g,p.all[p.index])};
+  }
+  function options(p){
+    const scenic=$("stillPlace"),actors=$("stillSolo");
+    const active=!!p.outlook;
+    scenic.setAttribute("aria-pressed",String(active));
+    scenic.querySelector("span").textContent=active?"原构图":p.landmark?"拍地标":"拍风景";
+    scenic.title=active?"回到之前的人物和构图":p.landmark?"取景 · "+p.landmark.name:"收起队伍和战斗特效";
+    if(active){
+      actors.title="风景里保留人物、坐骑和周围的队伍";
+      actors.setAttribute("aria-pressed",String(p.outlook.company));
+      actors.querySelector("span").textContent="人物入画";
+    }else{
+      actors.title="暂时收起其他角色、散落装备与招式特效，再按 V 恢复";
+      actors.setAttribute("aria-pressed",String(p.solo));
+      actors.querySelector("span").textContent="只看主体";
+    }
+  }
+  function frameLandscape(view){
+    const p=view.frozen,q=p.outlook.mark;
+    if(!q)return p.outlook.pose;
+    const aspect=view.w/view.h;
+    if (q === FrostFishmarket.harbor) return Art.soundfront.lens(view.game.h,aspect,p.outlook.company);
+    if(!p.outlook.company)return FrostLandmarks.lens(q,aspect);
+    const g=view.game,r=g.range,at=r.scout||g.h;
+    const elevation=FrostElevation.y;
+    // The camera is relative to the ground below the pivot. Pass the
+    // elevation difference between the two subjects to the lens solver.
+    const base=elevation(at.x,at.z)-elevation(q.x,q.z)+(r.scout?.y||0);
+    const size=r.scout ? {half:1.28,height:.77} :
+      r.skiff ? {half:2.27,height:2.97} :
+      r.ride?.on ? {half:1.56,height:3.31} : {half:.836,height:2.65};
+    const lens=FrostLandmarks.portrait(q,aspect,at,base,size);
+    lens.y+=elevation(q.x,q.z)-elevation(lens.x,lens.z);
+    return lens;
+  }
+  function landscape(view,reset=false){
+    const p=view.frozen;
+    if(!view.game.range)return;
+    if(p.outlook&&!reset){
+      const prior=p.outlook;
+      p.outlook=null;
+      delete p.fov;
+      Object.assign(p,prior.pose);
+      $("stillTitle").textContent=prior.title;
+      $("stillSite").textContent=prior.site;
+      $("stillTone").textContent=names[p.light];
+    }else{
+      if(!p.outlook){
+        const {x,y,z,yaw,pitch,roll,radius,panX,panY,r,light}=p;
+        p.outlook={ mark:p.landmark,company:false,
+          title:$("stillTitle").textContent,site:$("stillSite").textContent,
+          pose:{x,y,z,yaw,pitch,roll,radius,panX,panY,r,light} };
+      }
+      const tone=p.light;
+      p.outlook.adjusted=false;
+      Object.assign(p,frameLandscape(view));
+      p.light=tone;
+      const words=caption(view.game,p);
+      $("stillTitle").textContent=words.subject;
+      $("stillSite").textContent=words.place;
+    }
+    if (p.review?.tape.keeper) $("reviewHead").hidden = $("reviewBar").hidden = !!p.outlook;
+    options(p);
+    p.dirty=true;
+  }
+  // Keep wildlife, weather and the travelling traders in a landscape.
+  // Party actors are optional. Reticles, loot and projectiles never cover
+  // the scenery, even for the second render used by the PNG/painting.
+  function scenicFrame(view,p,hide){
+    if(!p.outlook.company){
+      for(const actor of [view.hero,view.rangeHart,view.rangeSkiff,view.rangeScout,
+        view.breath,view.companion?.body])hide(actor);
+      for(const actor of view.units.values())hide(actor);
+    }
+    hide(view.companion?.guard);
+    hide(view.rangeSpoor);
+    for(const model of view.items.values())hide(model);
+    for(const effect of view.fx)hide(effect.o);
+    for(const model of view.barrage.values())hide(model);
   }
   function start(view) {
     if (view.frozen || view.game.town) return;
@@ -146,8 +250,9 @@ const FrostStill = (() => {
       lamp,
       fill,
       index: 0,
-      all: [g.h, ...(view.relief?.cart ? [view.relief.cart] : []),
-        ...g.enemies.filter((e) => e.hp > 0), ...(g.pet ? [g.pet] : [])],
+      all: g.range?.scout ? [g.range.scout] : [g.h, ...(view.relief?.cart ? [view.relief.cart] : []),
+        ...g.enemies.filter((e) => e.hp > 0 && (!g.range || FrostReach.gap(e, g.h) < 15)),
+        ...(g.pet && !g.range?.skiff ? [g.pet] : [])],
       light: 0,
       drag: null,
       ring: view.ring.visible,
@@ -178,7 +283,7 @@ const FrostStill = (() => {
     const q = FrostChase.pose(c, view.focus);
     const eye = view.camera.position;
     const lens = view.camera.getWorldDirection(offset);
-    const d = eye.distanceTo(center.set(q.tx, q.ty, q.tz));
+    const d = eye.distanceTo(g.range?.scout ? center.set(p.x, p.y, p.z) : center.set(q.tx, q.ty, q.tz));
     center.copy(eye).addScaledVector(lens, d);
     p.x = center.x;
     p.y = center.y;
@@ -188,6 +293,9 @@ const FrostStill = (() => {
     p.pitch = Math.asin(-lens.y);
     $("stillTone").textContent = names[0];
     solo(p, false);
+    p.landmark = g.range?.skiff && FrostFishmarket.near(g) ? FrostFishmarket.harbor : FrostLandmarks.nearby(g, FrostReach);
+    $("stillPlace").hidden = !g.range;
+    options(p);
     $("hud").hidden = true;
     $("stillHud").hidden = false;
     FrostReview.open(view);
@@ -351,7 +459,19 @@ const FrostStill = (() => {
   }
   function isolateFrame(view, p, hide) {
     const subject = p.all[p.index];
-    if (subject !== view.game.h) hide(view.hero);
+    if (subject !== view.game.h) {
+      hide(view.hero);
+      hide(view.rangeHart);
+      hide(view.breath);
+      hide(view.rangeSkiff);
+    }
+    if (view.game.range) {
+      hide(view.rangeFauna);
+      hide(view.rangeMule);
+      hide(view.rangeCart);
+      hide(view.rangeSpoor);
+      hide(view.rangeKites);
+    }
     if (subject !== view.game.pet) hide(view.companion?.body);
     hide(view.companion?.guard);
     for (const [unit, actor] of p.review?.tape.enemies ?? view.units) if (unit !== subject) hide(actor);
@@ -389,7 +509,9 @@ const FrostStill = (() => {
     try {
       view.waylight?.portrait?.(cam, p, hide);
       hide(view.relief?.route);
-      if (p.solo) isolateFrame(view, p, hide);
+      if (p.review?.active) hide(view.breath);
+      if (p.outlook) scenicFrame(view, p, hide);
+      else if (p.solo) isolateFrame(view, p, hide);
       else
         for (const [unit, actor] of p.review?.tape.enemies ?? view.units)
           if (foreground(p, cam, unit, actor)) hide(actor);
@@ -422,6 +544,7 @@ const FrostStill = (() => {
     if (view.roadSurface) FrostRidgeline.clear(view.roadSurface,cam.position,x,y,z);
     cam.lookAt(x, y, z);
     cam.rotateZ(p.roll);
+    cam.fov = p.fov ?? p.pose.fov;
     cam.aspect = view.w / view.h;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
@@ -440,6 +563,16 @@ const FrostStill = (() => {
     view.vigilCity?.mask(cam, view.game.h, view.game.enemies, p.all[p.index]);
     view.boardDeck?.mask(cam, p.all[p.index]);
     beacons(view, p, cam, x, y, z);
+    // Refresh the heightfield's foreground masks and landmark frustum
+    // after orbiting. The world clock stays stopped, including water.
+    if (view.rangeGround && view.game.range) {
+      Art.highlands.step(view, view.rangeGround, 0);
+      Art.soundfront.step(view, view.rangeFront, 0);
+      Art.waystones.step(view, view.rangeSites, 0);
+      if (view.rangeFauna) Art.wildlife.step(view, view.rangeFauna, 0);
+      if (view.rangeMule) Art.packMule.step(view, view.rangeMule, 0);
+      if (view.rangeKites && view.game.range.scout) Art.kite.step(view, view.rangeKites, 0);
+    }
     if (view.game.wreck || view.game.gale) for (const o of view.units.values()) o.userData.occlude?.(view.game.h, 0);
     render(view);
   }
@@ -459,6 +592,7 @@ const FrostStill = (() => {
       dy = e.clientY - d.y;
     d.x = e.clientX;
     d.y = e.clientY;
+    if (p.outlook && (dx || dy)) p.outlook.adjusted = true;
     if (d.pan) {
       const speed = p.radius / Math.max(view.h, 300);
       p.panX = clamp(p.panX - dx * speed, -p.r * 5, p.r * 5);
@@ -471,6 +605,7 @@ const FrostStill = (() => {
   }
   function zoom(view, d) {
     const p = view.frozen;
+    if (p.outlook) p.outlook.adjusted = true;
     p.radius = clamp(p.radius * Math.pow(1.143, d), 1.14, Math.max(14, p.r * 7.3));
     p.dirty = true;
   }
@@ -484,9 +619,11 @@ const FrostStill = (() => {
     End: "latest",
     KeyG: "slower",
     KeyC: "focus",
+    KeyY: "course",
     KeyR: "reset",
     KeyL: "lighting",
     KeyV: "solo",
+    KeyB: "landscape",
     KeyH: "hide",
     Tab: "subject",
     Escape: "exit",
@@ -497,7 +634,31 @@ const FrostStill = (() => {
   };
   function act(view, cmd) {
     const p = view.frozen;
-    if (cmd === "focus" && p.review && p.solo) {
+    const witness = p.review?.tape.keeper;
+    const course = witness && (cmd === "course" || /^beat\d+$/.test(cmd));
+    if (witness && ["landscape","focus","reset","subject","solo","latest"].includes(cmd)) FrostWitness.end(view);
+    if (cmd === "landscape") {
+      if (witness && !p.outlook) {
+        FrostReview.pause(view);
+        FrostReview.act(view, "latest");
+      }
+      return landscape(view);
+    }
+    if (p.outlook) {
+      if (cmd === "reset") return landscape(view, true);
+      if (cmd === "solo") {
+        p.outlook.company = !p.outlook.company;
+        if (p.outlook.mark && !p.outlook.adjusted) Object.assign(p, frameLandscape(view));
+        $("stillTitle").textContent = caption(view.game,p).subject;
+        options(p);
+        p.dirty = true;
+        return;
+      }
+      if (cmd === "subject" || cmd === "focus" || course) landscape(view);
+      else if (witness && ["play", "previous", "next", "first", "latest", "lastHit", "nextHit", "slower"].includes(cmd))
+        return;
+    }
+    if ((cmd === "focus" || course) && p.review && p.solo) {
       solo(p, false);
       p.beforeSolo = null;
       p.dirty = true;
@@ -518,5 +679,5 @@ const FrostStill = (() => {
     else if (cmd === "in" || cmd === "out") zoom(view, cmd === "in" ? -1 : 1);
     p.dirty = true;
   }
-  return { start, stop, draw, render, act, roster, site, name, press, release, drag, zoom, commands };
+  return { start, stop, draw, render, act, roster, site, name, caption, press, release, drag, zoom, commands };
 })();

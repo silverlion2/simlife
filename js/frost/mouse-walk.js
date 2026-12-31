@@ -23,7 +23,8 @@ const FrostMouseWalk = (() => {
     // A keyboard event can replace the vector before capture is lost.
     // Never clear somebody else's key press or a fresh scene's order.
     if (m.move && m.actor === view.game.h && m.move === view.game.move) view.game.direction(0, 0);
-    if (m.canvas.hasPointerCapture?.(m.id)) m.canvas.releasePointerCapture(m.id);
+    // A right-button cast and a left-button drag share one mouse pointer.
+    if (view.rightPointer !== m.id && m.canvas.hasPointerCapture?.(m.id)) m.canvas.releasePointerCapture(m.id);
   }
   function steer(view, m) {
     const g = view.game,
@@ -68,7 +69,7 @@ const FrostMouseWalk = (() => {
       moving: false,
       dx: 0,
       dz: 0,
-      direct: !(g.trail || g.delve || g.boarding || g.vigil || g.caravan),
+      direct: !(g.range || g.trail || g.delve || g.boarding || g.vigil || g.caravan),
     });
     // OS zoom can change while the button is down. Keep raw client
     // coordinates and project them through the current lens every frame.

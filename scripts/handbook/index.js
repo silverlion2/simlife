@@ -42,6 +42,9 @@ function sections(source) {
 function render(lines, image) {
   const inline = (s) =>
     escape(s)
+      // On GitHub some figures are also links to the full-resolution
+      // image. The reader already provides a native zoomable plate.
+      .replace(/\[!\[([^\]]+)\]\(([^)]+)\)\]\(\2\)/g, "[$1]($2)")
       .replace(/\[([^\]]+)\]\(([^)]*)\)/g, (_, label, url) => image(url, label))
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
       .replace(/\x60([^\x60]+)\x60/g, "<code>$1</code>")
@@ -126,12 +129,31 @@ function build(root, folder) {
     .join("\n");
   const quick = [];
   for (const [label, name] of [
+    ["翻手记", "手记里的三条新路"],
     ["选兵器", "在东码头选兵器"],
+    ["试兵器", "双台试锋与批量推演"],
+    ["配全身", "自动配装"],
+    ["走北门", "从北门出发"],
+    ["排六站", "一次走六站"],
+    ["集针稿", "旅途手记和六张针稿"],
+    ["修驿道", "风灯驿道与六境路印"],
+    ["追纸鸢", "自由飞行与纸鸢"],
+    ["去钓鱼", "放舟和星冠鲟"],
+    ["逛渔市", "南湾渔市与鱼拓"],
+    ["看走位", "俯看自己的走位"],
     ["读来信", "广场的三封风旗来信"],
     ["去会猎", "会猎出发与掷旗"],
     ["放信隼", "信隼飞递与移旗"],
     ["战巨鳐", "沉帆海岬的吞帆鳐"],
     ["造街区", "南堤营造所"],
+    ["接街道", "自动接路与整段铺石"],
+    ["收赠图", "营造图册与赠图"],
+    ["访住户", "炉边拜访"],
+    ["修挂钟", "誓石钟坊"],
+    ["画彩釉", "门牌和花砖"],
+    ["进屋看", "布置民居和入室参观"],
+    ["挂幅画", "行旅画匣"],
+    ["绣盾徽", "亲手绣一枚纹章"],
     ["升建筑", "建筑升级与定业"],
     ["开粮仓", "常平仓与七夜粮路"],
     ["查粮历", "今晚谁能吃饱"],
@@ -146,6 +168,11 @@ function build(root, folder) {
     .map(({ lines, title, id }, i) => {
       const photos = new Map();
       function image(url, label) {
+        if (url[0] === "#") {
+          const target = parts.find((p) => p.title === url.slice(1));
+          assert(target, "Unknown guide chapter " + url);
+          return `<a class="chapter-link" href="#${target.id}">${label}</a>`;
+        }
         photos.set(use(url, label), label);
         return `<a class="picture" href="${url}">${label}</a>`;
       }

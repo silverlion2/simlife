@@ -234,7 +234,7 @@ const FrostBreakwater = (() => {
       from > 0 ? from + (1 - from) * C.capsule(blend(v, w), w, blend(a, b), b, r) : C.capsule(v, w, a, b, r);
     return t <= to ? t : Infinity;
   }
-  function trace(g, e, q, d, first, last, prior, now, begin, end) {
+  function trace(g, e, q, d, first, last, prior, now, begin, end, dt = (last - first) * q.span) {
     if (last <= first || last < 0.25 || first >= 0.921) return null;
     const at = (k) => {
       const u = (k - first) / (last - first);
@@ -250,7 +250,9 @@ const FrostBreakwater = (() => {
     for (let j = Math.floor(near * samples) + 1; j <= Math.ceil(far * samples); j++) {
       const b = at(min(far, j / samples));
       const span = (b.k - a.k) * q.span;
+      const t1 = g.time - dt + (b.k - first) * q.span;
       if (span < 1e-10) continue;
+      const guard = Face.release(g, t1 - span, span);
       const close =
         hypot(a.x - a.h.x, a.z - a.h.z) < (q.boss ? 6.14 : 3.65) + hypot(b.h.x - a.h.x, b.h.z - a.h.z);
       let mark = /** @type {any} */ (null);
@@ -260,13 +262,12 @@ const FrostBreakwater = (() => {
         const vx = (w.x - v.x) / span,
           vy = (w.y - v.y) / span,
           vz = (w.z - v.z) / span;
-        const t1 = g.time - (last - b.k) * q.span;
         const contact = gateFace(q.gate, v, w, shield, t1 - span, t1);
         let t = close && !q.caught ? torso(v, w, a.h, b.h, body + shield, limit) : Infinity;
-        let board = /** @type {any} */ (b.h.board ? null : undefined);
+        let board = /** @type {any} */ (b.h.board && t <= guard ? null : undefined);
         const speed = hypot(vx, vz);
         const angle = speed > 0.2 ? atan2(vx, vz) : q.angle;
-        if (!q.caught && close && b.h.board && g.h.inv <= 0 && speed > 0.02) {
+        if (!q.caught && close && b.h.board && !g.protectedAt(g.time) && speed > 0.02) {
           const plate = Face.flight(
             g,
             { x: v.x, z: v.z, vx, vz },
@@ -275,9 +276,10 @@ const FrostBreakwater = (() => {
             shield,
             (s) => v.y + s * vy,
             abs(vy),
-            min(1, t, contact?.time ?? 1),
+            min(guard, t, contact?.time ?? 1),
             0,
             b.h,
+            g.guardStart(t1 - span, span),
           );
           if (plate) {
             t = plate.fraction;
@@ -295,6 +297,7 @@ const FrostBreakwater = (() => {
         const normal = wall ? atan2(-contact.nx, -contact.nz) : atan2(hx - px, hz - pz);
         mark = {
           time: t,
+          at: t1 - span + t * span,
           part: i,
           d,
           phase: mix(a.k, b.k, t),
@@ -386,7 +389,7 @@ const FrostBreakwater = (() => {
     const before = g.art.block,
       taken = g.tally.taken,
       parries = g.art.parried,
-      inv = g.h.inv;
+      inv = g.protectedAt(mark.at);
     e.striking = {
       pincer: mark,
       id: 2,
@@ -398,7 +401,7 @@ const FrostBreakwater = (() => {
       board: mark.board,
     };
     try {
-      g.hurt(q.boss ? 17 : 9, e, "claw", e);
+      g.hurt(q.boss ? 17 : 9, e, "claw", e, mark.at);
     } finally {
       delete e.striking;
     }
@@ -412,7 +415,7 @@ const FrostBreakwater = (() => {
       g.siege.stops++;
     }
     const status =
-      inv > 0
+      inv
         ? "闪过"
         : perfect
           ? "架反"
@@ -426,7 +429,7 @@ const FrostBreakwater = (() => {
                   ? "漏防"
                   : "受击";
     report(g, q, mark, status, g.tally.taken - taken);
-    if (e.hp <= 0 || inv > 0) return;
+    if (e.hp <= 0 || inv) return;
     const impulse =
       (q.boss ? 0.574 : 1) * mark.load * (perfect ? 3.99 : block?.endure ? 2.31 : block ? 1.82 : 0.776);
     const theta = mark.angle + PI + mark.d * 0.333;
@@ -451,11 +454,11 @@ const FrostBreakwater = (() => {
     }
     const first = q.k,
       last = min(1, first + dt / q.span);
-    const now = C.snap(g);
+    const now = C.snap(g, g.time - dt);
     const start = 1 - dt / whole,
       end = start + ((last - first) * q.span) / whole;
     for (const hit of q.contacts) if (hit) hit.age += dt;
-    const sweep = (d) => trace(g, e, q, d, first, last, prior || now, now, start, end);
+    const sweep = (d) => trace(g, e, q, d, first, last, prior || now, now, start, end, dt);
     const contacts = [];
     if (last > 0.25 && first < 0.921) {
       for (const d of [-1, 1]) {
@@ -474,7 +477,7 @@ const FrostBreakwater = (() => {
         mark = sweep(mark.d);
         if (!mark) continue;
       }
-      if (!mark.gate && g.h.inv > 0) {
+      if (!mark.gate && g.protectedAt(mark.at)) {
         // I-frames still register a dodge, but can't anchor a claw in
         // empty space or make the shutter behind the player invulnerable.
         bodyHit(g, e, q, mark);

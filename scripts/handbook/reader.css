@@ -226,7 +226,7 @@ header:after {
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(90deg, #0a0d11ed, transparent 77%), linear-gradient(0deg, #0e1116ed, transparent 55%);
+    linear-gradient(90deg, #0a0d11ed, transparent 77%), linear-gradient(0deg, #0e1116f5, #0e11169e 36%, transparent 70%);
 }
 .opening {
   padding: 40px var(--pad) 28px;

@@ -547,7 +547,8 @@ const FrostRoadborn = (() => {
     const e = s.owner,
       a = s.action;
     a.heroSpent = true;
-    a.heroDodged = g.h.inv > 0 && g.evading > 0;
+    const at = g.time - (s.age - h.u * a.span);
+    a.heroDodged = g.protectedAt(at) && g.evadingAt(at);
     a.spentAt = h.u;
     const parries = g.art.parried;
     const mark = h.p;
@@ -563,7 +564,7 @@ const FrostRoadborn = (() => {
         load: [1.34, 1.12, 1.27, 1.154, 1, 1.122][a.id],
       },
     };
-    g.hurt(a.move.damage, origin, a.id === 4 ? "spell" : "claw", e);
+    g.hurt(a.move.damage, origin, a.id === 4 ? "spell" : "claw", e, at);
     // A perfect defence may already have killed or broken the attacker
     // through the standard return strike. Never emit a second opening.
     if (!running(s) || g.result) return;

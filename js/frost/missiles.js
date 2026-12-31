@@ -3,6 +3,7 @@
 // effects may query the same staff socket and trajectory at any frame.
 const FrostMissiles = (() => {
   const Face = typeof module !== "undefined" ? require("./guardface") : FrostGuardFace;
+  const Ray = typeof module !== "undefined" ? require("./trajectory") : FrostTrajectory;
   const P = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
   const B = typeof module !== "undefined" ? require("./bulwark") : FrostBulwark;
   const { sin, cos, hypot, atan2, min, max, abs } = Math;
@@ -21,7 +22,7 @@ const FrostMissiles = (() => {
       high,
       x: g.h.x,
       z: g.h.z,
-      zone: g.zone,
+      zone: e.province ?? g.zone,
       r: 1.413,
       t,
       max: t,
@@ -58,8 +59,18 @@ const FrostMissiles = (() => {
       vx: sin(w.angle) * 5.5,
       vz: cos(w.angle) * 5.5,
       owner: e,
-      comet: { start, age: 0, grace, zone: g.zone },
+      comet: { start, age: 0, grace, zone: orb.zone },
     };
+    // A tree crossing the staff during wind-up can stop a shot before it
+    // clears the socket. The caster remains committed to the release.
+    if (g.range) {
+      const block = P.obstacle(g, e, start, bead);
+      if (block) {
+        impactCover(g, p, block, 0);
+        return;
+      }
+      if (!g.clearSight(e, start, bead)) return;
+    }
     g.shots.push(p);
     g.emit("castLow", p);
   }
@@ -161,7 +172,7 @@ const FrostMissiles = (() => {
         mark = contact.mark;
       }
     }
-    if (e === g.h && g.art.brace?.raised && g.h.inv <= 0) {
+    if (e === g.h && g.art.brace?.raised && !g.protectedAt(g.time)) {
       const crossing = Face.flight(
         g,
         p,
@@ -172,13 +183,20 @@ const FrostMissiles = (() => {
         (2 * abs(q.start.y - 1.095) * max(0, 1 - q.age / 0.39)) / 0.39,
         min(1, fraction),
         (2 * abs(q.start.y - 1.095)) / (0.39 * 0.39),
+        null,
+        g.guardStart(g.time - step, step),
       );
       if (crossing) return { e, fraction: crossing.fraction, board: crossing.stop, mark: null };
       // Missing the rim does not license an automatic block on the
       // subsequent capsule hit, even if the direction is inside the arc.
       return fraction <= 1 ? { e, fraction, board: null, mark: null } : null;
     }
-    if (e === g.h && g.art.guard > 0 && g.h.inv <= 0 && !(g.art.press?.stroke >= 0)) {
+    if (
+      e === g.h &&
+      (g.art.guard > 0 || g.art.guardUntil > 0) &&
+      !g.protectedAt(g.time) &&
+      !(g.art.press?.stroke >= 0)
+    ) {
       // A braced player turns the shield toward the projectile. Aim
       // at its face, ahead of the body capsule, during this guard only.
       const sx = -p.vx / 5.5,
@@ -187,9 +205,10 @@ const FrostMissiles = (() => {
       const along = x * sx + z * sz,
         toward = -dx * sx - dz * sz;
       if (facing >= 0.058 && along > near && toward > 1e-7) {
-        const at = max(0, (along - 1.09 - bead) / toward);
+        const at = max(g.guardStart(g.time - step, step), (along - 1.09 - bead) / toward);
         if (
           at <= 1 &&
+          (g.art.guard > 1e-9 || g.art.guardUntil > g.time - step + step * at + 1e-9) &&
           at < fraction &&
           Math.abs((x + dx * at) * sz - (z + dz * at) * sx) < 0.413 + bead &&
           height(q, q.age + at * step) < 1.667
@@ -199,15 +218,45 @@ const FrostMissiles = (() => {
     }
     return fraction <= 1 ? { e, fraction, mark } : null;
   }
-  // The older shard is horizontal, with a long crystal point ahead
-  // of its centre. Its flight limits and encounter walls still apply.
-  function shard(g, p, previous, step) {
-    if (!g.art.brace?.raised || g.h.inv > 0) return;
-    const v = hypot(p.vx, p.vz);
-    if (!v) return null;
-    const nose = 0.149 / v - step;
-    const ray = { x: p.x + p.vx * nose, z: p.z + p.vz * nose, vx: p.vx, vz: p.vz };
-    return Face.flight(g, ray, previous?.get(g.h), step, 0.143, () => 0.95, 0)?.stop ?? null;
+  // A shard can leave the caster partway through a tick or stop short
+  // at a warned end cap. Sweep only the matching portion of the stride.
+  function shard(g, p, before, prior, dt, available, step, radius) {
+    const first = dt ? (dt - available) / dt : 0;
+    const last = step < available ? first + step / dt : 1;
+    const now = first || last < 1 ? Ray.snap(g) : g.h;
+    const a = first ? Ray.between(prior, now, first) : prior;
+    const b = last < 1 ? Ray.between(prior, now, last) : now;
+    const body = Ray.capsule(before, p, a, b, radius);
+    const start = g.time - available;
+    const held = g.art.brace?.raised && !g.protectedAt(g.time);
+    let stop;
+    if (held) {
+      // The crystal point projects beyond the centre. It must reach the
+      // raised plate before the body, while protection is available.
+      const offset = 0.149 / (hypot(p.vx, p.vz) || 1);
+      const ray = { x: before.x + p.vx * offset, z: before.z + p.vz * offset, vx: p.vx, vz: p.vz };
+      stop = Face.flight(
+        g,
+        ray,
+        a,
+        step,
+        0.143,
+        () => 0.95,
+        0,
+        min(1, body),
+        0,
+        b,
+        g.guardStart(start, step),
+      );
+    }
+    const t = stop?.fraction ?? body;
+    if (t > 1) return null;
+    return {
+      x: a.x + (b.x - a.x) * t,
+      z: a.z + (b.z - a.z) * t,
+      at: start + t * step,
+      board: held ? stop?.stop ?? null : undefined,
+    };
   }
   function touch(g, p, hit, dt) {
     const { e, fraction, mark } = hit;
@@ -217,7 +266,7 @@ const FrostMissiles = (() => {
       z = p.z + p.vz * t;
     const y = height(p.comet, p.comet.age + t);
     const origin = { x: e.x - p.vx, z: e.z - p.vz, board: hit.board };
-    if (direct) g.hurt(13, origin, "missile", p.owner);
+    if (direct) g.hurt(13, origin, "missile", p.owner, g.time - dt + t);
     else {
       g.tally.stray++;
       if (mark) B.stray(g, e, origin, mark);
@@ -225,15 +274,32 @@ const FrostMissiles = (() => {
     }
     g.emit("orbStop", { x, y, z, zone: p.comet.zone, stray: !direct });
   }
+  function impactCover(g, p, block, t) {
+    const y = min(block.height - 0.113, height(p.comet, p.comet.age + t));
+    P.clash(g, block, atan2(p.vx, p.vz), 4, false, true, null, 1, y);
+    g.emit("orbStop", { x: block.x, y, z: block.z, zone: p.comet.zone, stray: false });
+  }
   function fly(g, p, dt, previous) {
     const q = p.comet;
     const start = q.grace != null;
     const step = elapsed(q, dt);
-    const against = (e) => sweep(g, p, e, (!start && previous?.get(e)) || e, step);
+    // Test the complete time interval against the same trunks and boulders
+    // as the player's arrows. Resolve the closest valid body or surface.
+    const end = g.range ? { x: p.x + p.vx * step, z: p.z + p.vz * step } : null;
+    const block = end && P.obstacle(g, p, end, bead);
+    if (end && !block && !g.clearSight(p, end, bead)) return false;
+    const limit = block ? block.at / max(1e-9, step * hypot(p.vx, p.vz)) : Infinity;
+    const against = (e) => {
+      const hit = sweep(g, p, e, (!start && previous?.get(e)) || e, step);
+      return hit && hit.fraction < limit ? hit : null;
+    };
     const hero = q.evaded ? null : against(g.h);
     let first = /** @type {ReturnType<typeof sweep>} */ (null);
     for (const e of g.enemies) {
       if (e === p.owner || e.hp <= 0 || e.kind === 2 || e.shield || e.hunt?.leap) continue;
+      // Crossfire can trip an attacker from this pack, never a sleeping
+      // group, a retreating animal or a separate guardian encounter.
+      if (g.range && (!e.awake || e.returning || e.nest !== p.owner?.nest)) continue;
       const hit = against(e);
       if (
         hit &&
@@ -244,10 +310,11 @@ const FrostMissiles = (() => {
         first = hit;
     }
     if (hero && (!first || hero.fraction < first.fraction)) {
-      if (g.evading > 0 && g.h.inv > 0) {
+      const at = g.time - step + step * hero.fraction;
+      if (g.evadingAt(at) && g.protectedAt(at)) {
         // A well-timed dash earns the normal dodge. The projectile
         // continues past the knight and can still catch a pursuer.
-        g.hurt(13, p, "missile", p.owner);
+        g.hurt(13, p, "missile", p.owner, at);
         q.evaded = true;
       } else first = hero;
     }
@@ -255,11 +322,17 @@ const FrostMissiles = (() => {
       touch(g, p, first, step);
       return false;
     }
+    if (block) {
+      impactCover(g, p, block, limit * step);
+      return false;
+    }
     q.age += step;
     p.y = height(q);
     p.x += p.vx * step;
     p.z += p.vz * step;
-    return q.age < 3.82 && g.combatFloor(p.x, p.z);
+    // In the open world the sweep used the bead's actual radius. A
+    // walking footprint here would erase it just before hitting a trunk.
+    return q.age < 3.82 && (g.range ? hypot(g.h.x - p.x, g.h.z - p.z) < 21 : g.combatFloor(p.x, p.z));
   }
   // Keep the mage and the other guard stationary in the practice lane.
   // Only the drill clock and intended throw change. Contacts use the

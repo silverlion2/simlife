@@ -202,9 +202,7 @@ Art.procession = (() => {
       ward: v.k === 7 ? 0 : null,
       level: net.cells[v.from].l,
     };
-    const model = Art.residents.porter(pass, seed);
-    model.scale.setScalar(0.709);
-    return model;
+    return Art.residents.porter(pass, seed, 0.709);
   }
   function flare() {
     const obj = new T.Group(),
@@ -627,6 +625,7 @@ Art.procession = (() => {
     }
     u.update = (net, work, focus, veil, limit = 16, service = 0, dispatch = null) => {
       u.work = work;
+      u.quayStones = Art.residents?.quayStones(net);
       harvest?.update(work, focus, veil, limit <= 7);
       const old = new Map(actors);
       let changed = false;

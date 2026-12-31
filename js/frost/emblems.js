@@ -232,6 +232,7 @@ Art.emblems = (() => {
     c.restore();
   }
   function glyph(c, d, outline) {
+    if(d.dots)return Art.mosaic.thread(c,d);
     const paint = colors(d);
     c.save();
     c.lineJoin = "round";
@@ -472,6 +473,7 @@ Art.emblems = (() => {
         ]);
       }
     }
+    if(d.dots)return Art.mosaic.inlay(f,d,frame,radius,base);
     const scale = radius * 0.00809;
     let step = 0;
     for (const { xy, c } of charges[d.symbol]) {
@@ -494,7 +496,7 @@ Art.emblems = (() => {
       `<polygon points="${xy.map((v) => v.join(",")).join(" ")}" fill="${css(colorsNow[k])}"/>`;
     const draw =
       part === "symbol"
-        ? charges[d.symbol].map((q) => poly(q.xy, q.c)).join("")
+        ? d.dots ? Art.mosaic.icon(d.dots) : charges[d.symbol].map((q) => poly(q.xy, q.c)).join("")
         : `<rect x="-100" y="-100" width="200" height="200" fill="${css(colorsNow[3])}"/>` +
           fields[d.division]
             .map((q) =>

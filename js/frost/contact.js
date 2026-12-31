@@ -98,6 +98,261 @@ FrostFX.contact = (() => {
       mesh.material.opacity = (1 - u) ** 1.36;
     });
   }
+  // A cut exposes pale sapwood along the grain. Shale separates into
+  // angular plates with short, branching cracks. Work in the tangent
+  // plane in metres, then trim every stroke to the struck triangles.
+  function impression(p, zone, seed) {
+    const wood = p.material === "wood";
+    const graze = p.source === "collision",
+      shot = p.point?.arm === 3;
+    const axe = p.point?.arm === 1;
+    const strength = Math.min(1.27, 0.561 + 0.584 * p.force);
+    const reach = strength * (shot ? 0.086 : graze ? 0.151 : p.heavy || axe ? 0.249 : 0.193);
+    const width = reach * (shot ? 0.267 : graze ? 0.316 : 0.158);
+    const tint = wood
+      ? [0x281818, 0x985531, zone === 1 ? 0xb87646 : 0xd3aa72]
+      : zone === 2
+        ? [0x243049, 0x728396, 0xc2d6da]
+        : zone === 1
+          ? [0x271e28, 0x755455, 0xb78e72]
+          : [0x29242b, 0x806c60, 0xc7b69a];
+    const slope = graze ? 1.294 : p.point?.drop ? 0.987 : 0.238;
+    const heading = (p.yaw < 0 ? -1 : 1) * (slope + 0.378 * (seed() - 0.5));
+    const pigment = [];
+    function point(a, u, v = 0) {
+      const s = Math.sin(a),
+        c = Math.cos(a);
+      return [u * c - v * s, u * s + v * c];
+    }
+    function wedge(a, b, c, i, alpha = 0.94) {
+      pigment.push({ a, b, c, tint: tint[i], alpha: alpha * (graze ? 0.578 : 1) });
+    }
+    if (wood) {
+      const end = point(heading, reach, 0),
+        heel = point(heading, -reach, -width * 0.142);
+      const dark = point(heading, -reach * 0.346, width * 0.976),
+        lip = point(heading, 0.275 * reach, -width * 1.067);
+      wedge(heel, end, dark, 1);
+      wedge(heel, lip, end, 2);
+      wedge(heel, end, point(heading, -reach * 0.294, width * 0.471), 0);
+      wedge(heel, point(heading, 0.116 * reach, -width * 0.374), end, 0);
+      for (let j = 0; j < 7; j++) {
+        const sign = j % 2 ? 1 : -1;
+        const q = point(heading, (seed() - 0.5) * reach * 1.57, -0.16 * width);
+        const tip = [q[0] + width * (seed() - 0.5), q[1] + sign * reach * (0.27 + 0.547 * seed())];
+        wedge(q, [q[0] + width * 0.41, q[1]], tip, j % 3 ? 1 : 0);
+        wedge(q, tip, [q[0] - 0.193 * width, q[1]], 2, 0.813);
+      }
+    } else {
+      // An asymmetric flake shears along the strike direction. Show
+      // one bright lower lip and taper the branching fissures quickly.
+      const at = (a, b) => point(heading, reach * a, width * b);
+      const heel = at(-0.454, -0.342),
+        tail = at(-0.217, -1.166),
+        toe = at(0.291, -0.162);
+      const hinge = at(-0.064, 0.811),
+        pit = at(-0.094, -0.542);
+      wedge(heel, tail, pit, 2, 0.742);
+      wedge(pit, tail, toe, 1);
+      wedge(heel, pit, hinge, 0);
+      wedge(pit, toe, hinge, 0, 0.824);
+      wedge(heel, at(-0.355, 0.454), hinge, 1);
+      wedge(hinge, at(0.114, 1.253), toe, 1);
+      wedge(hinge, at(0.114, 1.253), at(0.071, 0.747), 2, 0.47);
+      function crack(a, sign, length) {
+        const kink = point(a, 0.493 * length, width * 0.427);
+        const knee = point(a, 0.658 * length, -width * 0.298);
+        const tip = point(a, (0.896 + 0.228 * seed()) * length, width * sign);
+        wedge([0, 0], point(a, 0.492 * length, -width * 0.152), kink, 0);
+        wedge(kink, point(a, 0.427 * length, 0.118 * width), knee, 0);
+        wedge(knee, point(a, 0.605 * length, 0.129 * width), tip, 0);
+        wedge(knee, point(a, 0.658 * length, -0.562 * width), tip, 2, 0.523);
+      }
+      crack(heading + 0.249 * seed(), -1, reach);
+      crack(heading + pi - 0.286 * seed(), 1, 0.83 * reach);
+      if (!shot) crack(heading + 0.967 + seed() * 0.476, -1, 0.693 * reach);
+      for (let j = 0; j < 3; j++) {
+        const along = (seed() - 0.5) * 0.748,
+          edge = (1.371 + seed() * 0.986) * (j === 0 ? 1 : -1);
+        wedge(
+          at(along, edge),
+          at(along + 0.065, edge - 0.318),
+          at(along + 0.148, edge - 0.174),
+          j === 1 ? 2 : 1,
+          0.778,
+        );
+      }
+    }
+    return { pigment, reach, dust: tint[2] };
+  }
+
+  // A triangle clipped by a depth slab and three edges grows to at
+  // most eight vertices. Reuse scratch polygons across the whole burst.
+  const corners = () => Array.from({ length: 8 }, () => new T.Vector4());
+  const tri = corners(),
+    face = corners(),
+    left = corners(),
+    right = corners();
+  function clip(source, n, out, plane) {
+    if (n < 3) return 0;
+    const { x, y, z, w } = plane;
+    let last = source[n - 1],
+      gap = x * last.x + y * last.y + z * last.z + w,
+      count = 0;
+    for (let i = 0; i < n; i++) {
+      const p = source[i],
+        d = x * p.x + y * p.y + z * p.z + w;
+      if (gap >= 0 !== d >= 0) out[count++].lerpVectors(last, p, gap / (gap - d));
+      if (d >= 0) out[count++].copy(p);
+      gap = d;
+      last = p;
+    }
+    return count;
+  }
+  function printSurface(out, section, origin, basis, pattern, altitude) {
+    const level = altitude ? altitude(origin.x, origin.z) : 0;
+    const { mesh, begin, end } = section;
+    const { index, attributes } = mesh.geometry;
+    const project = new T.Matrix4().copy(basis).setPosition(origin).invert().multiply(mesh.matrixWorld);
+    const radius = pattern.reach * 1.45;
+    const slab = Math.min(0.103, radius * 0.387);
+    const front = new T.Vector4(0, 0, -1, slab),
+      back = new T.Vector4(0, 0, 1, slab);
+    const side = (a, b) => new T.Vector4(a[1] - b[1], b[0] - a[0], 0, a[0] * b[1] - b[0] * a[1]);
+    const ink = pattern.pigment.map(({ a, b, c, tint, alpha }) => {
+      if ((b[0] - a[0]) * (c[1] - a[1]) < (b[1] - a[1]) * (c[0] - a[0])) [b, c] = [c, b];
+      return { ab: side(a, b), bc: side(b, c), ca: side(c, a), tint, alpha };
+    });
+    const [a, b, c] = tri;
+    const v = new T.Vector3();
+    for (let k = begin; k < end; k += 3) {
+      for (let i = 0; i < 3; i++) {
+        v.fromBufferAttribute(attributes.position, index.getX(k + i));
+        tri[i].set(v.x, v.y, v.z, 1).applyMatrix4(project);
+        tri[i].w = 0;
+      }
+      if (
+        Math.min(a.x, b.x, c.x) > radius ||
+        Math.max(a.x, b.x, c.x) < -radius ||
+        Math.min(a.y, b.y, c.y) > radius ||
+        Math.max(a.y, b.y, c.y) < -radius
+      )
+        continue;
+      // The terrain shader lifts the original corners before rasterizing.
+      // Carry that same linear lift through every clipping intersection.
+      if (altitude) {
+        for (let i = 0; i < 3; i++) {
+          v.fromBufferAttribute(attributes.position, index.getX(k + i));
+          tri[i].w = altitude(v.x, v.z) - level;
+        }
+      }
+      const n = clip(left, clip(tri, 3, left, front), face, back);
+      if (n < 3) continue;
+      for (const { ab, bc, ca, tint, alpha } of ink) {
+        const first = clip(face, n, left, ab);
+        const second = clip(left, first, right, bc);
+        const count = clip(right, second, left, ca);
+        if (count < 3) continue;
+        const base = out.positions.length / 3;
+        for (let i = 0; i < count; i++) {
+          v.copy(left[i]).applyMatrix4(basis);
+          v.y += left[i].w;
+          out.point(v.toArray(), tint, alpha);
+        }
+        for (let i = 2; i < count; i++) out.indices.push(base, base + i - 1, base + i);
+      }
+    }
+  }
+  // Airborne dust and the facets underneath share one translucent,
+  // non-emissive draw. A quiet mark is still readable with motion off.
+  function terrainEffect(view, p, joint, strength, seed) {
+    const { x, y, z, nx, ny, nz, terrain } = joint;
+    const fast = view.software || view.quality === "fast";
+    if (view.feedback !== 0)
+      FrostFX.surface.splinters(view, p, x, y, z, Math.atan2(nx, nz), strength, seed, joint);
+    if (view.fx.reduce((n, f) => n + Number(!!f.o.userData.reachScar), 0) >= (fast ? 4 : 8)) return;
+    const origin = new T.Vector3(x, y, z);
+    const n = new T.Vector3(nx, ny, nz);
+    const up = (Math.abs(ny) > 0.97 ? new T.Vector3(0, 0, 1) : new T.Vector3(0, 1, 0))
+      .projectOnPlane(n)
+      .normalize();
+    const side = new T.Vector3().crossVectors(up, n);
+    const basis = new T.Matrix4().makeBasis(side, up, n);
+    const pattern = impression(p, terrain.zone, seed);
+    const stamp = new Strokes();
+    printSurface(stamp, terrain, origin, basis, pattern, view.rangeGround.userData.highlands.altitude);
+    const scarVertices = stamp.positions.length / 3;
+    if (!scarVertices) return;
+    const dust = [];
+    const count = view.feedback === 0 ? 0 : p.point?.arm === 3 ? 2 : fast ? 3 : 6;
+    const ring = 7;
+    for (let i = 0; i < count; i++) {
+      const index = stamp.positions.length / 3;
+      stamp.point([0, 0, 0], pattern.dust, 0);
+      for (let j = 0; j < ring; j++) {
+        stamp.point([0, 0, 0], pattern.dust, 0);
+        stamp.indices.push(index, index + 1 + j, index + 1 + ((j + 1) % ring));
+      }
+      const drift = n
+        .clone()
+        .multiplyScalar(0.563 + 0.973 * seed())
+        .addScaledVector(side, (seed() - 0.5) * 1.89)
+        .addScaledVector(up, (seed() - 0.39) * 1.81)
+        .multiplyScalar(strength);
+      dust.push({
+        index,
+        drift,
+        size: pattern.reach * (0.755 + 0.648 * seed()),
+        opacity: 0.224 + 0.119 * seed(),
+        span: 0.303 + 0.15 * seed(),
+      });
+    }
+    const mesh = stamp.mesh(false);
+    mesh.position.copy(origin);
+    // Sample the coast’s ambient tint once. Even fresh exposed wood
+    // should cool to moonlight at night.
+    mesh.material.color.copy(view.rangeGround.userData.highlands.sea);
+    mesh.frustumCulled = false;
+    mesh.userData.reachScar = p.material;
+    mesh.userData.scarVertices = scarVertices;
+    Object.assign(mesh.material, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    const { position, color } = mesh.geometry.attributes;
+    const life = p.source === "collision" ? 1.428 : 2.731;
+    const center = new T.Vector3(),
+      spoke = new T.Vector3();
+    let clear = false;
+    function update(fraction) {
+      mesh.visible = !FrostFX.surface.veiled(view, origin);
+      mesh.material.opacity = Math.min(1, (1 - fraction) * 4.81);
+      const t = life * fraction;
+      if (!count || (clear && t >= 0.454)) return;
+      clear = true;
+      for (const d of dust) {
+        const u = Math.min(1, t / d.span);
+        color.setW(d.index, d.opacity * (1 - u) ** 2);
+        if (u === 1) continue;
+        clear = false;
+        center
+          .copy(n)
+          .multiplyScalar(0.027)
+          .addScaledVector(d.drift, t * (1 - 0.42 * u));
+        center.y += t * t * 0.418;
+        const r = d.size * (0.432 + 1.643 * u);
+        position.setXYZ(d.index, center.x, center.y, center.z);
+        for (let j = 0; j < ring; j++) {
+          const a = (j * tau) / ring;
+          spoke
+            .set(Math.cos(a) * r, Math.sin(a) * r, 0)
+            .applyQuaternion(view.camera.quaternion)
+            .add(center);
+          position.setXYZ(d.index + 1 + j, spoke.x, spoke.y, spoke.z);
+        }
+      }
+      position.needsUpdate = color.needsUpdate = true;
+    }
+    view.timed(mesh, life, update);
+    update(0);
+  }
   function burst(view, p) {
     const joint =
       p.caught || p.shieldFace || p.plank
@@ -115,6 +370,10 @@ FrostFX.contact = (() => {
       p.source === "sigil" ||
       p.source === "echo" ||
       p.source === "scorch";
+    const beast = p.creature && joint?.garment;
+    const fibre = joint?.fibre != null;
+    const strands = fibre ? [joint.fibre, p.creature === 3 ? 0xc2dced : 0xc7ae8c] : null;
+    const quiet = beast && !view.feedback;
     const ally = p.plume?.ally;
     const style = ally
       ? [0x55dcbb, 0xd1ffef]
@@ -124,14 +383,14 @@ FrostFX.contact = (() => {
           : [0x65e8ff, 0xfcfeff]
         : p.star >= 0
           ? school[p.star] || metal
-          : school[p.school] || palettes[p.material];
+          : school[p.school] || strands || palettes[p.material];
     const [hot, bright] = style;
     const seed = random((++view.impactId * 6539 + p.n * 131) | 0);
     const dot = p.point;
     const seatOfEdge = !p.school && !(p.star >= 0) && joint?.edgeHit && FrostFX.surface.edges.get(joint);
     const plane = seatOfEdge && cuttingPlane(dot, seatOfEdge);
     const hard = FrostPhysics.surfaces[p.material][0] > 0.18;
-    const sparks = p.school || p.star >= 0 || (hard && !(plane && p.material === "bone"));
+    const sparks = p.school || p.star >= 0 || (hard && !((plane || beast) && p.material === "bone"));
     const returned = p.source === "riposte";
     const claw =
       p.pincer ?? p.caught?.pincer ?? p.incoming?.pincer ?? p.caught?.ram ?? p.incoming?.ram ?? p.plank;
@@ -150,7 +409,7 @@ FrostFX.contact = (() => {
               ? 1
               : 0.573;
     const count =
-      multiplier *
+      multiplier * (quiet ? 0.46 : 1) *
       (view.quality === "fast" ? 0.68 : 1) *
       (fade ? 6 : p.broken ? 35 : p.heavy || p.lethal ? 28 : p.crit ? 22 : 16);
     const s = Math.sin(p.angle),
@@ -200,13 +459,20 @@ FrostFX.contact = (() => {
     }
     if (FrostRewind.encounter(view)) FrostRewind.mark(view, p, joint ?? { x, y: lift, z });
     const strength = (p.boss ? 1.16 : 1) * Math.sqrt(p.force) * (p.bump ? 0.821 : 1);
+    if (joint?.terrain) {
+      // Measured points can live with the recording. Never retain a
+      // terrain chunk (or its geometry) through a combat record.
+      const { x, y, z, nx, ny, nz } = joint;
+      if (dot) surfaces.set(dot, { x, y, z, nx, ny, nz, facet: true, material: p.material });
+      return terrainEffect(view, p, joint, strength, seed);
+    }
     const spread = dot?.across ? dot.edge : dot?.drop ? p.angle + pi : p.angle;
     if (
       !fade &&
       (!returned || p.part != null) &&
       (p.bump || !sparks || p.heavy || p.crit || p.broken || p.part != null)
     )
-      FrostFX.surface.splinters(view, p, x, lift, z, spread, strength, seed);
+      FrostFX.surface.splinters(view, p, x, lift, z, spread, strength, seed, beast ? joint : null);
     const lifetime = fade ? 0.274 : p.heavy || p.lethal ? 0.631 : 0.48;
     const debris = new Strokes();
     const stream = [];
@@ -282,7 +548,7 @@ FrostFX.contact = (() => {
     // jumping past an expired fragment must not retrigger the sound.
     const notes = temper && !fade && view.filingSound ? FrostSparks.landings(stream) : [];
     let heard = 0;
-    const mesh = debris.mesh(!(plane && !sparks));
+    const mesh = debris.mesh(!((plane || beast) && !sparks));
     mesh.position.set(x, lift, z);
     mesh.frustumCulled = false;
     const a = mesh.geometry.attributes.position;
@@ -385,7 +651,7 @@ FrostFX.contact = (() => {
         FrostFX.groundstroke.burst(view, p, hot, bright, seed);
       return;
     }
-    if ((p.bump && !sparks) || (!sparks && !p.lethal && !p.heavy && !p.broken)) return;
+    if (quiet || (p.bump && !sparks) || (!sparks && !p.lethal && !p.heavy && !p.broken)) return;
     if (clamp && !hard) return;
     const gleam = new Strokes();
     const turns = p.heavy ? 9 : 6;

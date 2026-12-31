@@ -144,6 +144,8 @@ const FrostVitality = (() => {
     if (g.practice?.shooting) return bars;
     for (const e of g.enemies) {
       if (e.kind === 2 || e.hp <= 0) continue;
+      if (g.range && !e.awake && e!==g.sight && e!==g.lock &&
+          e!==view.underMouse && Math.hypot(e.x-g.h.x,e.z-g.h.z)>8.7) continue;
       const b = foeBar(view, e);
       if (b.x < -b.half || b.x > view.w + b.half || b.y < -b.bottom || b.y > view.h + b.top) continue;
       bars.push(b);

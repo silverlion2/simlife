@@ -182,6 +182,69 @@ const FrostFoley = (() => {
     if (!strike) hardware({ tone, rasp, data }, sole, roll, false, kind);
     return finish(data, rate);
   }
+  // Two edges of a cloven hoof, then the body of the ground resonating.
+  // The leading and trailing legs differ in weight and contact duration.
+  function hoof(rate, ground, right, front) {
+    const [lo, hi, tail, filter] = rows[ground] || rows.earth;
+    const hard = ground === "stone" || ground === "wood" || ground === "ice";
+    const wood = ground === "wood";
+    const { data, tone, rasp, random } = instrument(
+      rate, (front ? 1.024 : .913) * (right ? 1.031 : .982), 13691 + lo * 11 + (right ? 107 : 0) + (front ? 37 : 0), wood ? .32 : .226
+    );
+    const split = .0081 + random() * .005;
+    tone(.001, lo * .814, tail, .365, .79);
+    tone(.0025, hi * .872, tail * .48, hard ? .252 : .109, .372);
+    tone(split, lo * 1.68, .014, .155, .164);
+    rasp(.0008, filter * 1.55, hard ? .011 : .032, .58, .0007);
+    rasp(split, filter, .029, .393, .002);
+    if (wood) {
+      tone(.008, 175, .064, .132, .032);
+      tone(.014, 577, .052, .111, .012);
+      rasp(.032, 948, .028, .093, .011);
+    } else if (ground === "snow") {
+      rasp(.025, 2718, .055, .185, .007);
+    } else if (ground === "ash") {
+      rasp(.012, 936, .052, .208, .0048);
+    } else if (ground === "water") {
+      rasp(.019, 3649, .062, .23, .004);
+    }
+    return finish(data, rate);
+  }
+  // Oars, a cast float, a bite and lifting a wet catch differ in body,
+  // timing and the droplet train. Each is synthesised once at device rate.
+  function river(rate, action, right=false) {
+    const index=["oar","skiff","castLine","nibble","fishLanded"].indexOf(action);
+    if (index < 0) return new Float32Array(0);
+    const { tone,rasp,random,data }=instrument(rate,right?1.057:.961,347+index*79+(right?128:0),.56);
+    const scale=[.61,1.07,.24,.33,.92][index];
+    const at=index===2?.185:.014;
+    if(index===2) {
+      rasp(0,2800,.055,.146,.014);
+      rasp(.03,1270,.086,.186,.012);
+    }
+    if(index===0||index===1) {
+      // Creak under the rowlock pin before the spoon breaks the film.
+      tone(0,281,.019,.045,.44);
+      tone(.012,798,.021,.017,-.27);
+      rasp(.009,761,.049,.097,.008);
+    }
+    const hz=[101,79,472,882,153][index];
+    tone(at,hz,.032,.163,-.49);
+    tone(at+.032,hz*1.61,.027,.073,-.32);
+    if(index===3) {
+      tone(.14,1075,.041,.105,-.41);
+      rasp(.11,1245,.072,.118,.018);
+    }
+    rasp(at,688,.142,.73*scale,.031);
+    rasp(at+.044,2778,.091,.28*scale,.013);
+    for(let i=0;i<5+scale*27;i++){
+      const t=random(),f=1590+1990*random();
+      const pos=at+.031+t*t*.28;
+      rasp(pos,f,.006+random()*.009,.15*(1-.6*t),.0008);
+      tone(pos+.003,f*.62,.006,.026,-.71);
+    }
+    return finish(data,rate);
+  }
   function finish(data, rate) {
     for (let i = 0; i < data.length; i++)
       data[i] = Math.tanh(data[i] * 1.483) * Math.min(1, (data.length - i - 1) / (rate * 0.028));
@@ -399,6 +462,6 @@ const FrostFoley = (() => {
     }
     return finish(data, rate);
   }
-  return { rows, render, scrape, filmDepth, spray, scatter, filing, steel, stroke };
+  return { rows, river, render, hoof, scrape, filmDepth, spray, scatter, filing, steel, stroke };
 })();
 if (typeof module !== "undefined") module.exports = FrostFoley;

@@ -147,6 +147,7 @@ const FrostPursuit = (() => {
     sky.userData.air.coverage.value = x*x*(3-2*x);
   }
   function backdrop(g) {
+    if (g.range) return Art.highlands.backdrop(g);
     if (g.trail) return Art.ruins.backdrop(g);
     if(g.raid){
       const sky=Art.fjord([0x060b1c,0x213247,0x87554b,0xaf5331,0x141827,0x88463a,0x111a29,0x607985,0x2f3b4c]);
@@ -200,14 +201,15 @@ const FrostPursuit = (() => {
   function start(view, remember = false) {
     const g = view.game;
     if (view.chase || g.town || view.stroll || view.build) return;
-    const sky = backdrop(g);
+    const sky = view.rangeSky ?? backdrop(g);
+    sky.visible = true;
     const cam = new T.PerspectiveCamera(49.5, view.w / view.h, 0.093, sky.userData.reach || 184);
     const c = (view.chase = {
       ...C.state(),
       ortho: view.camera,
       sky,
-      trim: cutaway(view),
-      clipped: view.software ? Art.depthPass.create(view.landscape, view, !!(g.raid||g.gale||g.abbey||g.prism||g.boarding||g.vigil||g.delve||g.caravan||g.trail), sky) : null,
+      trim: g.range ? {update(){},restore(){}} : cutaway(view),
+      clipped: view.software && !g.range ? Art.depthPass.create(view.landscape, view, !!(g.raid||g.gale||g.abbey||g.prism||g.boarding||g.vigil||g.delve||g.caravan||g.trail), sky) : null,
       pixel: view.gl.getPixelRatio(),
     });
     view.camera = cam;
@@ -222,7 +224,7 @@ const FrostPursuit = (() => {
       view.lens3.enabled = true;
       save(view);
     }
-    step(view, 0);
+    step(view, 0, remember);
     if (g.trail) view.monuments?.userData.flueView?.(cam.position);
   }
   function release(view) {
@@ -240,11 +242,12 @@ const FrostPursuit = (() => {
     c.clipped?.dispose();
     view.paving?.dispose();
     c.trim.restore();
-    Art.release(c.sky);
+    if (c.sky === view.rangeSky) c.sky.visible = false;
+    else Art.release(c.sky);
     view.camera = c.ortho;
     view.chase = null;
     if (view.game.trail) view.monuments?.userData.flueView?.(null);
-    if (view.backdrop) view.backdrop.hidden = false;
+    if (view.backdrop) view.backdrop.hidden = !!view.game.range;
     if (view.software) view.gl.setPixelRatio(c.pixel);
     if (remember) {
       view.lens3.enabled = false;
@@ -252,7 +255,7 @@ const FrostPursuit = (() => {
       view.cameraStep(1);
     }
   }
-  function step(view, dt) {
+  function step(view, dt, opening = false) {
     const c = view.chase,
       g = view.game,
       h = g.h,
@@ -286,14 +289,30 @@ const FrostPursuit = (() => {
       }
     }
     C.track(g, c, dt, view.lens3.zoom, after);
+    // F2 on a stationary skiff at the fish market opens towards the
+    // port. Never turn the actual boat or steer a moving or free lens.
+    if (opening && !c.free && !c.drag && g.range?.skiff?.pace === 0 &&
+      !g.range.skiff.goal && !g.move?.x && !g.move?.z && FrostFishmarket.near(g)) {
+      const yaw = Art.soundfront.lens(h, view.w / view.h).yaw;
+      c.azimuth = C.wrap(c.azimuth + yaw - c.yaw);
+      c.yaw = yaw;
+    }
     // The camera boom rotates smoothly. Translating the player immediately
     // keeps the dodge and hit stop crisp even near an arena boundary.
     view.focus.x = h.x;
     view.focus.z = h.z;
     const n = view.frozen ? view.focus : FrostFX.contact.camera(view, dt);
     const p = C.pose(c, n);
+    if (g.range?.skiff) Art.soundfront.focus(view, p, dt);
     const ratio = view.w / view.h,
       fov = Math.max(49.5, Math.min(71, 65 / ratio));
+    if(g.range?.ride.vision){
+      const weight=g.range.ride.vision;
+      p.x+=((p.x-h.x)*.46+Math.cos(c.yaw)*1.43)*weight;
+      p.z+=((p.z-h.z)*.46-Math.sin(c.yaw)*1.43)*weight;
+      p.y+=weight*1.43;
+      p.ty+=weight*.24;
+    }
     if (g.boarding) Art.boarding.follow(g, c, p, view.w, view.h, fov, dt);
     cam.position.set(p.x, p.y, p.z);
     if (view.roadSurface) FrostRidgeline.clear(view.roadSurface,cam.position,h.x,1.186,h.z);
@@ -310,7 +329,7 @@ const FrostPursuit = (() => {
     // The canals have a fixed coastline beyond the outermost houses.
     // Only follow the rider on the horizontal plane. The painted strait
     // lies below the live waves, 2.47 m down from a boarding deck.
-    if (g.raid || g.gale || g.abbey || g.prism || g.boarding || g.caravan || g.vigil) c.sky.position.set(h.x, c.sky.position.y, h.z);
+    if (g.range || g.raid || g.gale || g.abbey || g.prism || g.boarding || g.caravan || g.vigil) c.sky.position.set(h.x, c.sky.position.y, h.z);
     const still = (g.raid || g.gale || g.abbey || g.prism || (g.zone === 0 && Art.vespers.arena(g))) && view.feedback === 0;
     c.sky.userData.advance(still ? 0 : view.t, g.raid?2:g.prism?.level===1?0:g.boarding ? moods[7] : moods[g.zone]);
     eclipse(g,c.sky);
@@ -357,7 +376,8 @@ const FrostPursuit = (() => {
   }
   function unit(view, p) {
     if (!view.chase) return view.h / (view.camera.top * 2);
-    v.set(p.x, 1.02, p.z).applyMatrix4(view.camera.matrixWorldInverse);
+    const rise = view.game.range ? Art.hills.offset(view,p) : 0;
+    v.set(p.x, 1.02+rise, p.z).applyMatrix4(view.camera.matrixWorldInverse);
     return (view.h * view.camera.projectionMatrix.elements[5]) / (2 * Math.max(2, -v.z));
   }
   // Clear an eye line for the actual helmet, including the lean after
@@ -376,7 +396,9 @@ const FrostPursuit = (() => {
       const head = actor?.visible && Art.foeTailor.visor(actor);
       if (!head) continue;
       const m = head.matrixWorld;
-      v.set(0, 0.074, 0.173).applyMatrix4(m).applyMatrix4(camera.matrixWorldInverse);
+      v.set(0, 0.074, 0.173).applyMatrix4(m);
+      if (view.game.range) v.y += Art.hills.offset(view,actor.position);
+      v.applyMatrix4(camera.matrixWorldInverse);
       if (v.z >= -0.35) continue;
       const a = m.elements;
       const scale = Math.hypot(a[0], a[1], a[2]);
@@ -399,6 +421,7 @@ const FrostPursuit = (() => {
     const cap = new Set();
     for (const e of g.enemies) {
       if (e.hp <= 0 || e.shield) continue;
+      if (g.range && g.sight!==e && g.lock!==e && !FrostOutlands.active(e)) continue;
       const p = view.project(e, e.kind === 2 ? 2 : 1.4);
       if (p[0] > 20 && p[0] < view.w - 20 && p[1] > 24 && p[1] < view.h - 78) continue;
       const a = C.indicator(c, g.h, e),

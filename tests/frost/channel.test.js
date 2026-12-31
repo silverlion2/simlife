@@ -25,6 +25,25 @@ function ring(mode = 1, weapon = 0) {
   return { g, h: g.h, es: g.enemies, casts, advance };
 }
 
+test("a lost mouse capture cancels only an unreleased request from that pointer", () => {
+  const { g, casts, advance } = ring();
+  assert(C.begin(g, 1, "KeyQ"));
+  assert(C.lift(g, "KeyQ"));
+  assert(C.begin(g, 2, "right1"));
+  C.clear(g, "bar1");
+  assert.equal(g.art.casting.pending.length, 2);
+  C.clear(g, "right1");
+  assert.equal(g.art.casting.pending.length, 1);
+  assert.equal(g.art.casting.pending[0].source, "KeyQ");
+  advance(0.6);
+  assert.equal(casts().length, 1);
+  assert(C.begin(g, 2, "right1"));
+  assert(C.lift(g, "right1"));
+  C.clear(g, "right1");
+  advance(0.6);
+  assert.equal(casts().length, 2);
+});
+
 test("a school has a timed opening, a tap, a committed impact and a bounded recovery", () => {
   for (const id of [1, 2, 3]) {
     const { g, h, casts, advance } = ring();

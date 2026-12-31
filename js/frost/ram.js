@@ -113,7 +113,8 @@ const FrostRam = (() => {
       speed: 0,
     };
   }
-  function first(g, e, q, span, step, prev, now, clock) {
+  function first(g, e, q, span, step, prev, now, clock, preview = false) {
+    const guard = preview ? 1 : Face.release(g, clock, span);
     let best = /** @type {any} */ (null);
     let early = 1.000001;
     const h = g.h,
@@ -148,7 +149,7 @@ const FrostRam = (() => {
         best = {
           ...contact(q, b, point, t, "body"),
           normal,
-          board: now.board || g.art.guard > 0 ? null : undefined,
+          board: (now.board || g.art.guard > 0) && t <= guard ? null : undefined,
         };
         early = t;
       }
@@ -161,9 +162,10 @@ const FrostRam = (() => {
         b.r,
         () => b.y,
         0,
-        min(early, 1),
+        min(early, guard),
         0,
         now,
+        preview ? 0 : g.guardStart(clock, span),
       );
       if (shield && shield.fraction <= early) {
         early = shield.fraction;
@@ -220,7 +222,7 @@ const FrostRam = (() => {
       angle: g.art.brace?.raised ? h.angle : atan2(e.x - h.x, e.z - h.z),
       board: Face.proposed(g, 0),
     };
-    const m = first(g, e, q, max(0.00001, q.duration - q.elapsed), step, fixed, fixed, g.time);
+    const m = first(g, e, q, max(0.00001, q.duration - q.elapsed), step, fixed, fixed, g.time, true);
     if (!m || m.wall) return null;
     const x = q.travelled + step * m.time;
     const age =
@@ -239,12 +241,12 @@ const FrostRam = (() => {
     if (g.practice?.sluice) g.practice.sluice.stops++;
     mark.saved = true;
   }
-  function strike(g, e, q, mark) {
+  function strike(g, e, q, mark, at) {
     const tally = g.tally.taken,
       prev = g.art.block,
       parry = g.art.parried;
     q.mark = mark;
-    const inv = g.h.inv > 0;
+    const inv = g.protectedAt(at);
     e.striking = {
       ram: mark,
       id: 2,
@@ -259,7 +261,7 @@ const FrostRam = (() => {
     mark.square = front;
     mark.load *= 0.446 + 0.554 * front;
     try {
-      g.hurt(Math.round((13 + 12 * clamp(mark.speed / 10.61)) * (0.32 + 0.68 * front)), e, "claw", e);
+      g.hurt(Math.round((13 + 12 * clamp(mark.speed / 10.61)) * (0.32 + 0.68 * front)), e, "claw", e, at);
     } finally {
       delete e.striking;
     }
@@ -359,7 +361,7 @@ const FrostRam = (() => {
   }
   function advance(g, e, a, dt, prior, breach) {
     const q = a.ram;
-    const now = C.snap(g);
+    const now = C.snap(g, g.time - dt);
     const begin = prior ?? now;
     let t = 0;
     // Pure wind-up. A break here can still interrupt without paying
@@ -420,7 +422,7 @@ const FrostRam = (() => {
           wallHit(g, e, q, hit, breach, clock + fraction);
           return;
         }
-        strike(g, e, q, hit);
+        strike(g, e, q, hit, clock + fraction);
       } else if (ds > 1e-6 && hypot(e.x - x, e.z - z) < ds * 0.032) {
         finish(g, e, q, null);
         return;

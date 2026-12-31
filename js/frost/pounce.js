@@ -6,6 +6,7 @@ const FrostPounce = (() => {
   const { abs, cos, sin, min, max, hypot, atan2, PI } = Math;
   const clamp = (u) => max(0, min(1, u));
   const ease = (u) => u * u * (3 - 2 * u);
+  const stride = (p, t) => min(ease(t), p.stop ?? 1);
   const mix = (a, b, t) => a + (b - a) * t;
   const neck = [0.211, 0.426],
     skull = [0.177, 0.326],
@@ -109,6 +110,7 @@ const FrostPounce = (() => {
     end,
     prey = /** @type {any} */ (null),
     scale = 1,
+    launch = Infinity,
   ) {
     if (last <= first) return null;
     const Face = typeof module !== "undefined" ? require("./guardface") : FrostGuardFace;
@@ -120,13 +122,16 @@ const FrostPounce = (() => {
     // greaves and the swinging arms, but is too wide at the shin.
     const size = prey && !prey.creature ? Math.min(body, width) : body;
     const margin = (prey ? 0.014 : radius) * scale;
-    const now = prey ? { x: prey.x, z: prey.z, angle: prey.angle || 0, board: undefined } : snap(g);
+    const now = prey
+      ? { x: prey.x, z: prey.z, angle: prey.angle || 0, board: undefined }
+      : snap(g, launch + first * p.span);
     const prev = old ?? now;
-    const total = ease(last) - ease(first);
+    const origin = stride(p, first);
+    const total = stride(p, last) - origin;
     const frame = (t) => {
       const k = (t - first) / (last - first);
       const h = between(prev, now, mix(start, end, k));
-      const ratio = total > 1e-9 ? (ease(t) - ease(first)) / total : k;
+      const ratio = total > 1e-9 ? (stride(p, t) - origin) / total : k;
       const x = mix(before.x, after.x, ratio),
         z = mix(before.z, after.z, ratio);
       const f = (prey ? canines : curves)[p.low ? 1 : 0][t * steps] || jaw(t, p.low, prey ? tips : teeth);
@@ -151,6 +156,8 @@ const FrostPounce = (() => {
             hypot(b.h.x - a.h.x, b.h.z - a.h.z) +
             hypot(b.x - a.x, b.z - a.z)
       ) {
+        const clock = launch + a.t * p.span;
+        const guard = Face.release(g, clock, span);
         for (let i = 0; i < teeth.length; i++) {
           const v = a.points[i],
             w = b.points[i];
@@ -161,8 +168,8 @@ const FrostPounce = (() => {
           const vx = (w.x - v.x) / span,
             vz = (w.z - v.z) / span;
           let t = body;
-          let board = /** @type {any} */ (b.h.board ? null : undefined);
-          if (b.h.board && g.h.inv <= 0 && vx * sn + vz * cs > 0.001) {
+          let board = /** @type {any} */ (b.h.board && t <= guard ? null : undefined);
+          if (b.h.board && !g.protectedAt(g.time) && vx * sn + vz * cs > 0.001) {
             const slope = (w.y - v.y) / span;
             const plate = Face.flight(
               g,
@@ -172,9 +179,10 @@ const FrostPounce = (() => {
               radius,
               (d) => v.y + slope * d,
               abs(slope),
-              min(1, t),
+              min(guard, t),
               0,
               b.h,
+              g.guardStart(clock, span),
             );
             if (plate) {
               t = plate.fraction;
@@ -190,6 +198,8 @@ const FrostPounce = (() => {
           const hx = mix(a.h.x, b.h.x, t),
             hz = mix(a.h.z, b.h.z, t);
           if (g.trail && !g.combatFloor(px, pz)) continue;
+          // A stopped body can still project a canine through a trunk.
+          if (g.range && !prey && P.obstacle(g, { x, z }, { x: px, z: pz }, margin)) continue;
           const offset = prey?.creature
             ? P.toSpine(prey, px - hx, pz - hz, between(a.h, b.h, t).angle)
             : { x: px - hx, z: pz - hz };
@@ -248,21 +258,23 @@ const FrostPounce = (() => {
     const first = active / p.span,
       last = p.active / p.span;
     const before = { x: e.x, z: e.z };
-    const d = (ease(last) - ease(first)) * p.length;
+    const d = (stride(p, last) - stride(p, first)) * p.length;
     g.moveBy(e, sn * d, cs * d);
     if (p.spent || !(whole > 0)) return false;
     const start = 1 - dt / whole,
       end = start + (p.active - active) / whole;
-    const hit = trace(g, p, first, last, before, e, old, start, end);
+    const launch = g.time - dt - active;
+    const hit = trace(g, p, first, last, before, e, old, start, end, null, 1, launch);
     if (!hit) {
       if (last >= 1) note(g, "避开", g.tally.taken);
       return false;
     }
     const taken = g.tally.taken;
     p.spent = true;
-    if (g.h.inv > 0) {
-      const dodge = g.evading > 0;
-      g.hurt(14, e, "claw");
+    const at = launch + hit.phase * p.span;
+    if (g.protectedAt(at)) {
+      const dodge = g.evadingAt(at);
+      g.hurt(14, e, "claw", undefined, at);
       note(g, dodge ? "疾步" : "无敌", taken);
       return false;
     }
@@ -296,7 +308,7 @@ const FrostPounce = (() => {
       board: hit.board,
     };
     try {
-      g.hurt(14, e, "claw");
+      g.hurt(14, e, "claw", undefined, at);
     } finally {
       delete e.striking;
     }

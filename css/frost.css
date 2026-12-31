@@ -4123,12 +4123,20 @@ header h1 {
   transform: skew(-22deg);
   border: 1px solid #84735d;
 }
-#strokes u:first-child,
-#strokes:not([data-stroke="1"]) u:nth-child(2),
+#strokes:not([data-stroke="0"]) u:first-child,
+#strokes[data-stroke="2"] u:nth-child(2),
+#strokes[data-stroke="3"] u:nth-child(2),
 #strokes[data-stroke="3"] u:last-child {
   background: var(--gleam);
   border-color: #fff2b5;
   box-shadow: 0 0 5px #fea851b0;
+}
+#strokes[data-stroke="0"] {
+  --gleam: #bceaff;
+}
+#strokes[data-stroke="0"] u:first-child {
+  border-color: #ddf5ff;
+  box-shadow: 0 0 4px #97d4f3;
 }
 #strokes.next u:last-child {
   transform: rotate(45deg);

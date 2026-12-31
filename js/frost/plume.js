@@ -59,7 +59,7 @@ const FrostPlume = (() => {
         vz: z * speed,
         plume,
         owner: e,
-        flight: { r: p.r, left: route.length - pin.d },
+        flight: { r: p.r, left: route.length - pin.d, wall: route.hit },
       });
     }
   }
@@ -93,12 +93,12 @@ const FrostPlume = (() => {
   }
   // Clip both moving centres to this flight's lifetime, including the
   // tick in which the warning vanishes and the tick that hits a wall.
-  function sweep(g, p, e, previous, offset, step, whole) {
+  function sweep(g, p, e, previous, offset, step, whole, start = Infinity) {
     const Face = typeof module !== "undefined" ? require("./guardface") : FrostGuardFace;
     const P = typeof module !== "undefined" ? require("./physics") : FrostPhysics;
     const hero = e === g.h,
       q = p.plume;
-    const now = hero ? C.snap(g) : { x: e.x, z: e.z, angle: e.angle || 0 };
+    const now = hero ? C.snap(g, start) : { x: e.x, z: e.z, angle: e.angle || 0 };
     const old = previous?.get(e) ?? now;
     const a = C.between(old, now, offset / whole);
     const b = C.between(old, now, (offset + step) / whole);
@@ -118,8 +118,9 @@ const FrostPlume = (() => {
       }
     }
     let board = /** @type {any} */ (undefined);
-    if (hero && g.h.inv <= 0 && b.board) {
-      board = null;
+    if (hero && b.board && !g.protectedAt(g.time)) {
+      const guard = Face.release(g, start, step);
+      if (f <= guard) board = null;
       const stop = Face.flight(
         g,
         p,
@@ -128,9 +129,10 @@ const FrostPlume = (() => {
         radius,
         (t) => height(q, q.age + t),
         abs(slope(q)),
-        min(1, f),
+        min(guard, f),
         (2 * abs(q.target - q.launch)) / (q.dip * q.dip),
         b,
+        g.guardStart(start, step),
       );
       if (stop) {
         f = stop.fraction;
@@ -175,9 +177,11 @@ const FrostPlume = (() => {
     p.z = hit.z;
     p.vx = sin(a) * v;
     p.vz = cos(a) * v;
-    p.flight.left = C.ray(g, p, a, 12.8);
+    const path = C.route(g, p, a, 12.8, radius);
+    p.flight.left = path.length;
+    p.flight.wall = path.hit;
   }
-  function impact(g, p, hit) {
+  function impact(g, p, hit, at) {
     const { e, mark, board } = hit,
       q = p.plume;
     const origin = { x: e.x - p.vx, z: e.z - p.vz, board, plume: mark };
@@ -188,11 +192,11 @@ const FrostPlume = (() => {
       note(g, q, hp > e.hp ? "反击命中" : "被拦截", mark, 0, false, hp - e.hp);
       return false;
     }
-    const evade = g.h.inv > 0 && g.evading > 0;
-    const avoided = g.h.inv > 0;
+    const avoided = g.protectedAt(at);
+    const evade = avoided && g.evadingAt(at);
     const last = g.art.block,
       hp = g.tally.taken;
-    g.hurt(13, origin, "missile", p.owner);
+    g.hurt(13, origin, "missile", p.owner, at);
     const block = last !== g.art.block ? g.art.block : null;
     if (avoided) {
       // A dash awards just one dodge. The unbroken crystal keeps flying
@@ -229,9 +233,11 @@ const FrostPlume = (() => {
     return false;
   }
   function crack(g, p, where) {
+    const wall = where === p && p.flight.wall;
     g.emit("iceBreak", {
+      ...(wall && { material: wall.material, nx: -wall.nx, ny: 0, nz: -wall.nz }),
       x: where.x,
-      y: where.y,
+      y: wall ? min(where.y, wall.height - 0.04) : where.y,
       z: where.z,
       vx: p.vx,
       vz: p.vz,
@@ -247,6 +253,7 @@ const FrostPlume = (() => {
     if (offset === dt) return true;
     const v = hypot(p.vx, p.vz);
     const step = min(dt - offset, p.flight.left / v);
+    const start = g.time - dt + offset;
     let hit = /** @type {ReturnType<typeof sweep>} */ (null);
     if (q.outbound) {
       for (const e of g.enemies) {
@@ -254,10 +261,10 @@ const FrostPlume = (() => {
         const c = sweep(g, p, e, previous, offset, step, dt);
         if (c && (!hit || c.f < hit.f)) hit = c;
       }
-    } else if (!q.passed) hit = sweep(g, p, g.h, previous, offset, step, dt);
+    } else if (!q.passed) hit = sweep(g, p, g.h, previous, offset, step, dt, start);
     if (hit) {
       const outbound = q.outbound;
-      if (!impact(g, p, hit)) return false;
+      if (!impact(g, p, hit, start + step * hit.f)) return false;
       // Spend only the remaining part of the impact tick travelling
       // back. The launch direction stays fixed even if the owl moves.
       if (!outbound && q.outbound) {

@@ -38,23 +38,14 @@ const FrostFormation = (() => {
       loft: false,
     };
   }
-  // The feet have to brake when a target crosses the rear hemisphere.
-  // Cap acceleration and angular velocity independently. The head can
-  // lead a turn, but cannot continue tracking through a strike or freeze.
-  function survey(g, e, t, dt) {
-    const x = g.h.x - e.x,
-      z = g.h.z - e.z;
-    const r = hypot(x, z);
-    const aim = r < 1e-6 ? e.angle : atan2(x, z);
+  // The patrol and the formation share one rate. Steering from a path
+  // onto a target must not spend the angular acceleration budget twice.
+  function turn(e, t, aim, dt, limit, acc, locked = false) {
     let delta = wrap(aim - e.angle);
-    const raised = e.buckler?.lift > 0 || e.buckler?.hold > 0;
-    const locked = !!(e.wind || e.charging || e.stun > 0 || e.castTime > 0 || e.swing > 0.137);
     // Prevent oscillation exactly behind the actor.
     if (abs(delta) > 3.02 && t.rate * delta < 0) delta += Math.sign(t.rate) * Math.PI * 2;
-    if (locked || raised) t.rate = 0;
+    if (locked) t.rate = 0;
     else {
-      const limit = (e.kind === 1 ? 3.591 : pivot[g.zone]) * (e.elite ? 0.958 : 1);
-      const acc = limit * (e.kind === 1 ? 6.47 : 7.24);
       const count = min(128, max(1, Math.ceil(dt * 120)));
       const step = dt / count;
       for (let i = 0; i < count; i++) {
@@ -70,6 +61,21 @@ const FrostFormation = (() => {
         delta -= change;
       }
     }
+    return delta;
+  }
+  // The feet have to brake when a target crosses the rear hemisphere.
+  // Cap acceleration and angular velocity independently. The head can
+  // lead a turn, but cannot continue tracking through a strike or freeze.
+  function survey(g, e, t, dt) {
+    const x = g.h.x - e.x,
+      z = g.h.z - e.z;
+    const r = hypot(x, z);
+    const aim = r < 1e-6 ? e.angle : atan2(x, z);
+    const raised = e.buckler?.lift > 0 || e.buckler?.hold > 0;
+    const locked = !!(e.wind || e.charging || e.stun > 0 || e.castTime > 0 || e.swing > 0.137);
+    const limit = (e.kind === 1 ? 3.591 : pivot[e.province ?? g.zone]) * (e.elite ? 0.958 : 1);
+    const acc = limit * (e.kind === 1 ? 6.47 : 7.24);
+    const delta = turn(e, t, aim, dt, limit, acc, locked || raised);
     const look = locked ? 0 : clamp(delta, -0.937, 0.937);
     t.gaze += (look - t.gaze) * (1 - exp(-dt * (locked ? 17.4 : 22.09)));
     t.yaw += (t.rate * 0.167 - t.yaw) * (1 - exp(-dt * 13.83));
@@ -231,7 +237,7 @@ const FrostFormation = (() => {
     t.file = steer;
     const target = steer && t.waiting ? 1.693 : reach - 0.117;
     const facingWeight = clamp((facing + 0.166) * 1.14);
-    const v = pace[g.zone] * (e.elite ? 1.064 : 1);
+    const v = pace[e.province ?? g.zone] * (e.elite ? 1.064 : 1);
     const run = clamp((r - target) * 5.17, steer ? -0.859 : 0, v);
     path(g, e, t, run * facingWeight, steer * min(1.95, v * 0.871) * facingWeight, v);
   }
@@ -241,8 +247,15 @@ const FrostFormation = (() => {
     for (const e of g.enemies) {
       if (!human(e)) continue;
       const t = (e.squad ??= create(i));
-      t.moving = survey(g, e, t, dt);
       i++;
+      if (g.range && !e.engaged) {
+        // The outdoor route owns the feet. Do not silently aim at a
+        // distant player, preload a lofted shot or retain a strafe.
+        t.moving = t.attack = t.waiting = t.retreat = t.blocked = t.loft = false;
+        t.held = t.press = t.vx = t.vz = t.gaze = t.yaw = 0;
+        continue;
+      }
+      t.moving = survey(g, e, t, dt);
     }
     for (const e of g.enemies) {
       const t = e.squad;
@@ -297,6 +310,6 @@ const FrostFormation = (() => {
     g.emit("blindside", { x: e.x, z: e.z });
     return true;
   }
-  return { create, arrange, obstruction, walk, behind, exploit };
+  return { create, turn, arrange, obstruction, walk, behind, exploit };
 })();
 if (typeof module !== "undefined") module.exports = FrostFormation;

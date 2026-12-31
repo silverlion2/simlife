@@ -24,6 +24,54 @@ Art.lighting = (() => {
   // All distances (including the bias for thin filigree) are in metres.
   const occlude = depth + `
     uniform float focal, perspect;
+    #include <packing>
+    uniform sampler2D keyDepth;
+    uniform mat4 viewToKey;
+    uniform vec4 altitude;
+    uniform vec3 toSun;
+    uniform float airWeight;
+    // Integrate a low layer of air along the *visible* segment of a ray.
+    // A trunk, roof or person in the real directional shadow map can block
+    // the light. The hero in the foreground also terminates the ray early.
+    // The orthographic map has parallel rays with separate origins.
+    vec2 aerial(vec3 p) {
+      if(airWeight<=0.)return vec2(0.);
+      vec3 eye=vec3(p.xy*(1.-perspect),0.);
+      vec3 beam=p-eye;
+      float lengthM=max(.001,length(beam));
+      if(lengthM<1.82 || lengthM>110.)return vec2(0.);
+      beam/=lengthM;
+      // Restrict the integration to a short reach of the moving light
+      // volume. Above a flying scout there is no ground mist to scatter.
+      float rise=dot(altitude.xyz,beam);
+      float startHeight=dot(altitude,vec4(eye,1.));
+      float low=rise<-.015?max(0.,(startHeight-11.5)/max(.015,-rise)):0.;
+      float high=min(lengthM,low+36.);
+      if(high<=low)return vec2(0.);
+      float stride=(high-low)/float(AIR_SAMPLES);
+      float offset=.075+.85*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+      vec3 origin=(viewToKey*vec4(eye,1.)).xyz;
+      vec3 delta=mat3(viewToKey)*beam;
+      float lit=0., column=0.;
+      for(int i=0;i<AIR_SAMPLES;i++){
+        float t=low+(float(i)+offset)*stride;
+        float y=startHeight+rise*t;
+        float density=1.-smoothstep(1.07,11.5,y);
+        density*=smoothstep(.35,3.81,t);
+        vec3 q=origin+t*delta;
+        vec3 inside=.5-abs(q-.5);
+        float weight=density*smoothstep(.012,.134,min(min(inside.x,inside.y),inside.z));
+        float hit=unpackRGBAToDepth(texture2D(keyDepth,clamp(q.xy,0.,1.)));
+        lit+=weight*smoothstep(-.00031,.00183,hit-q.z);
+        column+=weight;
+      }
+      float mu=clamp(dot(beam,toSun),0.,1.);
+      float silver=mu*mu;silver*=silver;
+      float forward=.14+.81*silver+1.37*pow(silver,4.);
+      float fade=airWeight*(1.-smoothstep(51.,86.,lengthM));
+      return fade*vec2(forward*lit*stride*.00337,column*stride*.00365);
+    }
+
     vec3 slope(vec3 p, vec2 st, vec2 delta) {
       vec3 a=p-unproject(st-delta), b=unproject(st+delta)-p;
       return abs(a.z)<abs(b.z) ? a : b;
@@ -33,7 +81,7 @@ Art.lighting = (() => {
       vec3 p = unproject(st);
       float dist = -p.z;
       if(texture2D(depthMap,st).r>.99999 || dist>72.) {
-        gl_FragColor=vec4(0., dist, 0., 1.);
+        gl_FragColor=vec4(0.,dist,0.,0.);
         return;
       }
       vec3 v=slope(p,st,vec2(px.x,0.));
@@ -59,7 +107,7 @@ Art.lighting = (() => {
         value+=clamp(cosine-.075,0.,.78)*fading;
         orbit=mat2(-.737369,.67549,-.67549,-.737369)*orbit;
       }
-      gl_FragColor=vec4(value/float(SPOKES),dist,0.,1.);
+      gl_FragColor=vec4(value/float(SPOKES),dist,aerial(p));
     }`;
   const reduce = `
     varying vec2 at;
@@ -85,6 +133,7 @@ Art.lighting = (() => {
     uniform sampler2D image,shade,fringe,halo,veil;
     uniform vec2 low;
     uniform float glow,contact,focus;
+    uniform vec3 skyTint,keyTint;
     ${Art.antialias.kernel}
     // Focus in metres for conversations and solo field portraits.
     // Nearby player-facing surfaces must not bleed into the sky.
@@ -107,22 +156,22 @@ Art.lighting = (() => {
       }
       return sum/mass*mix(vec3(1.),vec3(.798,.829,.879),amount);
     }
-    float obscurance() {
+    vec3 obscurance() {
       float here=-unproject(at).z;
-      vec2 sums=vec2(0.);
+      vec4 sums=vec4(0.);
       float dz=.028+.0023*here;
       vec2 cell=at/low-.5;
       vec2 center=floor(cell+.5);
       vec2 delta=center-cell;
       for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
         vec2 off=vec2(float(x),float(y));
-        vec2 texel=texture2D(shade,(center+off+.5)*low).rg;
+        vec4 texel=texture2D(shade,(center+off+.5)*low);
         float edge=(texel.g-here)/dz;
         vec2 fade=delta+off;
         float w=exp2(-.867*dot(fade,fade))/(1.+edge*edge);
-        sums+=vec2(texel.r,1.)*w;
+        sums+=vec4(texel.rba,1.)*w;
       }
-      return smoothstep(0.,.05,sums.y)*sums.x/max(.00001,sums.y);
+      return smoothstep(0.,.05,sums.w)*sums.xyz/max(.00001,sums.w);
     }
     vec3 glowAt(sampler2D layer,vec2 d) {
       vec2 a=d*vec2(1.,-1.);
@@ -131,11 +180,16 @@ Art.lighting = (() => {
     }
     void main() {
       vec3 c=portrait(resolveEdges(texture2D(image,at)).rgb);
-      float occlusion=min(.53,obscurance()*contact);
+      vec3 ground=obscurance();
+      float occlusion=min(.53,ground.x*contact);
       c*=1.-occlusion*vec3(1.,.956,.874);
       vec3 scatter=glowAt(fringe,px*2.41)*.344+
                    glowAt(halo,px*5.73)*.371+
                    glowAt(veil,px*11.41)*.433;
+      // The extra transmittance is tiny close to the player. The
+      // existing warning shapes and emissive armour retain their hues.
+      c=mix(c,skyTint,clamp(ground.z,0.,.096));
+      c+=keyTint*min(.156,ground.y);
       c+=glow*scatter;
       // The shoulder leaves the midtones intact. Preserve detail on
       // hot metal without dimming a warning painted on the arena floor.
@@ -172,7 +226,7 @@ Art.lighting = (() => {
     function buffer(divisor,contact=false) {
       const target=new T.WebGLRenderTarget(1,1,{
         type:half,depthBuffer:false,
-        format:contact ? T.RGFormat : T.RGBAFormat,
+        format:T.RGBAFormat,
         minFilter:contact ? T.NearestFilter:T.LinearFilter,
         magFilter:contact ? T.NearestFilter:T.LinearFilter
       });
@@ -193,13 +247,16 @@ Art.lighting = (() => {
       return mat;
     }
     const common={px:pixels,depthMap:frame.depthTexture,cameraInverse:inverse};
-    const ao=program(occlude,{...common,focal:1,perspect:1},{SPOKES:fine?14:8});
+    const ao=program(occlude,{
+      ...common,focal:1,perspect:1,keyDepth:null,airWeight:0,
+      viewToKey:new T.Matrix4(),altitude:new T.Vector4(),toSun:new T.Vector3()
+    },{SPOKES:fine?14:8,AIR_SAMPLES:fine?16:9});
     const extract=program(reduce,{image:frame.texture,stride:new T.Vector2()},{FIRST:1});
     const blur=program(reduce,{image:null,stride:new T.Vector2()});
     const finish=program(compose,{
       ...common,image:frame.texture,shade:shade.texture,low:new T.Vector2(),
       fringe:levels[0].texture,halo:levels[1].texture,veil:levels[2].texture,
-      glow:.193,contact:2.34,focus:0
+      glow:.193,contact:2.34,focus:0,skyTint:new T.Color(),keyTint:new T.Color()
     });
     const mesh=new T.Mesh(geometry,finish);
     mesh.frustumCulled=false;
@@ -209,7 +266,25 @@ Art.lighting = (() => {
       gl.setRenderTarget(out);
       gl.render(scene,camera);
     }
-    function draw(world,eye,w,h,focus=0) {
+    function illuminate(view,world,eye){
+      const air=ao.uniforms;
+      air.airWeight.value=0;
+      air.keyDepth.value=null;
+      const sun=view.sun;
+      if(world!==view.scene || !world.fog || !sun?.castShadow || !sun.shadow.map ||
+         !gl.shadowMap?.enabled || !view.game || view.south || view.parley)return;
+      const {range,town}=view.game;
+      if(!range&&!town)return;
+      const m=eye.matrixWorld.elements;
+      air.viewToKey.value.multiplyMatrices(sun.shadow.matrix,eye.matrixWorld);
+      air.altitude.value.set(m[1],m[5],m[9],m[13]);
+      air.toSun.value.subVectors(sun.position,sun.target.position).transformDirection(eye.matrixWorldInverse);
+      air.airWeight.value=range ? (range.scout ? .76 : 1) : (view.mood===2 ? .42 : .71);
+      air.keyDepth.value=sun.shadow.map.texture;
+      finish.uniforms.keyTint.value.copy(sun.color).multiplyScalar(Math.min(1.22,sun.intensity*.54));
+      finish.uniforms.skyTint.value.copy(world.fog.color).multiplyScalar(.83);
+    }
+    function draw(view,world,eye,w,h,focus=0) {
       finish.uniforms.focus.value=focus;
       for(const rt of targets) {
         const d=rt.userData?.divisor||1;
@@ -222,8 +297,11 @@ Art.lighting = (() => {
       finish.uniforms.low.value.set(1/shade.width,1/shade.height);
       const dest=gl.getRenderTarget();
       try{
+        const water=world===view.scene && view.rangeGround?.userData.highlands?.water;
+        if(water)water.reflect(view,eye,w,h);
         gl.setRenderTarget(frame);
         gl.render(world,eye);
+        illuminate(view,world,eye);
         paint(ao,shade);
         for (let i=0;i<3;i++){
           const src=levels[i-1]||frame;
@@ -263,6 +341,11 @@ Art.lighting = (() => {
   }
   const size=new T.Vector2();
   function render(view, scene,camera) {
+    if(view.game?.range && scene===view.scene && view.rangeGround?.userData.highlands?.altitude)
+      return Art.hills.render(view,camera,()=>shadeScene(view,scene,camera));
+    return shadeScene(view,scene,camera);
+  }
+  function shadeScene(view,scene,camera) {
     const {gl}=view;
     if(!enabled(view))return gl.render(scene,camera);
     const dest=gl.getRenderTarget();
@@ -286,7 +369,7 @@ Art.lighting = (() => {
         : view.frozen?.solo && scene === view.scene && camera === view.camera
           ? view.frozen.radius + Math.min(1.4, 0.56 * view.frozen.r)
           : 0;
-      next.draw(scene,camera,size.x,size.y,focus);
+      next.draw(view,scene,camera,size.x,size.y,focus);
     } catch(err) {
       release(view);
       if(gl.getContext().isContextLost())return;

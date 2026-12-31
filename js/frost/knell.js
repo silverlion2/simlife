@@ -374,7 +374,7 @@ const FrostKnell = (() => {
         const before = g.art.parried;
         // The sonic front is an incoming projectile. Facing the bell
         // and parrying it uses the same real shield as a thrown spear.
-        g.hurt(regions[g.zone].harm, w, "missile", e);
+        g.hurt(regions[g.zone].harm, w, "missile", e, g.time - (w.age - crossing.age));
         if (g.art.parried > before) breakShell(g, "parry", crossing.point);
       }
       if (e.hp <= 0 || g.result) return;

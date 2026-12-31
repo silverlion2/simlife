@@ -655,5 +655,5 @@ Art.graintrain = (() => {
     }
     yards.delete(d);
   }
-  return { runs, make, touch, step, drop };
+  return { runs, make, touch, step, drop, team };
 })();

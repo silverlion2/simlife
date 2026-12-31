@@ -219,9 +219,7 @@ FrostFX.companions = (() => {
       s.triangle(polar(a, 0.637), polar(a - 0.105, 0.521), polar(a + 0.105, 0.521), c, 0.789);
       s.triangle(polar(a, 0.38), polar(a - 0.105, 0.521), polar(a + 0.105, 0.521), white, 0.636);
     }
-    const o = s.mesh(false);
-    o.position.y = 0.045;
-    return o;
+    return s.mesh(false);
   }
   // A translucent scalloped plate with a chased rim. Keep the centre
   // on the same curved surface used to report the intercepted blow.
@@ -405,9 +403,11 @@ FrostFX.companions = (() => {
       fx = v.companion = { key: key(b), body, rig, mark, guard: null };
       v.gl.shadowMap.needsUpdate = true;
     }
-    fx.body.visible = !v.build;
+    fx.body.visible = !v.build && !v.game.range?.skiff;
+    if(!fx.body.visible&&fx.guard)fx.guard.visible=false;
     if (!fx.body.visible) return;
     fx.body.position.set(p.x, 0, p.z);
+    fx.rig.userData.altitude = v.rangeGround?.userData.highlands?.altitude;
     fx.rig.userData.pose(
       {
         x: 0,
@@ -429,7 +429,14 @@ FrostFX.companions = (() => {
     if (!p.id && !v.game.result) v.treads?.contact(fx.rig);
     fx.mark.visible = !v.game.town;
     fx.mark.material.opacity = p.craft?.time > 0 ? 0.937 : 0.625;
-    fx.mark.rotation.y = t * 0.59;
+    // Rebuild the spin before banking its plane. A reused companion
+    // returns to level immediately outside the Reach.
+    fx.mark.position.y = 0.045;
+    fx.mark.rotation.set(0, t * 0.59, 0);
+    if (fx.rig.userData.altitude) {
+      const slope = Art.footing.grade(fx.rig, fx.mark.position, 0, 1, 0, p);
+      if (slope) fx.mark.quaternion.premultiply(slope);
+    }
     armor(v, fx, p);
   }
   function event(v, type, p) {

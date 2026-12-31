@@ -105,6 +105,33 @@ test("each sweep and lamp pays once at its physical contact, even across warning
       }
     }
 });
+test("shears, falling lamps and moon cords honour a roll across phase changes", () => {
+  for (const id of [0, 1, 2])
+    for (const hz of [40, 120])
+      for (const lead of [0.415, 0.425]) {
+        const { g, e, a, hurt } = setup(id);
+        Object.assign(g.vigil, { source: e, phase: "boss" });
+        Object.assign(g, { wave: 3, hurt });
+        const until = (t) => {
+          while (g.time < t - 1e-8 && !g.result) g.step(Math.min(t - g.time, 1 / hz));
+        };
+        const h = g.h;
+        const contact =
+          id === 1 ? a.falls[0].land : a.tell + a.span * R.first(a, 0, 1, h, h, P.knightRadius).u;
+        if (id === 1) until(a.falls[0].lock);
+        h.z += 3.96;
+        until(contact - lead);
+        const hp = h.hp;
+        g.direction(0, -1);
+        g.use(4);
+        g.direction(0, 0);
+        while (g.time < contact + 0.04 && !g.result) g.step(1 / hz);
+        const key = [id, hz, lead].join("/");
+        assert.equal(g.parries, Number(lead < 0.42), key);
+        assert.equal(h.hp < hp, lead > 0.42, key);
+      }
+});
+
 test("all seven weapon grips can reverse a shear with a real timed guard, with no duplicate breach", () => {
   for (let id = 0; id < 7; id++)
     for (const hz of rates) {

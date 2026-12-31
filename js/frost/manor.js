@@ -18,7 +18,7 @@ Art.manor = (() => {
   // The camera and flue share the same measurements as the structure.
   // Both can be queried before the district meshes are assembled.
   function measure(t) {
-    const [roof, fixed, wall, frame, door, pane, crown, left, right] = Array.from(String(t.craft), Number);
+    const [roof, fixed, wall, frame, door, pane, crown, left, right] = Array.from(String(t.craft).slice(0,9), Number);
     const levels = fixed || 1 + gradeOf(t);
     const eaves = rails[levels - 1],
       rise = [1.243, 1.981, 1.304, 1.554, 2.146][roof];
@@ -94,13 +94,14 @@ Art.manor = (() => {
   }
   const amber = [1.16, 0.948, 0.597, 0.659];
   const cool = [0.426, 0.615, 1.19, 0.916];
-  const lite = (lit) => (lit ? glass : 0x394955);
+  const interior = Art.windowlight?.pane(glass) ?? glass;
+  const lite = (lit, pane = glass) => (lit ? pane : 0x394955);
 
   function casement(f, x, y, z, w, h, lit) {
     // Muntins sit in front of the panes. A sliver of the shaded frame
     // remains visible on each side, even at an oblique street camera angle.
     f.box(smoke, x, y, z + 0.021, w + 0.055, h + 0.048, 0.082);
-    strip(f, lite(lit), x, y, z + 0.064, w - 0.042, h - 0.062, lit ? amber : cool);
+    strip(f, lite(lit, interior), x, y, z + 0.064, w - 0.042, h - 0.062, lit ? amber : cool);
     f.box(char, x, y, z + 0.073, 0.035, h, 0.036);
     f.box(post, x, y + h * 0.116, z + 0.075, w, 0.032, 0.043);
     f.box(post, x, y + h * 0.5, z + 0.036, w + 0.131, 0.071, 0.118);
@@ -129,7 +130,7 @@ Art.manor = (() => {
       spring = top - r * 1.15;
     const sheet = (a, b) => [x + a, spring + b, 0.082];
     f.box(char, x, (spring + l) / 2, 0.022, 2 * r + 0.11, spring - l + 0.021, 0.096);
-    strip(f, lite(lit), x, (spring + l) / 2, 0.075, 2 * r, spring - l, lit ? amber : cool);
+    strip(f, lite(lit, interior), x, (spring + l) / 2, 0.075, 2 * r, spring - l, lit ? amber : cool);
     const point = (d, k) => sheet(d * r * (1 - k * k), r * k * (1.28 - 0.13 * k));
     for (const d of both) {
       f.box(cut, x + d * (r + 0.026), (spring + l) / 2, 0.073, 0.062, spring - l, 0.086);
@@ -166,7 +167,7 @@ Art.manor = (() => {
       const [q, e] = pts[j + 1];
       const corner = (s, t, h) => [x + s, h, t];
       f.face(
-        lite(lit),
+        lite(lit, j === 1 ? interior : glass),
         [corner(p, d, l), corner(q, e, l), corner(q, e, u), corner(p, d, u)],
         undefined,
         lit ? amber : cool,
@@ -1024,6 +1025,7 @@ Art.manor = (() => {
     };
     shell(f, design);
     seal(f, t);
+    if(t.craft?.length>9&&B.architect.pattern(t.craft))Art.faience.house(f,t);
     const top = new Form();
     const dx = 1.342 + (m.levels - 1) * 0.033,
       dz = dx - 0.05;

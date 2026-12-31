@@ -498,8 +498,216 @@ function theatre() {
     vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
   }
   const paint = vm.runInContext("Expedition", context);
-  return { canvas, paint, art };
+  return { canvas, paint, art, scenery: vm.runInContext("FrostScenic", context) };
 }
+test("passing artwork, weather and road reactions seek cleanly with a fixed canvas cache", () => {
+  const { canvas, scenery, art } = theatre();
+  const stage = canvas();
+  const c = stage.getContext("2d");
+  const frame = (route, time, motion) => {
+    const y = [402, 356, 373, 362][route];
+    scenery.roadside(c, route, y, time, -time * 7, motion);
+    scenery.air(c, route, time, 29, false, motion, y);
+    return stage.inspect().commands;
+  };
+  const first = [];
+  const shots = [];
+  for (let i = 0; i < 4; i++) {
+    first.push(frame(i, 74.22, 1));
+    assert.notEqual(frame(i, 76, 1), first[i], "weather advances");
+    assert.equal(frame(i, 17, 0), frame(i, 76, 0), "reduced motion freezes the additions");
+    assert.equal(frame(i, 74.22, 1), first[i], "reverse seek restores the chosen gust");
+    const impact = (age) => {
+      scenery.shock(c, i, 634, 372, age, 0.91, 1);
+      return stage.inspect().commands;
+    };
+    assert.equal(impact(-0.00001), "");
+    assert.equal(impact(0.48), "");
+    const hit = impact(0.119);
+    shots.push(hit);
+    assert.ok(hit && hit !== impact(0.228));
+    assert.equal(impact(0.119), hit);
+  }
+  assert.equal(new Set(first).size, 4, "all roads have their own setting");
+  assert.equal(new Set(shots).size, 4, "leaves, embers, petals and spray");
+  const warmed = art.length;
+  for (let i = 0; i < 4; i++) {
+    for (let tick = 0; tick < 108; tick++) frame(i, 7.18 * tick, 1);
+    assert.equal(frame(i, 74.22, 1), first[i]);
+  }
+  assert.equal(art.length, warmed, "no new lighting or particle sheets per lap");
+});
+
+test("quarry replies fly free of the hit reaction and a broken windup releases nothing", () => {
+  const crew = require("../../js/frost/troupe");
+  const { canvas, paint } = theatre();
+  const board = canvas(), c = board.getContext("2d");
+  const move = c.translate;
+  let tip, place;
+  c.translate = (x, y) => {
+    place = { x, y };
+    move(x, y);
+  };
+  c.fill = () => {
+    if (c.globalAlpha && (c.fillStyle === "#ce4320" || c.fillStyle === "#3b679c")) tip = place;
+  };
+  for (const [route, origin, floor] of [[1, 657, 356], [2, 691, 373]]) {
+    const s = F.initial(0);
+    s.party = 4;
+    s.laps = 9;
+    s.route = route;
+    s.company.formation = 2;
+    s.company.trait.fill(0);
+    s.quarry.tier[route] = 4;
+    const plan = H.fight(s, route);
+    assert.deepEqual(plan.hunt.responses.map((a) => [a.parry, a.broken]), [
+      [false, false],
+      [true, false],
+      [false, true],
+    ]);
+    const take = (p, feedback) => {
+      s.tick = Scenic.tick(p);
+      tip = null;
+      paint(board, s, false, null, feedback);
+      return { tip, commands: board.inspect().commands };
+    };
+    for (const { at, parry, broken } of plan.hunt.responses) {
+      const [arm, high] = crew.block(crew.lead(0, 0, 2, 0, parry), parry);
+      const end = 506 + plan.orders.offset[0] + arm;
+      for (const feedback of [0, 1, 2]) {
+        const first = take(at - 0.12, feedback);
+        for (const d of [-0.207, -0.157, -0.103, -0.038, 0]) {
+          const { tip } = take(at + d, feedback);
+          if (broken) {
+            assert.equal(tip, null);
+            continue;
+          }
+          // The caster is struck at -0.157. Independent of the slow
+          // motion curve, the leading tip must stay on the release path.
+          const u = 1 + (Scenic.contact(plan, at + d, feedback) - at) / 0.24;
+          assert.ok(tip && Math.abs(tip.x - origin - u * (end - origin)) < 1e-6);
+          if (!d) assert.ok(Math.abs(tip.y - floor + high) < 1e-6);
+        }
+        assert.equal(take(at + 0.15, feedback).tip, null);
+        assert.deepEqual(take(at - 0.12, feedback), first, "seeking back restores the attack");
+      }
+    }
+  }
+});
+
+test("a pouncing creature releases its hold before the vanguard raises the next attack", () => {
+  const { canvas, paint } = theatre();
+  const surface = canvas(), c = surface.getContext("2d");
+  const draw = c.drawImage;
+  let foot;
+  c.drawImage = (image, ...args) => {
+    if (image.src?.endsWith("/quarry.png")) {
+      const frame = args[0] / 480 + ((args[1] / 340) % 2) * 8;
+      foot = { x: args[4], y: args[5], frame };
+    }
+    draw(image, ...args);
+  };
+  for (const route of [0, 3]) {
+    const s = F.initial(0);
+    s.party = 4;
+    s.laps = 9;
+    s.route = route;
+    s.company.formation = 2;
+    s.quarry.tier[route] = 4;
+    const guard = H.fight(s, route).hunt.responses[1];
+    assert.ok(guard.parry && !guard.broken);
+    let last;
+    for (let j = 114; j <= 241; j++) {
+      s.tick = Scenic.tick(guard.at + j / 1000);
+      foot = null;
+      paint(surface, s, false, null, 0);
+      surface.inspect();
+      assert.ok(foot);
+      if (last) assert.ok(Math.hypot(foot.x - last.x, foot.y - last.y) < 1.3, "jerk at " + j);
+      last = foot;
+    }
+    s.company.formation = 1;
+    const { hunt } = H.fight(s, route);
+    assert.equal(hunt.resolve, 0);
+    for (const d of [0.2, 0.38]) {
+      s.tick = Scenic.tick(hunt.finish + d);
+      paint(surface, s, false, null, 0);
+      surface.inspect();
+      assert.ok(d === 0.2 ? foot.frame === 12 : foot.frame < 4, "land before walking away");
+    }
+  }
+});
+
+test("ground pressure begins with the actual hit and skips the miniature and reduced views", () => {
+  const { canvas, paint, scenery } = theatre();
+  const surface = canvas();
+  const mini = canvas(480, 165);
+  const seen = [];
+  const shock = scenery.shock;
+  scenery.shock = (c, route, x, y, age, weight, direction) => {
+    if (direction > 0) seen.push({ route, x, y, age, weight });
+    shock(c, route, x, y, age, weight, direction);
+  };
+  for (let route = 0; route < 4; route++) {
+    const replay = battle(route, 4, 0, "patrol");
+    const first = replay.plan.hits[0];
+    const draw = (age, feedback, tiny = false) => {
+      const board = tiny ? mini : surface;
+      const state = { ...replay.state, tick: Scenic.tick(first.at + age) };
+      const before = JSON.stringify(state);
+      seen.length = 0;
+      paint(board, state, tiny, null, feedback, replay);
+      assert.equal(JSON.stringify(state), before);
+      return board.inspect().commands;
+    };
+    draw(-0.0001, 2);
+    assert.equal(seen.length, 0);
+    const firstFlash = draw(0.051, 2);
+    assert.equal(seen.length, 1);
+    const hit = seen[0];
+    assert.equal(hit.route, route);
+    assert.ok(Math.abs(hit.age - 0.051) < 1e-9, "the effect clock runs through hit-stop");
+    assert.ok(hit.x > 450 && hit.x < 1000 && hit.y > 350 && hit.y < 405 && hit.weight > 0);
+    draw(0.051, 0);
+    assert.equal(seen.length, 0);
+    draw(0.051, 2, true);
+    assert.equal(seen.length, 0);
+    assert.equal(draw(0.051, 2), firstFlash);
+  }
+});
+
+test("a toe scrape stays planted between unequal steps on either foot, forward or in retreat", () => {
+  const { canvas, scenery } = theatre();
+  const stage = canvas();
+  const c = stage.getContext("2d");
+  const marks = [];
+  const ellipse = c.ellipse;
+  c.ellipse = (x, y, rx, ry, ...rest) => {
+    if (Math.abs(ry - 1.61) < 1e-4) marks.push({ x, y });
+    ellipse(x, y, rx, ry, ...rest);
+  };
+  for (const back of [false, true]) {
+    for (const foot of [0, 1]) {
+      const start = (back ? 16.4 : 30.41) + 60 * foot;
+      let origin;
+      for (let step = 1; step < 184; step++) {
+        const distance = start + (back ? -step : step) * 0.314;
+        const { index, fraction } = scenery.pace(distance);
+        const pose = index + fraction;
+        const phase = (back ? 10 - pose : pose) / 24;
+        marks.length = 0;
+        scenery.footfall(c, 0, [4, 0, 21, 0], phase, [-22, -31], 0.84, back);
+        stage.inspect();
+        const trail = marks.find((p) => p.y > 0 === !!foot);
+        assert.ok(trail, "the same boot left a scuff");
+        const world = distance + trail.x;
+        origin ??= world;
+        assert.ok(Math.abs(world - origin) < 1e-7, "mark followed the actor");
+      }
+    }
+  }
+});
+
 test("an elite screening seeks every distinct ending with no live receipt, sound or replay corruption", () => {
   const B = require("../../js/frost/ballads");
   const { canvas, paint } = theatre(),

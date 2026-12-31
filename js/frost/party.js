@@ -19,6 +19,7 @@ const Expedition = (() => {
       load("assets/frost/troupe2.webp"),
       load("assets/frost/troupe3.webp"),
       load("assets/frost/troupe4.webp"),
+      load("assets/frost/troupe5.webp"),
     ],
     hides = load("assets/frost/quarry.png"),
     drakes = load("assets/frost/drakes.png");
@@ -49,16 +50,78 @@ const Expedition = (() => {
     [-208, 68],
     [-169, 13],
   ];
+  // Keep the jaw above and *in front of* a raised shield. Both the
+  // missile solver and the painted wing must use the same pull-back.
+  const drakeReach = -28;
+  const water = ["#dcfff9", "#1fcbcddd", "#80feecbc", "#4bd1edca"];
   function flight(x, y, t, phase, walk, boss) {
     const up = (Math.cos(t * 10.3) + 1) / 2;
     const wing = up > 0.7 ? 0 : up < 0.24 ? 2 : 1;
-    const index = walk || phase < 0.124 || phase > 0.84 ? wing : phase < 0.34 ? 3 : phase < 0.55 ? 4 : 5;
-    const strike = index === 4 ? Math.sin(((phase - 0.34) / 0.21) * Math.PI) : 0;
-    const px = x + (boss ? 36 : 20) - strike * 26;
+    const index = walk || phase < 0.074 || phase > 0.77 ? wing : phase < 0.222 ? 3 : phase < 0.55 ? 4 : 5;
+    const strike = index === 4 ? Math.sin(((phase - 0.222) / 0.328) * Math.PI) : 0;
+    const px = x + (boss ? 36 : 20) - strike * 12;
     const py = y - (boss ? 122 : 105) + Math.sin(t * 5.15) * 6 + strike * 7;
     return { index, px, py, scale: boss ? 0.513 : 0.423 };
   }
-  function fly(c, x, y, t, phase, walk, boss) {
+  // The leading crest arrives precisely at zero, then follows the
+  // recoiling guard. Shut the stream off at the jaw before it disperses.
+  function breath(c, x, y, d, mark, stage) {
+    if (!mark || d <= -0.12 || d >= 0.161) return;
+    const { mini, feedback } = stage;
+    const front = clamp(1 + d / 0.12);
+    const dx = mark.x - x, dy = mark.y - y;
+    const length = (front - clamp((d - 0.074) / 0.087)) * Math.hypot(dx, dy);
+    if (length < 0.3) return;
+    const bend = feedback ? Math.min(4.4, length * 0.069) * Math.sin(27 * d + 0.81) : 0;
+    const power = clamp((0.161 - d) / 0.073);
+    c.save();
+    c.translate(x + front * dx, y + front * dy);
+    c.rotate(Math.atan2(dy, dx));
+    c.globalAlpha *= power;
+    const width = Math.min(mini ? 8 : 7.2, length * 0.22);
+    // A turbulent sheet with two crests shearing in different directions.
+    // All strands end at the same point, even while the shield recoils.
+    const waves = !mini && feedback;
+    if (waves) {
+      c.save();
+      c.scale(length / 55, 0.78);
+      light(c, -27, bend, 34, "#17d8d8", 0.27);
+      c.restore();
+    }
+    const n = waves ? 16 : 7;
+    for (let j = waves ? 3 : 1; j >= 0; j--) {
+      c.fillStyle = water[j];
+      c.beginPath();
+      c.moveTo(0, 0);
+      for (let i = 1; i < n * 2; i++) {
+        const u = 1 - Math.abs(1 - i / n);
+        const arc = 4 * u * (1 - u);
+        const roll = waves ? Math.sin(u * 14 + 39 * d + j) : 0;
+        const ripple = waves ? Math.sin(u * 21 + 54 * d) : 0;
+        const widthAt = (0.31 + 0.7 * (1 - u)) * (1 + 0.28 * ripple);
+        const curl = j > 1 ? (j === 2 ? -1 : 1) * (1.21 + 0.64 * roll) : roll * 0.43;
+        const edge = (i < n ? -1 : 1) * widthAt * (j === 1 ? 1.54 : 0.54);
+        c.lineTo(-length * u, arc * bend + width * (arc * curl + edge * Math.sqrt(arc)));
+      }
+      c.fill();
+    }
+    if (waves) {
+      const alpha = c.globalAlpha;
+      for (let j = 0; j < 9; j++) {
+        const u = (1.19 + j * 0.618 - d * 5.2) % 1;
+        const flare = 4 * u * (1 - u);
+        const h = (j % 2 ? 1 : -1) * (9.3 + (j % 4) * 3.2);
+        const ax = -length * u, ay = flare * (h + bend);
+        c.globalAlpha = alpha * flare * clamp(length / 32);
+        c.fillStyle = j % 3 ? "#81ebf4" : "#e4fff0";
+        c.beginPath();
+        c.ellipse(ax, ay, 1.65 + (j % 4), 0.88, 0.041 * h * (2 * u - 1), 0, tau);
+        c.fill();
+      }
+    }
+    c.restore();
+  }
+  function fly(c, x, y, t, phase, walk, boss, d, mark, stage) {
     const { index, px, py, scale } = flight(x, y, t, phase, walk, boss);
     const [sx, sy, w, h, ax, ay] = wings[index];
     c.fillStyle = "#04142477";
@@ -90,16 +153,12 @@ const Expedition = (() => {
     }
     c.drawImage(drakes, sx, sy, w, h, sx - ax, sy - ay, w, h);
     c.restore();
-    if (index === 3) light(c, px - 154 * scale, py - 141 * scale, 17 + phase * 60, "#16d8dc", 0.85);
+    if (index === 3 && stage.feedback)
+      light(c, px - 153 * scale, py - 139 * scale, 12 + phase * 67, "#16d8dc", 0.57);
     if (index === 4) {
-      const q = (phase - 0.34) / 0.21;
-      const x0 = px - 240 * scale,
-        y0 = py - 70 * scale;
-      light(c, x0, y0, 32, "#55edff", 0.78);
-      for (let i = 0; i < 5; i++) {
-        const a = (q + i * 0.2) % 1;
-        light(c, x0 - a * 88, y0 + a * (40 + 8 * Math.sin(t * 19 + i)), (1 - a) * 23 + 7, "#0ddfc8", 0.88);
-      }
+      const mx = px - 238 * scale, my = py - 67 * scale;
+      if (stage.feedback) light(c, mx, my, 19, "#55edff", 0.47 * clamp((0.173 - d) * 16));
+      breath(c, mx, my, d, mark, stage);
     }
   }
   function foam(c, t, pan, mini) {
@@ -235,6 +294,14 @@ const Expedition = (() => {
       mist.addColorStop(1, "#10111c00");
       g.fillStyle = mist;
       g.fillRect(0, 0, w, h);
+    } else {
+      // The moon and skylights belong to the plate. Bake their light
+      // once, leaving the moving foreground mist free to cross it.
+      g.save();
+      g.scale(w / 1250, h / 491);
+      g.translate(0, 6);
+      Scenic.shafts(g, route);
+      g.restore();
     }
     cache.set(source, image);
     return image;
@@ -260,18 +327,18 @@ const Expedition = (() => {
     run[run.length / 4][0],
     run[(3 * run.length) / 4][2],
   ]);
-  // A retreat loads the ball of the foot first, then rolls back
-  // over the heel. Keep the sword, shield and eyes on the opponent.
-  const heels = Crew.actors.map(({ guides: { run } }) => [run[4][0], run[16][2]]);
-  function march(id, t, stage) {
+  function march(id, t, stage, hurt = -1, guard = false) {
     if (stage.rest) {
       const frame = Crew.travel(id, t, false);
-      return { frame, body: Crew.balance(id, frame, { t, feedback: stage.feedback }) };
+      return { frame, body: Crew.balance(id, frame, { t, feedback: stage.feedback }), offset: 0, heel: null };
     }
     const travel = id < 6 ? stage.approach : stage.closing;
-    const offset = id >= 6 ? 7.1 : (id % 3) * 16.347;
-    const pace = Scenic.pace(travel / Crew.build[id] + offset);
-    return { frame: Crew.actors[id].clips.run[pace.index], body: Crew.stride(id, pace, stage.back) };
+    return Crew.march(id, travel / Crew.build[id], Scenic.pace, {
+      back: stage.back,
+      feedback: stage.feedback,
+      hurt,
+      guard,
+    });
   }
   // A single soft stamp for the diffuse shadow and the two contact patches.
   // The pressure point follows the rolled sole, with no dark disk under
@@ -310,12 +377,11 @@ const Expedition = (() => {
   // One quarter-scale mask, reused by all four actors and both canvases.
   // The emitter lights the side facing the blow. Subtracting the offset
   // silhouette keeps the centre muted, including during overlapping casts.
-  const mist = ["#8ab1af", "#d89865", "#aab2d2", "#87b8c6"];
+  const mist = ["#a1d7f2", "#ffba70", "#b6baff", "#95deec"];
   let silver;
   function glint(c, stage, id, frame, atlas, x, y, body) {
     const lane = id < 6 ? id % 3 : 0;
-    const scale = Crew.build[id],
-      res = Crew.actors[id].scale;
+    const scale = Crew.build[id];
     let power = 0,
       source;
     for (const light of stage.lights) {
@@ -326,7 +392,14 @@ const Expedition = (() => {
         power = value;
       }
     }
-    if (stage.mini && power < 0.072) return;
+    // Resolve the sky separately. A weak passing spark should not
+    // switch off the moon or turn the entire figure orange in one frame.
+    if (!stage.mini) rim(c, stage, id, frame, atlas, x, y, body, null, lane);
+    if (power > 0.016 && (!stage.mini || power >= 0.072))
+      rim(c, stage, id, frame, atlas, x, y, body, source, lane);
+  }
+  function rim(c, stage, id, frame, atlas, x, y, body, source, lane) {
+    const scale = Crew.build[id], res = Crew.actors[id].scale;
     const [sx, sy, w, h, left, foot] = frame;
     const width = Math.ceil(w / 4),
       height = Math.ceil(h / 4);
@@ -341,14 +414,17 @@ const Expedition = (() => {
     const factor = scale * (id >= 6 ? -1 : 1);
     const dx = source ? (source.x - x) / factor - body.x : 0;
     const dy = source ? (source.y - y) / scale + body.h : 0;
-    const cx = source ? ((left + res * (dx * body.c + dy * body.s)) * width) / w : id < 6 ? -18 : width + 18;
+    const sky = stage.route === 1 ? 480 : stage.route === 3 ? 580 : 339;
+    const cx = source
+      ? ((left + res * (dx * body.c + dy * body.s)) * width) / w
+      : width * 0.5 + (sky - x) / (factor * 3);
     const cy = source ? ((foot + res * (dy * body.c - dx * body.s)) * height) / h : -height * 0.2;
     const a = Math.atan2(cy - height * 0.5, cx - width * 0.5);
-    const shift = source ? 3.25 : 1.25;
+    const shift = source ? 3.25 : 1.52;
     g.clearRect(0, 0, silver.width, silver.height);
     g.drawImage(mask, sx / 4, sy / 4, w / 4, h / 4, 0, 0, width, height);
     g.globalCompositeOperation = "destination-out";
-    g.globalAlpha = source ? 0.752 : 0.81 - lane * 0.194;
+    g.globalAlpha = source ? 0.772 : 0.976 - lane * 0.036;
     g.drawImage(
       mask,
       sx / 4,
@@ -368,12 +444,20 @@ const Expedition = (() => {
       glow.addColorStop(0.41, source.color + "ad");
       glow.addColorStop(1, source.color + "00");
       g.fillStyle = glow;
-    } else g.fillStyle = mist[stage.route];
+    } else {
+      const falloff = g.createLinearGradient(0, 0, 0, height);
+      const tint = mist[stage.route];
+      falloff.addColorStop(0, tint);
+      falloff.addColorStop(0.32, tint + "d9");
+      falloff.addColorStop(0.82, tint + "33");
+      falloff.addColorStop(1, tint + "74");
+      g.fillStyle = falloff;
+    }
     g.fillRect(0, 0, width, height);
     g.globalCompositeOperation = "source-over";
     c.save();
-    c.globalAlpha *= source ? source.power : 0.122 + lane * 0.054;
-    if (source) c.globalCompositeOperation = "screen";
+    c.globalAlpha *= source ? Math.min(1, source.power * 0.924) : 0.38 + lane * 0.018;
+    c.globalCompositeOperation = "screen";
     c.drawImage(silver, 0, 0, width, height, -left / res, -foot / res, w / res, h / res);
     c.restore();
   }
@@ -387,9 +471,9 @@ const Expedition = (() => {
   function orient(c, body, lift = 0) {
     c.transform(body.c, body.s, -body.s, body.c, body.x, -lift - body.h);
   }
-  function sprite(c, id, frame, x, y, air = 0, actor = null, stage = null, body = still) {
+  function sprite(c, id, frame, x, y, air = 0, actor = null, stage = null, body = still, heel = null) {
     const member = Crew.actors[id],
-      atlas = troupe[member.atlas];
+      atlas = troupe[Crew.sheet(frame)];
     if (!atlas.naturalWidth) return;
     const [sx, sy, w, h, left, foot] = frame;
     const scale = Crew.build[id],
@@ -416,20 +500,36 @@ const Expedition = (() => {
     const pose = Crew.guide(frame);
     const pins = [...Crew.point(body, pose[0], pose[1]), ...Crew.point(body, pose[2], pose[3])];
     footing(c, pins, air / scale);
+    if (stage?.gait && heel) {
+      const { foot, age } = heel;
+      Scenic.heel(c, stage.route, pins[foot], foot ? 0.45 : -0.47, -1, age, id % 3 ? 0.31 : 0.49);
+    }
     if (stage?.gait && body.phase != null) {
       Scenic.footfall(
         c,
         stage.route,
         pins,
-        (stage.back ? 10 - body.phase : body.phase) / member.clips.run.length,
-        stage.back ? heels[id] : toes[id],
-        id >= 6 ? 0.76 : id === 3 ? 0.93 : id === 0 ? 0.82 : id % 3 === 1 ? 0.59 : 0.47,
+        body.phase / member.clips.run.length,
+        toes[id],
+        (body.fade ?? 1) *
+          (id >= 6 ? 0.76 : id === 3 ? 0.93 : id === 0 ? 0.82 : id % 3 === 1 ? 0.59 : 0.47),
         stage.back,
       );
     }
     orient(c, body, air / scale);
+    if (stage && !stage.mini) {
+      // A short, cool contact shadow separates the silhouette from
+      // distant spray without adding a hard line to the lit contour.
+      const alpha = c.globalAlpha;
+      c.globalAlpha *= 0.33;
+      c.drawImage(
+        shadow(atlas), sx / 4, sy / 4, w / 4, h / 4,
+        -left / res + 0.74, -foot / res + 1.36, w / res, h / res,
+      );
+      c.globalAlpha = alpha;
+    }
     c.drawImage(atlas, sx, sy, w, h, -left / res, -foot / res, w / res, h / res);
-    if (actor) Cast.equipment(c, actor, frame, pose, stage?.mini);
+    if (actor) Cast.equipment(c, actor, frame, pose, stage?.mini, Crew.clasp(frame));
     if (stage) glint(c, stage, id, frame, atlas, x, y - air, body);
     c.restore();
   }
@@ -509,26 +609,44 @@ const Expedition = (() => {
     c.scale(dir * scale, scale);
     const [a, b] = contact[0],
       [u, v] = contact.at(-1);
-    const edge = c.createLinearGradient(a, b, u, v);
-    edge.addColorStop(0, color + "00");
-    edge.addColorStop(0.42, color + "75");
-    edge.addColorStop(0.92, color);
-    edge.addColorStop(1, "#fff1cd");
-    c.fillStyle = c.strokeStyle = edge;
+    const edgeLight = c.createLinearGradient(a, b, u, v);
+    edgeLight.addColorStop(0, color + "00");
+    edgeLight.addColorStop(0.42, color + "75");
+    edgeLight.addColorStop(0.92, color);
+    edgeLight.addColorStop(1, "#fff1cd");
+    c.fillStyle = c.strokeStyle = edgeLight;
     c.lineCap = "round";
     c.globalCompositeOperation = "lighter";
     const alpha = c.globalAlpha * fade;
-    c.globalAlpha = alpha * 0.235;
+    c.globalAlpha = alpha * (motion.mini ? 0.235 : 0.321);
     c.beginPath();
     trail(c, contact, true);
     trail(c, root.reverse(), false);
     c.closePath();
     c.fill();
-    c.globalAlpha = alpha * 0.714;
-    c.lineWidth = motion.mini ? 2.11 : 1.536;
     c.beginPath();
     trail(c, contact, true);
+    if (!motion.mini) {
+      // A glancing reflection runs along the outside of the cut. Keep
+      // its fine edge on the same spline as the measured weapon tip.
+      c.globalAlpha = alpha * 0.098;
+      c.lineWidth = id === 3 ? 7.2 : 5.1;
+      c.stroke();
+    }
+    c.globalAlpha = alpha * 0.78;
+    c.lineWidth = motion.mini ? 2.11 : 1.64;
     c.stroke();
+    if (!motion.mini && contact.length > 2) {
+      const edge = contact.map(([x, y], i) => {
+        const [a, b] = root[root.length - 1 - i];
+        return [x + (a - x) * 0.65, y + (b - y) * 0.65];
+      });
+      c.globalAlpha = alpha * 0.39;
+      c.lineWidth = 0.82;
+      c.beginPath();
+      trail(c, edge, true);
+      c.stroke();
+    }
     if (motion.double) {
       c.globalAlpha = alpha * 0.496;
       c.lineWidth = motion.mini ? 1.5 : 0.854;
@@ -555,18 +673,31 @@ const Expedition = (() => {
     light(c, 0, 0, feedback ? 14 : 9, tint, (feedback ? 0.54 : 0.196) * (1 - u) ** 2);
     c.restore();
     if (feedback) {
-      const count = mini ? 4 : size > 1 ? 8 : 6;
+      // The tiny core marks the exact touch. The reflected streak opens
+      // out only afterwards so the contact point remains legible at rest.
+      const cast = mini ? 0 : clamp((u - 0.084) * 5.4);
+      const sweep = cast * (1 - u);
+      if (sweep > 0) {
+        c.save();
+        c.scale(1.67, 0.84);
+        light(c, 0, 0, 29, tint, 0.37 * sweep);
+        c.restore();
+        c.globalCompositeOperation = "lighter";
+        c.globalAlpha = alpha * sweep * 0.57;
+        Cast.poly(c, tint, [-17, 0, -2, -1.45, 8, -0.89, 30, 0, 3, 1.69, -4, 1.04]);
+      }
+      const count = mini ? 4 : size > 1 ? 10 : 7;
       c.globalCompositeOperation = "screen";
       for (let i = 0; i < count; i++) {
         const z = (id + 1.628) * 6.95 + i * 3.276,
           seed = 0.5 + 0.5 * Math.sin(z * 5.77);
         const angle = (i % 2 === 0 ? -1 : 1) * (0.135 + 1.627 * seed + (i === 3 ? 0.958 : 0));
-        const reach = 2.644 + 0.627 * i + (11 + 17 * seed) * u;
-        const len = (4 + Math.cos(z * 5.821) * 2.75) * (1 + u * 0.35);
-        const width = (mini ? 1.39 : 0.723) + 0.395 * seed;
+        const reach = 2.644 + 0.627 * i + (11 + 17 * seed) * u + cast * u * 21;
+        const len = (4 + Math.cos(z * 5.821) * 2.75) * (1 + u * 0.35) + sweep * (4 + 17 * seed);
+        const width = (mini ? 1.39 : 0.723) + 0.395 * seed + sweep * 0.63;
         c.save();
         c.rotate(angle);
-        c.globalAlpha = alpha * (1 - u) ** 1.62 * (feedback > 1 ? 1 : 0.843);
+        c.globalAlpha = alpha * (1 - u) ** (mini ? 1.62 : 1.03) * (feedback > 1 ? 1 : 0.91);
         Cast.poly(c, i % 3 ? tint : "#fff2c3", [
           reach - 1,
           0,
@@ -742,27 +873,29 @@ const Expedition = (() => {
     }
     const counter = plan.counters.find((a) => hit.at > a - 0.383 && hit.at < a + 0.426);
     const d = counter === undefined ? 1 : hit.at - counter;
+    const stored = stage.landings.get(hit);
+    if (stored) return stored;
+    const rescue = stage.incident && FrostWayside.sample(stage.incident, hit.at, stage.front, stage.post, ground);
+    const mark = stage.post + (rescue?.impulse ?? 0);
+    const deck = ground - (rescue?.lift ?? 0);
     if (route === 3) {
       const phase = counter === undefined ? 0.05 : 0.36 + d;
       const clock = stage.start + Scenic.tick(hit.at) * 8;
       const { index, px, py, scale } = flight(
-        enemy - counterStep(d) * 37,
-        stage.deck,
+        mark - counterStep(d) * drakeReach,
+        deck,
         clock,
         phase,
         false,
         plan.boss,
       );
       const [dx, h] = brows[index];
-      return { x: px + scale * dx, y: py - scale * h };
+      const at = { x: px + scale * dx, y: py - scale * h };
+      stage.landings.set(hit, at);
+      return at;
     }
     // Lunge and flare use the pose at the scheduled crossing. Rescue
     // knockback can move the shaft before or after the steel arrives.
-    const stored = stage.landings.get(hit);
-    if (stored) return stored;
-    const rescue = stage.incident && FrostWayside.sample(stage.incident, hit.at, stage.front, stage.post, ground);
-    const mark = stage.post + (rescue?.impulse ?? 0);
-    const deck = ground - (rescue?.lift ?? 0);
     const id = Crew.foe(route, plan.boss);
     const frame = Crew.enemy(id, 0, false, d, 0, 0);
     const scale = Crew.build[id];
@@ -822,8 +955,8 @@ const Expedition = (() => {
     const { mini, feedback } = stage;
     const id = actor.id;
     if (walk) {
-      const { frame, body } = march(id, t, stage);
-      sprite(c, id, frame, x, y, 0, actor, stage, body);
+      const { frame, body, offset, heel } = march(id, t, stage);
+      sprite(c, id, frame, x + offset, y, 0, actor, stage, body, heel);
       return;
     }
     const color = Q.party[id].color;
@@ -876,31 +1009,57 @@ const Expedition = (() => {
         x: ex - (aim.anchor ?? stage.enemy),
       };
   }
-  function duel(c, plan, x, y, t, p, walking, advance, actor, stage) {
-    const { mini, feedback } = stage;
+  // The opponent is drawn first. Solve the leader once so the weapon,
+  // breath or paw can share the exact point the reaction will expose.
+  function vanguard(plan, t, p, walking, stage) {
+    const { lead: x, ground: y, feedback } = stage;
     const id = plan.actors[0],
       shot = plan.hits.find((h) => h.lane === 0 && p > h.at - 0.39 && p < h.at + 0.43);
-    const counter = plan.counters.find((a) => p >= a && p < a + 0.24);
+    const reply = plan.counters.find((a) => p > a - 0.394 && p < a + 0.24);
+    const counter = reply !== undefined && p >= reply ? reply : undefined;
     const defended = plan.hunt
-      ? plan.hunt.responses.some((a) => a.at === counter && a.parry && !a.broken)
+      ? plan.hunt.responses.some((a) => a.at === reply && a.parry && !a.broken)
       : plan.guard;
     const d = shot ? p - shot.at : 2;
     const { x: ex, y: ey } = target(plan, stage, shot);
     const n = cut(id, y - ey);
     const pin = Crew.actors[id].clips.attack[n];
     const shift = Crew.timeline.attack[n];
-    const pose = Scenic.swing(d, shift, Crew.timeline.attack[n - 1]);
+    const pose = Scenic.swing(Crew.opening(p, d), shift, Crew.timeline.attack[n - 1]);
     const { stride, air } = Scenic.lunge(id, ex - x, y - ey, d, pin);
     const age = counter === undefined ? -1 : p - counter;
     const hurt = Crew.recoil(age, defended) * (feedback ? 1 : 0.45);
     // The rig leans back over a planted heel during windup. Sliding
     // that heel backwards a second time makes it snap when seeking.
     const hx = x + stride - hurt * clamp((Math.abs(d) - 0.051) / 0.07) * (defended ? 8 : 19);
-    const step = walking ? march(id, t, stage) : null;
+    const step = walking ? march(id, t, stage, age, defended) : null;
     const frame = step?.frame ?? Crew.lead(id, t, pose, age, defended);
     const body = step?.body ?? Crew.balance(id, frame, { t, d, pose, hurt: age, feedback });
-    if (walking) sprite(c, id, frame, x + advance, y, 0, actor, stage, body);
+    let mark = null;
+    if (reply !== undefined) {
+      // Project the neutral first exposure. An interrupted hunt has no
+      // entry in counters, even if that turn was going to be a parry.
+      const [arm, high] = Crew.block(Crew.lead(id, 0, 2, 0, defended), defended);
+      const entryX = stage.front + arm, entryY = y - high;
+      mark = { x: entryX, y: entryY, entryX, entryY };
+      if (counter !== undefined) {
+        const [ix, iy] = Crew.point(body, ...Crew.block(frame, defended));
+        mark.x = hx + ix;
+        mark.y = y - air - iy;
+      }
+    }
+    return {
+      id, shot, counter, defended, d, ex, ey, pin, shift, stride, air, age, hx, frame, body, mark, heel: step?.heel,
+    };
+  }
+  function duel(c, plan, p, walking, advance, actor, stage, lead) {
+    const { mini, feedback, lead: x, ground: y } = stage;
+    const { id, shot, counter, defended, d, ex, ey, pin, shift, stride, air, age, hx, frame, body, mark } = lead;
+    if (walking) sprite(c, id, frame, x + advance, y, 0, actor, stage, body, lead.heel);
     else {
+      if (counter !== undefined && !mini && feedback) {
+        Scenic.shock(c, stage.route, x, y, age, defended ? 0.72 : 0.85, -1);
+      }
       if (shot) landing(c, stage, id, x, y, d, ex - x - pin[8], y - ey - pin[9], pin);
       if (shot && feedback)
         streak(
@@ -958,11 +1117,8 @@ const Expedition = (() => {
       c.restore();
     }
     if (counter !== undefined) {
-      const u = (p - counter) / 0.26,
-        [arm, high] = Crew.block(frame, defended),
-        [ix, iy] = Crew.point(body, arm, high);
-      const sx = hx + ix,
-        sy = y - air - iy;
+      const u = age / 0.26;
+      const { x: sx, y: sy } = mark;
       if (defended) {
         if (id !== 3 && feedback) pulse(c, sx, sy, "#83ebff", u, 23);
         text(c, plan.search ? "护灯" : "格挡", x - 5, y - 154 - 32 * u, 20, "#81e7ff");
@@ -981,7 +1137,7 @@ const Expedition = (() => {
         );
     }
   }
-  function adversary(c, plan, x, y, t, p, walk, age, dead, last, front, stage) {
+  function adversary(c, plan, x, y, t, p, walk, age, dead, last, front, stage, mark) {
     const { route, feedback } = stage;
     const attack = plan.counters.find((a) => p > a - 0.383 && p < a + 0.426);
     const d = attack === undefined ? 1 : p - attack;
@@ -998,7 +1154,7 @@ const Expedition = (() => {
       const heel = settle * Math.sin(clamp((age - 0.09) / 0.28) * Math.PI);
       recoil = (hurt > 0 && hurt < 1 ? Math.sin(hurt * Math.PI) * 17 * force : 0) - heel * force * 5;
     } else recoil = Crew.recoil(age, false, !!last?.finish) * 17 * force * (feedback ? 1 : 0.45);
-    const advance = drake ? 37 : Crew.reach(id, x - front, plan.guard, plan.actors[0]);
+    const advance = drake ? drakeReach : Crew.reach(id, x - front, plan.guard, plan.actors[0]);
     const rx = x - step * advance + recoil * (1 - step) + (drake ? dead * 52 : 0);
     c.save();
     c.globalAlpha = 1 - clamp((dead - 0.653) / 0.347) ** 2;
@@ -1007,7 +1163,8 @@ const Expedition = (() => {
       // wing beat can drag the head off a missile during the contact frame.
       const hold = last && feedback && age < 0.072 ? age * clamp((0.072 - age) / 0.045) : 0;
       const beat = hold ? stage.start + 8 * Scenic.tick(p - hold) : t;
-      fly(c, rx, y + dead * 25, beat, attack === undefined ? 0.05 : 0.36 + d - hold, walk, plan.boss);
+      const phase = attack === undefined ? 0.05 : 0.36 + d - hold;
+      fly(c, rx, y + dead * 25, beat, phase, walk, plan.boss, d, mark, stage);
     } else {
       const moving = walk && !dead ? march(id, t, stage) : null;
       const next = last && !dead ? plan.hits.find((hit) => hit.at > p) : null;
@@ -1261,7 +1418,9 @@ const Expedition = (() => {
       if (hit.absorbed && !hit.amount && hit.id === 1)
         rebound(c, at, y, ground, d, incoming(plan, stage, hit, at, y), stage);
       const tint = hit.absorbed ? "#88e9ff" : color;
-      const duration = feedback ? (hit.finish ? 0.142 : hit.crit ? 0.118 : 0.094) : 0.037;
+      const duration = feedback
+        ? (hit.finish ? 0.142 : hit.crit ? 0.118 : 0.094) + (mini ? 0 : 0.029)
+        : 0.037;
       const u = (elapsed - hit.at) / (plan.search ? duration * 0.77 : duration);
       if (u < 1) {
         const size = amount * (plan.search ? 0.804 : 1) * (mini ? 1.073 : 1);
@@ -1310,23 +1469,10 @@ const Expedition = (() => {
       c.restore();
     }
   }
-  function air(c, route, t, mini) {
-    c.save();
-    c.globalCompositeOperation = "lighter";
-    const color = ["#96eff3", "#ff862f", "#d6adff", "#61e8eb"][route];
-    c.fillStyle = color;
-    for (let i = 0; i < (mini ? 27 : 58); i++) {
-      const speed = 0.51 + ((i * 67) % 120) * 0.008;
-      const u = t * speed;
-      const x = ((i * 149.41 + u * 5) % 1200) + 13 * Math.cos(u + i);
-      const y = route === 1 ? 386 - ((i * 49.61 + u * 39) % 362) : 74 + ((i * 39.83 + u * 21) % 280);
-      const scale = 1 + 0.9 * Math.sin(u * 1.86 + i);
-      c.globalAlpha = 0.16 + 0.33 * scale;
-      c.fillRect(x, y, 1.32 * scale, route === 1 ? 3 * scale : 1.23 * scale);
-    }
-    c.restore();
-  }
+
+  const prints = new WeakSet();
   function text(c, value, x, y, size, color, align = "center") {
+    if (prints.has(c)) return;
     c.font = "700 " + size + 'px "Noto Serif CJK SC",serif';
     c.textAlign = align;
     c.fillStyle = color;
@@ -1391,18 +1537,103 @@ const Expedition = (() => {
       [-64, 66],
     ],
   ];
-  function quarryPose(plan, i, x, y, t, p, age, dead, last) {
-    const h = plan.hunt,
-      ended = p >= h.finish;
-    const walk = p < 0,
-      retreat = !h.win && ended ? clamp((p - h.finish) / 0.6) : 0;
+  // Paw and pincer tips in exposure 11, gun aperture and feather root
+  // in exposure 8. As with quarryMarks, these are ankle-relative pixels.
+  const attacks = [
+    [-99, 43],
+    [-77, 99],
+    [-43, 142],
+    [-117, 55],
+  ];
+  const release = 0.24;
+  function volley(c, i, x, y, d, mark, stage) {
+    if (!mark || d <= -release || d >= 0.063) return;
+    const { mini, feedback } = stage;
+    const ice = i === 2;
+    const [dx, high] = attacks[i];
+    // The launch is between the archer and the sage. Sample that pose
+    // once in room coordinates. A later stagger mustn't tow the shot.
+    const sx = x + dx, sy = y - high;
+    const vx = mark.x - sx, vy = mark.y - sy;
+    const q = clamp(1 + d / release);
+    const tone = ice ? "#87caff" : "#ff883b";
+    const { poly, line } = Cast;
+    const fan = feedback && !mini;
+    for (let j = fan ? 2 : 0; j >= 0; j--) {
+      const side = j === 0 ? 0 : j === 1 ? -1 : 1;
+      const u = q * (j ? 0.91 : 1);
+      const rise = (ice ? 3 : 19) + (ice ? 31 : 14) * side;
+      const px = sx + vx * u;
+      const py = sy + vy * u - 4 * rise * u * (1 - u);
+      const angle = Math.atan2(vy - 4 * rise * (1 - 2 * u), vx);
+      const k = clamp(q * 6) * (j ? (ice ? 0.66 : 0.39) : mini ? 1.28 : 1);
+      c.save();
+      c.globalAlpha *= j ? clamp((1 - q) * 4.8) : clamp((0.063 - d) / 0.055);
+      c.translate(px, py);
+      c.rotate(angle);
+      c.scale(k, k);
+      if (feedback && !j) light(c, -11, 0, 22, tone, ice ? 0.29 : 0.41);
+      if (fan) {
+        const tail = c.createLinearGradient(-57, 0, -8, 0);
+        tail.addColorStop(0, tone + "00");
+        tail.addColorStop(1, tone + "b4");
+        poly(c, tail, [-57, -1, -9, -5, -5, 0, -9, 4]);
+      }
+      if (ice) {
+        poly(c, "#3b679c", [0, 0, -17, -5, -29, -3, -23, 0, -30, 3, -19, 6], "#9edfff", 0.93);
+        poly(c, "#aee8ff", [0, 0, -19, 1, -27, 4, -18, 5]);
+        line(c, "#eaffff", 1.26, 0, 0, -33, 0.68);
+        if (!mini) {
+          line(c, "#83bbf1", 1.19, -11, 0, -19, -4.5);
+          line(c, "#cce6ff", 1.13, -17, 0, -25, -3.9);
+        }
+      } else {
+        poly(c, "#ce4320", [0, 0, -5, -6, -27, -7, -17, -3, -37, 1, -11, 7, -4, 5], "#ff9e56", 1);
+        poly(c, "#ffb43b", [-0.6, 0, -7, -4, -25, 1, -11, 2, -16, 4, -7, 5]);
+        poly(c, "#fff2cd", [-1, 0, -7, -2, -14, 1, -6, 2]);
+        if (fan) line(c, "#ffd578", 1.37, -23, 6, -36, 8);
+      }
+      c.restore();
+    }
+  }
+  // Short, trailing scratches on the wolf's stroke or sea spray lifting
+  // from the claw. The *animal* now reaches the shield on this frame.
+  function rake(c, i, x, y, frame, d, stage) {
+    if (!stage.feedback || stage.mini || d <= -0.092 || d >= 0.08) return;
+    const wolf = i === 0;
+    const [dx, h] = frame === 11 ? attacks[i] : wolf ? [-92, 30] : [-124, 66];
+    c.save();
+    c.translate(x + dx, y - h);
+    c.globalCompositeOperation = "screen";
+    c.globalAlpha *= 0.82 * Math.sin(Math.PI * clamp((d + 0.092) / 0.172));
+    for (let j = -1; j <= 1; j++) {
+      const edge = wolf ? j * 4.6 - 3 : j * 6.3;
+      const rise = wolf ? -29 + j * 9 : 18 + j * 4;
+      c.beginPath();
+      c.moveTo(0, edge);
+      c.quadraticCurveTo(19, edge + 0.77 * rise, 51 + 8 * j, rise);
+      c.quadraticCurveTo(17, edge + 0.62 * rise, 0, edge);
+      c.fillStyle = wolf ? "#d8ec99" : "#83e4ff";
+      c.fill();
+    }
+    c.restore();
+  }
+  function quarryPose(plan, i, x, y, t, p, age, dead, last, mark = null) {
+    const h = plan.hunt;
+    // The longest counter settles at +0.303. Do not substitute a walk
+    // cycle while a winning creature is still airborne.
+    const exit = h.finish + (h.resolve === 0 ? 0.303 : 0);
+    const walk = p < 0, retreat = h.win ? 0 : clamp((p - exit) / 0.6);
     const attack = h.responses.find((a) => p > a.at - 0.394 && p < a.at + 0.31);
     const d = attack ? p - attack.at : 8,
       ready = attack && !attack.broken;
     const step = d < 0 ? clamp((d + 0.166) / 0.139) : 1 - clamp((d - 0.05) / 0.253);
     const stagger = last?.shatter && age < 0.35;
     const hurt = stagger || age < 0.151;
-    const leap = ready ? (i === 0 ? step : i === 2 ? step * 0.761 : 0.251 * step) : 0;
+    const reach = ready && (i === 0 || i === 3);
+    const u = reach && mark ? clamp((d + 0.15) / 0.15) * clamp((0.232 - d) / 0.187) : 0;
+    const push = u * u * (3 - 2 * u);
+    const leap = reach ? push : ready ? (i === 2 ? 0.761 : 0.251) * step : 0;
     const hit = ready && d > -0.092 && d < 0.152;
     const frame =
       dead > 0.283
@@ -1422,15 +1653,27 @@ const Expedition = (() => {
                     ? 11
                     : 12
               : 4 + (Math.floor(t * 6) % 3);
-    const ox =
-        x +
-        retreat * 227 +
-        (hurt ? Math.sin(Math.PI * clamp(age / (stagger ? 0.35 : 0.151))) * (stagger ? 29 : 18) : 0) -
-        leap * 66,
-      oy = y - Math.sin(leap * Math.PI) * 26 + dead * 16;
+    const staggerX = hurt ? Math.sin(Math.PI * clamp(age / (stagger ? 0.35 : 0.151))) * (stagger ? 29 : 18) : 0;
+    let ox = x + retreat * 227 + staggerX;
+    let oy = y + dead * 16;
+    if (push) {
+      const [dx, h] = attacks[i];
+      // Keep the claw on the moving guard through compression. Release
+      // it before the hero raises that arm to start the next downswing.
+      const start = clamp((d - 0.045) / 0.067);
+      const free = start * start * (3 - 2 * start);
+      const px = mark.x + free * (mark.entryX - mark.x);
+      const py = mark.y + free * (mark.entryY - mark.y);
+      ox += push * (px - dx - ox);
+      oy += push * (py + h - oy) - (i === 0 ? 53 : 18) * push * (1 - push);
+    } else if (!reach) {
+      ox -= leap * 66;
+      oy -= Math.sin(leap * Math.PI) * 26;
+    }
     return { frame, ox, oy, ready, d, hit, leap, retreat, stagger };
   }
-  function quarry(c, plan, i, x, y, hero, t, p, age, dead, last, mini) {
+  function quarry(c, plan, i, x, y, mark, t, p, age, dead, last, stage) {
+    const { mini, feedback } = stage;
     const spec = H.beasts[i];
     const { frame, ox, oy, ready, d, hit, leap, retreat, stagger } = quarryPose(
       plan,
@@ -1442,6 +1685,7 @@ const Expedition = (() => {
       age,
       dead,
       last,
+      mark,
     );
     c.save();
     c.globalAlpha = (1 - dead * dead) * (1 - retreat);
@@ -1451,37 +1695,31 @@ const Expedition = (() => {
     c.fill();
     const tone = spec.hue;
     if (!mini) light(c, ox, y - 87, 175, tone, 0.118);
-    if (ready && d < -0.03) {
-      const u = clamp((d + 0.39) / 0.363);
-      light(c, ox - 59, oy - (i === 2 ? 162 : 81), 99, "#ff5228", 0.53 * u);
-      if (!mini) pulse(c, ox - 44, oy - 96, "#ff9b58", 1 - u, 87);
+    const ranged = i === 2 || i === 1;
+    const prep = ranged ? release : 0.095;
+    if (!ranged && leap) {
+      // Pivot around the striking limb, keeping the crab's rearmost
+      // toes on the paving at full extension. The wolf leaves the road.
+      const px = ox + attacks[i][0], py = oy - attacks[i][1];
+      c.translate(px, py);
+      c.rotate((i === 0 ? 0.263 : 0.176) * leap);
+      c.translate(-px, -py);
     }
     hide(c, i, frame, ox, oy);
+    if (ready && feedback && d < -prep) {
+      const u = clamp((d + 0.394) / (0.394 - prep));
+      const pin = frame >= 13 ? quarryMarks[i][frame - 10] : ranged ? attacks[i] : i ? [-104, 111] : [-88, 81];
+      const mx = ox + pin[0], my = oy - pin[1];
+      light(c, mx, my, 19 + u * 13, "#ff9943", 0.41 * u);
+      if (!mini) {
+        c.globalAlpha *= Math.sin(u * Math.PI);
+        Cast.arc(c, mx, my, 37 - 25 * u, 2.19 - u, 3.62, "#ffe5a0", 1.78);
+        Cast.arc(c, mx, my, 44 - 32 * u, 3.51, 4.24 + u, "#ffac59", 1.29);
+      }
+    }
     if (ready) {
-      if (i === 2 || i === 1) {
-        const q = (d + 0.304) / 0.304;
-        if (q > 0 && q <= 1) {
-          const start = ox - 37,
-            end = hero + 59;
-          for (let j = -1; j <= 1; j++) {
-            const v = clamp(q - 0.053 * Math.abs(j));
-            const a = start + (end - start) * v,
-              b = oy - (i === 2 ? 143 : 89) * (1 - v) - 79 * v + j * 32 * Math.sin(v * Math.PI);
-            c.save();
-            c.translate(a, b);
-            c.rotate(i === 2 ? -0.389 : j * 0.18);
-            light(c, 0, 0, i === 2 ? 29 : 37, tone, 0.851);
-            c.fillStyle = i === 2 ? "#d8f5ff" : "#ffeec3";
-            c.beginPath();
-            c.moveTo(-28, 0);
-            c.lineTo(10, -5);
-            c.lineTo(24, 0);
-            c.lineTo(10, 5);
-            c.fill();
-            c.restore();
-          }
-        }
-      } else if (hit) slash(c, ox - 43, oy - (i === 0 ? 59 : 47), (d + 0.092) / 0.244, tone, false);
+      if (ranged) volley(c, i, x, y, d, mark, stage);
+      else if (hit) rake(c, i, ox, oy, frame, d, stage);
     }
     c.restore();
     if (stagger && !mini) text(c, "破防", ox + 20, oy - 167 - clamp(age / 0.36) * 31, 26, "#ffdd8d");
@@ -1709,6 +1947,37 @@ const Expedition = (() => {
     canvas.dataset.transfer = handoff && k < 0.66 ? handoff.from + ":" + route : "";
     canvas.dataset.hunt = String(hunt?.tier || 0);
     canvas.dataset.search = String(search ? search.at + 1 : 0);
+    if (!mini && !chapter) {
+      // Remember the rendered frame, which can precede the settlement clock.
+      // No bitmap copy, reroll or sound is needed on live frames.
+      scene.subject = s;
+      scene.feedback = feedback;
+      scene.badge = badge;
+      scene.track = track;
+      scene.route = route;
+    }
+    tableau(canvas, s, scene, mini, cue, feedback, route, badge, track, k, false);
+  }
+  // A fresh canvas reuses the finished actors and their contact time. Its
+  // taller field leaves both sides of the crossing in a 16:9 painting.
+  paint.miniature = (canvas) => {
+    const src = scenes.get(canvas);
+    if (!src?.subject) return null;
+    const print = document.createElement("canvas");
+    print.width = 1800;
+    print.height = 918;
+    const scene = { ...src, landings: new Map(src.landings) };
+    prints.add(print.getContext("2d"));
+    tableau(print, src.subject, scene, false, null, src.feedback, src.route, src.badge, src.track, src.tick, true);
+    return print;
+  };
+  function tableau(canvas, s, scene, mini, cue, feedback, route, badge, track, k, print) {
+    const { plan, cast, incident, replay, lap: l } = scene,
+      { boss, hunt, search, elite } = plan;
+    const chapter = replay?.chapter ? replay : null;
+    const c = canvas.getContext("2d"),
+      image = backgrounds[route],
+      site = s.relics?.sites[route];
     const width = 1200;
     if (!mini && canvas.width !== width * 1.5) canvas.width = width * 1.5;
     const elapsed = Scenic.beat(k);
@@ -1731,7 +2000,11 @@ const Expedition = (() => {
     const enemy = 965 - a * gap;
     const rescueFrame = incident ? FrostWayside.sample(incident, p, x, enemy, y) : null;
     const ex = enemy + (rescueFrame?.impulse ?? 0);
-    const advance = chapter || stats?.stopped ? 0 : clamp((k - 0.91) / 0.09) * 94;
+    // Wait for the actual landing when the killing shot comes late.
+    // Otherwise the supports drift during the hold and skip the first
+    // exposure of the next charge as the leader joins them.
+    const depart = last?.finish ? Math.max(0.91, Scenic.tick(last.at + Crew.fallEnd)) : 1;
+    const advance = chapter || stats?.stopped ? 0 : clamp((k - depart) / 0.09) * 94;
     const ey =
       y -
       (elite
@@ -1753,8 +2026,8 @@ const Expedition = (() => {
     scene.tick = k;
     scene.crossing = Scenic.nextContact(plan, elapsed);
     c.save();
-    c.scale(canvas.width / width, canvas.height / (mini ? 412 : 480));
-    c.translate(0, mini ? -53 : 0);
+    c.scale(canvas.width / width, canvas.height / (mini ? 412 : print ? 612 : 480));
+    c.translate(0, mini ? -53 : print ? 115 : 0);
     c.imageSmoothingQuality = mini ? "medium" : "high";
     c.clearRect(0, 0, 1200, 480);
     c.save();
@@ -1775,24 +2048,35 @@ const Expedition = (() => {
     }
     if (image.naturalWidth) {
       c.imageSmoothingQuality = "low";
-      c.drawImage(plate(image, route, mini), -pan, -6, 1250, 491);
+      if (print) {
+        // Extend the skyline and ravine by bringing the distant plate
+        // closer around the deck. Fighters and their shadows stay put.
+        c.save();
+        c.translate(600, y);
+        c.scale(1.4, 1.4);
+        c.translate(-600, -y);
+        c.drawImage(plate(image, route, false), -pan, -6, 1250, 491);
+        c.restore();
+      } else c.drawImage(plate(image, route, mini), -pan, -6, 1250, 491);
       c.imageSmoothingQuality = mini ? "medium" : "high";
     }
     Scenic.horizon(c, route, weather, pan, y, mini, s.tideworks?.stage === 3, scene.fleet);
+    if (!mini) Scenic.roadside(c, route, y, weather, approach + advance, feedback);
     Stage.mast(c, cast, route, y, weather, pan, mini);
     if (scene.signal) Scenic.relay(c, scene.signal, pan, y, weather, k, s.paused, mini, feedback);
     if (route === 3) foam(c, weather, pan, mini);
-    air(c, route, weather, mini);
-    if (incident) rescue.behind(c, incident, rescueFrame, y, mini, tracking);
-    Cast.transfer(c, cast, plan, x, y, p, mini, feedback, text);
+    Scenic.air(c, route, weather, pan, mini, feedback, y);
+    if (incident) rescue.behind(c, incident, rescueFrame, y, mini, tracking, print);
+    Cast.transfer(c, cast, plan, x, y, p, mini, feedback, print ? null : text);
     const banner = s.company.banner;
     if (banner >= 0 && s.company.pennants[banner]) {
       const rear = plan.actors.length - 1;
+      const offset = Crew.stagger(plan.actors[rear], approach + advance, back > 0);
       Scenic.standard(
         c,
         banner,
         s.company.pennants[banner],
-        x + plan.orders.offset[rear] + advance,
+        x + plan.orders.offset[rear] + advance + offset,
         y - (rear === 2 ? 7 : rear === 1 ? 3 : 0),
         t,
         k,
@@ -1852,6 +2136,10 @@ const Expedition = (() => {
     if (last) {
       const flash = clamp(1 - (elapsed - last.at) / 0.16);
       const at = target(plan, stage, last);
+      if (feedback && !mini) {
+        const force = last.finish ? 1.31 : last.shatter || last.crit ? 1.17 : last.lane ? 0.57 : 0.91;
+        Scenic.shock(c, route, at.x + 0.43 * (ex - at.x), y, elapsed - last.at, force, 1);
+      }
       illuminate(
         stage,
         at.x,
@@ -1868,15 +2156,16 @@ const Expedition = (() => {
         ay = y - (lane === 1 ? 3 : 7);
       support(c, cast.actors[lane], ax, ay, t + lane * 0.431, p, plan, walk, stage);
     }
+    const lead = vanguard(plan, t, p, walk, stage);
     if (search && sentries.assets())
       sentries.strike(c, plan, route, ex, y, x, t, p, age, dead, last, mini, stats, feedback);
     else if (elite && scene.image.naturalWidth)
       Stage.captain(c, scene.image, plan, route, ex, y, x, t, p, last, age, dead, feedback, mini, chapter);
     else if (dead < 1) {
-      if (hunt) quarry(c, plan, route, ex, y, x, t, p, age, dead, last, mini);
-      else adversary(c, plan, ex, y - (rescueFrame?.lift ?? 0), t, p, walk, age, dead, last, x, stage);
+      if (hunt) quarry(c, plan, route, ex, y, lead.mark, t, p, age, dead, last, stage);
+      else adversary(c, plan, ex, stage.deck, t, p, walk, age, dead, last, x, stage, lead.mark);
     }
-    duel(c, plan, x, y, t, p, walk, advance, cast.actors[0], stage);
+    duel(c, plan, p, walk, advance, cast.actors[0], stage, lead);
     if (scene.order) FrostPennantsUI.paint(c, scene.order, stage, plan.orders.offset, p, light);
     if (incident) rescue.front(c, incident, rescueFrame, x, y, plan.orders.offset, mini, feedback);
     if (chapter) Stage.ending(c, chapter, y);
@@ -1888,7 +2177,7 @@ const Expedition = (() => {
     // nameplate and the two hunt meters never drift with the background.
     const at = angle ? ex * angle.scale + angle.dx : ex;
     const floor = angle ? y * angle.scale + angle.dy : y;
-    if (chapter) {
+    if (chapter || print) {
       c.restore();
       c.restore();
       return;

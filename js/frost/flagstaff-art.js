@@ -380,6 +380,22 @@ const FrostFlagstaffArt = (() => {
     map.anisotropy = 4;
     return map;
   }
+  // Site, boat and camp poles all have their own +Z. Convert the one
+  // weather vector into that frame; cover belongs only to the wearer.
+  function breeze(view, yaw = 0, out = {}) {
+    const field = view.rangeGround?.userData?.highlands;
+    const air = field?.air || field?.coating;
+    if (view.feedback === 0 || view.feedback === false ||
+        !Number.isFinite(air?.cross) || !Number.isFinite(air?.down)) return null;
+    const speed = Math.hypot(air.cross, air.down);
+    const scale = 1 / Math.max(1, speed);
+    const c = cos(yaw) * scale, s = sin(yaw) * scale;
+    out.x = c * air.cross - s * air.down;
+    out.z = s * air.cross + c * air.down;
+    out.strength = Math.min(1, speed);
+    out.time = Number.isFinite(air.time) ? air.time : view.game?.time ?? 0;
+    return out;
+  }
   function cloth(f, school, offset, z, street, mark) {
     const columns = street ? 16 : 20,
       rows = street ? 12 : 20,
@@ -419,10 +435,51 @@ const FrostFlagstaffArt = (() => {
     mesh.name = "Hunt cloth";
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.position.set(0, offset, z + 0.137);
-    let last = -Infinity;
+    let last = -Infinity, sample = -Infinity, xWind = 0, zWind = 0;
+    // A field standard hangs from a horizontal bar. The first row is
+    // sewn down, drag increases towards the cut, and a headwind folds
+    // the bottom around the mast instead of pushing it through the wood.
+    function stream(time, air) {
+      const tick = Math.floor(45 * time + 1e-7);
+      // Sample ordinary gusts at most once per cloth frame. Turning a
+      // boat or moving the pole to a different lot can change the local
+      // course enough to need a new pose even on the same tick.
+      if (sample === tick && abs(xWind - air.x) + abs(zWind - air.z) < .022) return;
+      sample = tick;
+      xWind = air.x;
+      zWind = air.z;
+      const force = air.strength, phase0 = 3.62 * tick / 45;
+      const course = 1.27 - 3.7 * xWind;
+      const sideways = .192 * xWind, pressure = .264 * zWind + .018 * force;
+      for (let i = 0; i < p.count; i++) {
+        const u = uv[2 * i], v = 1 - uv[2 * i + 1];
+        const free = v * v;
+        const phase = phase0 - 4.89 * v + course * u;
+        const billow = .74 * sin(phase) + .26 * sin(1.92 * phase - 4.2 * u);
+        const crease = .014 * sin(19.6 * u + .56 * billow) + .007 * sin(32.3 * u + phase);
+        const slip = free * (sideways + (.008 + .013 * force) * billow);
+        const x = vertices[3 * i] + slip;
+        let bow = crease * Math.min(1, 8 * v) + .026 * sin(pi * v) +
+          v * (.019 + (.009 + .044 * force) * billow) + free * pressure;
+        if (bow < -.022) {
+          const room = .031 + .115 * T.MathUtils.smoothstep(abs(x), .092, .446);
+          bow = -.022 - room * (1 - Math.exp((bow + .022) / room));
+        }
+        // Recover the vertical arc length spent on the billow.
+        const lift = .54 * (slip * slip + bow * bow) / Math.max(.16, v * height);
+        p.setXYZ(i, x, vertices[3 * i + 1] + lift, bow);
+      }
+      p.needsUpdate = true;
+      g.computeVertexNormals();
+    }
     // The top seam is sewn to its suspension loops. The gust travels
     // down the free edge, with enough clearance to pass over the staff.
-    function wind(t) {
+    function wind(t, air) {
+      if (air?.strength != null) {
+        last = -Infinity;
+        return stream(t, air);
+      }
+      sample = -Infinity;
       if (street) t = Math.floor(t * 45) / 45;
       if (street ? t === last : abs(t - last) < 1 / 45) return;
       last = t;
@@ -442,6 +499,8 @@ const FrostFlagstaffArt = (() => {
       g.computeVertexNormals();
     }
     wind(0);
+    g.attributes.normal.setUsage(T.DynamicDrawUsage);
+    g.boundingSphere = new T.Sphere(new T.Vector3(0, 2.363 - height * .5, 0), .984);
     mesh.userData.wind = wind;
     return mesh;
   }
@@ -1616,5 +1675,5 @@ const FrostFlagstaffArt = (() => {
       frame = requestAnimationFrame(animate);
     }
   }
-  return { banner, model, site, install, step, survey, courier, hit, seal, stitches, preview };
+  return { banner, breeze, model, site, install, step, survey, courier, hit, seal, stitches, preview };
 })();

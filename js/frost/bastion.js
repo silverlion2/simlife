@@ -90,7 +90,7 @@ const FrostBastion = (() => {
     shells: 0,
     badges: 0,
     patina: 0,
-    device: 0,
+    device: /** @type {number|string} */ (0),
   });
   const int = (n, hi, lo = 0) => Number.isInteger(n) && n >= lo && n <= hi;
   const list = (a, n, max, min = 0) => Array.isArray(a) && a.length === n && a.every((x) => int(x, max, min));
@@ -586,9 +586,11 @@ const FrostBastion = (() => {
     if (e.brake && !(e.swing > 0)) e.brake = null;
     if (e.broadside && !(e.swing > 0)) e.broadside = null;
     const pass = g.practice?.sluice?.passes.at(-1);
-    if (pass?.before && g.time - pass.before.at < 0.461 && !g.h.dash) {
-      if (!g.move.x && !g.move.z) pass.travel = Math.max(pass.travel, gap(g.h, pass.before));
-      else pass.before = null;
+    if (pass?.before && g.time - pass.before.at < 0.461) {
+      // End this knockback sample on a voluntary step, including a
+      // roll released before the next frame. Later impacts start anew.
+      if (g.h.dash > 0 || g.move.x || g.move.z) pass.before = null;
+      else pass.travel = Math.max(pass.travel, gap(g.h, pass.before));
     }
     const tetherOwner = e.hobbled?.owner;
     const tether = e.hobbled ? quarrel.restraint(g, e, dt) : 1;

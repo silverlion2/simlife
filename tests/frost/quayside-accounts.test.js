@@ -69,6 +69,7 @@ Object.assign(Art.survey, {
     d.veil = new Set();
   },
   update() {},
+  fit() {},
   focus(d, at) { d.focused = at; },
 });
 function open(g) {
@@ -86,10 +87,14 @@ function open(g) {
     fillText(s) { tags.push({ label: s, color: this.fillStyle }); },
   }, { get: (object, k) => object[k] ?? (() => {}) });
   const view = { game: g, w: 1600, h: 1200, mood: 0, t: 0, ctx, gl: { domElement: { style: {} } } };
-  south.start(view, { resource: () => "" });
+  south.start(view, { resource: () => "", note() {} });
   const d = view.south;
   return {
     panel: () => parts.get(".sq-panel").innerHTML.replace(/<[^>]*>/g, " ").replace(/\s+/g, " "),
+    awards() {
+      south.act(d, "awards");
+      return parts.get(".sq-modal").innerHTML.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+    },
     act: (code) => south.act(d, code),
     focus: () => d.focused,
     rations() {
@@ -99,6 +104,44 @@ function open(g) {
     },
   };
 }
+
+test("the contracts separate emergency meals in the forecast from earned stamps", () => {
+  const g = run(), s = g.s;
+  const preview = open(g);
+  preview.act("village");
+  assert.match(preview.awards(), /图纸试算 · 救济 0 户/);
+  assert.equal(s.civic.south, null);
+
+  build(g, G.site(s));
+  assert(C.comfort(g, true));
+  next(g);
+  assert(g.relocate(3, 4));
+  build(g, G.market(s));
+  const first = (page) => page.split("初来乍到")[1].split("炉火犹温")[0];
+  const before = structuredClone(s);
+  const page = open(g).awards();
+  assert.match(page, /入夜预报 · 救济 1 户/);
+  assert.match(page, /不计入契约户数，安居和税收照常/);
+  assert.match(first(page), /待达成/);
+  assert.deepEqual(s, before);
+
+  next(g);
+  const quay = s.civic.south;
+  assert.equal(quay.last.served, 2);
+  assert(quay.last.coin > 0);
+  assert(quay.tiles.filter((t) => t.k === 1).every((t) => t.h > 0));
+  assert(!B.claim(g, 0));
+  assert.match(open(g).awards(), /入夜预报 · 救济 2 户/);
+  assert(g.setRoute(3));
+  const fish = open(g).awards();
+  assert.match(fish, /入夜预报 · 救济 0 户/);
+  assert.match(first(fish), /待达成/);
+  next(g);
+  assert.match(first(open(g).awards()), / 领取 /);
+  assert(B.claim(g, 0));
+  assert.match(first(open(g).awards()), /已领取/);
+  assert(!B.claim(g, 0));
+});
 
 test("fire warnings precede ignition and an active closure persists through the last missed service", () => {
   const g = withoutPatrol();

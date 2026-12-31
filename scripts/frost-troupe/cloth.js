@@ -16,6 +16,40 @@ function surface(f, w, h, point, material) {
       f.face(material((x + u) / 2, (y + v) / 2, i, j), [point(x, y), point(u, y), point(u, v), point(x, v)]);
     }
 }
+// A couched braid along the visible selvage. Each accent is attached to
+// a local fold. No floating coat of arms when the cape whips round.
+function blazon(f, p, point, edge) {
+  const { id } = p;
+  const cord = [0xd3884b, 0xc9ab56, 0x77bde1, 0xedb966, 0xd98d38, 0xd48265][id];
+  const light = [0xffcb76, 0xd1e483, 0xb9eeff, 0x96dbde, 0xfcc472, 0xf9acc3][id];
+  function stitch(dye, knots, radius) {
+    const thread = [];
+    for (let i = 1; i < knots.length; i++) {
+      const [a, b] = knots[i - 1], [x, y] = knots[i];
+      const n = Math.ceil(32 * Math.hypot(x - a, y - b));
+      for (let j = i === 1 ? 0 : 1; j <= n; j++) {
+        const q = point(a + (x - a) * j / n, b + (y - b) * j / n);
+        // Tuck the embroidery in at the outermost fold. The stitch
+        // may ride over the fabric but must never extend its silhouette.
+        q[0] = max(q[0], edge + radius);
+        q[2] += 0.74;
+        thread.push([...q, radius]);
+      }
+    }
+    thread[0][3] *= 0.37;
+    thread.at(-1)[3] *= 0.37;
+    f.sweep(dye, thread, 5);
+  }
+  stitch(cord, [[0.88, 0.18], [0.88, 0.88], [0.13, 0.88]], 0.48);
+  stitch(light, [[0.927, 0.36], [0.927, 0.925], [0.1, 0.925]], 0.32);
+  const panels = [0.84, 0.72, 0.59, 0.47, 0.345, 0.216];
+  const start = [0.53, 0.68, 0.37, 0.71, 0.61, 0.676][id];
+  for (const [i, u] of panels.entries()) {
+    const v = start + (i % 2) * 0.085;
+    stitch(i % 2 ? cord : light, [[u - 0.041, 0.87], [u, v], [u + 0.041, 0.87]], i % 2 ? 0.54 : 0.71);
+    if (!(i % 2)) stitch(light, [[u, 0.91], [u, v + 0.065]], 0.43);
+  }
+}
 function cloak(f, r) {
   const { body, stance: q, p } = r;
   const { id, scarf, cloth, fold, shine, trim, robe } = p;
@@ -78,7 +112,13 @@ function cloak(f, r) {
   function creaseWave(fold, v) {
     return fold * (0.124 * v + 0.066) * sin(v * 1.856);
   }
-  surface(f, 38, 25, point, (u, v, i, j) => {
+  let edge = Infinity;
+  const fabric = (u, v) => {
+    const xyz = point(u, v);
+    edge = min(edge, xyz[0]);
+    return xyz;
+  };
+  surface(f, 38, 25, fabric, (u, v, i, j) => {
     if (i === 0 || i === 37 || j === 24) return fold;
     if (i === 1 || i === 36 || j === 23) return cloth;
     const ridge = 0.5 + 0.5 * sin(14.7 * (u * 2 - 1) + 2.18 * v + twist * 0.617);
@@ -87,6 +127,7 @@ function cloak(f, r) {
       scale: (0.241 + 0.994 * ridge * ridge) * (1.02 - 0.422 * v),
     };
   });
+  if (id < 6) blazon(f, p, point, edge);
   for (let k = 0; k < 2; k++) {
     const inset = 0.048 * k;
     for (const side of sides) {

@@ -503,7 +503,7 @@ const FrostBoarding = (() => {
     const live = min(dt, a.elapsed - a.tell);
     if (live > 1e-9) {
       const u = 1 - live / dt;
-      const h = C.snap(g);
+      const h = C.snap(g, g.time - live);
       const start = C.between(prior ?? h, h, u);
       const positions = new Map(g.enemies.map((e) => [e, S.interpolate(b.prior.get(e) ?? e, e, u)]));
       if (!advance(g, p, live, start, positions) && b.rounds.at(-1) === p) b.rounds.pop();
@@ -523,7 +523,7 @@ const FrostBoarding = (() => {
     b.parries++;
     signal(g, read(b.gunner), "return", hit, { angle: p.angle });
   }
-  function resolveBall(g, p, hit, actors) {
+  function resolveBall(g, p, hit, actors, time) {
     const b = g.boarding,
       s = read(b.gunner);
     if (hit.kind === "shield" || hit.kind === "body") {
@@ -532,7 +532,7 @@ const FrostBoarding = (() => {
         h = g.h;
       const o = { x: h.x - sin(p.angle) * 3, z: h.z - cos(p.angle) * 3, board: hit.board, round: hit };
       const wound = g.tally.taken;
-      g.hurt(moves.load.harm[rank(g)], o, "missile", b.gunner);
+      g.hurt(moves.load.harm[rank(g)], o, "missile", b.gunner, time);
       if (g.result || b.retreat) return false;
       if (g.art.parried > old) {
         rebound(g, p, hit, actors);
@@ -557,7 +557,7 @@ const FrostBoarding = (() => {
   }
   function advance(g, p, dt, prior, actors = g.boarding.prior) {
     const b = g.boarding;
-    const hit = S.trace(g, p, dt, prior, actors);
+    const hit = S.trace(g, p, dt, prior, actors, g.time - dt);
     const old = p.elapsed,
       t = hit?.age ?? min(p.duration, old + dt);
     Object.assign(p, S.at(p, t));
@@ -571,8 +571,8 @@ const FrostBoarding = (() => {
       const fraction = clamp((t - old) / dt);
       positions = new Map(g.enemies.map((e) => [e, S.interpolate(actors.get(e) ?? e, e, fraction)]));
     }
-    if (!resolveBall(g, p, hit, positions) || g.result || b.retreat) return false;
     const rest = dt - (t - old);
+    if (!resolveBall(g, p, hit, positions, g.time - rest) || g.result || b.retreat) return false;
     return rest > 1e-6 ? advance(g, p, rest, C.snap(g), positions) : true;
   }
   function tick(g, dt, prior) {
@@ -676,7 +676,8 @@ const FrostBoarding = (() => {
     }
     const before = g.art.parried,
       old = g.art.block,
-      immune = g.h.inv > 0;
+      time = g.time - (a.elapsed - a.tell - a.span * hit.u),
+      immune = g.protectedAt(time);
     const from = source(g, s);
     const origin = {
       x: from.x,
@@ -690,7 +691,7 @@ const FrostBoarding = (() => {
         load: s.role ? 0.978 : 1.292,
       },
     };
-    g.hurt(moves[a.id].harm[rank(g)], origin, "claw", e);
+    g.hurt(moves[a.id].harm[rank(g)], origin, "claw", e, time);
     const parry = g.art.parried > before;
     if (parry) b.parries++;
     if (g.result || !running(s) || s.a !== a || b.retreat) return;

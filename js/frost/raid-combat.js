@@ -224,7 +224,7 @@ const FrostRaidCombat = (() => {
     if (r.bolts.length) A.bolts(g, dt, prior);
     if (!active(g)) return;
     queue(g);
-    A.cover(g, dt);
+    A.cover(g, dt, prior);
     Q.Watch.step(g, dt);
   }
   function quiet(g, dt) {
@@ -269,7 +269,7 @@ const FrostRaidCombat = (() => {
     };
     g.emit("raidWind", e);
   }
-  const rushTime = (p) => clamp((p.reach - 2.18) / 7.47, 0.84, 1.68);
+  const rushTime = (p) => clamp((p.reach - A.about.rush[3]) / 7.47, 0.84, 1.68);
   function expose(g, e, t) {
     phase(e, "open", t);
     e.opening = max(e.opening, t);
@@ -348,9 +348,9 @@ const FrostRaidCombat = (() => {
     g,
     e,
     to,
-    sweep = /** @type {{head:ReturnType<typeof A.head>,prior:ReturnType<typeof A.pack>,age:number}|null} */ (
-      null
-    )
+    sweep = /** @type {{
+      head: ReturnType<typeof A.head>, prior: ReturnType<typeof A.pack>, age: number, dt: number
+    } | null} */ (null)
   ) {
     const r = g.raid,
       p = e.plunderState,
@@ -366,7 +366,7 @@ const FrostRaidCombat = (() => {
     Object.assign(e, D.along(l, end));
     if (sweep) {
       const cutoff = stop ? (end > start ? (park - start) / (end - start) : 0) : Infinity;
-      const hit = A.die(g, e, sweep.head, sweep.prior, sweep.age, start, cutoff);
+      const hit = A.die(g, e, sweep.head, sweep.prior, sweep.age, sweep.dt, start, cutoff);
       if (hit && hit !== "evaded") {
         if (e.hp > 0) {
           if (hit === "parry") expose(g, e, 1.96);
@@ -437,15 +437,30 @@ const FrostRaidCombat = (() => {
     }
     roll(g, e, p.progress + min(remaining, (1.512 + 0.15 * r.level) * dt));
   }
-  function charge(g, e, prior, previous, a) {
+  function charge(g, e, prior, previous, a, dt) {
     const p = e.plunderState;
-    const k = clamp((p.age / p.duration - 0.22) / 0.78, 0, 1);
-    const d = p.dest - (p.reach - 2.18) * (1 - k * (0.38 + 0.62 * k));
-    if (roll(g, e, max(p.progress, d), { head: a, prior, age: previous }) && k >= 1) recover(e);
+    const d = p.dest - (p.reach - A.about.rush[3]) + A.travel(p, p.age);
+    const moving = roll(g, e, max(p.progress, d), { head: a, prior, age: previous, dt });
+    if (moving && p.age >= p.duration) recover(e);
   }
   function action(g, e, dt, prior) {
     const p = e.plunderState;
     if (p.phase === "march") return e.kind === 2 ? ram(g, e, dt) : pedestrian(g, e, dt);
+    if (p.phase === "wind") {
+      const left = p.duration - p.age;
+      if (e.wind) e.wind.t = e.wind.left = max(0, e.wind.t - dt);
+      p.age = min(p.duration, p.age + dt);
+      if (p.age < p.duration) return;
+      phase(e, "strike", p.action === "rush" ? rushTime(p) : A.about[p.action][1]);
+      e.swing = p.duration - max(0, dt - left);
+      if (p.action !== "bolt")
+        g.emit("raidThrow", { x: e.x, z: e.z, heavy: e.kind === 2, angle: e.angle });
+      // Wind-up and the first stroke share a clock, even when the
+      // release falls between two simulation samples.
+      if (dt <= left + 1e-10) return;
+      prior = A.sample(g, prior, left / dt);
+      dt -= left;
+    }
     const before = p.age;
     const last = e.kind === 2 && p.phase === "strike" ? A.head(e) : null;
     p.age = min(p.duration, p.age + dt);
@@ -456,22 +471,12 @@ const FrostRaidCombat = (() => {
       }
       return;
     }
-    if (p.phase === "wind") {
-      if (e.wind) e.wind.t = e.wind.left = max(0, e.wind.t - dt);
-      if (p.age >= p.duration) {
-        phase(e, "strike", p.action === "rush" ? rushTime(p) : A.about[p.action][1]);
-        e.swing = p.duration;
-        if (p.action !== "bolt")
-          g.emit("raidThrow", { x: e.x, z: e.z, heavy: e.kind === 2, angle: e.angle });
-      }
-      return;
-    }
-    if (p.action === "rush") return charge(g, e, prior, before, last);
+    if (p.action === "rush") return charge(g, e, prior, before, last, dt);
     if (p.action === "smash") {
       if (!p.spent && before < p.duration * 0.58) {
         const age = p.age;
         p.age = min(age, p.duration * 0.58);
-        const hit = A.die(g, e, last, prior, before);
+        const hit = A.die(g, e, last, prior, before, dt);
         if (hit === "parry") {
           if (e.hp > 0) expose(g, e, 1.64);
           return;
@@ -480,7 +485,6 @@ const FrostRaidCombat = (() => {
           recover(e);
           return;
         }
-        if (hit === "evaded") p.spent = true;
         p.age = age;
       }
       if (p.age >= p.duration) recover(e);
@@ -490,7 +494,8 @@ const FrostRaidCombat = (() => {
       p.spent = true;
       const now = p.age;
       p.age = p.duration * 0.58;
-      const hit = A.strike(g, e, prior);
+      const t = min(1, (p.age - before) / dt);
+      const hit = A.strike(g, e, A.sample(g, prior, t), dt * (1 - t));
       p.age = now;
       if (hit === "parry" && e.hp > 0) {
         expose(g, e, e.kind === 2 ? 1.64 : 0.87);
@@ -653,15 +658,16 @@ const FrostRaidCombat = (() => {
         if (b.e === e) {
           const dx = g.h.x - b.x,
             dz = g.h.z - b.z,
-            along = sin(b.angle) * dx + cos(b.angle) * dz;
-          const t = (along - 0.38) / b.speed;
-          if (
-            t < -0.03 ||
-            abs(cos(b.angle) * dx - sin(b.angle) * dz) > 0.38 ||
-            !D.clear(g.raid.map, b, g.h, 0.047)
-          )
-            continue;
-          return { source: b, name: "弩箭", eta: max(0, t), span: t + b.age + 0.876, clear: false };
+            along = sin(b.angle) * dx + cos(b.angle) * dz,
+            side = cos(b.angle) * dx - sin(b.angle) * dz;
+          // Match the torso and quarrel radii at the actual side offset.
+          // A glancing shot reaches a standing knight later than a square hit.
+          const half = (0.335 + 0.047) ** 2 - side * side;
+          if (half < 0 || along < -Math.sqrt(half)) continue;
+          const reach = max(0, along - Math.sqrt(half));
+          const t = reach / b.speed;
+          if (b.age + t > A.airtime(b) + 1e-9 || !D.clear(g.raid.map, b, A.project(b, reach), 0.047)) continue;
+          return { source: b, name: "弩箭", eta: t, span: t + b.age + 0.876, clear: false };
         }
     if (p.spent || (p.phase !== "wind" && p.phase !== "strike")) return null;
     const a = p.action,
@@ -681,29 +687,16 @@ const FrostRaidCombat = (() => {
     let clear = lateral > width || ahead < 0.1 || !D.clear(g.raid.map, e, g.h, width - 0.335);
     let impact = 0.58 * duration;
     if (heavy) {
-      const distance = rush ? p.reach - 2.18 : 0;
-      const travel = (t) => {
-        const k = clamp((t / duration - 0.22) / 0.78, 0, 1);
-        return distance * k * (0.38 + 0.62 * k);
-      };
-      const start = target + 0.267 + travel(age);
-      const expected = { plunderState: { phase: "strike", duration, action: a, age: 0 } };
-      const front = (t) => {
-        expected.plunderState.age = t;
-        return 1.68 + A.headStroke(expected) + travel(t);
-      };
-      let lo = age,
-        hi = duration * (rush ? 1 : 0.58);
-      clear ||= start > front(hi) + 0.0001 || age > hi;
       if (!clear) {
-        for (let i = 0; i < 10; i++) {
-          const mid = (lo + hi) * 0.5;
-          if (front(mid) < start) lo = mid;
-          else hi = mid;
-        }
-        impact = hi;
+        const swing = { action: a, reach: p.reach, duration };
+        const travel = A.travel(swing, age);
+        const hit = A.arrival(swing, age, target + 0.267 + travel);
         const wire = g.raid.cable;
-        if (rush && wire && wire.d - 1.069 <= p.progress + travel(hi) - travel(age)) clear = true;
+        if (!Number.isFinite(hit)) clear = true;
+        else {
+          impact = hit;
+          if (rush && wire && wire.d - 1.069 <= p.progress + A.travel(swing, hit) - travel) clear = true;
+        }
       }
     } else if (ranged) impact += max(0, target - 1.11) / (12.84 + 1.08 * g.raid.level);
     else clear ||= target > p.reach;

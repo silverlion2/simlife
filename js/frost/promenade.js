@@ -71,7 +71,7 @@ const FrostPromenade = (() => {
     skies = ["暮色", "晴昼", "月夜"];
   const cabs = { water: "水桶", food: "餐食", wheat: "小麦", cloth: "布匹", goods: "货物" };
   function floor(view, x, z) {
-    const ground = P.floor(x, z);
+    const ground = P.eyeFloor(view.stroll?.grid, x, z);
     // Isolated frontage previews can omit traffic and people entirely.
     if (z < -6 && z > -13) return Math.max(ground, Art.residents?.northEye?.(x, z) ?? 0);
     if (z < 17.2 || z > 20.6 || !view.game?.s?.civic?.open || view.game.hall < 4) return ground;
@@ -109,9 +109,10 @@ const FrostPromenade = (() => {
     w.frontage = at ?? FrostBorough.gate;
     return true;
   }
-  function lookout(view, step = 1) {
+  function lookout(view, step = 1, wheelOnly = false) {
     const w = view.stroll;
     const points = P.lookouts.slice();
+    const arch = view.game.s.lanes?.stamps && ["六境北门", 0, -3.31, 0, .479, 44];
     const bell = Art.carillon.lookout(view);
     if (bell) points.splice(2, 0, bell);
     const laurels = Art.laurels?.selected(view.game.s) && Art.laurels.lookout;
@@ -122,7 +123,8 @@ const FrostPromenade = (() => {
     if (picket) points.push(picket);
     const wheel = Art.tidewheel?.lookout(view);
     if (wheel) points.push(wheel);
-    w.place = (w.place + step + points.length) % points.length;
+    if (arch) points.push(arch);
+    w.place = wheelOnly && wheel ? points.indexOf(wheel) : (w.place + step + points.length) % points.length;
     const [, x, z, yaw, pitch] = points[w.place];
     aim(view, x, 1.816, z, yaw, pitch);
     if (points[w.place] === laurels) {
@@ -131,6 +133,7 @@ const FrostPromenade = (() => {
     }
     if (points[w.place] === bell) w.fov = bell[5];
     if (points[w.place] === wheel) w.fov = wheel[5];
+    if (points[w.place] === arch) w.fov = arch[5];
     if (points[w.place] === picket) {
       w.station = true;
       w.fov = picket[5];
@@ -139,9 +142,8 @@ const FrostPromenade = (() => {
   function inspectWheel(view) {
     if (!view.stroll || !view.tidewheel) return false;
     view.stroll.hidden = false;
-    // The new location is appended so existing R stops never move.
-    view.stroll.place = 0;
-    lookout(view, -1);
+    // Other earned vistas may appear after the wheel.
+    lookout(view, -1, true);
     return true;
   }
   function inspectPicket(view, id) {
@@ -423,6 +425,7 @@ const FrostPromenade = (() => {
     lookout(view, 0);
   }
   function stop(view) {
+    if(view.lodge)FrostLodgeUI.stop(view);
     const w = view.stroll;
     if (!w) return;
     const { base } = w;
@@ -524,6 +527,7 @@ const FrostPromenade = (() => {
     Art.carillon.find(view, trySpot);
     Art.picket?.find(view, trySpot);
     FrostQuayWalk.find(w, trySpot);
+    trySpot(FrostOutlands.northGate, { north: true }, 8.1, -0.46, 0.38);
     trySpot(Frost.portal, { gate: true }, 5.29, -0.2, 1.97);
     if (w.z < -16.8) trySpot({ x: 0, z: -32.281 }, { beacon: true }, 16.04, 0, 6.11);
     if (w.x > 15 && Math.abs(w.z - 0.614) < 4.23)
@@ -592,6 +596,10 @@ const FrostPromenade = (() => {
       label = "北境驿亭";
       detail = Art.posthouse.summary(s);
       button = "查看驿路";
+    } else if (p.north) {
+      label = "霜港北门";
+      detail = "路印 "+FrostWaypost.count(s)+"/6　·　从北门走进旷野";
+      button = "出城";
     } else if (p.gate) {
       label = "裂隙之门";
       detail = "准备武器和军需，前往 3D 秘境。";
@@ -755,8 +763,14 @@ const FrostPromenade = (() => {
       const focused = document.activeElement === hail;
       near.innerHTML = focusText;
       const service = w.interest?.bread && Art.dole;
-      hail.hidden = i == null && !service;
-      if (service) {
+      const door=FrostLodgeUI.atDoor(w);
+      hail.hidden = i == null && !service && !door;
+      if(door){
+        hail.dataset.act="street:house";
+        hail.setAttribute("aria-keyshortcuts","U");
+        hail.setAttribute("aria-label","进屋看看 (U)");
+        hail.innerHTML="<kbd>U</kbd> 入室";
+      }else if (service) {
         const next = service.label(view.people.userData.report.closing, w.dole);
         hail.dataset.act = "street:dole";
         hail.setAttribute("aria-keyshortcuts", "V");

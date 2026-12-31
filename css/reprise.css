@@ -404,7 +404,7 @@
   border-top-color: #e5a254;
 }
 
-#content .re-controls :is(.re-lens, .re-photo) {
+#content .re-controls :is(.re-lens, .re-photo, .re-imprint) {
   min-width: max-content;
   padding-inline: 7px;
   color: #f2d9a4;
@@ -417,6 +417,20 @@
   border: 0;
   color: #c3d5e6;
   font: 600 12px/1 var(--sans);
+}
+.re-stage {
+  container: replay-stage / inline-size;
+}
+@container replay-stage (width < 617px) {
+  #content .re-controls :is(.re-lens, .re-photo, .re-imprint) { padding-inline: 4px; }
+  #content .re-controls [data-seek] { min-width: 26px; }
+  #content .re-controls .re-speed { min-width: 51px; }
+  #content .re-controls .re-play { min-width: 53px; }
+  .re-controls { gap: 3px; }
+  .re-track { margin: 0 6px; }
+}
+@container replay-stage (width < 525px) {
+  #content .re-controls kbd { display: none; }
 }
 #content .re-controls .re-lens[aria-pressed="true"] {
   color: #fff3cf;

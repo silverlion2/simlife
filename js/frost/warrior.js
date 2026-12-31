@@ -25,7 +25,38 @@ Art.warrior = (() => {
       h = royal ? 10 : 5;
     const geometry = new T.PlaneGeometry(1, 1, w, h);
     const vent = vented ? Art.drape.vent(geometry, cut) : null;
-    const mat = Art.brocade.material(cloth, border, ice, cut, soul, royal, device, polish, hem, marks, vented);
+    const mat = Art.brocade.material(
+      cloth,
+      border,
+      ice,
+      cut,
+      soul,
+      royal,
+      device,
+      polish,
+      hem,
+      marks,
+      vented,
+    );
+    if (fitted) {
+      // Colour follows the weft, including the two independent panels
+      // below the vent. Under the neck the lining shades the red wool.
+      const tint = new T.Float32BufferAttribute((w + 1) * (h + 1) * 3, 3);
+      for (let j = 0; j <= h; j++)
+        for (let i = 0; i <= w; i++) {
+          const k = vent && j > vent.row ? vent.pattern[i] : (2 * i) / w - 1;
+          const depth = j / h;
+          const braid = Math.abs(k) > 0.942;
+          const ribs = Math.sin(k * 13);
+          const fold = 1.102 - 0.174 * ribs - 0.108 * ribs * ribs;
+          const nap = 1 - 0.424 * Math.exp(-13 * depth) + 0.047 * Math.sin(k * 27 + depth);
+          const lip = j === h || braid ? 1.149 : 1;
+          const shade = fold * nap * lip;
+          tint.setXYZ(i + j * (w + 1), shade, shade, shade * (1 + 0.083 * depth));
+        }
+      geometry.setAttribute("color", tint);
+      mat.vertexColors = true;
+    }
     const m = new T.Mesh(geometry, mat);
     m.castShadow = true;
     const a = geometry.attributes.position;
@@ -354,15 +385,48 @@ Art.warrior = (() => {
       1,
       8,
     );
-    f.rock(edge, 0, -0.31, 0, 0.15, 0.17, 0.15);
+    // A fluted, peened pommel leaves space for the raised chest rivets
+    // when the wrist folds back over a high guard.
+    const courses = [
+      [-0.388, 0.001, 1],
+      [-0.384, 0.017, 0.738],
+      [-0.376, 0.023, 1.281],
+      [-0.361, 0.043, 0.872],
+      [-0.349, 0.055, 1.381],
+      [-0.336, 0.057, 1.12],
+      [-0.303, 0.052, 0.876],
+      [-0.281, 0.045, 0.34],
+      [-0.272, 0.05, 0.79],
+      [-0.263, 0.051, 1.49],
+      [-0.257, 0.044, 0.882],
+      [-0.256, 0.04, 0.381],
+    ];
+    Art.craft.relief(
+      (v) => new T.Vector3().fromArray(v),
+      f,
+      edge,
+      16,
+      courses.length - 1,
+      (i, j) => {
+        const a = (i * tau) / 16,
+          [y, r, light] = courses[j];
+        const ridge = j > 1 && j < 8 ? (i % 2 ? 0.861 : 1) : 1;
+        return [r * ridge * Math.sin(a), y, r * ridge * Math.cos(a), light * ridge * ridge * ridge];
+      },
+      { wrap: true, normal: [16, 9], fast: [8, 6] },
+    );
     f.rod(p.tailored ? p.panel : edge, 0, 0.21, 0, 0.125, 0.09, 0.13);
     if (tier > 1)
       for (const s of [-1, 1])
-        f.sweep(edge, [
-          [s * 0.025, 0.28, 0.01, 0.024],
-          [s * 0.18, 0.44, 0.01, 0.01],
-          [s * 0.094, 0.65, 0.01, 0.001],
-        ], 5);
+        f.sweep(
+          edge,
+          [
+            [s * 0.025, 0.28, 0.01, 0.024],
+            [s * 0.18, 0.44, 0.01, 0.01],
+            [s * 0.094, 0.65, 0.01, 0.001],
+          ],
+          5,
+        );
     if (tier > 0) {
       for (const s of [-1, 1]) {
         f.beam(edge, [s * 0.029, 0.383, 0.041], [s * 0.063, 0.654, 0.02], 0.018);
@@ -787,7 +851,17 @@ Art.warrior = (() => {
         [0.8, 0.75, edge],
         [0.75, 0, hero ? Art.lacquer(p.crest || p.dye ? cloth : 0x751923) : cloth],
       ]) {
-        f.face(c, [vert(a, r), vert(b, r), vert(b, s), vert(a, s)]);
+        const shade =
+          hero && r === 1
+            ? [0.518, 0.781, 1.657, 1.368]
+            : hero && r === 0.89
+              ? [0.72, 0.483, 0.99, 1.168]
+              : hero && r === 0.8
+                ? [0.553, 0.711, 1.236, 1.475]
+                : hero
+                  ? [0.648, 0.723, 1.263, 1.182]
+                  : undefined;
+        f.face(c, [vert(a, r), vert(b, r), vert(b, s), vert(a, s)], undefined, shade);
       }
       if (hero || boss)
         f.rock(p.tailored && !(i % 2) ? lit(gem) : edge, ...vert(a, 0.943), 0.045, 0.045, 0.045);
@@ -1064,7 +1138,7 @@ Art.warrior = (() => {
     root.add(pivot);
     return pivot;
   }
-  function skirt(actor, upper, legs, u, t, run) {
+  function skirt(actor, upper, legs, u, t, run, wind) {
     if (u.fall) return;
     const hem = upper.userData.hem;
     if (hem) {
@@ -1079,6 +1153,10 @@ Art.warrior = (() => {
       const dip = 0.418 * Math.hypot(m[1], m[9]);
       hem.scale.y = Math.max(0.17, Math.min(1, (m[13] - 0.069 * scale - dip) / Math.max(0.06, m[5] * (hem.userData.drop ?? 0.944))));
     }
+    if (wind) {
+      upper.updateWorldMatrix(true, false);
+      wind.project(upper.matrixWorld);
+    }
     for (let i = 0; i < 2; i++) {
       const plate = upper.userData.flaps[i];
       const leg = legs[i],
@@ -1091,6 +1169,14 @@ Art.warrior = (() => {
         -s * 0.087,
         s * (0.044 + 0.127 * stride) + 0.051 * Math.sin(2.45 * t),
       );
+      if (wind) {
+        // The bound panels catch air from below. Leave the thigh as
+        // the inward stop and keep both fastenings fixed at the belt.
+        const loose = (1 - 0.59 * run) * (1 - 0.57 * stride);
+        const ripple = wind.speed * Math.sin(wind.phase + 0.73 * s);
+        plate.rotation.x -= loose * (0.113 * Math.max(0, wind.z) + 0.032 * Math.abs(wind.x));
+        plate.rotation.z += loose * (0.137 * wind.x + 0.019 * ripple);
+      }
       if (upper.rotation.x > 0.289 || upper.parent.position.y < -0.17)
         Art.motion.stopAtGround(actor, plate, 0.071);
     }
@@ -1644,19 +1730,49 @@ Art.warrior = (() => {
       fore = new Form();
     const n = hero ? 20 : boss ? 16 : p.knell ? 14 : 7;
     if (p.crest && !p.skin) fins(f, p, d);
-    f.turn(
-      hero ? Art.links(0x645f65) : leather,
-      0,
-      0,
-      0,
-      [
-        [-0.405, 0.095],
-        [-0.124, 0.13],
-        [0.032, 0.132],
-      ],
-      1,
-      n,
-    );
+    if (hero) {
+      // Compressed mail at the elbow opens over the biceps. Give the
+      // exposed rings a rounded shoulder and darken under each lame.
+      const courses = [
+        [-0.405, 0.094, 0.55],
+        [-0.374, 0.103, 0.62],
+        [-0.338, 0.11, 0.82],
+        [-0.313, 0.119, 1.094],
+        [-0.291, 0.115, 0.696],
+        [-0.27, 0.122, 1.066],
+        [-0.232, 0.128, 0.713],
+        [-0.206, 0.126, 0.489],
+        [-0.124, 0.13, 0.667],
+        [0.032, 0.13, 0.368],
+      ];
+      Art.craft.relief(
+        (v) => new T.Vector3().fromArray(v),
+        f,
+        p.mail,
+        n,
+        courses.length - 1,
+        (i, j) => {
+          const a = (i * tau) / n,
+            [y, r, shadow] = courses[j];
+          const seam = Math.sin(a * 4 + 0.618 * j);
+          return [r * Math.sin(a), y + 0.006 * seam, r * Math.cos(a), shadow * (0.9 + 0.16 * seam)];
+        },
+        { wrap: true, normal: [16, 7], fast: [10, 5] },
+      );
+    } else
+      f.turn(
+        leather,
+        0,
+        0,
+        0,
+        [
+          [-0.405, 0.095],
+          [-0.124, 0.13],
+          [0.032, 0.132],
+        ],
+        1,
+        n,
+      );
     for (let i = 0; i < 3; i++) {
       const y = -0.244 + 0.095 * i,
         r = 0.145 + i * 0.019;
@@ -2042,6 +2158,45 @@ Art.warrior = (() => {
     }
     return actor;
   }
+  // The tuft trails changes of bearing. Turn about the crimped end
+  // of the feathers, so the brass keeper never slips on the sallet.
+  function featherSpring(fan) {
+    const pivot = new T.Vector3(0, 0.249, -0.024);
+    let yaw = 0,
+      velocity = 0,
+      twist = 0,
+      clock = -1;
+    return (unit, t, bearing, run, dash, step) => {
+      const dt = t - clock;
+      const delta = Math.atan2(Math.sin(bearing - yaw), Math.cos(bearing - yaw));
+      if (clock < 0 || dt < 0 || dt > 0.24 || Math.abs(delta) > 1.4) {
+        twist = velocity = 0;
+      } else if (dt > 0) {
+        const drag = Math.max(-0.147, Math.min(0.147, (-0.026 * delta) / dt));
+        const spring = 13,
+          damping = Math.exp(-spring * dt);
+        const offset = twist - drag,
+          slope = velocity + spring * offset;
+        velocity = (velocity - spring * slope * dt) * damping;
+        twist = drag + (offset + slope * dt) * damping;
+      }
+      clock = t;
+      yaw = bearing;
+      const pulse = Math.min(1, (unit.reaction?.life || 0) * 3);
+      const live = unit.fall ? 0 : 1;
+      fan.rotation.set(
+        live *
+          (0.016 * Math.sin(t * 3.7) +
+            0.065 * run +
+            0.081 * dash -
+            0.067 * step +
+            0.027 * pulse * Math.sin(29 * t)),
+        live * (twist + 0.025 * Math.sin(t * 2.61) + 0.047 * step),
+        live * (0.014 * Math.cos(t * 4.1) - 0.205 * twist),
+      );
+      fan.position.copy(pivot).applyQuaternion(fan.quaternion).negate().add(pivot);
+    };
+  }
   return function warrior(kind = -1, zone = -1, equip = [], studio = false, tide = null, variant = {}) {
     const hero = kind === -1,
       boss = kind === 2,
@@ -2132,6 +2287,11 @@ Art.warrior = (() => {
     else if (variant.night && !hero) Art.nightmask.helm(hat, p);
     else helm(hat, kit?.[4] || p, actor.userData.appearance, studio, channels);
     const head = hat.bake();
+    const plume = hero && head.getObjectByName("sallet-feathers");
+    // Visor rays use the first piece on the head joint. Keep the plume
+    // after the fixed shell in the articulated draw and the contact list.
+    if (plume) head.add(plume);
+    const flutter = plume ? featherSpring(plume) : null;
     const expression = channels ? Art.likeness.animate(head, channels) : null;
     if (expression) actor.userData.expression = expression;
     head.position.set(0, 2.021, 0);
@@ -2169,6 +2329,7 @@ Art.warrior = (() => {
     const settleCloth = !fieldMotion
       ? null
       : Art.drape?.bind(cape, legs, arms, [1, 0.834, 1.23][kit?.[8].skin ?? 0], hero);
+    const breeze = hero && !studio && settleCloth ? Art.drape.breeze() : null;
     upper.add(cape, head, ...arms.map((a) => a.upper));
     body.add(upper, ...legs.map((l) => l.thigh));
     const shade = fieldMotion ? Art.shadow(2.34, 2.48, 0.86) : Art.shadow(1.98, 1.41, 0.86);
@@ -2212,6 +2373,9 @@ Art.warrior = (() => {
       shadowAnchors,
     );
     if (head.userData.throat) updateMesh = Art.likeness.support(actor, head, updateMesh);
+    // Supply the mounted pose with the fitted joints and the same neck
+    // support as the field rig. Scene clones must not serialise the graph.
+    if (hero && !studio) actor.userData.saddleRig = () => ({ body, upper, head, arms, legs, cape, shade, updateMesh, breeze });
     const ornament = hero && variant.ornament ? Art.mirrors.bind(actor, cape, variant.ornament, studio) : null;
     // Keep the soft-tissue channels bound even when the surrounding
     // helmet takes a permanent dent for the rest of the encounter.
@@ -2325,16 +2489,18 @@ Art.warrior = (() => {
         : null;
     const load = studio ? null : Art.loadpath.bind(actor, body, upper, head, arms, p);
     const attend = hero && !studio ? Art.watchful(head, kit[0].skin) : null;
+    const leaving = hero && !studio ? Art.measure.leaving(actor, kit[0].skin, body, upper, head, legs, arms) : null;
     const momentum = !studio && !p.knell && !p.vault
       ? Art.momentum.bind(actor, p, hero ? kit[0].skin : -1, body, upper, head, arms)
       : null;
     let lastStep = 0,
       run = 0,
       clock = 0;
-    actor.userData.pose = (unit, t, world) => {
+    actor.userData.pose = (unit, t, world, seatFollows = false) => {
       if (!studio && p.pole && unit.cut?.special) unit = Art.polearms.pivot(unit, world);
       if (studio && ornament && unit.trialMantle != null) return ornament.trial(unit.trialMantle);
       const stride = unit.walk !== lastStep && unit.walk !== 0;
+      const release = leaving?.(unit, world, stride);
       const dt = Math.min(0.12, t - clock);
       clock = t;
       run += ((stride ? 1 : 0) - run) * (1 - Math.exp(-Math.max(0, dt) * 22));
@@ -2639,11 +2805,12 @@ Art.warrior = (() => {
       }
       if (p.pole && !unit.fall && !studio && !crossing) Art.staffwork.load(body, world, unit);
       if (p.knell && !studio) Art.knell.recover(actor, unit, t, world);
-      const carry = hero && !studio && Art.measure.carryStep(unit, world, kit[0].skin, body, legs, gait);
+      const carry = hero && !studio && Art.measure.carryStep(unit, world, kit[0].skin, body, legs, gait, release);
       if (!fixedGrip) soles?.place(stance);
       // The pole and short blades test the current tassets. A knee can
       // lift one plate across the old grip between consecutive frames.
-      if (!studio) skirt(actor, upper, legs, unit, t, run);
+      const wind = breeze?.sample(unit.fall || (world && !world.range) ? null : actor.userData.breeze, t);
+      if (!studio) skirt(actor, upper, legs, unit, t, run, wind);
       if (
         p.pole &&
         !unit.fall &&
@@ -2665,10 +2832,16 @@ Art.warrior = (() => {
       if (handover?.(unit, t, bind)) for (const arm of arms) grip(arm, false);
       if (hero && !studio && !unit.fall && !crossing && (unit.cut?.id===1 || unit.cut?.id===2))
         Art.longarms.guard(unit.cut, actor, arms[0], head);
-      if (carry && Art.measure.carryGrip(carry, actor, upper, head, arms, world)) {
+      if (release?.opening) {
+        Art.measure.carryGrip(release, actor, upper, head, arms, world);
+        Art.measure.clearBlade(release, actor, arms[0]);
+      }
+      if ((carry && Art.measure.carryGrip(carry, actor, upper, head, arms, world)) || release?.opening) {
         if (p.bow) arms[1].fist.quaternion.copy(arms[0].weapon.quaternion);
         else for (const arm of arms) grip(arm, false);
+        if (carry?.board) Art.measure.clearBlade(carry, actor, arms[0]);
       }
+      flutter?.(unit, t, bearing, run, dash, step);
       if (head.userData.expression) head.userData.expression.wince = shock?.face;
       if (!hero || studio) armorMotion?.(unit, t, world);
       expression?.pose(unit, t, Math.max(surge * 0.738, thrust * (heavy ? 0.923 : 0.583)), world);
@@ -2678,17 +2851,28 @@ Art.warrior = (() => {
       if (!hero) Art.plates.pose(actor, unit);
       if (unit.fall) Art.motion.settle(actor, unit, body, upper, head, legs, arms, shade, cape);
       if (boss && unit.fall && typeof FrostFX !== "undefined") FrostFX.regalia?.settle(actor, unit, arms);
+      Art.footing.shade(actor, shade);
       if (p.bow && unit.bowSnap) Art.longarms.carryString(actor, arms[0].weapon, unit.bowSnap);
+      // A rider or rower will bake this same surface after fitting the seat.
+      // Keep cloth contacts on the moving joints. Flash and damage colours
+      // still sample the first pose, just as they do on foot.
+      const defer =
+        seatFollows &&
+        !actor.userData.lightPulse &&
+        !actor.userData.cinders &&
+        !actor.userData.hitSurface.wear?.dirty &&
+        !actor.userData.hitSurface.restored;
       if (cape.userData.pinMark) {
         // The articulated pin must be baked after cloth contacts, on this
         // very frame. Unmarked actors retain the cheaper original order.
         if (settleCloth) actor.updateMatrixWorld(true);
-        settleCloth?.(unit, t);
+        settleCloth?.(unit, t, wind);
         cape.userData.pinMark();
-        updateMesh();
+        if (!defer) updateMesh();
       } else {
-        updateMesh();
-        settleCloth?.(unit, t);
+        if (defer) actor.updateMatrixWorld(true);
+        else updateMesh();
+        settleCloth?.(unit, t, wind);
       }
       ornament?.(unit, t, step, run, thrust);
     };

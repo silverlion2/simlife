@@ -81,7 +81,89 @@ const push = [
   [0.37, 0, 0, 0, 0, 0, 0],
 ];
 const sides = [-1, 1];
+// Distances relative to the last mark, measured on the ground in rig
+// units. The leading heel lands after the rear sole has decelerated.
+// The first flight of a new charge leaves the other boot supporting it.
+timeline.arrive = [-30.5, -25.5, -20.5, -15.5, -10.5, -5.5, -1.75];
+timeline.depart = [2.5, 7, 11.5, 16, 20];
+timeline.retreat = [1, 9, 17, 26, 34, 44, 53, 65, 76, 86, 96, 104, 114, 122, 130];
+timeline.yield = timeline.retreat.slice(0, 3);
+timeline.parry = timeline.retreat.slice(0, 3);
+const transition = (mode) =>
+  mode === "arrive" || mode === "depart" || mode === "retreat" || mode === "yield" || mode === "parry";
+function pickup(q, active, rested) {
+  if (!q.running) return rested;
+  if (!q.rest) return active;
+  return active.map((n, i) => n + q.rest * (rested[i] - n));
+}
+function crossing(id, mode, k) {
+  const d = timeline[mode][k];
+  if (mode === "retreat" || mode === "yield" || mode === "parry") {
+    const q = pose(id, "idle", 2);
+    q.mode = mode;
+    q.k = k;
+    // The first backward step catches a blow. The second one is
+    // shorter, so the weapon can settle back on guard before the stop.
+    const lift = sin(PI * d / 131);
+    const swing = sin(4 * PI * d / 131);
+    q.seat[1] -= (4.25 - 1.76 * swing) * lift;
+    q.twist += 0.152 * lift * swing;
+    q.pitch -= (0.164 + 0.089 * swing) * lift;
+    q.wind += 0.32 * lift;
+    q.time += 3.6 * lift;
+    q.breath = 0.75 * swing;
+    // Distances are signed along the road. A stance leg travels the
+    // exact opposite distance relative to the pelvis. During its free
+    // swing the heel lifts first and passes behind the loaded knee.
+    for (let j = 0; j < 2; j++) {
+      const foot = q.feet[j];
+      const flights = j ? [[27, 68, -85], [104, 131, -151.02]] : [[0, 27, -48], [68, 104, -119.02]];
+      const [a, b, end] = flights[+(d >= flights[1][0])];
+      const f = clamp((d - a) / (b - a));
+      const arc = sin(PI * f);
+      const begin = a === flights[0][0] ? foot.x : flights[0][2];
+      foot.x = d + begin + (end - begin) * ease(f);
+      foot.pitch = -0.56 * arc * arc;
+      foot.clearance = 12.56 * arc;
+    }
+    // A broken guard and a held guard begin in different grips. Transfer
+    // the weight into the same backward gait as the uninjured companions.
+    if (mode !== "retreat") {
+      const caught = pose(id, mode === "parry" ? "brace" : "recoil", 3);
+      const hold = 1 - clamp((d - 0.6) / 22.7);
+      for (const key of ["pitch", "twist", "wind", "time", "breath", "hurt"])
+        q[key] += (caught[key] - q[key]) * hold;
+      q.seat = q.seat.map((n, i) => n + (caught.seat[i] - n) * hold);
+      q.brace = mode === "parry";
+      q.catch = hold;
+    }
+    return q;
+  }
+  const arriving = mode === "arrive";
+  const active = pose(id, "run", arriving ? 14 : 6);
+  const resting = pose(id, "idle", 2);
+  const rest = arriving ? ease(1 + d / 33.9) : 1 - ease(d / 22.52);
+  const q = { ...active, k, mode, rest };
+  for (const key of ["pitch", "twist", "wind", "time", "breath", "flex", "all"])
+    q[key] += (resting[key] - q[key]) * rest;
+  q.seat = pickup(q, active.seat, resting.seat);
+  const foot = arriving ? 1 : 0;
+  q.feet[foot] = { ...resting.feet[foot], x: resting.feet[foot].x - d };
+  const free = 1 - foot;
+  const moving = active.feet[free], quiet = resting.feet[free];
+  const u = arriving ? clamp((d + 33.9) / 29.9) : clamp(d / 22.52);
+  const w = arriving ? ease(u) : 1 - ease(u);
+  q.feet[free] = {
+    x: moving.x + (quiet.x - moving.x) * w + (arriving ? -w * d : -10 * sin(PI * u)),
+    pitch: moving.pitch * (1 - w),
+    clearance: (arriving ? 9.7 : 11.9) * (1 - w) + 8.1 * sin(PI * u),
+    z: moving.z + (quiet.z - moving.z) * w,
+    y: 0,
+  };
+  return q;
+}
 function pose(id, mode, k) {
+  if (transition(mode)) return crossing(id, mode, k);
   if (mode === "kneel") {
     const q = pose(id, "fall", timeline.fall.indexOf(timeline.kneel[k]));
     const from = pose(id, "recoil", timeline.recoil.indexOf(0.057));
@@ -218,4 +300,6 @@ module.exports = {
   joint,
   project,
   timeline,
+  transition,
+  pickup,
 };

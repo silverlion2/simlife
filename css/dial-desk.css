@@ -1,0 +1,106 @@
+/* The inspection leaf uses the real wall behind the timepiece.
+   At the minimum desktop size a full movement fits above the tool rail. */
+#lodgeHud button.ld-dial-btn{
+ color:#ffdfa0;border-color:#bc905f;background:linear-gradient(#53402d,#2a1e1b);
+}
+#lodgeHud.ld-clock :is(.ld-walk-tools,.ld-tour,.ld-walk-help,.ld-pointer-note){display:none}
+#lodgeHud .db-stage{
+ position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:flex-end;
+ container:dial / size;
+ background:linear-gradient(90deg,#12090720,transparent 34%,#160f0977 73%,#0e1114c9),
+ linear-gradient(0deg,#0f0d0e9e,transparent 21%,transparent 76%,#0a0a0a8a);
+}
+#lodgeHud .db-glass{position:absolute;inset:0;cursor:grab;outline:none}
+#lodgeHud .db-glass:active{cursor:grabbing}
+#lodgeHud .db-empty{background:none}
+.db-empty :is(.db-tools,.db-card){display:none}
+.db-card,.db-tools{
+ position:relative;
+ --ld-key:2.48em;
+ font:500 clamp(13px,min(1.27cqw,1.97cqh),26px)/1.4 var(--sans);
+ font-variant-numeric:tabular-nums;
+}
+.db-card{
+ padding:1.17em 1.3em 1.32em;margin-right:3.9cqw;
+ width:clamp(388px,40.5cqw,33em);max-width:43cqw;
+ border:1px solid #bb9163;border-radius:3px;outline:1px solid #67462b;outline-offset:2px;
+ background:radial-gradient(ellipse at 16% -6%,#9e783126,transparent 50%),
+ linear-gradient(135deg,#202a2bfa,#0d1d25fa 38%,#09151bfa);
+ box-shadow:inset 0 0 0 3px #120f0c,inset 0 0 0 4px #b88b537c,inset 0 0 4.3em #0f0a0680,0 .85em 3em #020509bf;
+ color:#eedcb8;
+}
+.db-top,.db-title,.db-tools,.db-cog,.db-dials,.db-dials>div,.db-foot{
+ display:flex;align-items:center;justify-content:space-between;gap:.53em;
+}
+.db-tools{
+ position:absolute;left:3.1cqw;bottom:3.1cqh;
+}
+#lodgeHud .db-stage button{font:inherit;padding:.28em .68em;line-height:1.25}
+#lodgeHud .db-stage button:focus-visible{
+ outline:.14em solid #dcf9e8;outline-offset:-.24em;
+}
+#lodgeHud .db-tools button{background:linear-gradient(#2d2420ed,#10151af5);border-color:#8b7254;min-height:2.08em}
+.db-top>strong{
+ font:700 1.28em/1.36 var(--serif);letter-spacing:.13em;
+ color:#e9c58b;text-shadow:0 2px 6px #050505;
+}
+.db-top>span{flex:1;text-align:right;margin-right:.48em;color:#c3d8cb}
+.db-tabs{
+ margin:1.1em auto 1.24em;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.37em;
+}
+#lodgeHud button.db-pick{
+ display:grid;grid-template-columns:1.73em 1fr;place-items:center;justify-items:start;
+ padding:.5em .81em;gap:.1em .62em;
+}
+.db-pick svg{color:#e8bf86;width:1.73em;height:1.73em;grid-row:span 2}
+.db-pick small{font-size:.82em;color:#b9cfcc}
+.db-pick[aria-pressed="true"] :is(svg,small){color:#fff0bf}
+.db-title{
+ border-block:1px solid #c39a6163;padding:.49em 0 .57em;margin-top:.45em;
+ color:#b7c4be;white-space:nowrap;
+}
+#lodgeHud .db-title h2{
+ margin:0;font:700 1.55em/1.3 var(--serif);letter-spacing:.06em;color:#ffe3ab;
+}
+.db-title span{font-size:.94em}
+.db-dials{margin-top:1.06em}
+.db-dials>div{flex:1;background:#121a1d;padding:.7em .86em;border:1px solid #81909793;gap:.47em;color:#d3ecf7}
+.db-dials>div+div{border-color:#b4884e9c;color:#ffcf84;background:#241d18}
+.db-dials>div :is(strong,b){font-size:1.35em;line-height:1.05}
+.db-dials .db-fit{color:#95efbb;text-shadow:0 0 .98em #b0ffcf88}
+.db-status p{margin:.87em 0 .88em;line-height:1.58;color:#e5dcc3;min-height:1.6em}
+.db-wheels{display:grid;gap:.48em}
+.db-cog{padding:.21em;gap:.25em;background:#2a444952;border:1px solid #577e803f}
+.db-cog>strong{font-weight:500;color:#d4b37a}
+.db-cog>span{width:3.2em;white-space:nowrap;text-align:center;color:#d3ecf7;font-weight:600}
+.db-cog>span+span{color:#ffcf84}
+#lodgeHud .db-cog button{font-size:1.07em;min-height:2.36em;min-width:4.55em;padding:.3em .45em}
+.db-foot{margin-top:1em}
+.db-foot button{flex-grow:1}
+.db-foot small{font-size:.9em;color:#c5d0c5}
+.db-affix{padding-top:.94em;border-top:1px solid #c39a6159;gap:1.11em}
+.db-lore{padding:.9em .38em .4em}
+.db-lore p{margin:.21em 0 .71em;font:500 1.18em/1.9 var(--serif);letter-spacing:.022em}
+.db-lore p+p,.db-found{color:#a7d5cb;font:500 1em/1.58 var(--sans);margin:0}
+.db-found{color:#dcb883}
+@container dial (max-height:700px){
+ .db-card,.db-tools{--ld-key:2.15em;font-size:13px}
+ .db-card{padding:1em 1.23em}
+ .db-tabs{margin:.81em 0}
+ .db-cog{padding:.13em}
+ .db-title{padding:.39em 0 .46em}
+ .db-dials{margin-top:.9em}
+ .db-dials>div{padding:.58em .85em}
+ .db-status p{margin:.66em 0}
+ .db-foot{margin-top:.76em}
+ .db-lore p{line-height:1.74}
+ .db-wheels{gap:.33em}
+}
+@container dial (max-width:1080px){
+ .db-card{margin-right:3cqw}
+ #lodgeHud button.db-pick{padding:.4em .7em}
+}
+@media(max-width:1100px){
+ #lodgeHud :is(.ld-viewbar,.ld-walk-tools){gap:.43em}
+ #lodgeHud :is(.ld-viewbar,.ld-walk-tools) button{padding-inline:.73em}
+}

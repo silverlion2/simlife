@@ -105,6 +105,174 @@ test("A dead bowman's quarrel stays dangerous, with the impact warning timed to 
   close(n / 120, timing.eta, 1 / 120);
   assert(!r.bolts.length);
 });
+test("a quarrel's clock and its warning use the same moving contact and hard range limit", () => {
+  for (const side of [-0.383, -0.381, 0, 0.381, 0.383])
+    for (const end of side ? [0] : [-0.013, 0.013]) {
+      const g = enter(),
+        r = g.raid,
+        e = g.enemies[0];
+      Object.assign(e, { x: 0, z: end ? -14.11 : -11, angle: 0, plunder: 1, kind: 1 });
+      e.plunderState.action = "bolt";
+      const z = end ? e.z + 1.11 + 0.382 + 12.84 * 1.08 + end : -4;
+      Object.assign(g.h, { x: side, z, inv: 0 });
+      assert(D.free(r.map, side, z) && D.free(r.map, e.x, e.z));
+      assert.equal(A.strike(g, e, null), "loose");
+      const shot = r.bolts[0],
+        hint = R.cue(g, e);
+      const tagged = end <= 0 && Math.abs(side) <= 0.382;
+      assert.equal(!!hint, tagged);
+      if (tagged) close(hint.eta, (z - shot.z - Math.sqrt(0.382 ** 2 - side ** 2)) / shot.speed, 1e-8);
+      const hp = g.h.hp;
+      for (let i = 0; r.bolts.length && i < 60; i++) A.bolts(g, 0.025, A.pack(g));
+      assert(!r.bolts.length);
+      assert.equal(g.h.hp < hp, tagged);
+    }
+});
+
+test("a launched quarrel honours the last milliseconds of a dodge and a counter", () => {
+  for (const hz of [40, 120])
+    for (const lead of [0.175, 0.185, 0.415, 0.42]) {
+      const g = enter(),
+        h = g.h,
+        e = g.enemies[0];
+      const defend = lead < 0.2;
+      Object.assign(e, { x: 0, z: -12.43, angle: 0, plunder: 1, kind: 1, stun: 2 });
+      Object.assign(h, { x: 0, z: defend ? -4 : -0.04, inv: 0 });
+      e.plunderState.action = "bolt";
+      assert.equal(A.strike(g, e, null), "loose");
+      const shot = g.raid.bolts[0];
+      const input = g.time + (-4 - shot.z - 0.382) / shot.speed - lead;
+      while (g.time < input - 1e-8 && !g.result) g.step(Math.min(1 / hz, input - g.time));
+      const hp = h.hp;
+      if (defend) assert(Fence.guard(g, e));
+      else {
+        g.direction(0, -1);
+        g.use(4);
+        g.direction(0, 0);
+      }
+      until(g, hz, 1, () => !g.raid.bolts.length);
+      assert.equal(g.parries, Number(lead === 0.415));
+      assert.equal(g.art.parried, Number(lead === 0.175));
+      assert.equal(h.hp === hp, !!(g.parries || g.art.parried));
+    }
+});
+
+test("A port wind-up includes its first moving fraction and each die can contact the hero once", () => {
+  const Cadence = require("../../js/frost/cadence"),
+    { World } = require("../../js/frost/model");
+  const town = harbor(beginner).s;
+  const depths = { rush: 7.7, smash: 2.35, thrust: 2.4, bolt: 8 };
+  for (const [action, depth] of Object.entries(depths))
+    for (const hz of [24, 120])
+      for (const lead of [0.18, 0.185, 0.415, 0.42, 0.455, 0.46]) {
+        const label = [action, hz, lead].join("/");
+        let contacts = 0;
+        const record = (key, v) => {
+          if (key === "raidClash" && v.to === "hero") contacts++;
+        };
+        const g = new World(structuredClone(town), record, () => 0.3);
+        assert(g.enterRaid(Q.stores(town)[0]));
+        const h = g.h,
+          hp = h.hp,
+          r = g.raid,
+          e = g.enemies[0],
+          p = e.plunderState;
+        // Isolate an attacker on the first straight. Let the simulation
+        // commit the weapon and advance both phases at display cadence.
+        const kind = action === "thrust" ? 0 : action === "bolt" ? 1 : 2;
+        const life = Q.tiers[0].hp[kind];
+        Object.assign(p, { progress: 4, rushed: action === "rush" ? -1 : 0 });
+        Object.assign(e, {
+          kind,
+          plunder: kind,
+          x: 0,
+          z: D.start + p.progress,
+          hp: life,
+          max: life,
+          r: [0.45, 0.415, 1.03][kind],
+          cool: 0,
+        });
+        Object.assign(r, { fireIn: 10, waveAt: 10, ram: kind === 2 ? e : null });
+        Object.assign(h, { x: 0, z: e.z + depth, inv: 0 });
+        g.intro = 0;
+        const view = { game: g, hold: 0 };
+        const advance = (dt) => {
+          g.step(dt);
+          return dt;
+        };
+        const until = (time) => {
+          while (!g.result && g.time < time - 1e-8)
+            Cadence.run(view, Math.min(1 / hz, time - g.time), advance);
+        };
+        until(0.001);
+        const cue = R.cue(g, e);
+        assert(cue && !cue.clear && p.action === action, label);
+        const hit = g.time + cue.eta;
+        const dash = lead === 0.415 || lead === 0.42;
+        const wire = action === "rush" && lead === 0.415;
+        if (wire) {
+          r.snaresLeft = 1;
+          assert(R.line(g));
+        }
+        if (dash) h.z += 3.96;
+        until(hit - lead);
+        if (dash) {
+          g.direction(0, -1);
+          assert(g.use(4));
+          g.direction(0, 0);
+        } else assert(Fence.guard(g, e));
+        until(hit + 0.27);
+        assert.equal(contacts, 1, label);
+        assert.equal(g.parries, +(lead === 0.415), label);
+        assert.equal(g.art.parried, +(lead === 0.18), label);
+        assert.equal(g.tally.blocked, +(!dash && lead < 0.46), label);
+        assert.equal(h.hp === hp, !!(g.parries || g.art.parried), label);
+        if (wire) assert.equal(r.tripped, 1, label);
+      }
+});
+
+test("A sidestep clears a point strike only if the torso left before its release", () => {
+  for (const action of ["thrust", "bolt"])
+    for (const fraction of [0.2, 0.8]) {
+      const g = enter(beginner),
+        e = g.enemies[0],
+        p = e.plunderState,
+        dt = 0.025;
+      const bolt = action === "bolt",
+        duration = A.about[action][1];
+      Object.assign(g, { time: dt, intro: 0 });
+      Object.assign(e, { kind: +bolt, plunder: +bolt, x: 0, z: -8, angle: 0 });
+      Object.assign(p, { phase: "strike", action, duration, age: duration * 0.58 - dt * fraction });
+      Object.assign(g.h, { x: bolt ? 0.35 : 0.41, z: bolt ? -6.9 : -6.2, inv: 0 });
+      const before = A.pack(g),
+        hp = g.h.hp;
+      g.h.x += 0.08;
+      R.ai(g, e, dt, before);
+      assert.equal(g.h.hp < hp, fraction < 0.5, [action, fraction].join("/"));
+      if (bolt && fraction > 0.5) close(g.raid.bolts[0].age, dt * (1 - fraction));
+    }
+});
+
+test("A deck salvo gets only its launch tail and cannot advance a quarrel already aloft twice", () => {
+  const g = enter(beginner),
+    r = g.raid,
+    h = g.h,
+    dt = 0.025;
+  Object.assign(h, { x: 0, z: -8, inv: 0 });
+  r.fireIn = 0;
+  A.cover(g, dt);
+  r.cover.left = 0.018;
+  const old = { x: 0, z: -12, y: 1.36, speed: 12.84, angle: 0, age: 0.3 };
+  r.bolts.push(old);
+  g.step(dt);
+  close(old.age, 0.325);
+  assert.equal(r.bolts.length, 4);
+  for (const b of r.bolts.slice(1)) {
+    assert(b.deck);
+    close(b.age, 0.007);
+  }
+});
+
 test("A ready shield actually intercepts a committed charge, with no protection over the head or behind", () => {
   for (const mode of ["low", "high", "back"]) {
     const g = enter(beginner),

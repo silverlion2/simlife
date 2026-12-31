@@ -318,9 +318,9 @@ const FrostGuardFace = (() => {
   const wrap = (a) => atan2(sin(a), cos(a));
   // The YXZ angles and the board origin match the neutral and pressing
   // wrist poses. A two-handed weapon retains its short tap window.
-  function frame(g, interceptTap = false) {
+  function frame(g, interceptTap = false, begin = Infinity) {
     const a = g.art;
-    if (!(a.guard > 0) || a.press?.stroke >= 0) return null;
+    if (!(a.guard > 0 || a.guardUntil > begin + 1e-9) || a.press?.stroke >= 0) return null;
     if (!a.brace?.raised && !(interceptTap && Rush.freeHand(g.s.equip[0]?.imprint?.skin || 0))) return null;
     const skin = g.s.equip[9]?.imprint?.skin || 0;
     const mount = a.press?.front;
@@ -337,6 +337,13 @@ const FrostGuardFace = (() => {
       roll: 0.031,
       yaw,
     };
+  }
+  // A tap may expire between the two samples of an actual sweep. The
+  // plate still exists at the earlier contact, never on a later one.
+  // Forecasts use a proposed stance and have no simulation interval.
+  function release(g, begin, span) {
+    const until = g.art?.guardUntil;
+    return until && begin < Infinity ? min(1, (until - begin - 2e-9) / span) : 1;
   }
   function rest(g, skin, k) {
     const high = Brace.high;
@@ -375,10 +382,11 @@ const FrostGuardFace = (() => {
     end = 1,
     bend = 0,
     until = /** @type {any} */ (null),
+    from = 0,
   ) {
     const now = until?.board ?? frame(g),
       h = until ?? g.h;
-    if (!now || end < 0) return null;
+    if (!now || end < from) return null;
     const old = prior?.board?.skin === now.skin ? prior.board : now;
     const prev = prior || h;
     const x = o.x - prev.x,
@@ -394,7 +402,7 @@ const FrostGuardFace = (() => {
     const limit = Brace.form(now.skin, id).half;
     const q = wrap(towards - a);
     // Intersect the arc with this tick before inspecting the metal.
-    let f = 0;
+    let f = from;
     if (abs(turn) < 1e-8) {
       if (abs(q) > limit) return null;
     } else {
@@ -761,6 +769,7 @@ const FrostGuardFace = (() => {
     rivet,
     margin,
     frame,
+    release,
     proposed,
     flight,
     steel,

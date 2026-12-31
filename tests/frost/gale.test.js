@@ -200,6 +200,60 @@ test("vortex must catch the returning pole, checks range at recall and cannot be
     }
   }
 });
+test("the warning runs straight through takeoff into a roll or precision guard", () => {
+  for (const key of sequence)
+    for (const hz of [40, 60, 120])
+      for (const lead of [0.18, 0.415, 0.42]) {
+        if (lead === 0.18 && key === "vortex") continue;
+        const w = cape();
+        const { g, h, events } = w;
+        const d = key === "tail" ? 3.14 : key === "vortex" ? 2.65 : key === "breach" ? 4 : 5;
+        const a = attack(w, key, d);
+        // The clock includes both the tell and the active approach.
+        // For the tail the hero meets the outside cap of its sweep.
+        let travel = G.contact[key] * a.meta.strike;
+        if (key === "tail") {
+          const delta = Math.acos((d * d + 2.82 ** 2 - 0.65 ** 2) / (2 * d * 2.82));
+          travel = (0.5 - delta / (2 * Math.PI)) * a.meta.strike;
+        } else if (key === "ram") {
+          const length = dist(a.start, a.end);
+          let lo = 0, hi = 1;
+          for (let i = 0; i < 34; i++) {
+            const u = (lo + hi) / 2;
+            if (u * u * (3 - 2 * u) * length + 1.48 + G.range.ram < d) lo = u;
+            else hi = u;
+          }
+          travel = hi * Math.max(0.57, length / 13.6);
+        }
+        const end = g.time + a.span + travel;
+        const input = end - lead;
+        const hp = h.hp;
+        const tap = lead === 0.18;
+        if (!tap) h.x = 3.96;
+        let audible;
+        const tick = (dt) => {
+          g.step(dt);
+          if (key === "bolt" && a.beat === 1 && !audible) {
+            const [, strike] = events.find(([k, p]) => k === "gale" && p.name === "strike");
+            audible = g.time + strike.delay;
+          }
+        };
+        while (g.time < input - 1e-8 && !g.result) tick(Math.min(input - g.time, 1 / hz));
+        if (tap) assert(D.guard(g, key === "bolt" ? a.origin : a.start));
+        else {
+          g.direction(-1, 0);
+          g.use(4);
+          g.direction(0, 0);
+        }
+        while (g.time < end + 0.04 && !g.result) tick(1 / hz);
+        const tag = [key, hz, lead].join("/");
+        assert.equal(g.parries, Number(lead === 0.415), tag);
+        assert.equal(g.art.parried, Number(tap), tag);
+        assert.equal(h.hp < hp, lead === 0.42, tag);
+        if (key === "bolt") assert(Math.abs(audible - end) < 1e-8, tag);
+      }
+});
+
 test("the locked bolt is avoidable by lateral movement, perfect guard or a timed dodge across its line", () => {
   for (const hz of rates)
     for (const tactic of ["step", "hit", "dive", "guard"]) {

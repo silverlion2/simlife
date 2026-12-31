@@ -124,6 +124,14 @@
   overflow: hidden;
   mask-image: linear-gradient(90deg, #0000, #0003 9%, #000 35%);
 }
+/* All three triptychs are 2:1 per scene. On short ultrawide windows
+   keep the whole height and fade the spare space into the left margin. */
+.leaf-art:not(.leaf-art-0,.leaf-art-4) {
+  width: auto;
+  aspect-ratio: 2;
+  height: 100%;
+  max-width: 69%;
+}
 .leaf-art i {
   display: block;
   position: absolute;
@@ -151,6 +159,17 @@
 }
 .leaf-art.leaf-art-5.leaf-map-1 i {background-position: 67% 50%}
 .leaf-art.leaf-art-5.leaf-map-2 i {background-position: 66% 99.4%}
+.leaf-art:is(.leaf-art-6, .leaf-art-7, .leaf-art-8) i {
+  background-image: url("../assets/frost/leaves-journey.webp");
+  background-size: auto 307%;
+  background-position: 70% 0.45%;
+}
+.leaf-art.leaf-art-7 i {
+  background-position: 86% 50%;
+}
+.leaf-art.leaf-art-8 i {
+  background-position: 60% 99.23%;
+}
 .leaf-art:after {
   position: absolute;
   inset: 0;
@@ -255,30 +274,61 @@
   border-color: currentColor;
 }
 .leaf-tabs {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(9,minmax(0,1fr));
   gap: 0;
   border-top: 1px solid #b39051;
   background: #0c141a;
 }
 #content .leaf-tabs button {
   position: relative;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-rows: 1.25em 1.44em;
+  grid-template-areas: "mark key" "name name";
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  flex: 1 0;
+  gap: 0.2em 0.4em;
   background: linear-gradient(#192632, #0b141c);
   color: #c6cac9;
   border-width: 0 1px 0 0;
   border-color: #9677478a;
   font-size: clamp(14px, 1.2vw, 17px);
-  padding: 18px 0;
+  padding: 9px 0;
+  line-height: 1.33;
   letter-spacing: 0.06em;
 }
+.leaf-tabs button span {
+  grid-area: name;
+  white-space: nowrap;
+}
+.leaf-tabs button svg {
+  grid-area: mark;
+  justify-self: end;
+  width: 1.24em;
+  height: 1.24em;
+  color: #e0bc81;
+}
+#content .leaf-tabs button kbd {
+  grid-area: key;
+  justify-self: start;
+  color: #d9c49e;
+  background: #0b141d;
+  font: 600 0.79em/1.27 Georgia, serif;
+  font-variant-numeric: lining-nums;
+  min-width: 1.42em;
+  border: 1px solid #b1955e88;
+  border-radius: 3px;
+  box-shadow: inset 0 1px #fff1;
+  padding: 0;
+  letter-spacing: 0;
+}
 #content .leaf-tabs button i {
+  position: absolute;
+  top: 9px;
+  right: 9px;
   font-size: 9px;
   color: #a8f9e9;
-  margin-left: -5px;
 }
 #content .leaf-tabs button:last-child {
   border-right: 0;
@@ -448,11 +498,11 @@
   .leaf-tabs {
     gap: 0;
   }
-  #content .leaf-tabs button {
-    gap: 7px;
-  }
   .leaf-art {
     width: 72%;
+  }
+  .leaf-art:not(.leaf-art-0,.leaf-art-4) {
+    max-width: 72%;
   }
 }
 @media (max-height: 700px) {
@@ -470,7 +520,7 @@
     font-size: 28px;
   }
   #content .leaf-tabs button {
-    padding-block: 13px;
+    padding-block: 6px;
   }
   .leaf-quote {
     font-size: 15px;

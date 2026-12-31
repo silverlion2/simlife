@@ -66,6 +66,7 @@ const FrostGuild = (() => {
      .map((n, i) => {
        const next = ctx.prediction.next.civic.goods[i],
          delta = next - n;
+       if(i===6) return `<div><button class="fm-visit" data-act="fishOpen" title="渔市 · 鱼拓与交货　G">${art(i)}<span>鲜鱼 <strong>G</strong><b class="${!n?"ember":n>=team.capacity?"river":""}">${n}<em> /${team.capacity}</em></b></span></button></div>`;
        return `<div title="主要来源 · ${C.shops[i]}　明日库存 ${next}，变化 ${signed(delta)}">${art(i)}<span>${C.goods[i]}<b class="${!n ? "ember" : n >= team.capacity ? "river" : ""}">${n}<em> /${team.capacity}</em></b></span></div>`;
      })
      .join("")}</div>`;

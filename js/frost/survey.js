@@ -716,6 +716,7 @@ Art.survey = (() => {
     const hover = d.preview;
     if (hover) {
       const color = hover.error ? coral : jade;
+      if (hover.route?.length > 1) line(hover.route.map(B.point), blue, 2.48, true);
       for (const i of hover.marks) tint(i, color, 0.26, 2.137, 0.027);
       if (hover.subject?.k && !B.curtain.fort(hover.subject)) {
         const q = P.center(hover.subject);
@@ -871,6 +872,7 @@ Art.survey = (() => {
     }
     v.seaTime.value = v.t;
     if (Art.grounds?.time) Art.grounds.time.value = v.t;
+    Art.windowlight?.step(v);
     if (v.gate) v.gate.userData.spin(v.t);
     if (v.people?.visible && !v.software) v.people.userData.walk(v.t);
     for (const hub of v.machines.children) Art.automata.advance(hub, v.t);

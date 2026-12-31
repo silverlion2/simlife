@@ -1,0 +1,160 @@
+/* Each entry uses a photograph of its own model at its actual location. */
+.rw-vista.rw-site-0 {
+  --rw-vista: url("../assets/frost/landmarks/site-0.webp");
+}
+.rw-vista.rw-site-1 {
+  --rw-vista: url("../assets/frost/landmarks/site-1.webp");
+}
+.rw-vista.rw-site-2 {
+  --rw-vista: url("../assets/frost/landmarks/site-2.webp");
+}
+.rw-vista.rw-site-3 {
+  --rw-vista: url("../assets/frost/landmarks/site-3.webp");
+}
+.rw-vista.rw-site-4 {
+  --rw-vista: url("../assets/frost/landmarks/site-4.webp");
+}
+.rw-vista.rw-site-5 {
+  --rw-vista: url("../assets/frost/landmarks/site-5.webp");
+}
+.rw-vista.rw-site-6 {
+  --rw-vista: url("../assets/frost/landmarks/site-6.webp");
+}
+.rw-vista.rw-site-7 {
+  --rw-vista: url("../assets/frost/landmarks/site-7.webp");
+}
+.rw-vista.rw-site-8 {
+  --rw-vista: url("../assets/frost/landmarks/site-8.webp");
+}
+.rw-vista.rw-site-9 {
+  --rw-vista: url("../assets/frost/landmarks/site-9.webp");
+}
+.rw-vista.rw-site-10 {
+  --rw-vista: url("../assets/frost/landmarks/site-10.webp");
+}
+.rw-vista.rw-site-11 {
+  --rw-vista: url("../assets/frost/landmarks/site-11.webp");
+}
+.rw-vista.rw-site-12 {
+  --rw-vista: url("../assets/frost/landmarks/site-12.webp");
+}
+.rw-vista.rw-site-13 {
+  --rw-vista: url("../assets/frost/landmarks/site-13.webp");
+}
+.rw-vista.rw-site-14 {
+  --rw-vista: url("../assets/frost/landmarks/site-14.webp");
+}
+.rw-vista.rw-site-15 {
+  --rw-vista: url("../assets/frost/landmarks/site-15.webp");
+}
+.rw-vista.rw-site-16 {
+  --rw-vista: url("../assets/frost/landmarks/site-16.webp");
+}
+.rw-vista.rw-site-17 {
+  --rw-vista: url("../assets/frost/landmarks/site-17.webp");
+}
+.rw-vista.rw-site-18 {
+  --rw-vista: url("../assets/frost/landmarks/site-18.webp");
+}
+.rw-vista.rw-site-19 {
+  --rw-vista: url("../assets/frost/landmarks/site-19.webp");
+}
+.rw-vista.rw-site-20 {
+  --rw-vista: url("../assets/frost/landmarks/site-20.webp");
+}
+.rw-vista.rw-site-21 {
+  --rw-vista: url("../assets/frost/landmarks/site-21.webp");
+}
+.rw-vista.rw-site-22 {
+  --rw-vista: url("../assets/frost/landmarks/site-22.webp");
+}
+.rw-vista.rw-site-23 {
+  --rw-vista: url("../assets/frost/landmarks/site-23.webp");
+}
+.rw-vista.rw-site-24 {
+  --rw-vista: url("../assets/frost/landmarks/site-24.webp");
+}
+.rw-vista.rw-site-25 {
+  --rw-vista: url("../assets/frost/landmarks/site-25.webp");
+}
+.rw-vista.rw-site-26 {
+  --rw-vista: url("../assets/frost/landmarks/site-26.webp");
+}
+.rw-vista.rw-site-27 {
+  --rw-vista: url("../assets/frost/landmarks/site-27.webp");
+}
+.rw-vista.rw-site-28 {
+  --rw-vista: url("../assets/frost/landmarks/site-28.webp");
+}
+.rw-vista.rw-site-29 {
+  --rw-vista: url("../assets/frost/landmarks/site-29.webp");
+}
+.rw-vista.rw-site-30 {
+  --rw-vista: url("../assets/frost/landmarks/site-30.webp");
+}
+.rw-vista.rw-site-31 {
+  --rw-vista: url("../assets/frost/landmarks/site-31.webp");
+}
+.rw-vista.rw-site-32 {
+  --rw-vista: url("../assets/frost/landmarks/site-32.webp");
+}
+.rw-vista.rw-site-33 {
+  --rw-vista: url("../assets/frost/landmarks/site-33.webp");
+}
+.rw-vista.rw-site-34 {
+  --rw-vista: url("../assets/frost/landmarks/site-34.webp");
+}
+.rw-vista.rw-legend-0 {
+  --rw-vista: url("../assets/frost/landmarks/legend-0.webp");
+}
+.rw-vista.rw-legend-1 {
+  --rw-vista: url("../assets/frost/landmarks/legend-1.webp");
+}
+.rw-vista.rw-legend-2 {
+  --rw-vista: url("../assets/frost/landmarks/legend-2.webp");
+}
+.rw-vista.rw-npc-0 {
+  --rw-vista: url("../assets/frost/landmarks/npc-0.webp");
+}
+.rw-vista.rw-npc-1 {
+  --rw-vista: url("../assets/frost/landmarks/npc-1.webp");
+}
+.rw-vista.rw-npc-2 {
+  --rw-vista: url("../assets/frost/landmarks/npc-2.webp");
+}
+.rw-vista.rw-camp-0 {
+  --rw-vista: url("../assets/frost/landmarks/camp-0.webp");
+}
+.rw-vista.rw-camp-1 {
+  --rw-vista: url("../assets/frost/landmarks/camp-1.webp");
+}
+.rw-vista.rw-camp-2 {
+  --rw-vista: url("../assets/frost/landmarks/camp-2.webp");
+}
+.rw-vista.rw-camp-3 {
+  --rw-vista: url("../assets/frost/landmarks/camp-3.webp");
+}
+.rw-vista.rw-camp-4 {
+  --rw-vista: url("../assets/frost/landmarks/camp-4.webp");
+}
+.rw-vista.rw-camp-5 {
+  --rw-vista: url("../assets/frost/landmarks/camp-5.webp");
+}
+.rw-vista.rw-camp-6 {
+  --rw-vista: url("../assets/frost/landmarks/camp-6.webp");
+}
+.rw-vista.rw-camp-7 {
+  --rw-vista: url("../assets/frost/landmarks/camp-7.webp");
+}
+.rw-vista.rw-camp-8 {
+  --rw-vista: url("../assets/frost/landmarks/camp-8.webp");
+}
+.rw-vista.rw-camp-9 {
+  --rw-vista: url("../assets/frost/landmarks/camp-9.webp");
+}
+.rw-vista.rw-camp-10 {
+  --rw-vista: url("../assets/frost/landmarks/camp-10.webp");
+}
+.rw-vista.rw-camp-11 {
+  --rw-vista: url("../assets/frost/landmarks/camp-11.webp");
+}

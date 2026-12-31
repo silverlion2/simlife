@@ -111,7 +111,15 @@ test("the illustrated reader includes the current chapter index and all referenc
   assert.equal(stats.topics, guide.match(/^##+ /gm).length);
   assert.ok(stats.topics > 60 && stats.images > 20);
   assert.equal(stats.topics, html.match(/<section id=/g).length);
+  const headings = Array.from(guide.matchAll(/^##+ (.+)$/gm), (m) => m[1].trim());
   for (const match of guide.matchAll(/\]\(([^)]+)\)/g)) {
+    if (match[1].startsWith("#")) {
+      const chapter = headings.indexOf(match[1].slice(1)) + 1;
+      assert(chapter > 0, "Broken guide reference " + match[1]);
+      assert(html.includes('class="chapter-link" href="#chapter-' + chapter + '"'));
+      assert(html.includes('<section id="chapter-' + chapter + '"'));
+      continue;
+    }
     assert(html.includes('href="' + match[1] + '"'));
     assert.deepEqual(
       fs.readFileSync(path.join(target, match[1])),

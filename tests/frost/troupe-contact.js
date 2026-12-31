@@ -20,7 +20,14 @@ module.exports = async function contact() {
     glint,
     special;
   const numbers = [];
-  const shafts = { "#37413a": 1, "#406289": 2, "#ee8942": 4 };
+  const shafts = {
+    "#37413a": 1,
+    "#406289": 2,
+    "#ee8942": 4,
+    "#3b679c": "feather",
+    "#ce4320": "ember",
+    "#dcfff9": "breath",
+  };
   for (const [id, actor] of crew.actors.entries()) {
     for (const [mode, frames] of Object.entries(actor.clips)) {
       const poses = actor.guides[mode];
@@ -30,7 +37,7 @@ module.exports = async function contact() {
         const needed = id === 3 ? 10 : id < 6 ? 8 : deep ? 17 : 4;
         if (!poses[k].every(Number.isFinite) || poses[k].length !== needed)
           throw Error("Incomplete limb " + id + " " + mode + " " + k);
-        byCrop.set([actor.atlas, ...frame.slice(0, 4)].join("/"), { frame, id });
+        byCrop.set([crew.sheet(frame), ...frame.slice(0, 4)].join("/"), { frame, id });
       });
     }
   }
@@ -359,9 +366,15 @@ module.exports = async function contact() {
             if (world.a <= 0) throw Error("Turned away from sentry");
             const clips = crew.actors[id].clips;
             if (back < 1) {
-              const stride = FrostScenic.march(-131 * back + (id % 3) * 16.347);
-              if (frame !== clips.run[stride])
-                throw Error("Wrong foot on retreat " + [id, back, stride, clips.run.indexOf(frame)]);
+              // Read the baked distance table independently from march().
+              // A guard or a recoil can carry into the first backward step.
+              const times = crew.timeline.retreat;
+              const index = times.reduce((a, d, i) =>
+                Math.abs(131 * back - d) < Math.abs(131 * back - times[a]) ? i : a, 0);
+              const hit = id === plan.actors[0] && plan.counters.includes(plan.search.pitch);
+              const first = hit && (plan.guard ? clips.parry : clips.yield);
+              if (frame !== (first?.[index] ?? clips.retreat[index]))
+                throw Error("Wrong foot on retreat " + [id, back, index, clips.retreat.indexOf(frame)]);
             } else {
               if (!clips.idle.includes(frame)) throw Error("Running in place");
               if (rest.has(id) && Math.abs(rest.get(id) - world.e) > 0.01)
@@ -511,6 +524,56 @@ module.exports = async function contact() {
         }
       }
   }
+  // Enemy responses used to be drawn at one fixed distance in front of
+  // the party. Check the contact itself and the first loaded exposure,
+  // for an open chest, a sword parry and a raised shield on both cameras.
+  let responses = 0;
+  for (const kind of [0, 1, 2, 3, 4])
+    for (const stance of [0, 1, 2]) {
+      const state = Frost.initial(0);
+      state.route = Math.min(kind, 3);
+      state.laps = kind === 2 && stance === 2 ? 29 : 9;
+      state.party = 4;
+      state.company.formation = stance ? 2 : 1;
+      if (stance === 2) state.company.active = [3, 4, 5];
+      state.company.trait.fill(0);
+      if (kind < 4) state.quarry.tier.fill(4);
+      const plan = FrostQuarry.fight(state, state.route);
+      const at = plan.hunt
+        ? plan.hunt.responses.find((a) => !a.broken && a.parry === !!stance)?.at
+        : plan.counters[0];
+      if (!at) throw Error("Missing counter " + kind + "/" + stance);
+      for (const mini of [0, 1])
+        for (const after of [0, 0.028]) {
+          const tag = [kind, stance, mini, after].join("/");
+          const c = surfaces[mini];
+          const feedback = (kind + stance + mini) % 3;
+          c.canvas.dataset.lens = "follow";
+          state.tick = FrostScenic.tick(at + after);
+          projectiles = {};
+          special = null;
+          bodies.length = 0;
+          Expedition(c.canvas, state, !!mini, null, feedback);
+          const hero = bodies.at(-1);
+          const [arm, high] = crew.block(hero.frame, !!stance);
+          const { x, y } = hero.world.transformPoint({ x: arm, y: -high });
+          if (kind === 0 || kind === 3) {
+            const [sx, sy, , , dx, dy, dw, dh] = special.args;
+            const local = special.world.inverse().transformPoint({ x, y });
+            const u = (local.x - dx) / dw, v = (local.y - dy) / dh;
+            if (u < 0 || u > 1 || v < 0 || v > 1 || !solid(special.image, sx + u * 480, sy + v * 340))
+              throw Error("Claw missed the leader " + tag);
+          } else {
+            const tip = projectiles[kind === 4 ? "breath" : kind === 2 ? "feather" : "ember"];
+            if (!tip || Math.hypot(x - tip.x, y - tip.y) > 0.43 * hero.world.a)
+              throw Error("Charge missed the leader " + tag);
+          }
+          if (white(c, x, y, Math.ceil(21 * hero.world.a)) > 0.19)
+            throw Error("Counter hid the leader " + tag);
+          responses++;
+          delete c.canvas.dataset.lens;
+        }
+    }
   // Some of the possible contact poses occur only at particular ranks
   // and tempos. Probe both sides of a simultaneous blow for every guard.
   // The centre of the spark must have body pixels underneath, even when
@@ -562,5 +625,5 @@ module.exports = async function contact() {
   if (attacks !== 144 || replies !== 48 || bosses !== 102 || shields < 24 || tiny < 369)
     throw Error("Truncated contact rehearsal");
   if (landings < 12) throw Error("Missing landings " + landings);
-  return { attacks, replies, glare, shields, tiny, minHeight, minSpread, bosses, pins, landings, retreats };
+  return { attacks, replies, responses, glare, shields, tiny, minHeight, minSpread, bosses, pins, landings, retreats };
 };

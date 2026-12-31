@@ -122,13 +122,14 @@ const FrostQuake = (() => {
     const gain = material === "ash" ? 0.657 : material === "earth" ? 0.716 : 1;
     const load = (1.334 - 0.608 * clamp((point.radius - p.inner) / (p.r - p.inner))) * gain;
     const wave = { ...point, material, load, sole: T.worn(g) };
-    const avoided = h.inv > 0;
-    const dodge = avoided && g.evading > 0;
+    const at = g.time - dt + point.at * p.span - old;
+    const avoided = g.protectedAt(at);
+    const dodge = avoided && g.evadingAt(at);
     const before = g.tally.taken,
       guarded = g.tally.blocked;
     e.quake = wave;
     try {
-      g.hurt(16, e, "spell");
+      g.hurt(16, e, "spell", undefined, at);
     } finally {
       delete e.quake;
     }

@@ -237,6 +237,70 @@ Art.residents = (() => {
   // Offsets from the southern procession root (12 mm above the blocks).
   // At the gate the planks give way to a single 61 mm stone riser.
   const quay = (x, z) => -0.043 + 0.061 * edge(z - FrostBorough.shore);
+  // The wheel is larger than an individual tile. Ease onto the top
+  // course without tipping the cart into every grout line.
+  function tread(d) {
+    if (d <= -0.17) return 0;
+    if (d >= 0.045) return 1;
+    const t = (d + 0.17) / 0.215;
+    return t * t * (3 - 2 * t);
+  }
+  function inlay(style, dx, dz, h) {
+    // Local metres above the plain street. Round the corners over
+    // 7 cm of tread. The paired diamonds alone depend on orientation.
+    if (max(dx, dz) > 1.31) return h;
+    if (style === 2) {
+      const q = Math.sqrt((dx - 0.489) ** 2 + 0.0016) + 0.709 * dz - 0.017;
+      return h + (0.031 - h) * tread(0.473 - q) + 0.007 * tread(0.386 - q) + 0.007 * tread(0.162 - q);
+    }
+    const span = Math.sqrt((dx - dz) ** 2 + 0.0049) - 0.07;
+    const u = (dx + dz + span) * 0.5, v = u - span;
+    // The fired picture has a square brass frame. The brick field
+    // omits the corner tiles in the outermost row.
+    if (style === 5)
+      return h + (0.021 - h) * tread(0.947 - u) + 0.019 * tread(0.827 - u) + 0.003 * tread(0.714 - u);
+    if (style === 4) {
+      const a = 0.779 - u, b = 0.503 - v;
+      return h + (0.031 - h) * tread((a + b - Math.sqrt((a - b) ** 2 + 0.0016)) * 0.5);
+    }
+    // The compass and the ring share an outer band. Support both the
+    // long cardinal points and the shorter diagonal rays of the star.
+    const r = Math.sqrt(dx * dx + dz * dz);
+    const ring = h + (0.031 - h) * tread(1 - r) * tread(r - (style === 3 ? 0.51 : 0.776));
+    if (style === 3) return ring;
+    const ray = min(1.051 - u, 0.161 - 0.123 * u - v);
+    const spoke = (0.627 - 0.707 * (u + v) - 2.681 * (u - v)) * 0.256;
+    return ring + (0.039 - ring) * tread((ray + spoke + Math.sqrt((ray - spoke) ** 2 + 0.0049)) * 0.5);
+  }
+  function quayStones(net) {
+    const B = FrostBorough;
+    let details = null;
+    for (const t of net.cells) {
+      if (!t?.craft || !B.curtain.road(t)) continue;
+      const style = t.craft.length > 9 ? 5 : +t.craft[3], paved = t.craft[0] !== "0";
+      if (!style && !paved) continue;
+      (details ??= [])[t.at] = { style, paved, swap: t.r % 2 };
+    }
+    if (!details) return null;
+    return (x, z) => {
+      const base = quay(x, z), i = B.coordinate(x, z);
+      if (i < 0) return z < B.shore && details[B.gate]?.paved ? base + 0.011 * edge(z - B.shore - 0.034) : base;
+      const block = details[i], paved = !!block?.paved;
+      const a = x - (i % B.width - B.gate) * B.cell;
+      const b = z - B.shore - (floor(i / B.width) + 0.5) * B.cell;
+      const dx = Math.abs(a), dz = Math.abs(b);
+      let rise = paved ? 0.011 : 0;
+      // The same easing on either side of a join, including the pier.
+      const gap = B.cell * 0.5 - max(dx, dz);
+      if (gap < 0.084) {
+        const next = dx > dz ? (a > 0 ? 1 : -1) : (b > 0 ? B.width : -B.width);
+        if (!!details[i + next]?.paved !== paved) rise = 0.011 * edge((paved ? gap : -gap) - 0.034);
+      } else if (block?.style) {
+        rise = block.swap ? inlay(block.style, dz, dx, rise) : inlay(block.style, dx, dz, rise);
+      }
+      return base + rise;
+    };
+  }
   // Tangent samples from both sides of a 338 mm wheel. Flat travel
   // uses the centre and shoulders. Only the gate needs the whole arc.
   const rim = Array.from({ length: 19 }, (_, i) => {
@@ -277,7 +341,7 @@ Art.residents = (() => {
     }
     function place() {
       const u = person.userData;
-      surface = u.transit && u.line ? quay : person.parent?.userData.cobbles;
+      surface = u.transit && u.line ? person.parent?.userData.quayStones || quay : person.parent?.userData.cobbles;
       const h = (surface || compass)(p.x, p.z);
       p.y = h + 0.0015;
       if (!surface) return;
@@ -537,6 +601,9 @@ Art.residents = (() => {
     const [x, z, span] = locations[i],
       sign = x < 0 ? -1 : 1;
     u.footing = footing(person, false);
+    // Both street meshes belong to this walker. A change of lens must
+    // not change which foot the resident is standing on.
+    const gait = { feet: [{}, {}], active: false, time: -1 };
     let local = 0,
       phase = 0,
       yaw = 0,
@@ -610,14 +677,28 @@ Art.residents = (() => {
       const pivot = engage && !visitor.steady && dt > 0 ? Math.min(0.39, (Math.abs(spin) * 0.087) / dt) : 0;
       const swing = speed ? Math.min(1, 0.267 + speed * 0.733) : pivot;
       stride += (swing - stride) * (initial ? 1 : Math.min(1, 9.18 * dt));
-      if (speed)
-        phase +=
-          (speed * dt * 2 * pi) /
-          (1.094 * person.scale.y * Art.neighbor.stepReach[i] * Math.max(0.29, stride));
-      else if (pivot) phase += Math.abs(spin) * 1.937;
+      // A turn still costs steps when forward travel is zero. Blend by
+      // distance instead of frame count as a walker leaves a conversation
+      // looking back over one shoulder. Keep the original route and yaw.
+      const travel = speed * dt * 2 * pi / (1.094 * person.scale.y);
+      const increment = Math.hypot(
+        travel / (Art.neighbor.stepReach[i] * Math.max(0.39, stride)),
+        speed || pivot ? spin * 2.78 : 0,
+      );
+      phase += increment;
       const actor = Art.streetcraft?.resident(person, visitor, u.calendar) || u;
       if (speaking) return; // The close camera already posed the visible body.
+      gait.active = !initial && t >= gait.time && t - gait.time <= 0.19 && dt <= 0.19;
+      gait.dt = dt;
+      gait.time = t;
+      gait.speed = speed;
+      gait.bearing = walkYaw - yaw;
+      gait.spin = increment ? (spin * 2 * pi) / increment : 0;
+      gait.turn = dt > 0 && increment ? Math.min(1, Math.abs(spin) / (3.82 * dt)) : 0;
+      gait.advance = increment ? travel / increment : 0;
+      u.footing.gait = gait;
       actor.stride(t, phase + pi / 2, stride, Math.max(-0.93, Math.min(0.93, remaining)), greet);
+      u.footing.gait = null;
     };
     u.walk(0, null, 0);
     return person;
@@ -743,7 +824,7 @@ Art.residents = (() => {
     right.rotation.x = -0.817;
     return null;
   }
-  function porter(delivery, index) {
+  function porter(delivery, index, size = 1) {
     const g = new T.Group(),
       f = new Form(),
       boot = Art.hide(0x473027);
@@ -964,8 +1045,8 @@ Art.residents = (() => {
       const motion = g.userData.haul;
       if (feet) {
         const glance = 0.21 * Math.sin(gesture * 0.641 + index);
-        feet.trail(head, skull, gesture, motion.phase, motion.pace, glance);
-        feet.drive(body, gesture, motion, motion.pace, pad, glance);
+        const phase = feet.drive(body, gesture, motion, motion.pace, pad, glance);
+        feet.trail(head, skull, gesture, phase, motion.pace, glance);
       } else {
         head.rotation.y =
           (held ? Math.min(0.97, Math.max(-0.97, offset)) : 0.122 * Math.sin(gesture * 1.257 + index)) -
@@ -988,6 +1069,9 @@ Art.residents = (() => {
       cloth?.();
       skinning();
     };
+    // A quay delivery takes its first step at quay scale. Its chassis,
+    // soles and route samples must all start on the same stones.
+    g.scale.setScalar(size);
     g.userData.walk(0);
     return g;
   }
@@ -1134,5 +1218,5 @@ Art.residents = (() => {
     };
     return people;
   }
-  return Object.assign(residents, { porter, paving, cobbles, northEye });
+  return Object.assign(residents, { porter, paving, cobbles, northEye, quayStones });
 })();

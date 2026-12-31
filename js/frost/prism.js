@@ -273,7 +273,14 @@ const FrostPrism = (() => {
     }
     return best;
   }
-  function strike(g, a, shadow) {
+  function strike(g, a, shadow, q, age) {
+    const hit = F.touch(a.shape, q.u0, q.u1, q.h0, q.h1);
+    if (hit < 0) return;
+    // Convert the clipped period back to the actual clock. The copy and
+    // keeper can start and end on different fractions of the same tick.
+    const phase = q.u0 + (q.u1 - q.u0) * hit;
+    const at = g.time - (age - phase * a.duration);
+    a.contact = true;
     const p = g.prism,
       e = p.owner;
     const o = source(a);
@@ -297,6 +304,7 @@ const FrostPrism = (() => {
       },
       "claw",
       e,
+      at,
     );
     if (g.art.parried > before) {
       p.parries++;
@@ -341,10 +349,7 @@ const FrostPrism = (() => {
           a.contact = true;
           fold(g, a);
         }
-      } else if (F.touch(a.shape, q.u0, q.u1, q.h0, q.h1) >= 0) {
-        a.contact = true;
-        strike(g, a, true);
-      }
+      } else strike(g, a, true, q, time);
     }
     if (g.result || p.finished) return;
     if (time < a.duration + 0.188) return;
@@ -421,10 +426,7 @@ const FrostPrism = (() => {
         signal(g, "sweep", a);
       }
       const q = period(u - dt, u, dt, a.duration, prior || h, h);
-      if (!a.contact && q && F.touch(a.shape, q.u0, q.u1, q.h0, q.h1) >= 0) {
-        a.contact = true;
-        strike(g, a, false);
-      }
+      if (!a.contact && q) strike(g, a, false, q, u);
       if (g.result || e.hp <= 0 || p.host !== a || u < a.duration) return;
       lower(p, a.i === 2 ? 0.614 : 0.376);
       e.opening = 0.391 + (a.i === 2 ? 0.24 : 0);

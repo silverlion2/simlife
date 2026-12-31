@@ -340,6 +340,7 @@ const FrostKits = (() => {
     return {
       p,
       page,
+      full,
       parts,
       equip,
       tuning,
@@ -394,6 +395,18 @@ const FrostKits = (() => {
       style(piece, v.equip[j]);
       s.equip[j] = piece;
     }
+    configure(s, v);
+    g.home();
+    return true;
+  }
+  // Both the paid exchange and a sparring copy use the same saved passives.
+  // The copy owns every nested item and cannot spend or exchange anything.
+  function fitting(s, v) {
+    const copy = structuredClone({ ...s, equip: v.equip });
+    configure(copy, v);
+    return copy;
+  }
+  function configure(s, v) {
     s.arsenal.points = v.training.slice();
     s.lattice.poses = v.poses.slice();
     s.talents = v.talents.slice();
@@ -413,8 +426,6 @@ const FrostKits = (() => {
       if (id >= 0) s.gadgets.style[id] = style;
     }
     T.choose(s, v.talisman);
-    g.home();
-    return true;
   }
 
   // Rebinding a page moves one bit, never an item or the price of a
@@ -1030,6 +1041,7 @@ const FrostKits = (() => {
     remove,
     rename,
     preview,
+    fitting,
     apply,
     member,
     settings,

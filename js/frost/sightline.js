@@ -124,6 +124,9 @@ const FrostSightline = (() => {
     const focus = view.combatAt(x, y, true);
     if (focus) return { kind: game.delve && focus.station != null ? "station" : "entity", point: focus };
     const p = view.point(x, y);
+    // A journey beyond the gate keeps its world coordinates. Only a
+    // closed battlefield clamps the cursor to a ring or a shoreline.
+    if (game.range) return { kind: "ground", point: p };
     const r = Math.hypot(p.x, p.z);
     if (game.wreck) {
       const t = { x: 0, z: 0 };
